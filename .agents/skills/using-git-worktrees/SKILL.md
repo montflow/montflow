@@ -6,7 +6,7 @@ description: >-
   or before executing implementation plans.
 id: f0a3ce02dd486fc5
 author: montflow
-version: 1.6.1
+version: 1.7.0
 license: MIT
 dependencies:
   - executing-skills
@@ -211,25 +211,24 @@ git push -u origin "$BRANCH"
 
 If push fails (no remote, auth, rejected), report the error and ask whether to continue locally without pushing. Do not block the rest of the pipeline — the worktree exists either way.
 
-## Step 6: Open Herdr Space (last, when herdr is present)
+## Step 6: Open Workspace (last, via mf-mode workspace)
 
-[Herdr](https://herdr.dev) is a terminal workspace manager for coding agents. Its *spaces* are herdr workspaces. Open a space only after Step 5, so the first agent in it finds a ready worktree. When herdr is available, open one for the new worktree:
+Surface the new worktree through the developer's configured workspace provider (`mf-mode workspace`), keeping this skill 100% backend-agnostic. Open a workspace only after Step 5, so the first agent in it finds a ready worktree:
 
 ```bash
-if [ -n "$HERDR_ENV" ] || { command -v herdr >/dev/null 2>&1 && herdr workspace list >/dev/null 2>&1; }; then
-  herdr workspace create --cwd "$path" --label "$BRANCH" --no-focus
-fi
+mf-mode workspace open --cwd "$path" --label "$BRANCH"
 ```
 
-- `HERDR_ENV` is set when this shell already runs inside herdr. Otherwise the CLI must reach a running herdr server.
-- `--no-focus` keeps focus on the current agent. Drop it only when the user wants to switch to the new space.
-- Herdr absent: skip silently. Herdr command fails: report the error and continue; the worktree exists either way.
+- `mf-mode` resolves the active workspace provider from the merged global (`~/.config/montflow/workspace.json`) and repo (`.agents/@montflow/mode/workspace.json`) configs. Never hardcode a terminal manager CLI (`herdr`, `hc`, `tmux`) here.
+- To launch an interactive agent inside the worktree and surface it in one step, use `mf-mode workspace spawn --cwd "$path" --label "$BRANCH" --command <agent>`.
+- If `mf-mode workspace open` halts because neither global nor repo config exists, stop and follow the halt prompt to ask the user to configure a workspace provider (global or repo) before retrying. If the command fails for a configured provider, run `mf-mode workspace verify`, report the error, and continue — the worktree exists either way.
+- By default `mf-mode workspace open` keeps focus on the current agent; pass `--focus` only when the user wants to switch to the new workspace.
 
-After merge, use Worktree cleanup (`mf-mode playbooks show worktree-cleanup`). It closes the herdr workspace after Git cleanup verifies.
+After merge, use Worktree cleanup (`mf-mode playbooks show worktree-cleanup`). It closes the surfaced workspace via `mf-mode workspace close` after Git cleanup verifies.
 
 ## Step 4: Project Setup (gate: before any agent starts)
 
-The worktree is not ready until its environment is set up. Finish this step before Step 5, and before any agent, in this worktree or a herdr space, starts work.
+The worktree is not ready until its environment is set up. Finish this step before Step 5, and before any agent or surfaced workspace starts work.
 
 1. **direnv:** if `$path/.envrc` exists, allow it inside the worktree. direnv approves each `.envrc` path separately, so run it there, not from the main checkout:
    ```bash
@@ -294,7 +293,7 @@ Ready to implement <feature-name>
 | Push requested | `git push -u origin "$BRANCH"` (Step 3) |
 | `.envrc` present | `direnv allow` in the worktree, then install (Step 4) |
 | Setup not finished | Do not start agents; report the failing command (Step 4) |
-| Herdr detected | Open a workspace for the worktree, `--no-focus`, after setup (Step 6) |
+| Workspace provider | Open via `mf-mode workspace open --cwd "$path" --label "$BRANCH"` after setup (Step 6) |
 | Bare layout (`<root>/.bare/`) | Worktree at `<root>/$BRANCH` (Layout Selection) |
 | `.worktrees/` exists | Use it (verify ignored) |
 | `worktrees/` exists | Use it (verify ignored) |
@@ -347,7 +346,7 @@ Ready to implement <feature-name>
 - Push the branch to origin unless the user asked for it (`PUSH=true`)
 - Put a bare-layout worktree anywhere but `<root>/$BRANCH`
 - Move git data out of `<common-dir>` to work around a sandbox denial
-- Start an agent, or open a herdr space, before Step 4 setup has finished
+- Start an agent, or open a workspace via `mf-mode workspace open`, before Step 4 setup has finished
 - Create worktree without verifying it is ignored (project-local)
 - Skip baseline test verification
 - Proceed with failing tests without asking

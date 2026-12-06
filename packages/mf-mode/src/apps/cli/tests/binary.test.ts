@@ -121,6 +121,39 @@ Vitest.describe('mf-mode binary', () => {
     },
   );
 
+  Vitest.it(
+    'playbooks stay backend-agnostic and work-initiation playbooks require mf-mode issue',
+    () => {
+      const playbookDir = NodePath.join(REPO, 'packages/mf-mode/playbooks');
+      const files = markdown(playbookDir);
+      const hardcoded = /\b(?:herdr|tmux|hc\s+run|gh\s+issue|linear\s+issue)\b/i;
+      const offenders = files.flatMap((file) =>
+        Fs.readFileSync(file, 'utf8')
+          .split('\n')
+          .flatMap((line, index) =>
+            hardcoded.test(line)
+              ? [`${NodePath.relative(REPO, file)}:${index + 1}: ${line.trim()}`]
+              : [],
+          ),
+      );
+      Vitest.expect(offenders).toStrictEqual([]);
+
+      const workInitiation = [
+        'feature',
+        'bug-fix',
+        'refactoring',
+        'perf-issue',
+        'hillclimb',
+        'visual-parity',
+      ];
+      for (const name of workInitiation) {
+        const text = Fs.readFileSync(NodePath.join(playbookDir, name, 'PLAYBOOK.md'), 'utf8');
+        Vitest.expect(text, name).toContain('mf-mode issue create');
+        Vitest.expect(text, name).toContain('mf-mode issue view');
+      }
+    },
+  );
+
   Vitest.it('verify covers roles, workspace, principles, and playbooks in one run', () => {
     const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-verify-'));
     try {

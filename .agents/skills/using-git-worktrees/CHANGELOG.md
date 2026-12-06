@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0] - 2026-12-06
+
+### Changed
+
+- Step 6 now delegates workspace surfacing to `mf-mode workspace open` (and `mf-mode workspace spawn`) instead of hardcoding `herdr workspace create`.
+
 ## [1.6.1] - 2026-11-23
 
 ### Added

@@ -58,9 +58,9 @@ mf-mode playbooks verify --all      # shape and references check
 
 ### Housekeeping
 
-| Playbook                              | Use it when                                                                                                     |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [worktree-cleanup](#worktree-cleanup) | Clean up a merged run and close its herdr workspace, or reclaim disk from unused worktrees and stale simulators |
+| Playbook                              | Use it when                                                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [worktree-cleanup](#worktree-cleanup) | Clean up a merged run and close its surfaced workspace, or reclaim disk from unused worktrees and stale simulators |
 
 ## Picking one
 
@@ -134,7 +134,7 @@ flowchart TD
 
 **New or changed behavior.** _You own the design. Plan, review, verify._
 
-Trace the subsystem → `mf-mode-architect` names the data shape → write the throughput checkpoint → delegate the code to a subagent on the `feature` role → verify on the real surface → rebase into small ordered commits → `mf-mode-interrogate` if the design is contested → Opening a PR.
+Create or link a tracking issue (`mf-mode issue create` / `mf-mode issue view`) → trace the subsystem → `mf-mode-architect` names the data shape → write the throughput checkpoint → delegate the code to a subagent on the `feature` role → verify on the real surface → rebase into small ordered commits → `mf-mode-interrogate` if the design is contested → Opening a PR.
 
 Nothing is built before the data shape is named. A fork you can settle by running something goes to `prototype` instead of a question.
 
@@ -146,7 +146,7 @@ Reply must contain: what you built, what you chose and why, the throughput check
 
 **A defect to reproduce, root-cause and fix.** _You own this task. Plan, review, verify._
 
-Reproduce it yourself on the matching surface → binary-search the cause with runtime evidence → plan the fix (`mf-mode-architect` if it crosses a function boundary) → delegate on the `bug-fix` role → verify on the same surface → stage the failing repro before the fix → Opening a PR.
+Create or link a tracking issue (`mf-mode issue create` / `mf-mode issue view`) → reproduce it yourself on the matching surface → binary-search the cause with runtime evidence → plan the fix (`mf-mode-architect` if it crosses a function boundary) → delegate on the `bug-fix` role → verify on the same surface → stage the failing repro before the fix → Opening a PR.
 
 Every shipped line traces to runtime evidence. A change that "might help" is a hypothesis, not a fix.
 
@@ -158,7 +158,7 @@ Reply must contain: what was broken, root cause, fix, how you verified. Paste fa
 
 **Behavior stays, structure changes.** _You own the contract. The structure changes. The behavior does not._
 
-Pin the behavior contract with a characterization test → name the missing structure → name the target shape → subtract before you add → move in small steps that keep the pin green → prove behavior unchanged on the real artifact → confirm reader load went down → small ordered commits.
+Create or link a tracking issue (`mf-mode issue create` / `mf-mode issue view`) → pin the behavior contract with a characterization test → name the missing structure → name the target shape → subtract before you add → move in small steps that keep the pin green → prove behavior unchanged on the real artifact → confirm reader load went down → small ordered commits.
 
 If the diff does not lower reader load somewhere, it does not ship.
 
@@ -170,7 +170,7 @@ Reply must contain: the structure that changed, the pin you held it against, the
 
 **A measured slowness.** _You own the measurement story. Plan, review, verify the numbers._
 
-Capture and vet a baseline → trace the code to ground hypotheses → plan and delegate the fix on the `perf-issue` role → parse and compare the artifacts → cite the measurement in the PR → Opening a PR.
+Create or link a tracking issue (`mf-mode issue create` / `mf-mode issue view`) → capture and vet a baseline → trace the code to ground hypotheses → plan and delegate the fix on the `perf-issue` role → parse and compare the artifacts → cite the measurement in the PR → Opening a PR.
 
 No perf ceiling is claimed without running it first.
 
@@ -182,7 +182,7 @@ Reply must contain: baseline number, post-fix number, delta, artifact path.
 
 **Two implementations must look pixel-identical.** _You own pixel-exact equivalence. The baseline is the spec. You do not touch it._
 
-Establish a visual regression baseline first → hold the anti-shortcut rules (no harness edits, no baseline tampering) → migrate one component at a time, one owner per worktree → image-diff each one → Opening a PR per component or safe batch.
+Create or link a tracking issue (`mf-mode issue create` / `mf-mode issue view`) → establish a visual regression baseline first → hold the anti-shortcut rules (no harness edits, no baseline tampering) → migrate one component at a time, one owner per worktree → image-diff each one → Opening a PR per component or safe batch.
 
 The baseline is the spec and is never edited to make a diff pass.
 
@@ -266,7 +266,7 @@ Reply must contain: the plan path, the PR ids with their dependencies and the re
 
 **Sustained improvement of one metric against a target.** _You own the metric and the experiment's integrity. Supervise and review. Delegate the attempts._
 
-Ground the workload and architecture → build and freeze the measurement harness → open a `decision.tsv` log → one hypothesis per iteration with before/after measurement → push past plateaus → stop when the target is met → Opening a PR with accepted wins stacked in order.
+Create or link a tracking issue (`mf-mode issue create` / `mf-mode issue view`) → ground the workload and architecture → build and freeze the measurement harness → open a `decision.tsv` log → one hypothesis per iteration with before/after measurement → push past plateaus → stop when the target is met → Opening a PR with accepted wins stacked in order.
 
 One commit per accepted win. Rejected attempts are reverted, never left to ride.
 
@@ -372,9 +372,9 @@ Reply must contain: list each PR with its verdict, in place of what merged.
 
 **Cleaning up a merged run or reclaiming disk from unused worktrees and stale simulators.**
 
-Run `bash .agents/skills/mf-mode/scripts/worktree-audit.sh` and cross-check pinned and active chats before deleting anything. For post-merge cleanup, verify the PR and branch tips, then remove the worktree and its branches. Keep assets branches referenced by merged PR bodies. For a sweep, keep branch refs and reclaim only the confirmed worktrees, simulators, and caches in scope. Verify the cleanup before closing any matching herdr workspace.
+Run `bash .agents/skills/mf-mode/scripts/worktree-audit.sh` and cross-check pinned and active chats before deleting anything. For post-merge cleanup, verify the PR and branch tips, then remove the worktree and its branches. Keep assets branches referenced by merged PR bodies. For a sweep, keep branch refs and reclaim only the confirmed worktrees, simulators, and caches in scope. Verify the cleanup before closing any matching workspace via `mf-mode workspace close`.
 
-Reply must contain the scope, gates checked, verified removals, and the reason for every skipped step. For a sweep, include disk space before and after. For a scheduled self-close, include the log path.
+Reply must contain the scope, gates checked, verified removals, and the reason for every skipped step. For a sweep, include disk space before and after.
 
 ## Where playbooks come from
 
