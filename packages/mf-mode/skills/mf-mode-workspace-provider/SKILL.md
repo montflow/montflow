@@ -60,11 +60,13 @@ Any slot can point to an executable script (`./relative/to/config.json`, `~/...`
 
 | Domain      | Slot              | CLI command              | Key env inputs                                                                                                    |
 | ----------- | ----------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `workspace` | `workspace.open`  | `mf-mode workspace open` | `MF_MODE_CWD`, `MF_MODE_LABEL`, `MF_MODE_NAME`, `MF_MODE_FOCUS` (`0`/`1`), `MF_MODE_SPACE`                        |
+| `workspace` | `workspace.open`  | `mf-mode workspace open` | `MF_MODE_NAME` (validated), `MF_MODE_LABEL` (same as `MF_MODE_NAME`), `MF_MODE_CWD`, `MF_MODE_FOCUS` (`0`/`1`), `MF_MODE_SPACE` |
 | `workspace` | `agent.spawn`     | `mf-mode workspace spawn`| Same as `open`, plus `MF_MODE_COMMAND`, `MF_MODE_ARGS_JSON`, `MF_MODE_PROMPT` (args also passed after `slot.args`) |
 | `workspace` | `workspace.close` | `mf-mode workspace close`| `MF_MODE_CWD`, `MF_MODE_WORKSPACE_ID` (id also passed as first arg after `slot.args`)                             |
 | `issue`     | `issue.create`    | `mf-mode issue create`   | `MF_MODE_ISSUE_TITLE`, `MF_MODE_ISSUE_BODY`, `MF_MODE_ISSUE_LABELS`, `MF_MODE_ISSUE_ASSIGNEES`, `MF_MODE_ISSUE_REPO`, `MF_MODE_ISSUE_TEAM` |
 | `issue`     | `issue.view`      | `mf-mode issue view`     | `MF_MODE_ISSUE_ID`, `MF_MODE_ISSUE_REPO` (id also passed as first arg after `slot.args`)                          |
+
+`mf-mode` validates `--name` at the CLI boundary with Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`). Custom scripts and presets stay format-agnostic: receive `MF_MODE_NAME` and apply it directly as the workspace/space label without re-validating the naming grammar.
 
 Every slot script also receives:
 
@@ -83,9 +85,8 @@ Output contract:
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-session="${MF_MODE_NAME:-$(basename "$MF_MODE_CWD")}"
-tmux new-window -d -c "$MF_MODE_CWD" -n "${MF_MODE_LABEL:-$session}"
-printf '{"id":"%s","message":"opened tmux window"}\n' "$session"
+tmux new-window -d -c "$MF_MODE_CWD" -n "$MF_MODE_NAME"
+printf '{"id":"%s","message":"opened tmux window"}\n' "$MF_MODE_NAME"
 ```
 
 ### Example: custom issue provider
@@ -147,7 +148,7 @@ mf-mode issue resolve --verbose
 Preview resolved commands without side effects before live execution:
 
 ```bash
-mf-mode workspace open --cwd "$PWD" --label "feat/smoke" --dry-run
+mf-mode workspace open --name "52/smoke-check" --cwd "$PWD" --dry-run
 mf-mode issue create --title "Smoke check" --dry-run
 ```
 

@@ -213,14 +213,16 @@ If push fails (no remote, auth, rejected), report the error and ask whether to c
 
 ## Step 6: Open Workspace (last, via mf-mode workspace)
 
-Surface the new worktree through the developer's configured workspace provider (`mf-mode workspace`), keeping this skill 100% backend-agnostic. Open a workspace only after Step 5, so the first agent in it finds a ready worktree:
+Surface the new worktree in a dedicated workspace through the developer's configured workspace provider (`mf-mode workspace`), keeping this skill 100% backend-agnostic. Open a workspace only after Step 5, so the first agent in it finds a ready worktree:
 
 ```bash
-mf-mode workspace open --cwd "$path" --label "$BRANCH"
+# WORKSPACE_NAME must match `<slug>` (e.g. `my-feature`) or `<issue-number>/<slug>` (e.g. `52/my-feature`)
+WORKSPACE_NAME="${ISSUE_NUMBER:+${ISSUE_NUMBER}/}${NAME}"
+mf-mode workspace open --name "$WORKSPACE_NAME" --cwd "$path"
 ```
 
-- `mf-mode` resolves the active workspace provider from the merged global (`~/.config/montflow/workspace.json`) and repo (`.agents/@montflow/mode/workspace.json`) configs. Never hardcode a terminal manager CLI (`herdr`, `hc`, `tmux`) here.
-- To launch an interactive agent inside the worktree and surface it in one step, use `mf-mode workspace spawn --cwd "$path" --label "$BRANCH" --command <agent>`.
+- `mf-mode` validates `--name` at the CLI boundary via Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`) and resolves the active workspace provider from the merged global (`~/.config/montflow/workspace.json`) and repo (`.agents/@montflow/mode/workspace.json`) configs. Never hardcode a terminal manager CLI (`herdr`, `hc`, `tmux`) here.
+- To launch an interactive agent inside a new dedicated workspace in one step, use `mf-mode workspace spawn --name "$WORKSPACE_NAME" --cwd "$path" --command <agent>`.
 - If `mf-mode workspace open` halts because neither global nor repo config exists, stop and follow the halt prompt to ask the user to configure a workspace provider (global or repo) before retrying. If the command fails for a configured provider, run `mf-mode workspace verify`, report the error, and continue — the worktree exists either way.
 - By default `mf-mode workspace open` keeps focus on the current agent; pass `--focus` only when the user wants to switch to the new workspace.
 
@@ -293,7 +295,7 @@ Ready to implement <feature-name>
 | Push requested | `git push -u origin "$BRANCH"` (Step 3) |
 | `.envrc` present | `direnv allow` in the worktree, then install (Step 4) |
 | Setup not finished | Do not start agents; report the failing command (Step 4) |
-| Workspace provider | Open via `mf-mode workspace open --cwd "$path" --label "$BRANCH"` after setup (Step 6) |
+| Workspace provider | Open via `mf-mode workspace open --name "$WORKSPACE_NAME" --cwd "$path"` after setup (Step 6) |
 | Bare layout (`<root>/.bare/`) | Worktree at `<root>/$BRANCH` (Layout Selection) |
 | `.worktrees/` exists | Use it (verify ignored) |
 | `worktrees/` exists | Use it (verify ignored) |

@@ -312,8 +312,8 @@ mf-mode pr check --body-file <file> [--title <t>] [--human]   # errors exit non-
 mf-mode pr attach <file>... [--branch <b>] [--remote <r>] [--repo owner/name]
 mf-mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
 mf-mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
-mf-mode workspace open [--cwd <p>] [--label <l>] [--name <n>] [--focus] [--space <s>] [--dry-run]
-mf-mode workspace spawn [--cwd <p>] [--command <c>] [--arg <a>...] [--prompt <p>] [--label <l>] [--dry-run]
+mf-mode workspace open --name <name> [--cwd <p>] [--focus] [--space <s>] [--dry-run]
+mf-mode workspace spawn --name <name> [--cwd <p>] [--command <c>] [--arg <a>...] [--prompt <p>] [--focus] [--space <s>] [--dry-run]
 mf-mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
 mf-mode issue [resolve] [--human] [--verbose] [--dir <root>]      # active issue-tracker provider and slot readiness
 mf-mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
@@ -327,7 +327,7 @@ Playbooks stay 100% tool-agnostic by delegating workspace management (`mf-mode w
 - Global default: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`)
 - Repo override (git-ignored): `.agents/@montflow/mode/workspace.json`
 
-Repo fields merge over global defaults. Both files support `extends` (built-in presets `herdr-app`, `herdr-tui`, `github`, `linear`, or another JSON file path) and per-slot custom script overrides. When neither file exists (or a required domain is missing), `mf-mode` exits non-zero with a `HALT:` instruction telling the agent to stop and ask the user to configure it. See the `mf-mode-workspace-provider` skill to author and verify custom provider scripts.
+Repo fields merge over global defaults. Both files support `extends` (built-in presets `herdr-app`, `herdr-tui`, `github`, `linear`, or another JSON file path) and per-slot custom script overrides. `workspace open` and `workspace spawn` validate `--name` at the CLI boundary with Effect Schema (`<slug>` or `<issue-number>/<slug>`); adapters stay format-agnostic. The `herdr-app` preset creates a dedicated new space in both topologies: `herdr-app do space.new --name <name> --folder <cwd>` when local `herdr-app.sock` exists, or `hc run --label herdr.space=<fresh-id>` over SSH (never reusing the caller's `main` space; in remote SSH mode, Herdr App derives the adopted space's display name from the terminal folder because `herdr-core 0.1.23` has no remote space-name label). When neither file exists (or a required domain is missing), `mf-mode` exits non-zero with a `HALT:` instruction telling the agent to stop and ask the user to configure it. See the `mf-mode-workspace-provider` skill to author and verify custom provider scripts.
 
 `resolve` prints one line per seat. Each ends with `next=`, the one thing to do:
 

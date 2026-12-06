@@ -17,7 +17,7 @@ playbooks:
 
 **You own the design. Plan, review, verify.** Delegate implementation. Stay in the lead.
 
-1. Create or link a tracking issue first via `mf-mode issue create --title <title> --body <body>`, or inspect an existing one with `mf-mode issue view <id>`. If `mf-mode` halts because no issue provider is configured, stop and ask the user to configure one; never run tracker CLIs directly.
+1. Sync trunk first (`git fetch origin` and branch/worktree from current `origin/main`, or rebase the active branch onto `origin/main`), then create or link a tracking issue via `mf-mode issue create --title <title> --body <body>` or inspect an existing one with `mf-mode issue view <id>`. If `mf-mode` halts because no issue provider is configured, stop and ask the user to configure one; never run tracker CLIs directly.
 2. Trace the affected subsystem.
 3. `mf-mode-architect` for the shape.
 4. Write the throughput checkpoint as four todo items. A dimension that genuinely does not apply (single file, no fan-out) keeps its item with `n/a: <reason>` rather than being dropped:
