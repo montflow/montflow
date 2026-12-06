@@ -199,6 +199,26 @@ const checkSlot = (
     const store = yield* WorkspaceStore.WorkspaceStore;
 
     if (slot.kind === 'builtin') {
+      if (slot.preset === 'herdr-app') {
+        const socketPath = store.herdrAppSocketOf(host.env);
+        const hasLocalSocket = socketPath !== undefined && (yield* store.exists(socketPath));
+        const requiredBinary =
+          hasLocalSocket && slot.slot !== 'workspace.close' ? 'herdr-app' : 'hc';
+        const ok = yield* host.installed(requiredBinary);
+        if (ok) return { slot, status: 'ready' };
+        const hint =
+          requiredBinary === 'herdr-app'
+            ? 'Install `herdr-app` on PATH (local herdr-app.sock detected) or check your PATH.'
+            : Workspace.PRESET_REGISTRY[slot.preset].installHint;
+        issues.push(
+          Workspace.errorIssue(
+            `${slot.slot}`,
+            `Required binary '${requiredBinary}' for preset '${slot.preset}' was not found on PATH.`,
+            hint,
+          ),
+        );
+        return { slot, status: 'missing-binary', detail: `${requiredBinary} not on PATH` };
+      }
       const ok = yield* host.installed(slot.requiredBinary);
       if (ok) return { slot, status: 'ready' };
       const hint = Workspace.PRESET_REGISTRY[slot.preset].installHint;
@@ -428,42 +448,35 @@ const executePlan = (
     return result;
   });
 
-const resolveHerdrAppSpace = (
-  explicitSpace: string | undefined,
-  env: Readonly<Record<string, string>>,
-  cwd: string,
-): Effect.Effect<string, string, Host.Host> =>
+const detectHerdrAppTopology = (): Effect.Effect<
+  Workspace.HerdrAppTopology,
+  string,
+  WorkspaceStore.WorkspaceStore | Host.Host
+> =>
   Effect.gen(function* () {
+    const store = yield* WorkspaceStore.WorkspaceStore;
     const host = yield* Host.Host;
-    const direct = explicitSpace ?? env['HERDR_SPACE'] ?? host.env['HERDR_SPACE'];
-    if (direct !== undefined && direct.trim().length > 0) return direct.trim();
-
-    const terminalId = env['HC_TERMINAL_ID'] ?? host.env['HC_TERMINAL_ID'];
-    if (terminalId === undefined || terminalId.trim().length === 0) {
+    const socketPath = store.herdrAppSocketOf(host.env);
+    if (socketPath === undefined) return 'remote';
+    const hasSocket = yield* store.exists(socketPath);
+    if (!hasSocket) return 'remote';
+    const hasBinary = yield* host.installed('herdr-app');
+    if (!hasBinary) {
       return yield* Effect.fail(
-        'herdr-app requires HC_TERMINAL_ID (to read labels["herdr.space"] via `hc get`) or --space <id>.',
+        `Local Herdr desktop socket found at '${socketPath}', but 'herdr-app' was not found on PATH.`,
       );
     }
-    const fetched = yield* host.exec('hc', ['get', terminalId.trim(), '--json'], { cwd, env });
-    if (fetched.code !== 0) {
-      const detail = firstLine(fetched.stderr || fetched.stdout);
-      return yield* Effect.fail(
-        `herdr-app failed to inspect caller terminal '${terminalId}' via \`hc get\`: ${detail || `exit ${fetched.code}`}. Pass --space <id> to override.`,
-      );
-    }
-    const space = Workspace.parseHerdrSpace(fetched.stdout);
-    if (space === undefined) {
-      return yield* Effect.fail(
-        `herdr-app terminal '${terminalId}' has no labels["herdr.space"] label. Pass --space <id> to target a Herdr App space explicitly.`,
-      );
-    }
-    return space;
+    return 'local';
   });
+
+const resolveRemoteHerdrSpace = (explicitSpace: string | undefined): string =>
+  explicitSpace !== undefined && explicitSpace.trim().length > 0
+    ? explicitSpace.trim()
+    : Workspace.generateHerdrSpaceId();
 
 export interface WorkspaceOpenOptions {
   readonly cwd?: string | undefined;
-  readonly label?: string | undefined;
-  readonly name?: string | undefined;
+  readonly name: string;
   readonly focus: boolean;
   readonly space?: string | undefined;
   readonly dryRun: boolean;
@@ -474,6 +487,10 @@ export const workspaceOpen = (
   options: WorkspaceOpenOptions,
 ): Effect.Effect<Workspace.WorkspaceActionResult, string, Services> =>
   Effect.gen(function* () {
+    const validatedName = Workspace.parseWorkspaceName(options.name);
+    if (!validatedName.ok) return yield* Effect.fail(validatedName.reason);
+    const name = validatedName.value;
+
     const path = yield* Path.Path;
     const loaded = yield* loadValid(root);
     const domain = loaded.config.workspace;
@@ -488,8 +505,7 @@ export const workspaceOpen = (
     const cwd = options.cwd === undefined ? root : path.resolve(root, options.cwd);
     const request: Workspace.WorkspaceOpenRequest = {
       cwd,
-      label: options.label,
-      name: options.name,
+      name,
       focus: options.focus,
       space: options.space,
     };
@@ -504,8 +520,8 @@ export const workspaceOpen = (
         extraEnv: definedEnv([
           ['MF_MODE_CWD', cwd],
           ['MF_MODE_FOCUS', options.focus ? '1' : '0'],
-          ['MF_MODE_LABEL', options.label],
-          ['MF_MODE_NAME', options.name],
+          ['MF_MODE_NAME', name],
+          ['MF_MODE_LABEL', name],
           ['MF_MODE_SPACE', options.space],
         ]),
         extraArgs: [],
@@ -516,6 +532,7 @@ export const workspaceOpen = (
           slot: 'workspace.open',
           provider: domain.name,
           providerLabel: domain.label,
+          name,
           command,
           dryRun: true,
         };
@@ -526,6 +543,7 @@ export const workspaceOpen = (
         slot: 'workspace.open',
         provider: domain.name,
         providerLabel: domain.label,
+        name,
         command,
         dryRun: false,
         id: parsed.id,
@@ -535,14 +553,47 @@ export const workspaceOpen = (
     }
 
     if (slot.preset === 'herdr-app') {
-      const space = yield* resolveHerdrAppSpace(options.space, slot.env, cwd);
-      const plan = Workspace.herdrAppOpenPlan(request, space, slot.env);
+      const topology = yield* detectHerdrAppTopology();
+      if (topology === 'local') {
+        const plan = Workspace.herdrAppLocalOpenPlan(request, slot.env);
+        const command = Workspace.describePlan(plan);
+        if (options.dryRun) {
+          return {
+            slot: 'workspace.open',
+            provider: domain.name,
+            providerLabel: domain.label,
+            name,
+            topology,
+            command,
+            dryRun: true,
+          };
+        }
+        const res = yield* executePlan(plan, cwd);
+        const created = Workspace.parseHerdrAppDoOutput(res.stdout);
+        return {
+          slot: 'workspace.open',
+          provider: domain.name,
+          providerLabel: domain.label,
+          name,
+          topology,
+          command,
+          dryRun: false,
+          id: created.id,
+          space: created.space,
+          output: res.stdout.trim(),
+        };
+      }
+
+      const space = resolveRemoteHerdrSpace(options.space);
+      const plan = Workspace.herdrAppRemoteOpenPlan(request, space, slot.env);
       const command = Workspace.describePlan(plan);
       if (options.dryRun) {
         return {
           slot: 'workspace.open',
           provider: domain.name,
           providerLabel: domain.label,
+          name,
+          topology,
           command,
           dryRun: true,
           space,
@@ -553,6 +604,8 @@ export const workspaceOpen = (
         slot: 'workspace.open',
         provider: domain.name,
         providerLabel: domain.label,
+        name,
+        topology,
         command,
         dryRun: false,
         space,
@@ -567,6 +620,7 @@ export const workspaceOpen = (
         slot: 'workspace.open',
         provider: domain.name,
         providerLabel: domain.label,
+        name,
         command,
         dryRun: true,
       };
@@ -577,6 +631,7 @@ export const workspaceOpen = (
       slot: 'workspace.open',
       provider: domain.name,
       providerLabel: domain.label,
+      name,
       command,
       dryRun: false,
       id: parsed.workspaceId,
@@ -595,6 +650,10 @@ export const workspaceSpawn = (
   options: WorkspaceSpawnOptions,
 ): Effect.Effect<Workspace.WorkspaceActionResult, string, Services> =>
   Effect.gen(function* () {
+    const validatedName = Workspace.parseWorkspaceName(options.name);
+    if (!validatedName.ok) return yield* Effect.fail(validatedName.reason);
+    const name = validatedName.value;
+
     const path = yield* Path.Path;
     const loaded = yield* loadValid(root);
     const domain = loaded.config.workspace;
@@ -609,8 +668,7 @@ export const workspaceSpawn = (
     const cwd = options.cwd === undefined ? root : path.resolve(root, options.cwd);
     const request: Workspace.WorkspaceSpawnRequest = {
       cwd,
-      label: options.label,
-      name: options.name,
+      name,
       focus: options.focus,
       space: options.space,
       command: options.command,
@@ -629,8 +687,8 @@ export const workspaceSpawn = (
           ['MF_MODE_CWD', cwd],
           ['MF_MODE_FOCUS', options.focus ? '1' : '0'],
           ['MF_MODE_ARGS_JSON', JSON.stringify(options.args)],
-          ['MF_MODE_LABEL', options.label],
-          ['MF_MODE_NAME', options.name],
+          ['MF_MODE_NAME', name],
+          ['MF_MODE_LABEL', name],
           ['MF_MODE_SPACE', options.space],
           ['MF_MODE_COMMAND', options.command],
           ['MF_MODE_PROMPT', options.prompt],
@@ -643,6 +701,7 @@ export const workspaceSpawn = (
           slot: 'agent.spawn',
           provider: domain.name,
           providerLabel: domain.label,
+          name,
           command,
           dryRun: true,
         };
@@ -653,6 +712,7 @@ export const workspaceSpawn = (
         slot: 'agent.spawn',
         provider: domain.name,
         providerLabel: domain.label,
+        name,
         command,
         dryRun: false,
         id: parsed.id,
@@ -667,14 +727,47 @@ export const workspaceSpawn = (
           "workspace spawn requires --command <cmd> when using preset 'herdr-app'.",
         );
       }
-      const space = yield* resolveHerdrAppSpace(options.space, slot.env, cwd);
-      const plan = Workspace.herdrAppSpawnPlan(request, space, slot.env);
+      const topology = yield* detectHerdrAppTopology();
+      if (topology === 'local') {
+        const plan = Workspace.herdrAppLocalSpawnPlan(request, slot.env);
+        const command = Workspace.describePlan(plan);
+        if (options.dryRun) {
+          return {
+            slot: 'agent.spawn',
+            provider: domain.name,
+            providerLabel: domain.label,
+            name,
+            topology,
+            command,
+            dryRun: true,
+          };
+        }
+        const res = yield* executePlan(plan, cwd);
+        const created = Workspace.parseHerdrAppDoOutput(res.stdout);
+        return {
+          slot: 'agent.spawn',
+          provider: domain.name,
+          providerLabel: domain.label,
+          name,
+          topology,
+          command,
+          dryRun: false,
+          id: created.id,
+          space: created.space,
+          output: res.stdout.trim(),
+        };
+      }
+
+      const space = resolveRemoteHerdrSpace(options.space);
+      const plan = Workspace.herdrAppRemoteSpawnPlan(request, space, slot.env);
       const command = Workspace.describePlan(plan);
       if (options.dryRun) {
         return {
           slot: 'agent.spawn',
           provider: domain.name,
           providerLabel: domain.label,
+          name,
+          topology,
           command,
           dryRun: true,
           space,
@@ -685,6 +778,8 @@ export const workspaceSpawn = (
         slot: 'agent.spawn',
         provider: domain.name,
         providerLabel: domain.label,
+        name,
+        topology,
         command,
         dryRun: false,
         space,
@@ -703,6 +798,7 @@ export const workspaceSpawn = (
         slot: 'agent.spawn',
         provider: domain.name,
         providerLabel: domain.label,
+        name,
         command: `${command}${follow}`,
         dryRun: true,
       };
@@ -722,6 +818,7 @@ export const workspaceSpawn = (
         slot: 'agent.spawn',
         provider: domain.name,
         providerLabel: domain.label,
+        name,
         command: `${command} && ${Workspace.describePlan(runPlan)}`,
         dryRun: false,
         id: parsed.workspaceId ?? parsed.paneId,
@@ -732,6 +829,7 @@ export const workspaceSpawn = (
       slot: 'agent.spawn',
       provider: domain.name,
       providerLabel: domain.label,
+      name,
       command,
       dryRun: false,
       id: parsed.workspaceId,
@@ -802,6 +900,33 @@ export const workspaceClose = (
     }
 
     if (slot.preset === 'herdr-app') {
+      const topology = yield* detectHerdrAppTopology();
+      if (topology === 'local' && options.id !== undefined) {
+        const plan = Workspace.herdrAppLocalClosePlan(options.id, slot.env);
+        const command = Workspace.describePlan(plan);
+        if (options.dryRun) {
+          return {
+            slot: 'workspace.close',
+            provider: domain.name,
+            providerLabel: domain.label,
+            topology,
+            command,
+            dryRun: true,
+            id: options.id,
+          };
+        }
+        const res = yield* executePlan(plan, root);
+        return {
+          slot: 'workspace.close',
+          provider: domain.name,
+          providerLabel: domain.label,
+          topology,
+          command,
+          dryRun: false,
+          id: options.id,
+          output: res.stdout.trim(),
+        };
+      }
       const targets: ReadonlyArray<string> =
         options.id !== undefined
           ? [options.id]
@@ -821,6 +946,7 @@ export const workspaceClose = (
           slot: 'workspace.close',
           provider: domain.name,
           providerLabel: domain.label,
+          topology,
           command: 'none (no matching live terminals)',
           dryRun: options.dryRun,
           output: `No live herdr-app terminals matched ${cwd}.`,
@@ -833,6 +959,7 @@ export const workspaceClose = (
           slot: 'workspace.close',
           provider: domain.name,
           providerLabel: domain.label,
+          topology,
           command,
           dryRun: true,
           id: targets.join(','),
@@ -843,6 +970,7 @@ export const workspaceClose = (
         slot: 'workspace.close',
         provider: domain.name,
         providerLabel: domain.label,
+        topology,
         command,
         dryRun: false,
         id: targets.join(','),

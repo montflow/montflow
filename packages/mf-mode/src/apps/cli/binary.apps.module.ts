@@ -611,22 +611,29 @@ const workspaceVerifyCommand = Command.make(
   ),
 );
 
+const workspaceNameFlag = Flag.String('name').pipe(
+  Flag.withDescription(
+    'Workspace/space name: kebab-case slug (my-worktree) or issue-prefixed (52/my-worktree).',
+  ),
+);
+
 const workspaceOpenCommand = Command.make(
   'open',
   {
+    name: workspaceNameFlag,
     cwd: optionalString('cwd', 'Target worktree or directory path. Defaults to workspace root.'),
-    label: optionalString('label', 'Workspace or branch label (for example feat/my-feature).'),
-    name: optionalString('name', 'Optional terminal/session name.'),
     focus: optionalBoolean('focus', 'Focus the opened workspace (default: keep current focus).'),
-    space: optionalString('space', 'Explicit workspace space id (overrides auto-detection).'),
+    space: optionalString(
+      'space',
+      'Optional existing space id to join (default: create a new space).',
+    ),
     dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
     dir: dirFlag,
   },
   (config) =>
     WorkspaceEngines.workspaceOpen(rootOf(config.dir), {
       cwd: Option.getOrUndefined(config.cwd),
-      label: Option.getOrUndefined(config.label),
-      name: Option.getOrUndefined(config.name),
+      name: config.name,
       focus: config.focus,
       space: Option.getOrUndefined(config.space),
       dryRun: config.dryRun,
@@ -638,13 +645,14 @@ const workspaceOpenCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    'Surface a worktree using the configured workspace provider (`workspace.open`). Halts loudly when unconfigured.',
+    'Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Halts loudly when unconfigured.',
   ),
 );
 
 const workspaceSpawnCommand = Command.make(
   'spawn',
   {
+    name: workspaceNameFlag,
     cwd: optionalString('cwd', 'Target worktree or directory path. Defaults to workspace root.'),
     command: optionalString('command', 'Interactive agent or command to launch.'),
     arg: Flag.String('arg').pipe(
@@ -652,21 +660,21 @@ const workspaceSpawnCommand = Command.make(
       Flag.between(0, 64),
     ),
     prompt: optionalString('prompt', 'Optional initial prompt passed to the launched agent.'),
-    label: optionalString('label', 'Workspace or branch label.'),
-    name: optionalString('name', 'Optional terminal/session name.'),
     focus: optionalBoolean('focus', 'Focus the spawned terminal/workspace.'),
-    space: optionalString('space', 'Explicit workspace space id (overrides auto-detection).'),
+    space: optionalString(
+      'space',
+      'Optional existing space id to join (default: create a new space).',
+    ),
     dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
     dir: dirFlag,
   },
   (config) =>
     WorkspaceEngines.workspaceSpawn(rootOf(config.dir), {
       cwd: Option.getOrUndefined(config.cwd),
+      name: config.name,
       command: Option.getOrUndefined(config.command),
       args: config.arg,
       prompt: Option.getOrUndefined(config.prompt),
-      label: Option.getOrUndefined(config.label),
-      name: Option.getOrUndefined(config.name),
       focus: config.focus,
       space: Option.getOrUndefined(config.space),
       dryRun: config.dryRun,
@@ -678,7 +686,7 @@ const workspaceSpawnCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    'Launch an interactive agent in a worktree and surface it via the configured workspace provider (`agent.spawn`).',
+    'Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`).',
   ),
 );
 

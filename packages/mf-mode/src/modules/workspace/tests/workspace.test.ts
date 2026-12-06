@@ -134,20 +134,99 @@ Vitest.describe('workspace module', () => {
     Vitest.expect(message).toContain('mf-mode-workspace-provider');
   });
 
-  Vitest.it('builds herdr-app plans and parses hc JSON outputs', () => {
-    const space = Workspace.parseHerdrSpace(
-      JSON.stringify({ address: 't14', labels: { 'herdr.space': 'sp123', where: 'main / 1' } }),
-    );
-    Vitest.expect(space).toBe('sp123');
-    Vitest.expect(Workspace.parseHerdrSpace('not-json')).toBeUndefined();
+  Vitest.it(
+    'validates strict WorkspaceName schema (plain kebab-case and issue-prefixed kebab-case)',
+    () => {
+      for (const valid of [
+        'this-is-my-new-worktree',
+        'demo',
+        'a1-b2-c3',
+        '52/this-is-a-name',
+        '123/fix-sync',
+        '0/x',
+      ]) {
+        const parsed = Workspace.parseWorkspaceName(valid);
+        Vitest.expect(parsed.ok, valid).toBe(true);
+      }
 
-    const openPlan = Workspace.herdrAppOpenPlan(
-      { cwd: '/repo/wt', label: 'feat/demo', focus: false },
-      'sp123',
+      for (const invalid of [
+        '',
+        'My-Worktree',
+        'feat/my-worktree',
+        '52/',
+        '/my-worktree',
+        '52/a/b',
+        'my_worktree',
+        'my worktree',
+        '-leading',
+        'trailing-',
+        'double--dash',
+        '52/-bad',
+      ]) {
+        const parsed = Workspace.parseWorkspaceName(invalid);
+        Vitest.expect(parsed.ok, invalid).toBe(false);
+      }
+    },
+  );
+
+  Vitest.it('builds herdr-app local and remote new-space plans and parses hc JSON outputs', () => {
+    const validName = Workspace.parseWorkspaceName('52/workspace-providers');
+    Vitest.expect(validName.ok).toBe(true);
+    if (!validName.ok) return;
+
+    const freshSpace = Workspace.generateHerdrSpaceId();
+    Vitest.expect(freshSpace).toMatch(/^sp[0-9a-f]{32}$/);
+
+    const localOpen = Workspace.herdrAppLocalOpenPlan(
+      { cwd: '/repo/wt', name: validName.value, focus: false },
       {},
     );
-    Vitest.expect(openPlan.binary).toBe('hc');
-    Vitest.expect(openPlan.args).toEqual([
+    Vitest.expect(localOpen.binary).toBe('herdr-app');
+    Vitest.expect(localOpen.args).toEqual([
+      'do',
+      'space.new',
+      '--name',
+      '52/workspace-providers',
+      '--folder',
+      '/repo/wt',
+      '--focus',
+      'false',
+    ]);
+
+    const localSpawn = Workspace.herdrAppLocalSpawnPlan(
+      {
+        cwd: '/repo/wt',
+        name: validName.value,
+        focus: true,
+        command: 'claude',
+        args: ['--model', 'opus'],
+        prompt: 'Ship it',
+      },
+      {},
+    );
+    Vitest.expect(localSpawn.binary).toBe('herdr-app');
+    Vitest.expect(localSpawn.args).toEqual([
+      'do',
+      'space.new',
+      '--name',
+      '52/workspace-providers',
+      '--folder',
+      '/repo/wt',
+      '--argv',
+      '["claude","--model","opus"]',
+      '--task',
+      'Ship it',
+      '--focus',
+      'true',
+    ]);
+
+    const remoteOpen = Workspace.herdrAppRemoteOpenPlan(
+      { cwd: '/repo/wt', name: validName.value, focus: false },
+      freshSpace,
+      {},
+    );
+    Vitest.expect(remoteOpen.binary).toBe('hc');
+    Vitest.expect(remoteOpen.args).toEqual([
       'run',
       '--bg',
       '--outlive-parent',
@@ -156,25 +235,24 @@ Vitest.describe('workspace module', () => {
       '--cwd',
       '/repo/wt',
       '--label',
-      'herdr.space=sp123',
+      `herdr.space=${freshSpace}`,
       '--label',
-      'workspace=feat/demo',
+      'workspace=52/workspace-providers',
     ]);
 
-    const spawnPlan = Workspace.herdrAppSpawnPlan(
+    const remoteSpawn = Workspace.herdrAppRemoteSpawnPlan(
       {
         cwd: '/repo/wt',
-        label: 'feat/demo',
-        name: 'demo-agent',
+        name: validName.value,
         focus: false,
         command: 'claude',
         args: ['--model', 'opus'],
         prompt: 'Ship it',
       },
-      'sp123',
+      freshSpace,
       {},
     );
-    Vitest.expect(spawnPlan.args).toEqual([
+    Vitest.expect(remoteSpawn.args).toEqual([
       'run',
       '--bg',
       '--outlive-parent',
@@ -183,11 +261,9 @@ Vitest.describe('workspace module', () => {
       '--cwd',
       '/repo/wt',
       '--label',
-      'herdr.space=sp123',
+      `herdr.space=${freshSpace}`,
       '--label',
-      'workspace=feat/demo',
-      '--name',
-      'demo-agent',
+      'workspace=52/workspace-providers',
       'claude',
       '--model',
       'opus',
@@ -210,8 +286,12 @@ Vitest.describe('workspace module', () => {
   });
 
   Vitest.it('builds herdr-tui plans and parses workspace creation output', () => {
+    const validName = Workspace.parseWorkspaceName('52/demo');
+    Vitest.expect(validName.ok).toBe(true);
+    if (!validName.ok) return;
+
     const open = Workspace.herdrTuiOpenPlan(
-      { cwd: '/repo/wt', label: 'feat/demo', focus: false },
+      { cwd: '/repo/wt', name: validName.value, focus: false },
       {},
     );
     Vitest.expect(open.binary).toBe('herdr');
@@ -221,7 +301,7 @@ Vitest.describe('workspace module', () => {
       '--cwd',
       '/repo/wt',
       '--label',
-      'feat/demo',
+      '52/demo',
       '--no-focus',
     ]);
 

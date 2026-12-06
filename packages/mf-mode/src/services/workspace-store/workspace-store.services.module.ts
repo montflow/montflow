@@ -39,6 +39,21 @@ const make = Effect.gen(function* () {
     return undefined;
   };
 
+  /** Local Herdr desktop app socket (`$HERDR_APP_HOME/herdr-app.sock` or `~/.config/herdr-app/herdr-app.sock`). */
+  const herdrAppSocketOf = (
+    env: Readonly<Record<string, string | undefined>>,
+  ): string | undefined => {
+    const appHome = env['HERDR_APP_HOME'];
+    if (appHome !== undefined && appHome.trim().length > 0) {
+      return path.join(appHome, 'herdr-app.sock');
+    }
+    const home = env['HOME'];
+    if (home !== undefined && home.trim().length > 0) {
+      return path.join(home, '.config', 'herdr-app', 'herdr-app.sock');
+    }
+    return undefined;
+  };
+
   /** Expand `~/...` and resolve relative paths against `fromFile`'s directory. */
   const resolveRelative = (
     spec: string,
@@ -81,7 +96,15 @@ const make = Effect.gen(function* () {
     yield* fs.writeFileString(repoFileOf(root), Workspace.encode(file)).pipe(Effect.mapError(fail));
   });
 
-  return { repoFileOf, globalFileOf, resolveRelative, exists, readFile, writeRepo } as const;
+  return {
+    repoFileOf,
+    globalFileOf,
+    herdrAppSocketOf,
+    resolveRelative,
+    exists,
+    readFile,
+    writeRepo,
+  } as const;
 });
 
 export const Id = '@montflow/WorkspaceStore';

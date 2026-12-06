@@ -189,7 +189,111 @@ Vitest.describe('workspace and issue engines', () => {
   );
 
   Vitest.it.effect(
-    'runs herdr-app open, spawn, and close using labels["herdr.space"] from HC_TERMINAL_ID',
+    'rejects invalid workspace names at the CLI boundary before running any backend',
+    () =>
+      Effect.gen(function* () {
+        const root = freshDir();
+        const home = freshDir('mf-mode-home-');
+        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+          version: 1,
+          extends: 'herdr-app',
+        });
+        let execCalls = 0;
+        const testLayer = layer({
+          env: { HOME: home },
+          installed: ['hc'],
+          exec: () => {
+            execCalls += 1;
+            return { code: 0, stdout: '', stderr: '' };
+          },
+        });
+        try {
+          const badOpen = yield* Effect.exit(
+            WorkspaceEngines.workspaceOpen(root, {
+              cwd: '/wt/feat',
+              name: 'feat/not-allowed',
+              focus: false,
+              dryRun: false,
+            }).pipe(Effect.provide(testLayer)),
+          );
+          Vitest.expect(failure(badOpen)).toContain("Invalid workspace name 'feat/not-allowed'");
+          Vitest.expect(execCalls).toBe(0);
+        } finally {
+          Fs.rmSync(root, { recursive: true, force: true });
+          Fs.rmSync(home, { recursive: true, force: true });
+        }
+      }),
+  );
+
+  Vitest.it.effect(
+    'runs herdr-app in local topology using herdr-app do space.new when herdr-app.sock exists',
+    () =>
+      Effect.gen(function* () {
+        const root = freshDir();
+        const home = freshDir('mf-mode-home-');
+        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+          version: 1,
+          extends: 'herdr-app',
+        });
+        const sock = NodePath.join(home, '.config/herdr-app/herdr-app.sock');
+        Fs.mkdirSync(NodePath.dirname(sock), { recursive: true });
+        Fs.writeFileSync(sock, '');
+
+        const calls: Array<{ readonly binary: string; readonly args: ReadonlyArray<string> }> = [];
+        const testLayer = layer({
+          env: { HOME: home },
+          installed: ['herdr-app', 'hc'],
+          exec: (binary, args) => {
+            calls.push({ binary, args });
+            return {
+              code: 0,
+              stdout: JSON.stringify({ space: 'sp-local-1', pane: 'p1' }),
+              stderr: '',
+            };
+          },
+        });
+        try {
+          const opened = yield* WorkspaceEngines.workspaceOpen(root, {
+            cwd: '/wt/feat',
+            name: '52/workspace-providers',
+            focus: false,
+            dryRun: false,
+          }).pipe(Effect.provide(testLayer));
+          Vitest.expect(opened.topology).toBe('local');
+          Vitest.expect(opened.space).toBe('sp-local-1');
+          Vitest.expect(opened.command).toBe(
+            'herdr-app do space.new --name 52/workspace-providers --folder /wt/feat --focus false',
+          );
+
+          const spawned = yield* WorkspaceEngines.workspaceSpawn(root, {
+            cwd: '/wt/feat',
+            name: 'my-worktree',
+            command: 'agy',
+            args: ['--model', 'gemini'],
+            prompt: 'Build feature',
+            focus: true,
+            dryRun: false,
+          }).pipe(Effect.provide(testLayer));
+          Vitest.expect(spawned.topology).toBe('local');
+          Vitest.expect(spawned.command).toContain('herdr-app do space.new --name my-worktree');
+          Vitest.expect(spawned.command).toContain('--task "Build feature"');
+
+          const closed = yield* WorkspaceEngines.workspaceClose(root, {
+            id: 'sp-local-1',
+            dryRun: false,
+          }).pipe(Effect.provide(testLayer));
+          Vitest.expect(closed.command).toBe(
+            'herdr-app do space.close --id sp-local-1 --confirmed true',
+          );
+        } finally {
+          Fs.rmSync(root, { recursive: true, force: true });
+          Fs.rmSync(home, { recursive: true, force: true });
+        }
+      }),
+  );
+
+  Vitest.it.effect(
+    'runs herdr-app in remote SSH topology with a fresh space id (never reuses caller main space)',
     () =>
       Effect.gen(function* () {
         const root = freshDir();
@@ -204,13 +308,6 @@ Vitest.describe('workspace and issue engines', () => {
           installed: ['hc'],
           exec: (binary, args) => {
             calls.push({ binary, args });
-            if (binary === 'hc' && args[0] === 'get') {
-              return {
-                code: 0,
-                stdout: JSON.stringify({ address: 't14', labels: { 'herdr.space': 'sp-abc' } }),
-                stderr: '',
-              };
-            }
             if (binary === 'hc' && args[0] === 'ls') {
               return {
                 code: 0,
@@ -229,25 +326,30 @@ Vitest.describe('workspace and issue engines', () => {
         try {
           const opened = yield* WorkspaceEngines.workspaceOpen(root, {
             cwd: '/wt/feat',
-            label: 'feat/demo',
+            name: '52/demo-feature',
             focus: false,
             dryRun: false,
           }).pipe(Effect.provide(testLayer));
-          Vitest.expect(opened.space).toBe('sp-abc');
+          Vitest.expect(opened.topology).toBe('remote');
+          Vitest.expect(opened.space).toMatch(/^sp[0-9a-f]{32}$/);
+          // Must NEVER call `hc get` to inherit caller's main space.
+          Vitest.expect(calls.some((c) => c.binary === 'hc' && c.args[0] === 'get')).toBe(false);
           Vitest.expect(opened.command).toContain(
-            'hc run --bg --outlive-parent --no-parent --keep --cwd /wt/feat --label herdr.space=sp-abc --label workspace=feat/demo',
+            `hc run --bg --outlive-parent --no-parent --keep --cwd /wt/feat --label herdr.space=${opened.space} --label workspace=52/demo-feature`,
           );
 
           const spawned = yield* WorkspaceEngines.workspaceSpawn(root, {
             cwd: '/wt/feat',
+            name: 'demo-feature',
             command: 'agy',
             args: ['--model', 'gemini'],
             prompt: 'Build feature',
-            label: 'feat/demo',
             focus: false,
             dryRun: false,
           }).pipe(Effect.provide(testLayer));
-          Vitest.expect(spawned.slot).toBe('agent.spawn');
+          Vitest.expect(spawned.topology).toBe('remote');
+          Vitest.expect(spawned.space).toMatch(/^sp[0-9a-f]{32}$/);
+          Vitest.expect(spawned.space).not.toBe(opened.space);
           Vitest.expect(spawned.command).toContain('agy --model gemini "Build feature"');
 
           const closed = yield* WorkspaceEngines.workspaceClose(root, {
@@ -292,18 +394,18 @@ Vitest.describe('workspace and issue engines', () => {
       try {
         const opened = yield* WorkspaceEngines.workspaceOpen(root, {
           cwd: '/wt/demo',
-          label: 'feat/demo',
+          name: '52/demo',
           focus: false,
           dryRun: false,
         }).pipe(Effect.provide(testLayer));
         Vitest.expect(opened.command).toBe(
-          'herdr workspace create --cwd /wt/demo --label feat/demo --no-focus',
+          'herdr workspace create --cwd /wt/demo --label 52/demo --no-focus',
         );
         Vitest.expect(opened.id).toBe('ws-9');
 
         const spawned = yield* WorkspaceEngines.workspaceSpawn(root, {
           cwd: '/wt/demo',
-          label: 'feat/demo',
+          name: '52/demo',
           command: 'claude',
           args: [],
           focus: false,

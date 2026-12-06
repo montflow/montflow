@@ -195,12 +195,20 @@ Vitest.describe('mf-mode binary', () => {
         Vitest.expect(resolvedWs.status).toBe(0);
         Vitest.expect(resolvedWs.stdout).toContain('domain=workspace provider=herdr-tui');
 
+        const badName = run(
+          ['workspace', 'open', '--cwd', root, '--name', 'feat/demo', '--dry-run', '--dir', root],
+          env,
+        );
+        Vitest.expect(badName.status).toBe(1);
+        Vitest.expect(badName.stdout).toContain("Invalid workspace name 'feat/demo'");
+
         const dryOpen = run(
-          ['workspace', 'open', '--cwd', root, '--label', 'feat/demo', '--dry-run', '--dir', root],
+          ['workspace', 'open', '--cwd', root, '--name', '52/demo', '--dry-run', '--dir', root],
           env,
         );
         Vitest.expect(dryOpen.status).toBe(0);
         Vitest.expect(dryOpen.stdout).toContain('herdr workspace create');
+        Vitest.expect(dryOpen.stdout).toContain('--label 52/demo');
 
         const dryIssue = run(
           ['issue', 'create', '--title', 'Test issue', '--dry-run', '--dir', root],

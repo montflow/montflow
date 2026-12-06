@@ -39,6 +39,43 @@ export type IssueSlotId = (typeof ISSUE_SLOTS)[number];
 export const ALL_SLOTS = [...WORKSPACE_SLOTS, ...ISSUE_SLOTS] as const;
 export type SlotId = (typeof ALL_SLOTS)[number];
 
+/**
+ * Strict workspace/space name grammar owned by `mf-mode` at the CLI boundary:
+ * - plain kebab-case slug: `this-is-my-new-worktree`
+ * - issue-prefixed kebab-case slug: `52/this-is-a-name`
+ */
+export const WORKSPACE_NAME_PATTERN = /^(?:[0-9]+\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const WorkspaceName = Schema.String.check(Schema.isPattern(WORKSPACE_NAME_PATTERN)).pipe(
+  Schema.brand('WorkspaceName'),
+);
+export type WorkspaceName = typeof WorkspaceName.Type;
+
+export type ParsedWorkspaceName =
+  | { readonly ok: true; readonly value: WorkspaceName }
+  | { readonly ok: false; readonly reason: string };
+
+/**
+ * Validate a workspace name at the CLI boundary using Effect Schema.
+ * Backend adapters receive the branded `WorkspaceName` and never re-validate it.
+ * @param raw - raw `--name` argument from the CLI
+ */
+export const parseWorkspaceName = (raw: string): ParsedWorkspaceName => {
+  const decoded = Schema.decodeUnknownResult(WorkspaceName)(raw);
+  if (Result.isSuccess(decoded)) return { ok: true, value: decoded.success };
+  return {
+    ok: false,
+    reason: `Invalid workspace name '${raw}'. Expected kebab-case slug (for example 'my-new-worktree') or issue-prefixed kebab-case slug (for example '52/my-new-worktree').`,
+  };
+};
+
+/** Generate a fresh Herdr space id (`sp` + 32 lowercase hex chars) so remote `hc` terminals open a dedicated new space. */
+export const generateHerdrSpaceId = (): string => {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return `sp${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+};
+
 export const isWorkspacePreset = (value: string): value is WorkspacePreset =>
   WORKSPACE_PRESETS.some((preset) => preset === value);
 
@@ -594,8 +631,7 @@ export const describePlan = (plan: CommandPlan): string =>
 
 export interface WorkspaceOpenRequest {
   readonly cwd: string;
-  readonly label?: string | undefined;
-  readonly name?: string | undefined;
+  readonly name: WorkspaceName;
   readonly focus: boolean;
   readonly space?: string | undefined;
 }
@@ -638,12 +674,16 @@ export interface IssueRecord {
   readonly raw?: string | undefined;
 }
 
+export type HerdrAppTopology = 'local' | 'remote';
+
 export interface WorkspaceActionResult {
   readonly slot: WorkspaceSlotId;
   readonly provider: string;
   readonly providerLabel: string;
   readonly command: string;
   readonly dryRun: boolean;
+  readonly name?: string | undefined;
+  readonly topology?: HerdrAppTopology | undefined;
   readonly id?: string | undefined;
   readonly space?: string | undefined;
   readonly output?: string | undefined;
@@ -699,15 +739,115 @@ export const parseHerdrTerminalsForCwd = (
     .map((terminal) => terminal.address);
 };
 
-const hcLabelArgs = (space: string, label: string | undefined): ReadonlyArray<string> => {
-  const args = ['--label', `herdr.space=${space}`];
-  if (label !== undefined && label.length > 0) {
-    args.push('--label', label.includes('=') ? label : `workspace=${label}`);
-  }
-  return args;
+const HerdrAppDoOutput = Schema.fromJsonString(
+  Schema.Struct({
+    space: Schema.optional(Schema.String),
+    id: Schema.optional(Schema.String),
+    pane: Schema.optional(Schema.String),
+    terminal: Schema.optional(Schema.String),
+  }),
+);
+
+export interface HerdrAppCreated {
+  readonly space?: string | undefined;
+  readonly id?: string | undefined;
+}
+
+/** Parse JSON output from `herdr-app do space.new`. */
+export const parseHerdrAppDoOutput = (stdout: string): HerdrAppCreated => {
+  const decoded = Schema.decodeUnknownResult(HerdrAppDoOutput)(stdout.trim());
+  if (Result.isFailure(decoded)) return {};
+  return {
+    space: decoded.success.space,
+    id:
+      decoded.success.space ??
+      decoded.success.terminal ??
+      decoded.success.pane ??
+      decoded.success.id,
+  };
 };
 
-export const herdrAppOpenPlan = (
+/**
+ * Local Herdr desktop app (`herdr-app.sock` present): creates a dedicated new
+ * space directly via `herdr-app do space.new --name <name> --folder <cwd>`.
+ */
+export const herdrAppLocalOpenPlan = (
+  request: WorkspaceOpenRequest,
+  env: Readonly<Record<string, string>>,
+): CommandPlan => {
+  const machine = env['HERDR_MACHINE'];
+  return {
+    binary: 'herdr-app',
+    args: [
+      'do',
+      'space.new',
+      '--name',
+      request.name,
+      '--folder',
+      request.cwd,
+      ...(machine !== undefined && machine.length > 0 ? ['--machine', machine] : []),
+      '--focus',
+      request.focus ? 'true' : 'false',
+    ],
+    cwd: request.cwd,
+    env,
+  };
+};
+
+/**
+ * Local Herdr desktop app (`herdr-app.sock` present): creates a dedicated new
+ * space and launches the agent via `herdr-app do space.new --argv [...]`.
+ */
+export const herdrAppLocalSpawnPlan = (
+  request: WorkspaceSpawnRequest,
+  env: Readonly<Record<string, string>>,
+): CommandPlan => {
+  const machine = env['HERDR_MACHINE'];
+  const argv = request.command !== undefined ? [request.command, ...request.args] : [];
+  return {
+    binary: 'herdr-app',
+    args: [
+      'do',
+      'space.new',
+      '--name',
+      request.name,
+      '--folder',
+      request.cwd,
+      ...(argv.length > 0 ? ['--argv', JSON.stringify(argv)] : []),
+      ...(request.prompt !== undefined && request.prompt.length > 0
+        ? ['--task', request.prompt]
+        : []),
+      ...(machine !== undefined && machine.length > 0 ? ['--machine', machine] : []),
+      '--focus',
+      request.focus ? 'true' : 'false',
+    ],
+    cwd: request.cwd,
+    env,
+  };
+};
+
+export const herdrAppLocalClosePlan = (
+  spaceId: string,
+  env: Readonly<Record<string, string>>,
+): CommandPlan => ({
+  binary: 'herdr-app',
+  args: ['do', 'space.close', '--id', spaceId, '--confirmed', 'true'],
+  env,
+});
+
+const hcLabelArgs = (space: string, name: WorkspaceName): ReadonlyArray<string> => [
+  '--label',
+  `herdr.space=${space}`,
+  '--label',
+  `workspace=${name}`,
+];
+
+/**
+ * Remote SSH topology (`herdr-app.sock` absent; `hc` local): spawns a terminal
+ * carrying a fresh `herdr.space=<space>` id so Herdr App adopts it into a
+ * dedicated new space instead of a tab inside `main`.
+ */
+export const herdrAppRemoteOpenPlan = (
   request: WorkspaceOpenRequest,
   space: string,
   env: Readonly<Record<string, string>>,
@@ -721,14 +861,13 @@ export const herdrAppOpenPlan = (
     '--keep',
     '--cwd',
     request.cwd,
-    ...hcLabelArgs(space, request.label),
-    ...(request.name !== undefined && request.name.length > 0 ? ['--name', request.name] : []),
+    ...hcLabelArgs(space, request.name),
   ],
   cwd: request.cwd,
   env,
 });
 
-export const herdrAppSpawnPlan = (
+export const herdrAppRemoteSpawnPlan = (
   request: WorkspaceSpawnRequest,
   space: string,
   env: Readonly<Record<string, string>>,
@@ -742,8 +881,7 @@ export const herdrAppSpawnPlan = (
     '--keep',
     '--cwd',
     request.cwd,
-    ...hcLabelArgs(space, request.label),
-    ...(request.name !== undefined && request.name.length > 0 ? ['--name', request.name] : []),
+    ...hcLabelArgs(space, request.name),
     ...(request.command !== undefined ? [request.command, ...request.args] : []),
     ...(request.prompt !== undefined && request.prompt.length > 0 ? [request.prompt] : []),
   ],
@@ -774,7 +912,8 @@ export const herdrTuiOpenPlan = (
     'create',
     '--cwd',
     request.cwd,
-    ...(request.label !== undefined && request.label.length > 0 ? ['--label', request.label] : []),
+    '--label',
+    request.name,
     request.focus ? '--focus' : '--no-focus',
   ],
   cwd: request.cwd,

@@ -168,6 +168,8 @@ export const workspaceAction = (result: Workspace.WorkspaceActionResult): string
     `slot=${result.slot}`,
     `provider=${token(result.provider)}`,
     `label=${token(result.providerLabel)}`,
+    ...(result.name !== undefined ? [`name=${token(result.name)}`] : []),
+    ...(result.topology !== undefined ? [`topology=${result.topology}`] : []),
     ...(result.dryRun ? ['dry-run=true'] : []),
     ...(result.id !== undefined ? [`id=${token(result.id)}`] : []),
     ...(result.space !== undefined ? [`space=${token(result.space)}`] : []),
