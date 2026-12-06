@@ -200,6 +200,7 @@ run, such as `fable` under `codex`, and writes nothing:
 | `codex`       | `gpt-*`, `o*`, `codex-*`                       | `minimal` `low` `medium` `high` `xhigh`       |
 | `opencode`    | `provider/model`                               | any variant name (sent as `model#variant`)    |
 | `pi`          | `provider/model`                               | `off` `minimal` `low` `medium` `high` `xhigh` |
+| `antigravity` | `gemini-*`, `claude-*` (from `agy models`)     | `low` `medium` `high` `xhigh` `max`           |
 
 Roles are personal: the file is git-ignored, so each person picks for the
 harnesses and subscriptions they have.
@@ -309,6 +310,7 @@ the worker's.
 | `codex`       | `codex exec --model M [--config model_reasoning_effort="E"] --sandbox workspace-write -` (brief on stdin) | `--sandbox read-only`       |
 | `opencode`    | `opencode run --model M[#E] --auto <brief>`                                                               | `--agent plan`              |
 | `pi`          | `pi -p --model M [--thinking E] <brief>`                                                                  | `--tools read,grep,find,ls` |
+| `antigravity` | `agy -p <brief> --model M [--effort E] --mode auto`                                                       | `--mode plan`               |
 
 The child gets `MF_MODE_HARNESS=<harness>`, so a lead nested inside a dispatch
 resolves from the right harness.
@@ -317,7 +319,8 @@ resolves from the right harness.
 
 `--harness` wins. Otherwise `MF_MODE_HARNESS`, then the markers each harness
 sets for its commands: `CLAUDECODE` (Claude Code), `CODEX_THREAD_ID` and
-`CODEX_SANDBOX*` (Codex), `OPENCODE` (OpenCode). No marker, or markers from two
+`CODEX_SANDBOX*` (Codex), `OPENCODE` (OpenCode), `ANTIGRAVITY_AGENT` and
+`ANTIGRAVITY_CONVERSATION_ID` (Antigravity). No marker, or markers from two
 harnesses, is a refusal that asks for `--harness`: the CLI never guesses.
 
 ### Checks
