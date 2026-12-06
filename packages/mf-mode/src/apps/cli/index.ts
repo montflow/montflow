@@ -5,3 +5,5 @@ export * as PrincipleEngines from './principle-engines.apps.module.js';
 export * as PrincipleRenderers from './principle-renderers.apps.module.js';
 export * as PlaybookEngines from './playbook-engines.apps.module.js';
 export * as PlaybookRenderers from './playbook-renderers.apps.module.js';
+export * as WorkspaceEngines from './workspace-engines.apps.module.js';
+export * as WorkspaceRenderers from './workspace-renderers.apps.module.js';

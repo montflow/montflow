@@ -15,6 +15,8 @@ import * as PrEngines from './pr-engines.apps.module.js';
 import * as PrRenderers from './pr-renderers.apps.module.js';
 import * as ReportEngines from './report-engines.apps.module.js';
 import * as ReportRenderers from './report-renderers.apps.module.js';
+import * as WorkspaceEngines from './workspace-engines.apps.module.js';
+import * as WorkspaceRenderers from './workspace-renderers.apps.module.js';
 
 /**
  * The `mf-mode` binary's command tree, built with `effect/cli`.
@@ -62,6 +64,16 @@ export const COMMANDS = [
   'pr template',
   'pr check',
   'pr attach',
+  'workspace',
+  'workspace open',
+  'workspace spawn',
+  'workspace close',
+  'workspace resolve',
+  'workspace verify',
+  'issue',
+  'issue create',
+  'issue view',
+  'issue resolve',
   'version',
 ] as const;
 
@@ -360,6 +372,16 @@ const verifyAllCommand = Command.make(
           ),
         },
         {
+          name: 'workspace',
+          run: WorkspaceEngines.verify(root, { allowUnconfigured: true }).pipe(
+            Effect.map((report) => ({
+              text: WorkspaceRenderers.verify(report, config),
+              errors: report.errorCount,
+            })),
+            Effect.provide(Engines.Live),
+          ),
+        },
+        {
           name: 'principles',
           run: PrincipleEngines.verify(root, {
             all: true,
@@ -399,7 +421,7 @@ const verifyAllCommand = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    'Verify everything mf-mode owns: roles, principles, and playbooks. Non-zero on any error.',
+    'Verify everything mf-mode owns: roles, workspace config, principles, and playbooks. Non-zero on any error.',
   ),
 );
 
@@ -551,10 +573,270 @@ const prCommand = Command.make('pr').pipe(
   Command.withSubcommands([prTemplateCommand, prCheckCommand, prAttachCommand]),
 );
 
+const workspaceResolveHandler = (config: {
+  readonly dir: Option.Option<string>;
+  readonly human: boolean;
+  readonly verbose: boolean;
+}) =>
+  WorkspaceEngines.resolveWorkspace(rootOf(config.dir)).pipe(
+    Effect.matchEffect({
+      onFailure: refuse,
+      onSuccess: (resolution) =>
+        Console.log(WorkspaceRenderers.resolveWorkspace(resolution, config)),
+    }),
+  );
+
+const workspaceResolveCommand = Command.make(
+  'resolve',
+  { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
+  workspaceResolveHandler,
+).pipe(
+  Command.withDescription(
+    'Show the active workspace provider, label, source scope, and slot readiness. Halts loudly when unconfigured.',
+  ),
+);
+
+const workspaceVerifyCommand = Command.make(
+  'verify',
+  { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
+  (config) =>
+    Effect.gen(function* () {
+      const report = yield* WorkspaceEngines.verify(rootOf(config.dir));
+      yield* Console.log(WorkspaceRenderers.verify(report, config));
+      if (report.errorCount > 0) yield* exitFailed;
+    }).pipe(Effect.catch(refuse)),
+).pipe(
+  Command.withDescription(
+    'Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. Halts when unconfigured.',
+  ),
+);
+
+const workspaceOpenCommand = Command.make(
+  'open',
+  {
+    cwd: optionalString('cwd', 'Target worktree or directory path. Defaults to workspace root.'),
+    label: optionalString('label', 'Workspace or branch label (for example feat/my-feature).'),
+    name: optionalString('name', 'Optional terminal/session name.'),
+    focus: optionalBoolean('focus', 'Focus the opened workspace (default: keep current focus).'),
+    space: optionalString('space', 'Explicit workspace space id (overrides auto-detection).'),
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.workspaceOpen(rootOf(config.dir), {
+      cwd: Option.getOrUndefined(config.cwd),
+      label: Option.getOrUndefined(config.label),
+      name: Option.getOrUndefined(config.name),
+      focus: config.focus,
+      space: Option.getOrUndefined(config.space),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Surface a worktree using the configured workspace provider (`workspace.open`). Halts loudly when unconfigured.',
+  ),
+);
+
+const workspaceSpawnCommand = Command.make(
+  'spawn',
+  {
+    cwd: optionalString('cwd', 'Target worktree or directory path. Defaults to workspace root.'),
+    command: optionalString('command', 'Interactive agent or command to launch.'),
+    arg: Flag.String('arg').pipe(
+      Flag.withDescription('Argument forwarded to the launched command. Repeatable.'),
+      Flag.between(0, 64),
+    ),
+    prompt: optionalString('prompt', 'Optional initial prompt passed to the launched agent.'),
+    label: optionalString('label', 'Workspace or branch label.'),
+    name: optionalString('name', 'Optional terminal/session name.'),
+    focus: optionalBoolean('focus', 'Focus the spawned terminal/workspace.'),
+    space: optionalString('space', 'Explicit workspace space id (overrides auto-detection).'),
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.workspaceSpawn(rootOf(config.dir), {
+      cwd: Option.getOrUndefined(config.cwd),
+      command: Option.getOrUndefined(config.command),
+      args: config.arg,
+      prompt: Option.getOrUndefined(config.prompt),
+      label: Option.getOrUndefined(config.label),
+      name: Option.getOrUndefined(config.name),
+      focus: config.focus,
+      space: Option.getOrUndefined(config.space),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Launch an interactive agent in a worktree and surface it via the configured workspace provider (`agent.spawn`).',
+  ),
+);
+
+const workspaceCloseCommand = Command.make(
+  'close',
+  {
+    cwd: optionalString('cwd', 'Target worktree or directory path to match and close.'),
+    id: optionalString('id', 'Explicit workspace or terminal id to close.'),
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.workspaceClose(rootOf(config.dir), {
+      cwd: Option.getOrUndefined(config.cwd),
+      id: Option.getOrUndefined(config.id),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).',
+  ),
+);
+
+const workspaceCommand = Command.make('workspace', showConfig, workspaceResolveHandler).pipe(
+  Command.withDescription(
+    'Backend-agnostic workspace management (`open`, `spawn`, `close`, `resolve`, `verify`), backed by global + repo workspace.json.',
+  ),
+  Command.withSubcommands([
+    workspaceOpenCommand,
+    workspaceSpawnCommand,
+    workspaceCloseCommand,
+    workspaceResolveCommand,
+    workspaceVerifyCommand,
+  ]),
+);
+
+const issueResolveHandler = (config: {
+  readonly dir: Option.Option<string>;
+  readonly human: boolean;
+  readonly verbose: boolean;
+}) =>
+  WorkspaceEngines.resolveIssue(rootOf(config.dir)).pipe(
+    Effect.matchEffect({
+      onFailure: refuse,
+      onSuccess: (resolution) => Console.log(WorkspaceRenderers.resolveIssue(resolution, config)),
+    }),
+  );
+
+const issueResolveCommand = Command.make(
+  'resolve',
+  { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
+  issueResolveHandler,
+).pipe(
+  Command.withDescription(
+    'Show the active issue-tracker provider, label, source scope, and slot readiness. Halts loudly when unconfigured.',
+  ),
+);
+
+const issueCreateCommand = Command.make(
+  'create',
+  {
+    title: Flag.String('title').pipe(Flag.withDescription('Issue title.')),
+    body: optionalString('body', 'Issue description/body text.'),
+    bodyFile: optionalString('body-file', 'Read issue body text from a file.'),
+    label: Flag.String('label').pipe(
+      Flag.withDescription('Issue label. Repeatable.'),
+      Flag.between(0, 32),
+    ),
+    assignee: Flag.String('assignee').pipe(
+      Flag.withDescription('Issue assignee. Repeatable.'),
+      Flag.between(0, 32),
+    ),
+    repo: optionalString('repo', 'Optional repository slug (for example owner/name).'),
+    team: optionalString('team', 'Optional issue-tracker team key (for example ENG).'),
+    json: optionalBoolean('json', 'Print the created issue as JSON.'),
+    human: humanFlag,
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.issueCreate(rootOf(config.dir), {
+      title: config.title,
+      body: Option.getOrUndefined(config.body),
+      bodyFile: Option.getOrUndefined(config.bodyFile),
+      labels: config.label,
+      assignees: config.assignee,
+      repo: Option.getOrUndefined(config.repo),
+      team: Option.getOrUndefined(config.team),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) =>
+          Console.log(
+            WorkspaceRenderers.issueResult(result, {
+              human: config.human,
+              verbose: false,
+              json: config.json,
+            }),
+          ),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Create a tracking issue through the configured issue-tracker provider (`issue.create`). Halts loudly when unconfigured.',
+  ),
+);
+
+const issueViewCommand = Command.make(
+  'view',
+  {
+    id: Argument.String('id').pipe(Argument.withDescription('Issue id, number, or URL.')),
+    repo: optionalString('repo', 'Optional repository slug (for example owner/name).'),
+    json: optionalBoolean('json', 'Print the issue record as JSON.'),
+    human: humanFlag,
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.issueView(rootOf(config.dir), {
+      id: config.id,
+      repo: Option.getOrUndefined(config.repo),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) =>
+          Console.log(
+            WorkspaceRenderers.issueResult(result, {
+              human: config.human,
+              verbose: false,
+              json: config.json,
+            }),
+          ),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Read or resolve an existing issue through the configured issue-tracker provider (`issue.view`).',
+  ),
+);
+
+const issueCommand = Command.make('issue', showConfig, issueResolveHandler).pipe(
+  Command.withDescription(
+    'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json.',
+  ),
+  Command.withSubcommands([issueCreateCommand, issueViewCommand, issueResolveCommand]),
+);
+
 /** The root command the binary runs. */
 export const rootCommand = Command.make(INVOCATION).pipe(
   Command.withDescription(
-    'mf-mode: roles and dispatch (which harness and model run delegated work), the principle and playbook stores, run reports, and the PR body standard.',
+    'mf-mode: roles and dispatch, backend-agnostic workspace and issue providers, principle and playbook stores, run reports, and the PR body standard.',
   ),
   Command.withSubcommands([
     doctorCommand,
@@ -565,6 +847,8 @@ export const rootCommand = Command.make(INVOCATION).pipe(
     playbooksCommand,
     reportCommand,
     prCommand,
+    workspaceCommand,
+    issueCommand,
     Cli.versionCommand({ packageRoot: PACKAGE_ROOT, generated: PACKAGE_IDENTITY }),
   ]),
   Command.provide(Engines.Live),

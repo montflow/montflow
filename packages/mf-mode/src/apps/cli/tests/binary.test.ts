@@ -28,6 +28,8 @@ const run = (args: ReadonlyArray<string>, env: Record<string, string> = {}) => {
       ANTIGRAVITY_AGENT: '',
       ANTIGRAVITY_CONVERSATION_ID: '',
       MF_MODE_HARNESS: '',
+      MF_MODE_WORKSPACE_CONFIG: '',
+      XDG_CONFIG_HOME: NodePath.join(Os.tmpdir(), 'mf-mode-test-empty-xdg'),
       ...env,
     },
   });
@@ -119,14 +121,14 @@ Vitest.describe('mf-mode binary', () => {
     },
   );
 
-  Vitest.it('verify covers roles, principles, and playbooks in one run', () => {
+  Vitest.it('verify covers roles, workspace, principles, and playbooks in one run', () => {
     const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-verify-'));
     try {
       Vitest.expect(run(['doctor', '--dir', root]).status).toBe(0);
       const ok = run(['verify', '--dir', root]);
       Vitest.expect(ok.status).toBe(0);
       Vitest.expect(ok.stdout).toMatch(
-        /section=roles[\s\S]*section=principles[\s\S]*section=playbooks/,
+        /section=roles[\s\S]*section=workspace[\s\S]*section=principles[\s\S]*section=playbooks/,
       );
 
       Fs.rmSync(NodePath.join(root, '.agents/@montflow/principles'), { recursive: true });
@@ -137,6 +139,57 @@ Vitest.describe('mf-mode binary', () => {
       Fs.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  Vitest.it(
+    'workspace and issue commands halt when unconfigured and resolve merged configs',
+    () => {
+      const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-ws-bin-'));
+      const xdg = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-ws-xdg-'));
+      try {
+        const env = { XDG_CONFIG_HOME: xdg };
+        const halted = run(['workspace', 'resolve', '--dir', root], env);
+        Vitest.expect(halted.status).toBe(1);
+        Vitest.expect(halted.stdout).toContain('HALT:');
+
+        const globalConfig = NodePath.join(xdg, 'montflow/workspace.json');
+        Fs.mkdirSync(NodePath.dirname(globalConfig), { recursive: true });
+        Fs.writeFileSync(
+          globalConfig,
+          JSON.stringify({ version: 1, extends: ['herdr-tui', 'github'] }),
+        );
+
+        const resolvedWs = run(['workspace', 'resolve', '--dir', root], env);
+        Vitest.expect(resolvedWs.status).toBe(0);
+        Vitest.expect(resolvedWs.stdout).toContain('domain=workspace provider=herdr-tui');
+
+        const dryOpen = run(
+          ['workspace', 'open', '--cwd', root, '--label', 'feat/demo', '--dry-run', '--dir', root],
+          env,
+        );
+        Vitest.expect(dryOpen.status).toBe(0);
+        Vitest.expect(dryOpen.stdout).toContain('herdr workspace create');
+
+        const dryIssue = run(
+          ['issue', 'create', '--title', 'Test issue', '--dry-run', '--dir', root],
+          env,
+        );
+        Vitest.expect(dryIssue.status).toBe(0);
+        Vitest.expect(dryIssue.stdout).toContain('gh issue create');
+
+        // Broken repo config causes `mf-mode verify` to fail loudly in section=workspace.
+        const repoConfig = NodePath.join(root, '.agents/@montflow/mode/workspace.json');
+        Fs.mkdirSync(NodePath.dirname(repoConfig), { recursive: true });
+        Fs.writeFileSync(repoConfig, JSON.stringify({ version: 1, extends: 'unknown-backend' }));
+        Vitest.expect(run(['doctor', '--dir', root], env).status).toBe(0);
+        const badVerify = run(['verify', '--dir', root], env);
+        Vitest.expect(badVerify.status).toBe(1);
+        Vitest.expect(badVerify.stdout).toContain("Unknown preset 'unknown-backend'");
+      } finally {
+        Fs.rmSync(root, { recursive: true, force: true });
+        Fs.rmSync(xdg, { recursive: true, force: true });
+      }
+    },
+  );
 
   Vitest.it('set, resolve, verify, and dispatch agree over one workspace', () => {
     const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-bin-'));
