@@ -138,6 +138,13 @@ Vitest.describe('mf-mode binary', () => {
       );
       Vitest.expect(offenders).toStrictEqual([]);
 
+      const issueIntake = Fs.readFileSync(
+        NodePath.join(playbookDir, 'issue-intake', 'PLAYBOOK.md'),
+        'utf8',
+      );
+      Vitest.expect(issueIntake, 'issue-intake').toContain('mf-mode issue create');
+      Vitest.expect(issueIntake, 'issue-intake').toContain('mf-mode issue view');
+
       const workInitiation = [
         'feature',
         'bug-fix',
@@ -148,26 +155,18 @@ Vitest.describe('mf-mode binary', () => {
       ];
       for (const name of workInitiation) {
         const text = Fs.readFileSync(NodePath.join(playbookDir, name, 'PLAYBOOK.md'), 'utf8');
-        Vitest.expect(text, name).toContain('mf-mode issue create');
-        Vitest.expect(text, name).toContain('mf-mode issue view');
+        Vitest.expect(text, name).toContain('issue-intake');
       }
     },
   );
 
-  Vitest.it('verify covers roles, workspace, principles, and playbooks in one run', () => {
+  Vitest.it('verify covers roles and workspace in one run', () => {
     const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-verify-'));
     try {
       Vitest.expect(run(['doctor', '--dir', root]).status).toBe(0);
       const ok = run(['verify', '--dir', root]);
       Vitest.expect(ok.status).toBe(0);
-      Vitest.expect(ok.stdout).toMatch(
-        /section=roles[\s\S]*section=workspace[\s\S]*section=principles[\s\S]*section=playbooks/,
-      );
-
-      Fs.rmSync(NodePath.join(root, '.agents/@montflow/principles'), { recursive: true });
-      const broken = run(['verify', '--dir', root]);
-      Vitest.expect(broken.status).toBe(1);
-      Vitest.expect(broken.stdout).toMatch(/\[principles\] Principle '[a-z-]+' does not exist/);
+      Vitest.expect(ok.stdout).toMatch(/section=roles[\s\S]*section=workspace/);
     } finally {
       Fs.rmSync(root, { recursive: true, force: true });
     }

@@ -14,7 +14,8 @@ import { runDoctor } from '../index.js';
  */
 
 const REPO = NodePath.resolve(import.meta.dirname, '../../../../../..');
-const EXTENSIONS = ['.agents', '@montflow', 'mf-mode', 'extensions'];
+const PLAYBOOK_EXTENSIONS = ['.agents', '@montflow', 'playbooks', 'extensions'];
+const PRINCIPLE_EXTENSIONS = ['.agents', '@montflow', 'principles', 'extensions'];
 
 const freshRoot = (): string =>
   Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-extensions-doctor-'));
@@ -40,7 +41,8 @@ Vitest.describe('extension store and doctor', () => {
     Effect.gen(function* () {
       const root = freshRoot();
       Vitest.expect((yield* runDoctor(root)).healthy).toBe(true);
-      Vitest.expect(Fs.existsSync(NodePath.join(root, ...EXTENSIONS))).toBe(false);
+      Vitest.expect(Fs.existsSync(NodePath.join(root, ...PLAYBOOK_EXTENSIONS))).toBe(false);
+      Vitest.expect(Fs.existsSync(NodePath.join(root, ...PRINCIPLE_EXTENSIONS))).toBe(false);
       cleanup(root);
     }),
   );
@@ -49,16 +51,19 @@ Vitest.describe('extension store and doctor', () => {
     Effect.gen(function* () {
       const root = freshRoot();
       // Same names as shipped entries, a new name, a malformed file, and a stray file.
-      put(root, [...EXTENSIONS, 'playbooks', 'feature', 'PLAYBOOK.md'], 'mine\n');
-      put(root, [...EXTENSIONS, 'playbooks', 'mine', 'PLAYBOOK.md'], '# no frontmatter\n');
-      put(root, [...EXTENSIONS, 'principles', 'laziness-protocol', 'PRINCIPLE.md'], 'mine\n');
-      put(root, [...EXTENSIONS, 'principles', 'house-rule', 'notes.txt'], 'stray\n');
-      const dir = NodePath.join(root, ...EXTENSIONS);
-      const before = snapshot(dir);
+      put(root, [...PLAYBOOK_EXTENSIONS, 'feature', 'PLAYBOOK.md'], 'mine\n');
+      put(root, [...PLAYBOOK_EXTENSIONS, 'mine', 'PLAYBOOK.md'], '# no frontmatter\n');
+      put(root, [...PRINCIPLE_EXTENSIONS, 'laziness-protocol', 'PRINCIPLE.md'], 'mine\n');
+      put(root, [...PRINCIPLE_EXTENSIONS, 'house-rule', 'notes.txt'], 'stray\n');
+      const playbookDir = NodePath.join(root, ...PLAYBOOK_EXTENSIONS);
+      const principleDir = NodePath.join(root, ...PRINCIPLE_EXTENSIONS);
+      const beforePlaybooks = snapshot(playbookDir);
+      const beforePrinciples = snapshot(principleDir);
       Vitest.expect((yield* runDoctor(root, { check: true })).healthy).toBe(false);
       Vitest.expect((yield* runDoctor(root)).healthy).toBe(true);
       Vitest.expect((yield* runDoctor(root, { check: true })).healthy).toBe(true);
-      Vitest.expect(snapshot(dir)).toStrictEqual(before);
+      Vitest.expect(snapshot(playbookDir)).toStrictEqual(beforePlaybooks);
+      Vitest.expect(snapshot(principleDir)).toStrictEqual(beforePrinciples);
       cleanup(root);
     }),
   );
@@ -71,7 +76,7 @@ Vitest.describe('extension store and doctor', () => {
         yield* runDoctor(root);
         const extension = put(
           root,
-          [...EXTENSIONS, 'playbooks', 'feature', 'PLAYBOOK.md'],
+          [...PLAYBOOK_EXTENSIONS, 'feature', 'PLAYBOOK.md'],
           '---\nname: feature\nextends: feature\n---\n\n- Ours.\n',
         );
         const shipped = NodePath.join(
@@ -101,8 +106,8 @@ Vitest.describe('extension store and doctor', () => {
 
   Vitest.it('the generated .gitignore block never ignores the extension store', () => {
     for (const file of [
-      [...EXTENSIONS, 'playbooks', 'x', 'PLAYBOOK.md'],
-      [...EXTENSIONS, 'principles', 'x', 'PRINCIPLE.md'],
+      [...PLAYBOOK_EXTENSIONS, 'x', 'PLAYBOOK.md'],
+      [...PRINCIPLE_EXTENSIONS, 'x', 'PRINCIPLE.md'],
     ]) {
       const path = file.join('/');
       // `git check-ignore` exits 1 when no rule ignores the path.
@@ -116,6 +121,10 @@ Vitest.describe('extension store and doctor', () => {
     Vitest.expect(end).toBeGreaterThan(begin);
     const block = gitignore.slice(begin, end).split('\n');
     Vitest.expect(block.length).toBeGreaterThan(2);
-    Vitest.expect(block.filter((line) => line.includes('mf-mode/extensions'))).toStrictEqual([]);
+    Vitest.expect(
+      block.filter(
+        (line) => line.includes('playbooks/extensions') || line.includes('principles/extensions'),
+      ),
+    ).toStrictEqual([]);
   });
 });

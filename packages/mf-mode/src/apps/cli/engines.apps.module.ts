@@ -3,13 +3,7 @@ import { NodeFileSystem, NodePath } from '@effect/platform-node';
 import * as Doctor from '../doctor/index.js';
 import * as Dispatch from '../../modules/dispatch/index.js';
 import * as Roles from '../../modules/roles/index.js';
-import {
-  Host,
-  PlaybookStore,
-  PrincipleStore,
-  RolesStore,
-  WorkspaceStore,
-} from '../../services/index.js';
+import { Host, RolesStore, WorkspaceStore } from '../../services/index.js';
 
 /**
  * Headless engines for `mf-mode`: structured arguments in, data out, failures
@@ -25,13 +19,11 @@ const PlatformLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 
 export const StoreLive = RolesStore.Default.pipe(Layer.provide(PlatformLive));
 
-/** Every store the binary's commands read: roles, principles, and playbooks. */
+/** Every store the binary's commands read: roles and workspace config. */
 export const Live = Layer.mergeAll(
   StoreLive,
   PlatformLive,
   Host.Default,
-  PrincipleStore.Default.pipe(Layer.provide(PlatformLive)),
-  PlaybookStore.Default.pipe(Layer.provide(PlatformLive)),
   WorkspaceStore.Default.pipe(Layer.provide(PlatformLive)),
 );
 

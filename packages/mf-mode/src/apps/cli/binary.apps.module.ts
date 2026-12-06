@@ -6,10 +6,6 @@ import packageJson from '../../../package.json' with { type: 'json' };
 import * as Roles from '../../modules/roles/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
-import * as PlaybookEngines from './playbook-engines.apps.module.js';
-import * as PlaybookRenderers from './playbook-renderers.apps.module.js';
-import * as PrincipleEngines from './principle-engines.apps.module.js';
-import * as PrincipleRenderers from './principle-renderers.apps.module.js';
 import * as Pr from '../../modules/pr/index.js';
 import * as PrEngines from './pr-engines.apps.module.js';
 import * as PrRenderers from './pr-renderers.apps.module.js';
@@ -51,14 +47,6 @@ export const COMMANDS = [
   'roles resolve',
   'dispatch',
   'verify',
-  'principles',
-  'principles list',
-  'principles show',
-  'principles verify',
-  'playbooks',
-  'playbooks list',
-  'playbooks show',
-  'playbooks verify',
   'report',
   'pr',
   'pr template',
@@ -206,123 +194,6 @@ export const writeRaw = (text: string): Effect.Effect<void> =>
     process.stdout.write(text);
   });
 
-interface StoreCommandSpec<Row, Report, Services> {
-  /** Singular noun, for descriptions: `principle`, `playbook`. */
-  readonly noun: string;
-  /** The store's name, which is also the subcommand: `principles`, `playbooks`. */
-  readonly name: string;
-  /** Caller form named in fix-it text. */
-  readonly invocation: string;
-  readonly engines: {
-    readonly list: (root: string) => Effect.Effect<ReadonlyArray<Row>, string, Services>;
-    readonly show: (
-      root: string,
-      name: string,
-      invocation: string,
-    ) => Effect.Effect<string, string, Services>;
-    readonly verify: (
-      root: string,
-      options: { name?: string | undefined; all?: boolean | undefined; invocation: string },
-    ) => Effect.Effect<Report & { readonly issueCount: number }, string, Services>;
-  };
-  readonly renderers: {
-    readonly list: (
-      rows: ReadonlyArray<Row>,
-      options: { human: boolean; verbose: boolean },
-    ) => string;
-    readonly verify: (report: Report, options: { human: boolean; verbose: boolean }) => string;
-  };
-}
-
-/**
- * The `list`, `show`, and `verify` subcommands of one markdown store. The
- * principle and playbook stores differ only in their engines and renderers.
- * Each reads the repo's extension store first, then the shipped store.
- */
-const storeCommand = <Row, Report, Services>(spec: StoreCommandSpec<Row, Report, Services>) => {
-  const nameArgument = Argument.String('name').pipe(
-    Argument.withDescription(
-      `${spec.noun[0]?.toUpperCase()}${spec.noun.slice(1)} name (the directory slug).`,
-    ),
-  );
-  const listSub = Command.make(
-    'list',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    (config) =>
-      spec.engines.list(rootOf(config.dir)).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (rows) => Console.log(spec.renderers.list(rows, config)),
-        }),
-      ),
-  ).pipe(
-    Command.withDescription(
-      `Print the index: one \`<name>: <description>\` line per ${spec.noun}. A row from the extension store ends in its \`source=\`.`,
-    ),
-  );
-  const showSub = Command.make('show', { name: nameArgument, dir: dirFlag }, (config) =>
-    spec.engines
-      .show(rootOf(config.dir), config.name, spec.invocation)
-      .pipe(Effect.matchEffect({ onFailure: refuse, onSuccess: writeRaw })),
-  ).pipe(
-    Command.withDescription(
-      `Print one ${spec.noun}: a \`source=\` line naming where it came from, then the document. The repo's extension in .agents/@montflow/mf-mode/extensions/${spec.name} wins over the shipped copy.`,
-    ),
-  );
-  const verifySub = Command.make(
-    'verify',
-    {
-      name: Argument.String('name').pipe(
-        Argument.withDescription(
-          `${spec.noun[0]?.toUpperCase()}${spec.noun.slice(1)} name. Omit to verify the whole store.`,
-        ),
-        Argument.optional,
-      ),
-      all: optionalBoolean('all', `Verify every ${spec.noun}, shipped and extension.`),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
-    },
-    (config) =>
-      Effect.gen(function* () {
-        const report = yield* spec.engines.verify(rootOf(config.dir), {
-          name: Option.getOrUndefined(config.name),
-          all: config.all,
-          invocation: spec.invocation,
-        });
-        yield* Console.log(spec.renderers.verify(report, config));
-        // Warnings do not fail: only an error-severity finding does.
-        if (report.issueCount > 0) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      `Mechanically verify ${spec.noun} files, shipped and extension. Non-zero on any error.`,
-    ),
-  );
-  return Command.make(spec.name).pipe(
-    Command.withDescription(
-      `Inspect and verify the ${spec.name}: the repo's extensions in .agents/@montflow/mf-mode/extensions/${spec.name} first, then the shipped copies in .agents/@montflow/${spec.name}. \`list\`, \`show\`, \`verify\`.`,
-    ),
-    Command.withSubcommands([listSub, showSub, verifySub]),
-  );
-};
-
-const principlesCommand = storeCommand({
-  noun: 'principle',
-  name: 'principles',
-  invocation: `${INVOCATION} principles`,
-  engines: PrincipleEngines,
-  renderers: PrincipleRenderers,
-});
-
-const playbooksCommand = storeCommand({
-  noun: 'playbook',
-  name: 'playbooks',
-  invocation: `${INVOCATION} playbooks`,
-  engines: PlaybookEngines,
-  renderers: PlaybookRenderers,
-});
-
 const doctorCommand = Command.make(
   'doctor',
   {
@@ -342,10 +213,10 @@ const doctorCommand = Command.make(
 );
 
 /**
- * `verify`: every store the binary owns, in one run: the roles file, then the
- * principles, then the playbooks (which resolve against the other two). Each
- * section prints under a `section=<name>` line; the exit code is non-zero when
- * any section has an error or cannot be read.
+ * `verify`: every config store this binary owns, in one run: the roles file
+ * and workspace config. Principles and playbooks verify through `mf-principles`
+ * and `mf-playbooks`. Each section prints under a `section=<name>` line; the
+ * exit code is non-zero when any section has an error or cannot be read.
  */
 const verifyAllCommand = Command.make(
   'verify',
@@ -381,32 +252,6 @@ const verifyAllCommand = Command.make(
             Effect.provide(Engines.Live),
           ),
         },
-        {
-          name: 'principles',
-          run: PrincipleEngines.verify(root, {
-            all: true,
-            invocation: `${INVOCATION} principles`,
-          }).pipe(
-            Effect.map((report) => ({
-              text: PrincipleRenderers.verify(report, config),
-              errors: report.issueCount,
-            })),
-            Effect.provide(Engines.Live),
-          ),
-        },
-        {
-          name: 'playbooks',
-          run: PlaybookEngines.verify(root, {
-            all: true,
-            invocation: `${INVOCATION} playbooks`,
-          }).pipe(
-            Effect.map((report) => ({
-              text: PlaybookRenderers.verify(report, config),
-              errors: report.issueCount,
-            })),
-            Effect.provide(Engines.Live),
-          ),
-        },
       ];
       let failed = false;
       for (const section of sections) {
@@ -421,7 +266,7 @@ const verifyAllCommand = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    'Verify everything mf-mode owns: roles, workspace config, principles, and playbooks. Non-zero on any error.',
+    'Verify everything mf-mode owns: roles and workspace config. Non-zero on any error.',
   ),
 );
 
@@ -617,11 +462,26 @@ const workspaceNameFlag = Flag.String('name').pipe(
   ),
 );
 
+const worktreeTypeFlag = optionalString(
+  'type',
+  'Worktree type prefix (feat, fix, hotfix, refactor, chore, docs, test, perf). Defaults to feat when --cwd is omitted.',
+);
+
+const worktreeBaseFlag = optionalString(
+  'base',
+  'Base git ref when auto-creating the canonical worktree. Defaults to origin/main.',
+);
+
 const workspaceOpenCommand = Command.make(
   'open',
   {
     name: workspaceNameFlag,
-    cwd: optionalString('cwd', 'Target worktree or directory path. Defaults to workspace root.'),
+    type: worktreeTypeFlag,
+    base: worktreeBaseFlag,
+    cwd: optionalString(
+      'cwd',
+      'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
+    ),
     focus: optionalBoolean('focus', 'Focus the opened workspace (default: keep current focus).'),
     space: optionalString(
       'space',
@@ -634,6 +494,8 @@ const workspaceOpenCommand = Command.make(
     WorkspaceEngines.workspaceOpen(rootOf(config.dir), {
       cwd: Option.getOrUndefined(config.cwd),
       name: config.name,
+      type: Option.getOrUndefined(config.type),
+      base: Option.getOrUndefined(config.base),
       focus: config.focus,
       space: Option.getOrUndefined(config.space),
       dryRun: config.dryRun,
@@ -645,7 +507,7 @@ const workspaceOpenCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    'Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Halts loudly when unconfigured.',
+    'Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
   ),
 );
 
@@ -653,7 +515,12 @@ const workspaceSpawnCommand = Command.make(
   'spawn',
   {
     name: workspaceNameFlag,
-    cwd: optionalString('cwd', 'Target worktree or directory path. Defaults to workspace root.'),
+    type: worktreeTypeFlag,
+    base: worktreeBaseFlag,
+    cwd: optionalString(
+      'cwd',
+      'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
+    ),
     command: optionalString('command', 'Interactive agent or command to launch.'),
     arg: Flag.String('arg').pipe(
       Flag.withDescription('Argument forwarded to the launched command. Repeatable.'),
@@ -672,6 +539,8 @@ const workspaceSpawnCommand = Command.make(
     WorkspaceEngines.workspaceSpawn(rootOf(config.dir), {
       cwd: Option.getOrUndefined(config.cwd),
       name: config.name,
+      type: Option.getOrUndefined(config.type),
+      base: Option.getOrUndefined(config.base),
       command: Option.getOrUndefined(config.command),
       args: config.arg,
       prompt: Option.getOrUndefined(config.prompt),
@@ -686,7 +555,7 @@ const workspaceSpawnCommand = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    'Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`).',
+    'Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
   ),
 );
 
@@ -844,15 +713,13 @@ const issueCommand = Command.make('issue', showConfig, issueResolveHandler).pipe
 /** The root command the binary runs. */
 export const rootCommand = Command.make(INVOCATION).pipe(
   Command.withDescription(
-    'mf-mode: roles and dispatch, backend-agnostic workspace and issue providers, principle and playbook stores, run reports, and the PR body standard.',
+    'mf-mode: roles and dispatch, backend-agnostic workspace and issue providers, run reports, and the PR body standard.',
   ),
   Command.withSubcommands([
     doctorCommand,
     rolesCommand,
     dispatchCommand,
     verifyAllCommand,
-    principlesCommand,
-    playbooksCommand,
     reportCommand,
     prCommand,
     workspaceCommand,

@@ -37,7 +37,7 @@ plain prompting is cheaper.
 ```mermaid
 flowchart TD
     start(["/mf-mode {task}"]) --> goal["States the goal and the<br/>smallest change that meets it"]
-    goal --> match{"Which playbook fits?<br/>(mf-mode playbooks list)"}
+    goal --> match{"Which playbook fits?<br/>(mf-playbooks list)"}
     match -- "bug-fix, feature, refactoring, …" --> steps["Copies the playbook's steps<br/>into its todo list"]
     match -- "none, or a large job" --> figure["mf-mode-figure-it-out<br/>plans the work first"]
     figure --> steps
@@ -219,8 +219,8 @@ Installing them is `mf-mode doctor`.
 .agents/@montflow/playbooks/<name>/PLAYBOOK.md
 ```
 
-Agents read both only through `mf-mode principles show` and
-`mf-mode playbooks show`, never by path, so a repository can change what they
+Agents read both only through `mf-principles <a,b>` and
+`mf-playbooks <a,b>`, never by path, so a repository can change what they
 read without editing the shipped copies (see [Extensions](#extensions)).
 
 A **principle** is a short conditional rule ("Apply when debugging. Fix the
@@ -240,12 +240,12 @@ A **playbook** is a procedure run end to end: frontmatter `name` and
 | `playbooks`  | `.agents/@montflow/playbooks/<name>/PLAYBOOK.md`   |
 
 ```bash
-mf-mode principles list [--human] [--verbose] [--dir <root>]  # `<name>: <description>`
-mf-mode principles show <name> [--dir <root>]                 # a source= line, then the resolved PRINCIPLE.md
-mf-mode principles verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
-mf-mode playbooks list [--human] [--verbose] [--dir <root>]
-mf-mode playbooks show <name> [--dir <root>]                  # a source= line, then the resolved PLAYBOOK.md
-mf-mode playbooks verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
+mf-principles list [--human] [--verbose] [--dir <root>]  # `<name>: <description>`
+mf-principles <a,b> [--dir <root>]                       # body-only (batch supported)
+mf-principles verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
+mf-playbooks list [--human] [--verbose] [--dir <root>]
+mf-playbooks <a,b> [--dir <root>]                        # body-only + required-context footer (batch supported)
+mf-playbooks verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
 ```
 
 A locally edited shipped file is `stale` and `doctor` overwrites it; a
@@ -258,8 +258,8 @@ A repository that uses mf-mode changes a shipped playbook or principle, or adds
 its own, in an extension store it owns and commits:
 
 ```
-.agents/@montflow/mf-mode/extensions/playbooks/<name>/PLAYBOOK.md
-.agents/@montflow/mf-mode/extensions/principles/<name>/PRINCIPLE.md
+.agents/@montflow/playbooks/extensions/<name>/PLAYBOOK.md
+.agents/@montflow/principles/extensions/<name>/PRINCIPLE.md
 ```
 
 `doctor` never writes, repairs or deletes anything there, and the generated
@@ -312,8 +312,8 @@ mf-mode pr check --body-file <file> [--title <t>] [--human]   # errors exit non-
 mf-mode pr attach <file>... [--branch <b>] [--remote <r>] [--repo owner/name]
 mf-mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
 mf-mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
-mf-mode workspace open --name <name> [--cwd <p>] [--focus] [--space <s>] [--dry-run]
-mf-mode workspace spawn --name <name> [--cwd <p>] [--command <c>] [--arg <a>...] [--prompt <p>] [--focus] [--space <s>] [--dry-run]
+mf-mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
+mf-mode workspace spawn --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--command <c>] [--arg <a>...] [--prompt <p>] [--focus] [--space <s>] [--dry-run]
 mf-mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
 mf-mode issue [resolve] [--human] [--verbose] [--dir <root>]      # active issue-tracker provider and slot readiness
 mf-mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
