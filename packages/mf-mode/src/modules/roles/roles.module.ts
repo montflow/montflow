@@ -10,7 +10,7 @@ import { Result, Schema } from 'effect';
  */
 
 /** Harnesses a candidate can name. */
-export const HARNESSES = ['claude-code', 'codex', 'opencode', 'pi'] as const;
+export const HARNESSES = ['claude-code', 'codex', 'opencode', 'pi', 'antigravity'] as const;
 export type Harness = (typeof HARNESSES)[number];
 
 /** The executable each harness ships, probed on `PATH` for availability. */
@@ -19,6 +19,7 @@ export const BINARIES = {
   codex: 'codex',
   opencode: 'opencode',
   pi: 'pi',
+  antigravity: 'agy',
 } as const satisfies Record<Harness, string>;
 
 /** Every role mf-mode's skills and playbooks name. */
@@ -53,6 +54,7 @@ export const EFFORTS = {
   codex: ['minimal', 'low', 'medium', 'high', 'xhigh'],
   opencode: 'variant',
   pi: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh'],
+  antigravity: ['low', 'medium', 'high', 'xhigh', 'max'],
 } as const satisfies Record<Harness, ReadonlyArray<string> | 'variant'>;
 
 /** Every effort word any harness lists; used to split a candidate spec. */
@@ -113,6 +115,7 @@ export const errorCount = (issues: ReadonlyArray<Issue>): number =>
 const CLAUDE_ALIASES: ReadonlyArray<string> = ['opus', 'sonnet', 'haiku', 'fable'];
 const CLAUDE_ID = /^claude-[a-z0-9.-]+(\[1m\])?$/;
 const OPENAI_ID = /^(gpt-|o\d|codex-)[a-z0-9.-]*$/;
+const ANTIGRAVITY_ID = /^(gemini|claude)-[a-z0-9.-]+$/;
 const PROVIDER_MODEL = /^[a-z0-9._-]+\/[^\s#/][^\s#]*$/i;
 const VARIANT = /^[a-z0-9-]+$/;
 
@@ -137,6 +140,10 @@ export const modelProblem = (harness: Harness, model: string): string | undefine
       return PROVIDER_MODEL.test(model)
         ? undefined
         : `${harness} takes provider/model (such as openai/gpt-5.5), not '${model}'. Put the effort in "effort", not after '#'.`;
+    case 'antigravity':
+      return ANTIGRAVITY_ID.test(model)
+        ? undefined
+        : `antigravity takes a gemini-* or claude-* model id (from \`agy models\`), not '${model}'.`;
   }
 };
 
@@ -414,6 +421,7 @@ const MARKERS: ReadonlyArray<readonly [Harness, ReadonlyArray<string>]> = [
     ['CODEX_THREAD_ID', 'CODEX_SANDBOX', 'CODEX_SANDBOX_NETWORK_DISABLED', 'CODEX_MANAGED_BY_NPM'],
   ],
   ['opencode', ['OPENCODE']],
+  ['antigravity', ['ANTIGRAVITY_AGENT', 'ANTIGRAVITY_CONVERSATION_ID']],
 ];
 
 /**

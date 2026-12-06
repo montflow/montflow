@@ -4,7 +4,7 @@ import * as Roles from '../roles/index.js';
  * Dispatch: the headless command that runs one seat on another harness.
  *
  * Pure: builds argv, never spawns. Every harness runs its own one-shot mode
- * (`claude -p`, `codex exec`, `opencode run`, `pi -p`) in the workspace, with
+ * (`claude -p`, `codex exec`, `opencode run`, `pi -p`, `agy -p`) in the workspace, with
  * the brief as the prompt, and prints its final report on stdout.
  */
 
@@ -92,6 +92,21 @@ export const plan = (candidate: Roles.Candidate, prompt: string, access: Access)
           ...(effort === undefined ? [] : ['--thinking', effort]),
           ...(access === 'write' ? [] : ['--tools', 'read,grep,find,ls']),
           prompt,
+        ],
+      };
+    case 'antigravity':
+      return {
+        harness,
+        binary,
+        env,
+        args: [
+          '-p',
+          prompt,
+          '--model',
+          model,
+          ...(effort === undefined ? [] : ['--effort', effort]),
+          '--mode',
+          access === 'write' ? 'auto' : 'plan',
         ],
       };
   }
