@@ -60,6 +60,21 @@ Vitest.describe('decode', () => {
     Vitest.expect(
       paths(FILE({ feature: [[{ harness: 'claude-code', model: 'claude-opus-5-5[1m]' }]] })),
     ).toEqual([]);
+    Vitest.expect(
+      paths(FILE({ feature: [[{ harness: 'antigravity', model: 'gemini-4-neon' }]] })),
+    ).toEqual([]);
+    Vitest.expect(
+      paths(FILE({ feature: [[{ harness: 'antigravity', model: 'claude-opus-5-5-high' }]] })),
+    ).toEqual([]);
+    Vitest.expect(
+      paths(FILE({ feature: [[{ harness: 'antigravity', model: 'gpt-5.5' }]] })),
+    ).toEqual(['roles.feature[1][1].model']);
+    Vitest.expect(
+      paths(FILE({ feature: [[{ harness: 'antigravity', model: 'google/gemini-4-neon' }]] })),
+    ).toEqual(['roles.feature[1][1].model']);
+    Vitest.expect(paths(FILE({ feature: [[{ harness: 'antigravity', model: 'opus' }]] }))).toEqual([
+      'roles.feature[1][1].model',
+    ]);
   });
 
   Vitest.it('rejects an effort its harness does not take', () => {
@@ -69,6 +84,20 @@ Vitest.describe('decode', () => {
     Vitest.expect(
       paths(FILE({ feature: [[{ harness: 'claude-code', model: 'opus', effort: 'minimal' }]] })),
     ).toEqual(['roles.feature[1][1].effort']);
+    Vitest.expect(
+      paths(
+        FILE({
+          feature: [[{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'minimal' }]],
+        }),
+      ),
+    ).toEqual(['roles.feature[1][1].effort']);
+    Vitest.expect(
+      paths(
+        FILE({
+          feature: [[{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh' }]],
+        }),
+      ),
+    ).toEqual([]);
   });
 
   Vitest.it('rejects unknown roles, empty seats, and several seats outside a panel', () => {
@@ -103,6 +132,10 @@ Vitest.describe('specs', () => {
     Vitest.expect(Roles.parseCandidate('claude-code:opus:xhigh')).toEqual({
       ok: true,
       value: { harness: 'claude-code', model: 'opus', effort: 'xhigh' },
+    });
+    Vitest.expect(Roles.parseCandidate('antigravity:gemini-4-neon:high')).toEqual({
+      ok: true,
+      value: { harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' },
     });
     Vitest.expect(Roles.parseCandidate('opencode:ollama/qwen:7b')).toEqual({
       ok: true,
@@ -171,6 +204,18 @@ Vitest.describe('resolve', () => {
       seats: [{ seat: 1, run: 'native', skipped: [] }],
     });
   });
+
+  Vitest.it('resolves antigravity natively inside Antigravity and via dispatch elsewhere', () => {
+    const agyFile = Roles.setRole(Roles.EMPTY, 'feature', [
+      [{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' }],
+    ]);
+    Vitest.expect(Roles.resolve(agyFile, 'feature', 'antigravity', () => false).seats[0]?.run).toBe(
+      'native',
+    );
+    Vitest.expect(
+      Roles.resolve(agyFile, 'feature', 'claude-code', (h) => h === 'antigravity').seats[0]?.run,
+    ).toBe('dispatch');
+  });
 });
 
 Vitest.describe('detectHarness', () => {
@@ -184,6 +229,18 @@ Vitest.describe('detectHarness', () => {
       value: 'codex',
     });
     Vitest.expect(Roles.detectHarness({ OPENCODE: '1' })).toEqual({ ok: true, value: 'opencode' });
+    Vitest.expect(Roles.detectHarness({ ANTIGRAVITY_AGENT: '1' })).toEqual({
+      ok: true,
+      value: 'antigravity',
+    });
+    Vitest.expect(Roles.detectHarness({ ANTIGRAVITY_CONVERSATION_ID: 'conv-1' })).toEqual({
+      ok: true,
+      value: 'antigravity',
+    });
+    Vitest.expect(Roles.detectHarness({ MF_MODE_HARNESS: 'antigravity' })).toEqual({
+      ok: true,
+      value: 'antigravity',
+    });
   });
 
   Vitest.it('lets MF_MODE_HARNESS settle a nested session', () => {

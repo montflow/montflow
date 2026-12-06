@@ -83,6 +83,30 @@ Vitest.describe('plan', () => {
       'P',
     ]);
   });
+
+  Vitest.it('antigravity: print mode with model, effort, and auto/plan mode', () => {
+    const plan = Dispatch.plan(
+      { harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' },
+      'P',
+      'write',
+    );
+    Vitest.expect([plan.binary, ...plan.args]).toEqual([
+      'agy',
+      '-p',
+      'P',
+      '--model',
+      'gemini-4-neon',
+      '--effort',
+      'high',
+      '--mode',
+      'auto',
+    ]);
+    Vitest.expect(plan.stdin).toBeUndefined();
+    Vitest.expect(plan.env).toEqual({ MF_MODE_HARNESS: 'antigravity' });
+    Vitest.expect(
+      Dispatch.plan({ harness: 'antigravity', model: 'gemini-4-neon' }, 'P', 'read-only').args,
+    ).toEqual(['-p', 'P', '--model', 'gemini-4-neon', '--mode', 'plan']);
+  });
 });
 
 Vitest.describe('describe and prompt', () => {
@@ -99,6 +123,14 @@ Vitest.describe('describe and prompt', () => {
     const opencode = Dispatch.plan({ harness: 'opencode', model: 'openai/gpt-5.5' }, text, 'write');
     Vitest.expect(Dispatch.describe(opencode, text)).toBe(
       'opencode run --model openai/gpt-5.5 --auto <brief>',
+    );
+    const antigravity = Dispatch.plan(
+      { harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' },
+      text,
+      'write',
+    );
+    Vitest.expect(Dispatch.describe(antigravity, text)).toBe(
+      'agy -p <brief> --model gemini-4-neon --effort high --mode auto',
     );
   });
 
