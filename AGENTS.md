@@ -47,7 +47,9 @@ aliases for frozen records.
 | `mf-profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf-reviews` | Review series truth: `verify`, `doctor`, `list`, `show`, `create`, and `resume`. |
 | `mf-references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
-| `mf-mode` | The mf-mode package: `doctor`, `verify` (roles, workspace config, principles and playbooks together), `principles [list\|show\|verify]`, `playbooks [list\|show\|verify]`, `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check\|attach]` (the PR body standard). |
+| `mf-principles` | Principle store truth: `list`, `show` (and shorthand `mf-principles <a,b>`), and `verify`. |
+| `mf-playbooks` | Playbook store truth: `list`, `show` (and shorthand `mf-playbooks <a,b>` with required-context footer), and `verify`. |
+| `mf-mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check\|attach]` (the PR body standard). |
 | `mf-model-fallback` | Model fallback chains: `status`, `doctor`, and `list`. |
 
 ## Verification
@@ -79,12 +81,12 @@ aliases for frozen records.
   repairs every payload package. A manifest-owned file edited locally is
   `stale` and repair overwrites it; an unlisted file in the same store is user
   data and is never deleted.
-- mf-mode playbooks and principles: change one through the extension store,
-  `.agents/@montflow/mf-mode/extensions/{playbooks,principles}/<name>/`,
-  never the shipped copy. The consumer owns and commits it; doctor never
-  touches it and `.gitignore` never ignores it. Agents read both only through
-  `mf-mode playbooks show` / `mf-mode principles show`, which resolve the
-  extension first.
+- Playbooks and principles: change one through the extension store,
+  `.agents/@montflow/playbooks/extensions/<name>/` or
+  `.agents/@montflow/principles/extensions/<name>/`, never the shipped copy.
+  The consumer owns and commits it; doctor never touches it and `.gitignore`
+  never ignores it. Agents read both only through `mf-playbooks <a,b>` /
+  `mf-principles <a,b>`, which resolve the extension first.
 - Source of truth is `packages/mf-<cli>/`. The installed copies under
   `.agents/` are git-ignored (generated block in `.gitignore`: `bun run
   mf:ignore`, checked by `mf-ignore:check`) and filled by `postinstall`
@@ -109,7 +111,7 @@ aliases for frozen records.
 - Utility verifies, each runnable alone: `mf-release:check`,
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
   `mf-model-fallback:check`, `mf-reviews:check`, `mf-references:check`,
-  `mf-mode:check`.
+  `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`.
   They verify release metadata (CLI versions, fixed group, tags, changelogs)
   and this repo's own artifacts (`.agents/skills`, `.agents/@montflow/prompts`,
   `.agents/@montflow/profiles`, `.agents/@montflow/reviews`,

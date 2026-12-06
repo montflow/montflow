@@ -182,3 +182,27 @@ Prove the update took effect:
 ```bash
 bun run --cwd "$M/packages/mf-references" cli version --json
 ```
+
+## mf-principles
+
+```bash
+bun run --cwd "$M/packages/mf-principles" cli version --check
+```
+
+Prove the update took effect:
+
+```bash
+bun run --cwd "$M/packages/mf-principles" cli version --json
+```
+
+## mf-playbooks
+
+```bash
+bun run --cwd "$M/packages/mf-playbooks" cli version --check
+```
+
+Prove the update took effect:
+
+```bash
+bun run --cwd "$M/packages/mf-playbooks" cli version --json
+```

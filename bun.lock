@@ -1,6 +1,5 @@
 {
   "lockfileVersion": 1,
-  "configVersion": 1,
   "workspaces": {
     "": {
       "name": "@montflow/root",
@@ -102,9 +101,9 @@
     },
     "packages/mf-mode": {
       "name": "@montflow/mode",
-      "version": "0.0.2",
+      "version": "0.1.0",
       "bin": {
-        "mf-mode": "./src/apps/cli/main.ts",
+        "mf-mode": "./src/apps/cli/main.ts"
       },
       "dependencies": {
         "@effect/platform-node": "4.0.1",
@@ -128,7 +127,7 @@
       "name": "@montflow/model-fallback",
       "version": "0.0.1",
       "bin": {
-        "mf-model-fallback": "./src/apps/cli/main.ts",
+        "mf-model-fallback": "./src/apps/cli/main.ts"
       },
       "dependencies": {
         "@effect/platform-node": "4.0.1",
@@ -159,11 +158,57 @@
         "solid-js": ">=1.9.0",
       },
     },
-    "packages/mf-profiles": {
-      "name": "@montflow/profiles",
+    "packages/mf-playbooks": {
+      "name": "@montflow/playbooks",
       "version": "0.0.2",
       "bin": {
-        "mf-profiles": "./src/apps/cli/main.ts",
+        "mf-playbooks": "./src/apps/cli/main.ts"
+      },
+      "dependencies": {
+        "@effect/platform-node": "4.0.1",
+        "@montflow/version": "workspace:*",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.0.1",
+        "@types/node": "^26.1.2",
+        "effect": "4.0.1",
+        "oxfmt": "0.63.0",
+        "oxlint": "1.78.0",
+        "typescript": "^7.0.2",
+        "vitest": "^5.0.4",
+      },
+      "peerDependencies": {
+        "effect": "4.0.1",
+      },
+    },
+    "packages/mf-principles": {
+      "name": "@montflow/principles",
+      "version": "0.0.2",
+      "bin": {
+        "mf-principles": "./src/apps/cli/main.ts"
+      },
+      "dependencies": {
+        "@effect/platform-node": "4.0.1",
+        "@montflow/version": "workspace:*",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.0.1",
+        "@types/node": "^26.1.2",
+        "effect": "4.0.1",
+        "oxfmt": "0.63.0",
+        "oxlint": "1.78.0",
+        "typescript": "^7.0.2",
+        "vitest": "^5.0.4",
+      },
+      "peerDependencies": {
+        "effect": "4.0.1",
+      },
+    },
+    "packages/mf-profiles": {
+      "name": "@montflow/profiles",
+      "version": "0.1.0",
+      "bin": {
+        "mf-profiles": "./src/apps/cli/main.ts"
       },
       "dependencies": {
         "@effect/platform-node": "4.0.1",
@@ -187,9 +232,9 @@
     },
     "packages/mf-prompts": {
       "name": "@montflow/prompts",
-      "version": "0.0.2",
+      "version": "0.1.0",
       "bin": {
-        "mf-prompts": "./src/apps/cli/main.ts",
+        "mf-prompts": "./src/apps/cli/main.ts"
       },
       "dependencies": {
         "@effect/platform-node": "4.0.1",
@@ -213,9 +258,9 @@
     },
     "packages/mf-references": {
       "name": "@montflow/references",
-      "version": "0.0.2",
+      "version": "0.1.0",
       "bin": {
-        "mf-references": "./src/apps/cli/main.ts",
+        "mf-references": "./src/apps/cli/main.ts"
       },
       "dependencies": {
         "@effect/platform-node": "4.0.1",
@@ -239,9 +284,9 @@
     },
     "packages/mf-reviews": {
       "name": "@montflow/reviews",
-      "version": "0.0.2",
+      "version": "0.1.0",
       "bin": {
-        "mf-reviews": "./src/apps/cli/main.ts",
+        "mf-reviews": "./src/apps/cli/main.ts"
       },
       "dependencies": {
         "@effect/platform-node": "4.0.1",
@@ -265,9 +310,9 @@
     },
     "packages/mf-skills": {
       "name": "@montflow/skills",
-      "version": "0.0.2",
+      "version": "0.1.0",
       "bin": {
-        "mf-skills": "./src/apps/cli/main.ts",
+        "mf-skills": "./src/apps/cli/main.ts"
       },
       "dependencies": {
         "@effect/platform-node": "4.0.1",
@@ -396,7 +441,7 @@
       "name": "@montflow/tooling-pack",
       "version": "0.1.0",
       "bin": {
-        "mf-pack": "./src/main.ts",
+        "mf-pack": "./src/main.ts"
       },
       "devDependencies": {
         "@types/bun": "^1.4.2",
@@ -413,8 +458,8 @@
     },
   },
   "overrides": {
-    "@effect/platform-node-shared": "4.0.1",
     "effect": "4.0.1",
+    "@effect/platform-node-shared": "4.0.1",
   },
   "packages": {
     "@ai-sdk/provider": ["@ai-sdk/provider@3.0.8", "", { "dependencies": { "json-schema": "^0.4.0" } }, "sha512-oGMAgGoQdBXbZqNG0Ze56CHjDZ1IDYOwGYxYjO5KLSlz5HiNQ9udIXsPZ61VWaHGZ5XW/jyjmr6t2xz2jGVwbQ=="],
@@ -624,6 +669,10 @@
     "@montflow/opencode": ["@montflow/opencode@workspace:packages/opencode"],
 
     "@montflow/payload": ["@montflow/payload@workspace:packages/payload"],
+
+    "@montflow/playbooks": ["@montflow/playbooks@workspace:packages/mf-playbooks"],
+
+    "@montflow/principles": ["@montflow/principles@workspace:packages/mf-principles"],
 
     "@montflow/profiles": ["@montflow/profiles@workspace:packages/mf-profiles"],
 
@@ -1724,6 +1773,10 @@
     "@montflow/opencode/typescript": ["typescript@7.0.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.0.2", "@typescript/typescript-darwin-arm64": "7.0.2", "@typescript/typescript-darwin-x64": "7.0.2", "@typescript/typescript-freebsd-arm64": "7.0.2", "@typescript/typescript-freebsd-x64": "7.0.2", "@typescript/typescript-linux-arm": "7.0.2", "@typescript/typescript-linux-arm64": "7.0.2", "@typescript/typescript-linux-loong64": "7.0.2", "@typescript/typescript-linux-mips64el": "7.0.2", "@typescript/typescript-linux-ppc64": "7.0.2", "@typescript/typescript-linux-riscv64": "7.0.2", "@typescript/typescript-linux-s390x": "7.0.2", "@typescript/typescript-linux-x64": "7.0.2", "@typescript/typescript-netbsd-arm64": "7.0.2", "@typescript/typescript-netbsd-x64": "7.0.2", "@typescript/typescript-openbsd-arm64": "7.0.2", "@typescript/typescript-openbsd-x64": "7.0.2", "@typescript/typescript-sunos-x64": "7.0.2", "@typescript/typescript-win32-arm64": "7.0.2", "@typescript/typescript-win32-x64": "7.0.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="],
 
     "@montflow/payload/typescript": ["typescript@7.0.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.0.2", "@typescript/typescript-darwin-arm64": "7.0.2", "@typescript/typescript-darwin-x64": "7.0.2", "@typescript/typescript-freebsd-arm64": "7.0.2", "@typescript/typescript-freebsd-x64": "7.0.2", "@typescript/typescript-linux-arm": "7.0.2", "@typescript/typescript-linux-arm64": "7.0.2", "@typescript/typescript-linux-loong64": "7.0.2", "@typescript/typescript-linux-mips64el": "7.0.2", "@typescript/typescript-linux-ppc64": "7.0.2", "@typescript/typescript-linux-riscv64": "7.0.2", "@typescript/typescript-linux-s390x": "7.0.2", "@typescript/typescript-linux-x64": "7.0.2", "@typescript/typescript-netbsd-arm64": "7.0.2", "@typescript/typescript-netbsd-x64": "7.0.2", "@typescript/typescript-openbsd-arm64": "7.0.2", "@typescript/typescript-openbsd-x64": "7.0.2", "@typescript/typescript-sunos-x64": "7.0.2", "@typescript/typescript-win32-arm64": "7.0.2", "@typescript/typescript-win32-x64": "7.0.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="],
+
+    "@montflow/playbooks/typescript": ["typescript@7.0.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.0.2", "@typescript/typescript-darwin-arm64": "7.0.2", "@typescript/typescript-darwin-x64": "7.0.2", "@typescript/typescript-freebsd-arm64": "7.0.2", "@typescript/typescript-freebsd-x64": "7.0.2", "@typescript/typescript-linux-arm": "7.0.2", "@typescript/typescript-linux-arm64": "7.0.2", "@typescript/typescript-linux-loong64": "7.0.2", "@typescript/typescript-linux-mips64el": "7.0.2", "@typescript/typescript-linux-ppc64": "7.0.2", "@typescript/typescript-linux-riscv64": "7.0.2", "@typescript/typescript-linux-s390x": "7.0.2", "@typescript/typescript-linux-x64": "7.0.2", "@typescript/typescript-netbsd-arm64": "7.0.2", "@typescript/typescript-netbsd-x64": "7.0.2", "@typescript/typescript-openbsd-arm64": "7.0.2", "@typescript/typescript-openbsd-x64": "7.0.2", "@typescript/typescript-sunos-x64": "7.0.2", "@typescript/typescript-win32-arm64": "7.0.2", "@typescript/typescript-win32-x64": "7.0.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="],
+
+    "@montflow/principles/typescript": ["typescript@7.0.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.0.2", "@typescript/typescript-darwin-arm64": "7.0.2", "@typescript/typescript-darwin-x64": "7.0.2", "@typescript/typescript-freebsd-arm64": "7.0.2", "@typescript/typescript-freebsd-x64": "7.0.2", "@typescript/typescript-linux-arm": "7.0.2", "@typescript/typescript-linux-arm64": "7.0.2", "@typescript/typescript-linux-loong64": "7.0.2", "@typescript/typescript-linux-mips64el": "7.0.2", "@typescript/typescript-linux-ppc64": "7.0.2", "@typescript/typescript-linux-riscv64": "7.0.2", "@typescript/typescript-linux-s390x": "7.0.2", "@typescript/typescript-linux-x64": "7.0.2", "@typescript/typescript-netbsd-arm64": "7.0.2", "@typescript/typescript-netbsd-x64": "7.0.2", "@typescript/typescript-openbsd-arm64": "7.0.2", "@typescript/typescript-openbsd-x64": "7.0.2", "@typescript/typescript-sunos-x64": "7.0.2", "@typescript/typescript-win32-arm64": "7.0.2", "@typescript/typescript-win32-x64": "7.0.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="],
 
     "@montflow/profiles/typescript": ["typescript@7.0.2", "", { "optionalDependencies": { "@typescript/typescript-aix-ppc64": "7.0.2", "@typescript/typescript-darwin-arm64": "7.0.2", "@typescript/typescript-darwin-x64": "7.0.2", "@typescript/typescript-freebsd-arm64": "7.0.2", "@typescript/typescript-freebsd-x64": "7.0.2", "@typescript/typescript-linux-arm": "7.0.2", "@typescript/typescript-linux-arm64": "7.0.2", "@typescript/typescript-linux-loong64": "7.0.2", "@typescript/typescript-linux-mips64el": "7.0.2", "@typescript/typescript-linux-ppc64": "7.0.2", "@typescript/typescript-linux-riscv64": "7.0.2", "@typescript/typescript-linux-s390x": "7.0.2", "@typescript/typescript-linux-x64": "7.0.2", "@typescript/typescript-netbsd-arm64": "7.0.2", "@typescript/typescript-netbsd-x64": "7.0.2", "@typescript/typescript-openbsd-arm64": "7.0.2", "@typescript/typescript-openbsd-x64": "7.0.2", "@typescript/typescript-sunos-x64": "7.0.2", "@typescript/typescript-win32-arm64": "7.0.2", "@typescript/typescript-win32-x64": "7.0.2" }, "bin": { "tsc": "bin/tsc" } }, "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="],
 

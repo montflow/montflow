@@ -60,6 +60,18 @@ const UTILITIES: Readonly<Record<string, Utility>> = {
     install: doctor,
     verify: (dir) => [['verify', '--dir', dir]],
   },
+  principles: {
+    pkg: 'mf-principles',
+    cli: 'mf-principles',
+    install: () => [],
+    verify: (dir) => [['verify', '--all', '--dir', dir]],
+  },
+  playbooks: {
+    pkg: 'mf-playbooks',
+    cli: 'mf-playbooks',
+    install: () => [],
+    verify: (dir) => [['verify', '--all', '--dir', dir]],
+  },
   profiles: {
     pkg: 'mf-profiles',
     cli: 'mf-profiles',

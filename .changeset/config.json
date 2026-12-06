@@ -10,6 +10,8 @@
       "@montflow/profiles",
       "@montflow/reviews",
       "@montflow/references",
+      "@montflow/principles",
+      "@montflow/playbooks",
       "@montflow/mode"
     ]
   ],
