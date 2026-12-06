@@ -84,6 +84,7 @@ The default answer is `/mf-mode`, which runs most of the others when its steps n
 | Fix a bug test-first when a cheap local test exists | [`/mf-mode-tdd`](../mf-mode-tdd/SKILL.md) |
 | Apply TypeScript rules to `.ts` or `.tsx` work | [`/mf-mode-typescript-best-practices`](../mf-mode-typescript-best-practices/SKILL.md) |
 | Strip comments before review, using a reviewer that didn't write them | [`/mf-mode-no-comments`](../mf-mode-no-comments/SKILL.md) |
+| Strip AI slop from the code a diff adds, before commit, in any harness | [`/mf-mode-deslop`](../mf-mode-deslop/SKILL.md) |
 | Clean AI tells out of prose | [`/mf-mode-unslop`](../mf-mode-unslop/SKILL.md) |
 | Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`/mf-mode-technical-writing`](../mf-mode-technical-writing/SKILL.md) |
 | Write a PR body a reviewer reads at a glance, with screenshots, and check it before publishing | `mf-mode pr template`, `mf-mode pr attach`, `mf-mode pr check` |
@@ -116,7 +117,7 @@ Close calls:
 
 Not in mfstack:
 
-- `/deslop`, `control-cli`, and `control-ui` belong to other Cursor plugins; montflow does not ship them.
+- `control-cli` and `control-ui` belong to other Cursor plugins; montflow does not ship them. Cursor's `/deslop` does the same pass as `/mf-mode-deslop`.
 - Loops and wake-ups come from your harness (the harnesses reference lists them). Skill authoring is the **mf-skills-create** skill.
 - mfstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
 
@@ -133,7 +134,7 @@ Playbooks are step lists inside `/mf-mode`, not skills, so they have no slash co
 
 Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf-mode playbooks list` lists every playbook.
 
-mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the [Multi-phase plan playbook](../../@montflow/playbooks/multi-phase-plan/PLAYBOOK.md), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
+mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the Multi-phase plan playbook (`mf-mode playbooks show multi-phase-plan`), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
 
 Principles are one-rule documents in the principles store that `/mf-mode` reads and cites in its replies. The user rarely asks for one. They steer with the names instead, as in "apply prove it works. show me the real output." `mf-mode principles list` lists them, and `mf-mode principles show <name>` prints one.
 

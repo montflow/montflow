@@ -1,11 +1,16 @@
 # Changelog
 
+## [1.6.1] - 2026-11-23
+
+### Added
+
+- Link to Worktree cleanup for closing the herdr workspace after Git cleanup verifies.
+
 ## [1.6.0] - 2026-11-23
 
 ### Added
 
 - Layout Selection for bare repos (`<root>/.bare/` with sibling worktrees): worktrees at `<root>/<prefix>/<name>`
-- mf-mode worktrees at `<root>/mf/<prefix>/<name>` in the bare layout
 - Step 4 gates agent start: `direnv allow` in the worktree when `.envrc` exists, then the dependency install, each checked before any agent starts
 - Step 6 opens a herdr workspace (`herdr workspace create --no-focus`) for the new worktree when herdr is present, after setup
 - Guidance that agents commit and push from inside the worktree, and need write access to the shared git dir

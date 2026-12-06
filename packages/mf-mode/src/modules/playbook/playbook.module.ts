@@ -1,9 +1,12 @@
 import { Effect, Schema } from 'effect';
+import * as Extension from '../extension/index.js';
 import { type FieldValue, fieldString, parseMarkdown } from '../frontmatter/index.js';
 
 /**
  * A playbook: a procedure an agent runs end to end. Stored as
- * `.agents/@montflow/playbooks/<name>/PLAYBOOK.md`.
+ * `.agents/@montflow/playbooks/<name>/PLAYBOOK.md`. A consumer repo extends or
+ * replaces one at `.agents/@montflow/mf-mode/extensions/playbooks/<name>/PLAYBOOK.md`
+ * (see `../extension/`).
  *
  * Frontmatter holds `name`, `description`, and three optional reference lists:
  * `skills` (directories under `.agents/skills`), `principles` (entries in the
@@ -35,8 +38,14 @@ export const FILE = 'PLAYBOOK.md';
 /** The store, relative to the workspace root. */
 export const STORE_DIR = ['.agents', '@montflow', 'playbooks'] as const;
 
+/** The repo's extension store, read before the shipped one. */
+export const EXTENSION_DIR = [...Extension.STORE_ROOT, 'playbooks'] as const;
+
 /** The principles store a `principles:` entry resolves against. */
 export const PRINCIPLES_DIR = ['.agents', '@montflow', 'principles'] as const;
+
+/** The principles extension store a `principles:` entry also resolves against. */
+export const PRINCIPLE_EXTENSION_DIR = [...Extension.STORE_ROOT, 'principles'] as const;
 
 /** The file a principle directory holds. */
 export const PRINCIPLE_FILE = 'PRINCIPLE.md';
@@ -55,6 +64,9 @@ export const REFERENCE_FIELDS = ['skills', 'principles', 'playbooks'] as const;
 
 /** One reference list. */
 export type ReferenceField = (typeof REFERENCE_FIELDS)[number];
+
+/** How an `extends` extension merges: every reference list unions. */
+export const KIND: Extension.Kind = { noun: 'playbook', lists: REFERENCE_FIELDS };
 
 /** Slug pattern: lowercase alphanumeric groups joined by single hyphens. */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -87,19 +99,20 @@ export interface VerifyResult {
 }
 
 /**
- * The names each reference list resolves against, gathered by the caller
- * (which owns the IO) from the same workspace root. A field left out skips
- * its resolution.
+ * The installed references, gathered by the caller from the same workspace
+ * root. An omitted frontmatter reference list skips its resolution.
  */
 export interface References {
   /** Workspace root the stores were read from, named in findings. */
   readonly root: string;
   /** Directories under `.agents/skills` that hold a `SKILL.md`. */
   readonly skills?: ReadonlySet<string> | undefined;
-  /** Directories under `.agents/@montflow/principles` that hold a `PRINCIPLE.md`. */
+  /** Principle directories, shipped or extension, that hold a `PRINCIPLE.md`. */
   readonly principles?: ReadonlySet<string> | undefined;
-  /** Directories under `.agents/@montflow/playbooks` that hold a `PLAYBOOK.md`. */
+  /** Playbook directories, shipped or extension, that hold a `PLAYBOOK.md`. */
   readonly playbooks?: ReadonlySet<string> | undefined;
+  /** Workspace-relative files under `.agents/skills/<skill>/scripts/`. */
+  readonly scripts: ReadonlySet<string>;
 }
 
 /**
@@ -145,6 +158,14 @@ const proseLines = (body: string): ReadonlyArray<string> => {
   }
   return lines;
 };
+
+/** Script paths in inline code spans, including commands with arguments. */
+export const scriptPathsOf = (body: string): ReadonlyArray<string> =>
+  proseLines(body).flatMap((line) =>
+    Array.from(line.matchAll(/(?<!`)(`+)([^`]+)\1(?!`)/g), ([, , code]) =>
+      (code?.match(/[^\s"'<>|;&]+/g) ?? []).filter((token) => /(?:^|\/)scripts\/.+/.test(token)),
+    ).flat(),
+  );
 
 /**
  * The `# ` headings in a body, outside fenced code.
@@ -230,11 +251,12 @@ const NOUN_OF = {
  * `name` a slug equal to the directory, a non-empty `description`, exactly one
  * `# Title`, a non-empty body after it, a non-empty `## Reply` when one is
  * present, and every `skills`/`principles`/`playbooks` entry resolved against
- * `references`. A body with no list item is a warning: most playbooks number
- * their steps, but some are prose. Pure — the caller gathers the references.
+ * `references`. Inline script paths must start at `.agents/skills/<skill>/scripts/`
+ * and resolve when `references` is provided. A body with no list item is a
+ * warning. The caller gathers the references.
  * @param dirName - playbook directory slug
  * @param markdown - raw PLAYBOOK.md contents
- * @param references - names each reference list resolves against
+ * @param references - installed names and script paths
  * @returns the result; `valid` is true only with zero error issues
  */
 export const verifyFile = (
@@ -280,6 +302,15 @@ export const verifyFile = (
           key,
           `${NOUN_OF[key]} '${entry}' does not exist at ${references.root}/${STORE_OF[key].replace('<name>', entry)}.`,
         ),
+      );
+    }
+  }
+  for (const script of scriptPathsOf(parsed.body)) {
+    if (!/^\.agents\/skills\/[^/]+\/scripts\//.test(script)) {
+      issues.push(error('scripts', `Anchor '${script}' at .agents/skills/<skill>/scripts/.`));
+    } else if (references !== undefined && !references.scripts.has(script)) {
+      issues.push(
+        error('scripts', `Script '${script}' does not exist at ${references.root}/${script}.`),
       );
     }
   }
