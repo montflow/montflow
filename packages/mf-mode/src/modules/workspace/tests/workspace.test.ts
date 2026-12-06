@@ -169,6 +169,39 @@ Vitest.describe('workspace module', () => {
     },
   );
 
+  Vitest.it(
+    'derives canonical in-repo worktree paths and branches flattening issue/slug to issue-slug',
+    () => {
+      const withIssue = Workspace.parseWorkspaceName('52/workspace-providers');
+      const plain = Workspace.parseWorkspaceName('my-refactor');
+      Vitest.expect(withIssue.ok).toBe(true);
+      Vitest.expect(plain.ok).toBe(true);
+      if (!withIssue.ok || !plain.ok) return;
+
+      Vitest.expect(Workspace.workspaceFolderSlug(withIssue.value)).toBe('52-workspace-providers');
+      Vitest.expect(Workspace.workspaceBranch('feat', withIssue.value)).toBe(
+        'feat/52-workspace-providers',
+      );
+      Vitest.expect(
+        Workspace.resolveWorktreePath(
+          { kind: 'bare', repoRoot: '/home/dev/montflow' },
+          'feat',
+          withIssue.value,
+        ),
+      ).toBe('/home/dev/montflow/feat/52-workspace-providers');
+      Vitest.expect(
+        Workspace.resolveWorktreePath(
+          { kind: 'plain', repoRoot: '/home/dev/repo', worktreesDir: '.worktrees' },
+          'refactor',
+          plain.value,
+        ),
+      ).toBe('/home/dev/repo/.worktrees/refactor/my-refactor');
+
+      Vitest.expect(Workspace.parseWorktreeType('fix').ok).toBe(true);
+      Vitest.expect(Workspace.parseWorktreeType('unknown').ok).toBe(false);
+    },
+  );
+
   Vitest.it('builds herdr-app local and remote new-space plans and parses hc JSON outputs', () => {
     const validName = Workspace.parseWorkspaceName('52/workspace-providers');
     Vitest.expect(validName.ok).toBe(true);

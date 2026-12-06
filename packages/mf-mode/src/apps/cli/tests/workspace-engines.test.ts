@@ -226,6 +226,68 @@ Vitest.describe('workspace and issue engines', () => {
   );
 
   Vitest.it.effect(
+    'auto-creates canonical in-repo worktree <repo>/<type>/<issue>-<slug> when --cwd is omitted',
+    () =>
+      Effect.gen(function* () {
+        const repoRoot = freshDir('mf-mode-bare-repo-');
+        const mainCheckout = NodePath.join(repoRoot, 'main');
+        const bareDir = NodePath.join(repoRoot, '.bare');
+        Fs.mkdirSync(mainCheckout, { recursive: true });
+        Fs.mkdirSync(bareDir, { recursive: true });
+        const home = freshDir('mf-mode-home-');
+        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+          version: 1,
+          extends: 'herdr-app',
+        });
+
+        const calls: Array<{ readonly binary: string; readonly args: ReadonlyArray<string> }> = [];
+        const testLayer = layer({
+          env: { HOME: home },
+          installed: ['hc'],
+          exec: (binary, args) => {
+            calls.push({ binary, args });
+            if (binary === 'git' && args[0] === 'rev-parse' && args[1] === '--git-common-dir') {
+              return { code: 0, stdout: `${bareDir}\n`, stderr: '' };
+            }
+            if (binary === 'git' && args[0] === 'show-ref') {
+              return { code: 1, stdout: '', stderr: '' };
+            }
+            return { code: 0, stdout: 'ok\n', stderr: '' };
+          },
+        });
+        try {
+          const opened = yield* WorkspaceEngines.workspaceOpen(mainCheckout, {
+            name: '000/test',
+            type: 'feat',
+            focus: false,
+            dryRun: false,
+          }).pipe(Effect.provide(testLayer));
+
+          const expectedPath = NodePath.join(repoRoot, 'feat', '000-test');
+          Vitest.expect(opened.cwd).toBe(expectedPath);
+          Vitest.expect(opened.branch).toBe('feat/000-test');
+          Vitest.expect(opened.worktreeCreated).toBe(true);
+          Vitest.expect(
+            calls.some(
+              (c) =>
+                c.binary === 'git' &&
+                c.args[0] === 'worktree' &&
+                c.args[1] === 'add' &&
+                c.args[2] === expectedPath &&
+                c.args[3] === '-b' &&
+                c.args[4] === 'feat/000-test' &&
+                c.args[5] === 'origin/main',
+            ),
+          ).toBe(true);
+          Vitest.expect(opened.command).toContain(`--cwd ${expectedPath}`);
+        } finally {
+          Fs.rmSync(repoRoot, { recursive: true, force: true });
+          Fs.rmSync(home, { recursive: true, force: true });
+        }
+      }),
+  );
+
+  Vitest.it.effect(
     'runs herdr-app in local topology using herdr-app do space.new when herdr-app.sock exists',
     () =>
       Effect.gen(function* () {

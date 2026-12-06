@@ -137,9 +137,9 @@ esac
 ROOT=$(dirname "$GIT_COMMON")   # bare layout only
 ```
 
-**Bare layout** (`<root>/.bare/` plus sibling worktrees, e.g. `<root>/main/`, `<root>/feat/my-feature/`):
+**Bare layout** (`<root>/.bare/` plus sibling worktrees, e.g. `<root>/main/`, `<root>/feat/52-my-feature/`):
 
-- Worktree path is always `$ROOT/$BRANCH` (e.g. `$ROOT/feat/my-feature`).
+- Worktree path is always `$ROOT/$PREFIX/$FOLDER_SLUG` where `$FOLDER_SLUG` flattens `/` in the workspace name to `-` (e.g. `52/my-feature` → `$ROOT/feat/52-my-feature`, `my-feature` → `$ROOT/feat/my-feature`). That keeps every worktree inside `<repo>/<type>/<issue>-<slug>` (never in `~/.herdr/worktrees/` or another hidden cache) and ensures the leaf folder basename carries both the issue number and slug.
 - No `.worktrees/` directory and no ignore check are needed: the worktrees live outside the `.bare/` git data, not inside another checkout.
 
 **Plain layout:** follow Directory Selection below.
@@ -221,8 +221,9 @@ WORKSPACE_NAME="${ISSUE_NUMBER:+${ISSUE_NUMBER}/}${NAME}"
 mf-mode workspace open --name "$WORKSPACE_NAME" --cwd "$path"
 ```
 
+- When `--cwd` is omitted, `mf-mode workspace open --name "$WORKSPACE_NAME" --type "$PREFIX"` (and `mf-mode workspace spawn`) automatically creates the git worktree at `<repo>/<type>/<issue>-<slug>` (or `.worktrees/<type>/<issue>-<slug>` in plain repos) off `origin/main` so worktree checkouts stay inside the repository instead of external tool directories.
 - `mf-mode` validates `--name` at the CLI boundary via Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`) and resolves the active workspace provider from the merged global (`~/.config/montflow/workspace.json`) and repo (`.agents/@montflow/mode/workspace.json`) configs. Never hardcode a terminal manager CLI (`herdr`, `hc`, `tmux`) here.
-- To launch an interactive agent inside a new dedicated workspace in one step, use `mf-mode workspace spawn --name "$WORKSPACE_NAME" --cwd "$path" --command <agent>`.
+- To launch an interactive agent inside a new dedicated workspace in one step, use `mf-mode workspace spawn --name "$WORKSPACE_NAME" --type "$PREFIX" --command <agent>` (or pass `--cwd "$path"` for an existing worktree).
 - If `mf-mode workspace open` halts because neither global nor repo config exists, stop and follow the halt prompt to ask the user to configure a workspace provider (global or repo) before retrying. If the command fails for a configured provider, run `mf-mode workspace verify`, report the error, and continue — the worktree exists either way.
 - By default `mf-mode workspace open` keeps focus on the current agent; pass `--focus` only when the user wants to switch to the new workspace.
 

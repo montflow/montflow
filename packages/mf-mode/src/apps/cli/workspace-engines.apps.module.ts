@@ -474,9 +474,124 @@ const resolveRemoteHerdrSpace = (explicitSpace: string | undefined): string =>
     ? explicitSpace.trim()
     : Workspace.generateHerdrSpaceId();
 
+interface ResolvedWorktreeTarget {
+  readonly cwd: string;
+  readonly branch?: string | undefined;
+  readonly created: boolean;
+  readonly worktreeCommand?: string | undefined;
+}
+
+const detectGitLayout = (
+  root: string,
+): Effect.Effect<
+  Workspace.GitLayout,
+  string,
+  Host.Host | WorkspaceStore.WorkspaceStore | Path.Path
+> =>
+  Effect.gen(function* () {
+    const host = yield* Host.Host;
+    const store = yield* WorkspaceStore.WorkspaceStore;
+    const path = yield* Path.Path;
+    const common = yield* host.exec('git', ['rev-parse', '--git-common-dir'], { cwd: root });
+    if (common.code !== 0) {
+      const detail = firstLine(common.stderr || common.stdout);
+      return yield* Effect.fail(
+        `Cannot detect git repository from '${root}': ${detail || `git exited ${common.code}`}. Pass --cwd <path> explicitly or run inside a git repository.`,
+      );
+    }
+    const commonDir = path.resolve(root, common.stdout.trim());
+    if (path.basename(commonDir) === '.bare') {
+      return { kind: 'bare', repoRoot: path.dirname(commonDir) };
+    }
+    const top = yield* host.exec('git', ['rev-parse', '--show-toplevel'], { cwd: root });
+    const repoRoot =
+      top.code === 0 ? path.resolve(root, top.stdout.trim()) : path.dirname(commonDir);
+    const hasHidden = yield* store.exists(path.join(repoRoot, '.worktrees'));
+    const hasPlain = yield* store.exists(path.join(repoRoot, 'worktrees'));
+    const worktreesDir = hasHidden ? '.worktrees' : hasPlain ? 'worktrees' : '.worktrees';
+    return { kind: 'plain', repoRoot, worktreesDir };
+  });
+
+const ensureWorktreeTarget = (
+  root: string,
+  name: Workspace.WorkspaceName,
+  options: {
+    readonly cwd?: string | undefined;
+    readonly type?: string | undefined;
+    readonly base?: string | undefined;
+    readonly dryRun: boolean;
+  },
+): Effect.Effect<ResolvedWorktreeTarget, string, Services> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    if (options.cwd !== undefined) {
+      return { cwd: path.resolve(root, options.cwd), created: false };
+    }
+    const rawType = options.type ?? Workspace.DEFAULT_WORKTREE_TYPE;
+    const parsedType = Workspace.parseWorktreeType(rawType);
+    if (!parsedType.ok) return yield* Effect.fail(parsedType.reason);
+    const type = parsedType.value;
+    const base = options.base ?? Workspace.DEFAULT_WORKTREE_BASE;
+
+    const host = yield* Host.Host;
+    const store = yield* WorkspaceStore.WorkspaceStore;
+    const fs = yield* FileSystem.FileSystem;
+    const layout = yield* detectGitLayout(root);
+    const cwd = Workspace.resolveWorktreePath(layout, type, name);
+    const branch = Workspace.workspaceBranch(type, name);
+
+    if (yield* store.exists(cwd)) {
+      return { cwd, branch, created: false };
+    }
+
+    if (layout.kind === 'plain') {
+      const ignored = yield* host.exec('git', ['check-ignore', '-q', layout.worktreesDir], {
+        cwd: layout.repoRoot,
+      });
+      if (ignored.code !== 0) {
+        return yield* Effect.fail(
+          `Worktree directory '${layout.worktreesDir}' is not git-ignored in ${layout.repoRoot}. Add '${layout.worktreesDir}/' to .gitignore before creating worktrees.`,
+        );
+      }
+    }
+
+    const existsBranch = yield* host.exec(
+      'git',
+      ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`],
+      { cwd: root },
+    );
+    const addArgs =
+      existsBranch.code === 0
+        ? ['worktree', 'add', cwd, branch]
+        : ['worktree', 'add', cwd, '-b', branch, base];
+    const worktreeCommand = Workspace.describePlan({ binary: 'git', args: addArgs });
+
+    if (options.dryRun) {
+      return { cwd, branch, created: false, worktreeCommand };
+    }
+
+    if (base.startsWith('origin/')) {
+      yield* host.exec('git', ['fetch', 'origin'], { cwd: root });
+    }
+    yield* fs
+      .makeDirectory(path.dirname(cwd), { recursive: true })
+      .pipe(Effect.mapError((err) => `Cannot create '${path.dirname(cwd)}': ${err.message}`));
+
+    const added = yield* host.exec('git', addArgs, { cwd: root });
+    if (added.code !== 0) {
+      const detail = firstLine(added.stderr || added.stdout);
+      return yield* Effect.fail(
+        `Failed to create worktree at '${cwd}': ${detail || `git worktree add exited ${added.code}`}`,
+      );
+    }
+    return { cwd, branch, created: true, worktreeCommand };
+  });
+
 export interface WorkspaceOpenOptions {
   readonly cwd?: string | undefined;
   readonly name: string;
+  readonly type?: string | undefined;
+  readonly base?: string | undefined;
   readonly focus: boolean;
   readonly space?: string | undefined;
   readonly dryRun: boolean;
@@ -491,7 +606,6 @@ export const workspaceOpen = (
     if (!validatedName.ok) return yield* Effect.fail(validatedName.reason);
     const name = validatedName.value;
 
-    const path = yield* Path.Path;
     const loaded = yield* loadValid(root);
     const domain = loaded.config.workspace;
     if (domain === undefined) {
@@ -502,7 +616,13 @@ export const workspaceOpen = (
       return yield* Effect.fail(Workspace.haltMessage('workspace.open', loaded.paths));
     }
 
-    const cwd = options.cwd === undefined ? root : path.resolve(root, options.cwd);
+    const target = yield* ensureWorktreeTarget(root, name, options);
+    const cwd = target.cwd;
+    const prefixCommand = (cmd: string): string =>
+      target.worktreeCommand !== undefined && options.dryRun
+        ? `${target.worktreeCommand} && ${cmd}`
+        : cmd;
+
     const request: Workspace.WorkspaceOpenRequest = {
       cwd,
       name,
@@ -522,17 +642,22 @@ export const workspaceOpen = (
           ['MF_MODE_FOCUS', options.focus ? '1' : '0'],
           ['MF_MODE_NAME', name],
           ['MF_MODE_LABEL', name],
+          ['MF_MODE_FOLDER_SLUG', Workspace.workspaceFolderSlug(name)],
+          ['MF_MODE_BRANCH', target.branch],
           ['MF_MODE_SPACE', options.space],
         ]),
         extraArgs: [],
       });
-      const command = Workspace.describePlan(plan);
+      const command = prefixCommand(Workspace.describePlan(plan));
       if (options.dryRun) {
         return {
           slot: 'workspace.open',
           provider: domain.name,
           providerLabel: domain.label,
           name,
+          cwd,
+          branch: target.branch,
+          worktreeCreated: target.created,
           command,
           dryRun: true,
         };
@@ -544,6 +669,9 @@ export const workspaceOpen = (
         provider: domain.name,
         providerLabel: domain.label,
         name,
+        cwd,
+        branch: target.branch,
+        worktreeCreated: target.created,
         command,
         dryRun: false,
         id: parsed.id,
@@ -556,13 +684,16 @@ export const workspaceOpen = (
       const topology = yield* detectHerdrAppTopology();
       if (topology === 'local') {
         const plan = Workspace.herdrAppLocalOpenPlan(request, slot.env);
-        const command = Workspace.describePlan(plan);
+        const command = prefixCommand(Workspace.describePlan(plan));
         if (options.dryRun) {
           return {
             slot: 'workspace.open',
             provider: domain.name,
             providerLabel: domain.label,
             name,
+            cwd,
+            branch: target.branch,
+            worktreeCreated: target.created,
             topology,
             command,
             dryRun: true,
@@ -575,6 +706,9 @@ export const workspaceOpen = (
           provider: domain.name,
           providerLabel: domain.label,
           name,
+          cwd,
+          branch: target.branch,
+          worktreeCreated: target.created,
           topology,
           command,
           dryRun: false,
@@ -586,13 +720,16 @@ export const workspaceOpen = (
 
       const space = resolveRemoteHerdrSpace(options.space);
       const plan = Workspace.herdrAppRemoteOpenPlan(request, space, slot.env);
-      const command = Workspace.describePlan(plan);
+      const command = prefixCommand(Workspace.describePlan(plan));
       if (options.dryRun) {
         return {
           slot: 'workspace.open',
           provider: domain.name,
           providerLabel: domain.label,
           name,
+          cwd,
+          branch: target.branch,
+          worktreeCreated: target.created,
           topology,
           command,
           dryRun: true,
@@ -605,6 +742,9 @@ export const workspaceOpen = (
         provider: domain.name,
         providerLabel: domain.label,
         name,
+        cwd,
+        branch: target.branch,
+        worktreeCreated: target.created,
         topology,
         command,
         dryRun: false,
@@ -614,13 +754,16 @@ export const workspaceOpen = (
     }
 
     const plan = Workspace.herdrTuiOpenPlan(request, slot.env);
-    const command = Workspace.describePlan(plan);
+    const command = prefixCommand(Workspace.describePlan(plan));
     if (options.dryRun) {
       return {
         slot: 'workspace.open',
         provider: domain.name,
         providerLabel: domain.label,
         name,
+        cwd,
+        branch: target.branch,
+        worktreeCreated: target.created,
         command,
         dryRun: true,
       };
@@ -632,6 +775,9 @@ export const workspaceOpen = (
       provider: domain.name,
       providerLabel: domain.label,
       name,
+      cwd,
+      branch: target.branch,
+      worktreeCreated: target.created,
       command,
       dryRun: false,
       id: parsed.workspaceId,
@@ -654,7 +800,6 @@ export const workspaceSpawn = (
     if (!validatedName.ok) return yield* Effect.fail(validatedName.reason);
     const name = validatedName.value;
 
-    const path = yield* Path.Path;
     const loaded = yield* loadValid(root);
     const domain = loaded.config.workspace;
     if (domain === undefined) {
@@ -665,7 +810,13 @@ export const workspaceSpawn = (
       return yield* Effect.fail(Workspace.haltMessage('agent.spawn', loaded.paths));
     }
 
-    const cwd = options.cwd === undefined ? root : path.resolve(root, options.cwd);
+    const target = yield* ensureWorktreeTarget(root, name, options);
+    const cwd = target.cwd;
+    const prefixCommand = (cmd: string): string =>
+      target.worktreeCommand !== undefined && options.dryRun
+        ? `${target.worktreeCommand} && ${cmd}`
+        : cmd;
+
     const request: Workspace.WorkspaceSpawnRequest = {
       cwd,
       name,
@@ -689,19 +840,24 @@ export const workspaceSpawn = (
           ['MF_MODE_ARGS_JSON', JSON.stringify(options.args)],
           ['MF_MODE_NAME', name],
           ['MF_MODE_LABEL', name],
+          ['MF_MODE_FOLDER_SLUG', Workspace.workspaceFolderSlug(name)],
+          ['MF_MODE_BRANCH', target.branch],
           ['MF_MODE_SPACE', options.space],
           ['MF_MODE_COMMAND', options.command],
           ['MF_MODE_PROMPT', options.prompt],
         ]),
         extraArgs: options.command !== undefined ? [options.command, ...options.args] : [],
       });
-      const command = Workspace.describePlan(plan);
+      const command = prefixCommand(Workspace.describePlan(plan));
       if (options.dryRun) {
         return {
           slot: 'agent.spawn',
           provider: domain.name,
           providerLabel: domain.label,
           name,
+          cwd,
+          branch: target.branch,
+          worktreeCreated: target.created,
           command,
           dryRun: true,
         };
@@ -713,6 +869,9 @@ export const workspaceSpawn = (
         provider: domain.name,
         providerLabel: domain.label,
         name,
+        cwd,
+        branch: target.branch,
+        worktreeCreated: target.created,
         command,
         dryRun: false,
         id: parsed.id,
@@ -730,13 +889,16 @@ export const workspaceSpawn = (
       const topology = yield* detectHerdrAppTopology();
       if (topology === 'local') {
         const plan = Workspace.herdrAppLocalSpawnPlan(request, slot.env);
-        const command = Workspace.describePlan(plan);
+        const command = prefixCommand(Workspace.describePlan(plan));
         if (options.dryRun) {
           return {
             slot: 'agent.spawn',
             provider: domain.name,
             providerLabel: domain.label,
             name,
+            cwd,
+            branch: target.branch,
+            worktreeCreated: target.created,
             topology,
             command,
             dryRun: true,
@@ -749,6 +911,9 @@ export const workspaceSpawn = (
           provider: domain.name,
           providerLabel: domain.label,
           name,
+          cwd,
+          branch: target.branch,
+          worktreeCreated: target.created,
           topology,
           command,
           dryRun: false,
@@ -760,13 +925,16 @@ export const workspaceSpawn = (
 
       const space = resolveRemoteHerdrSpace(options.space);
       const plan = Workspace.herdrAppRemoteSpawnPlan(request, space, slot.env);
-      const command = Workspace.describePlan(plan);
+      const command = prefixCommand(Workspace.describePlan(plan));
       if (options.dryRun) {
         return {
           slot: 'agent.spawn',
           provider: domain.name,
           providerLabel: domain.label,
           name,
+          cwd,
+          branch: target.branch,
+          worktreeCreated: target.created,
           topology,
           command,
           dryRun: true,
@@ -779,6 +947,9 @@ export const workspaceSpawn = (
         provider: domain.name,
         providerLabel: domain.label,
         name,
+        cwd,
+        branch: target.branch,
+        worktreeCreated: target.created,
         topology,
         command,
         dryRun: false,
@@ -788,7 +959,7 @@ export const workspaceSpawn = (
     }
 
     const createPlan = Workspace.herdrTuiOpenPlan(request, slot.env);
-    const command = Workspace.describePlan(createPlan);
+    const command = prefixCommand(Workspace.describePlan(createPlan));
     if (options.dryRun) {
       const follow =
         options.command !== undefined
@@ -799,6 +970,9 @@ export const workspaceSpawn = (
         provider: domain.name,
         providerLabel: domain.label,
         name,
+        cwd,
+        branch: target.branch,
+        worktreeCreated: target.created,
         command: `${command}${follow}`,
         dryRun: true,
       };
@@ -819,6 +993,9 @@ export const workspaceSpawn = (
         provider: domain.name,
         providerLabel: domain.label,
         name,
+        cwd,
+        branch: target.branch,
+        worktreeCreated: target.created,
         command: `${command} && ${Workspace.describePlan(runPlan)}`,
         dryRun: false,
         id: parsed.workspaceId ?? parsed.paneId,
@@ -830,6 +1007,9 @@ export const workspaceSpawn = (
       provider: domain.name,
       providerLabel: domain.label,
       name,
+      cwd,
+      branch: target.branch,
+      worktreeCreated: target.created,
       command,
       dryRun: false,
       id: parsed.workspaceId,

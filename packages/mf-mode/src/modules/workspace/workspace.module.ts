@@ -69,6 +69,65 @@ export const parseWorkspaceName = (raw: string): ParsedWorkspaceName => {
   };
 };
 
+export const WORKTREE_TYPES = [
+  'feat',
+  'fix',
+  'hotfix',
+  'refactor',
+  'chore',
+  'docs',
+  'test',
+  'perf',
+] as const;
+export type WorktreeType = (typeof WORKTREE_TYPES)[number];
+
+export const WorktreeTypeSchema = Schema.Literals(WORKTREE_TYPES);
+
+export const DEFAULT_WORKTREE_TYPE: WorktreeType = 'feat';
+export const DEFAULT_WORKTREE_BASE = 'origin/main';
+
+export type ParsedWorktreeType =
+  | { readonly ok: true; readonly value: WorktreeType }
+  | { readonly ok: false; readonly reason: string };
+
+export const parseWorktreeType = (raw: string): ParsedWorktreeType => {
+  const decoded = Schema.decodeUnknownResult(WorktreeTypeSchema)(raw);
+  if (Result.isSuccess(decoded)) return { ok: true, value: decoded.success };
+  return {
+    ok: false,
+    reason: `Invalid worktree type '${raw}'. Expected one of: ${WORKTREE_TYPES.join(', ')}.`,
+  };
+};
+
+/** Flatten `<issue>/<slug>` to `<issue>-<slug>` so the leaf folder basename carries both. */
+export const workspaceFolderSlug = (name: WorkspaceName): string => name.replace('/', '-');
+
+/** Canonical git branch for a worktree: `<type>/<issue>-<slug>` or `<type>/<slug>`. */
+export const workspaceBranch = (type: WorktreeType, name: WorkspaceName): string =>
+  `${type}/${workspaceFolderSlug(name)}`;
+
+export type GitLayout =
+  | { readonly kind: 'bare'; readonly repoRoot: string }
+  | { readonly kind: 'plain'; readonly repoRoot: string; readonly worktreesDir: string };
+
+/**
+ * Canonical worktree directory inside the repo (never in `~/.herdr/worktrees`
+ * or an external cache):
+ * - Bare layout: `<repo>/<type>/<issue>-<slug>`
+ * - Plain layout: `<repo>/<worktreesDir>/<type>/<issue>-<slug>`
+ */
+export const resolveWorktreePath = (
+  layout: GitLayout,
+  type: WorktreeType,
+  name: WorkspaceName,
+): string => {
+  const slug = workspaceFolderSlug(name);
+  const root = layout.repoRoot.replace(/\/+$/, '');
+  return layout.kind === 'bare'
+    ? `${root}/${type}/${slug}`
+    : `${root}/${layout.worktreesDir}/${type}/${slug}`;
+};
+
 /** Generate a fresh Herdr space id (`sp` + 32 lowercase hex chars) so remote `hc` terminals open a dedicated new space. */
 export const generateHerdrSpaceId = (): string => {
   const bytes = new Uint8Array(16);
@@ -683,6 +742,9 @@ export interface WorkspaceActionResult {
   readonly command: string;
   readonly dryRun: boolean;
   readonly name?: string | undefined;
+  readonly cwd?: string | undefined;
+  readonly branch?: string | undefined;
+  readonly worktreeCreated?: boolean | undefined;
   readonly topology?: HerdrAppTopology | undefined;
   readonly id?: string | undefined;
   readonly space?: string | undefined;
