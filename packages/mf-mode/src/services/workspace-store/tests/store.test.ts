@@ -1,0 +1,62 @@
+import * as Fs from 'node:fs';
+import * as Os from 'node:os';
+import * as NodePath from 'node:path';
+import * as Vitest from '@effect/vitest';
+import { Effect, Layer } from 'effect';
+import { NodeFileSystem, NodePath as EffectNodePath } from '@effect/platform-node';
+import { WorkspaceStore } from '../index.js';
+
+const StoreLayer = WorkspaceStore.Default.pipe(
+  Layer.provide(Layer.mergeAll(NodeFileSystem.layer, EffectNodePath.layer)),
+);
+
+const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-ws-store-'));
+
+Vitest.describe('WorkspaceStore', () => {
+  Vitest.it.effect('resolves global path via env override, XDG_CONFIG_HOME, or HOME', () =>
+    Effect.gen(function* () {
+      const store = yield* WorkspaceStore.WorkspaceStore;
+      Vitest.expect(
+        store.globalFileOf({
+          MF_MODE_WORKSPACE_CONFIG: '/custom/ws.json',
+          XDG_CONFIG_HOME: '/xdg',
+          HOME: '/home/dev',
+        }),
+      ).toBe('/custom/ws.json');
+      Vitest.expect(store.globalFileOf({ XDG_CONFIG_HOME: '/xdg', HOME: '/home/dev' })).toBe(
+        '/xdg/montflow/workspace.json',
+      );
+      Vitest.expect(store.globalFileOf({ HOME: '/home/dev' })).toBe(
+        '/home/dev/.config/montflow/workspace.json',
+      );
+      Vitest.expect(store.globalFileOf({})).toBeUndefined();
+    }).pipe(Effect.provide(StoreLayer)),
+  );
+
+  Vitest.it.effect('writes repo config alongside .gitignore and reads it back', () =>
+    Effect.gen(function* () {
+      const root = freshRoot();
+      try {
+        const store = yield* WorkspaceStore.WorkspaceStore;
+        const before = yield* store.readFile(store.repoFileOf(root));
+        Vitest.expect(before.exists).toBe(false);
+
+        yield* store.writeRepo(root, { version: 1, extends: ['herdr-app', 'github'] });
+        Vitest.expect(
+          Fs.readFileSync(NodePath.join(root, '.agents/@montflow/mode/.gitignore'), 'utf8'),
+        ).toBe('*\n');
+
+        const after = yield* store.readFile(store.repoFileOf(root));
+        Vitest.expect(after.exists).toBe(true);
+        if (after.exists) {
+          Vitest.expect(JSON.parse(after.raw)).toEqual({
+            version: 1,
+            extends: ['herdr-app', 'github'],
+          });
+        }
+      } finally {
+        Fs.rmSync(root, { recursive: true, force: true });
+      }
+    }).pipe(Effect.provide(StoreLayer)),
+  );
+});
