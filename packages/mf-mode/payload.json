@@ -213,6 +213,12 @@
       "target": ".agents/skills/mf-mode-why"
     },
     {
+      "kind": "skill",
+      "name": "mf-mode-workspace-provider",
+      "source": "skills/mf-mode-workspace-provider",
+      "target": ".agents/skills/mf-mode-workspace-provider"
+    },
+    {
       "kind": "profile",
       "name": "mf-mode-comment-sicko",
       "source": "profiles/mf-mode-comment-sicko",

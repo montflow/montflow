@@ -7,14 +7,15 @@ subagents, checks its own work, and replies in a fixed format.
 This package ships everything mf-mode needs, and the `mf-mode` CLI that makes its
 mechanical decisions and reads its principle and playbook stores:
 
-| What                                                                | Where it is installed                                    | Installed by        |
-| ------------------------------------------------------------------- | -------------------------------------------------------- | ------------------- |
-| The `mf-mode` skill and 34 `mf-mode-*` skills                       | `.agents/skills/`                                        | `mf-mode doctor`    |
-| `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                            | `mf-mode doctor`    |
-| `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                            | `mf-mode doctor`    |
-| 24 principles                                                       | `.agents/@montflow/principles/`                          | `mf-mode doctor`    |
-| 22 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                           | `mf-mode doctor`    |
-| Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored) | `mf-mode roles set` |
+| What                                                                | Where it is installed                                                         | Installed by               |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------- |
+| The `mf-mode` skill and 35 `mf-mode-*` skills                       | `.agents/skills/`                                                             | `mf-mode doctor`           |
+| `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                                 | `mf-mode doctor`           |
+| `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                                 | `mf-mode doctor`           |
+| 24 principles                                                       | `.agents/@montflow/principles/`                                               | `mf-mode doctor`           |
+| 22 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                                | `mf-mode doctor`           |
+| Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored)                      | `mf-mode roles set`        |
+| Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `.agents/@montflow/mode/workspace.json` | `mf-mode workspace verify` |
 
 Installing montflow with the [setup prompt](../../README.md#setup-prompt) installs
 all of it with one `mf-mode doctor`.
@@ -297,7 +298,7 @@ behavior through an extension instead.
 
 ```bash
 mf-mode doctor [--check] [--dir <root>]                 # install or check the skills, profiles, principles and playbooks
-mf-mode verify [--human] [--verbose] [--dir <root>]         # roles, principles and playbooks in one run; non-zero on any error
+mf-mode verify [--human] [--verbose] [--dir <root>]         # roles, workspace config, principles and playbooks in one run; non-zero on any error
 mf-mode roles [--human] [--dir <root>]                  # = roles show
 mf-mode roles show [--human] [--dir <root>]             # every role: its seats, or `default`
 mf-mode roles set <role> --seat <spec> [--seat <spec>…]  # spec: harness:model[:effort],… in preference order
@@ -309,7 +310,24 @@ mf-mode report <trace> [--out <dir>] [--title <t>] [--browser <path>] [--no-imag
 mf-mode pr template                                     # the PR body skeleton
 mf-mode pr check --body-file <file> [--title <t>] [--human]   # errors exit non-zero; hints never do
 mf-mode pr attach <file>... [--branch <b>] [--remote <r>] [--repo owner/name]
+mf-mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
+mf-mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
+mf-mode workspace open [--cwd <p>] [--label <l>] [--name <n>] [--focus] [--space <s>] [--dry-run]
+mf-mode workspace spawn [--cwd <p>] [--command <c>] [--arg <a>...] [--prompt <p>] [--label <l>] [--dry-run]
+mf-mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
+mf-mode issue [resolve] [--human] [--verbose] [--dir <root>]      # active issue-tracker provider and slot readiness
+mf-mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
+mf-mode issue view <id> [--repo <r>] [--json] [--human] [--dry-run]
 ```
+
+### Workspace and issue-tracker providers
+
+Playbooks stay 100% tool-agnostic by delegating workspace management (`mf-mode workspace open|spawn|close|resolve`) and issue tracking (`mf-mode issue create|view|resolve`) to a merged config:
+
+- Global default: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`)
+- Repo override (git-ignored): `.agents/@montflow/mode/workspace.json`
+
+Repo fields merge over global defaults. Both files support `extends` (built-in presets `herdr-app`, `herdr-tui`, `github`, `linear`, or another JSON file path) and per-slot custom script overrides. When neither file exists (or a required domain is missing), `mf-mode` exits non-zero with a `HALT:` instruction telling the agent to stop and ask the user to configure it. See the `mf-mode-workspace-provider` skill to author and verify custom provider scripts.
 
 `resolve` prints one line per seat. Each ends with `next=`, the one thing to do:
 

@@ -378,6 +378,7 @@ feat/
 /.agents/skills/mf-mode-typescript-best-practices/
 /.agents/skills/mf-mode-unslop/
 /.agents/skills/mf-mode-why/
+/.agents/skills/mf-mode-workspace-provider/
 # mf-model-fallback
 /.agents/@montflow/prompts/mf-model-fallback-setup.json
 # mf-profiles

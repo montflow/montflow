@@ -26,6 +26,7 @@ The remaining triggers live only here:
 - Code → name the data shape first. Across a function boundary → **mf-mode-architect**. Fan-out → **mf-mode-swarm**. Bakeoff → **mf-mode-arena**. Contested design → **mf-mode-interrogate**.
 - Prose, your reply included → **mf-mode-unslop**. Docs, PR descriptions, commit messages → **mf-mode-technical-writing**.
 - PR body → start from `mf-mode pr template`, and publish only when `mf-mode pr check` shows no error. Screenshots and report images → `mf-mode pr attach`, under `## Proof`.
+- Workspaces and issue tracking → always call `mf-mode workspace` (`open`, `spawn`, `close`, `resolve`, `verify`) and `mf-mode issue` (`create`, `view`, `resolve`), never hardcoded terminal-multiplexer or issue-tracker CLIs. If `mf-mode` halts with `HALT:` because no `workspace.json` exists, stop and ask the user to configure it (see **mf-mode-workspace-provider**).
 - Before commit → **mf-mode-deslop**. Before review → **mf-mode-no-comments**.
 - Shipping UI / IDE / CLI → `control-ui` or `control-cli` from `cursor-team-kit`.
 - A number you measured → **mf-mode-benchmark-checklist**.
