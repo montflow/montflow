@@ -8,12 +8,11 @@ description: "Create a clean git worktree and branch off trunk, bootstrap depend
 
 **You own the isolated workspace.** Symmetric pair to **Worktree cleanup**. Leave a clean, bootstrapped worktree surfaced in the configured workspace provider.
 
-1. Fetch trunk (`git fetch origin`) and pick a branch name matching the work type off `origin/<trunk>`: `feat/<slug>`, `fix/<slug>`, or `refactor/<slug>` (or `<type>/<slug>` for other scopes).
-2. Create the worktree off `origin/<trunk>` with `git worktree add -b <branch> <path> origin/<trunk>`. Keep unrelated work out of it and verify `git status --porcelain` is clean.
-3. Bootstrap dependencies in `<path>` when the repository requires an install or build step before checks can run (for example `bun install`). Skip if the worktree already resolves dependencies cleanly.
-4. Surface the worktree through the configured workspace provider via `mf-mode workspace open --cwd <path> --label <branch>`. Never invoke terminal-multiplexer CLIs directly.
+1. Fetch trunk (`git fetch origin`) and choose a worktree type (`feat`, `fix`, `refactor`, etc.) and validated workspace name (`<slug>` or `<issue-number>/<slug>`).
+2. Create and surface the worktree in one step via `mf-mode workspace open --name <name> --type <type>` (or `mf-mode workspace spawn --name <name> --type <type> --command <agent>`). `mf-mode` creates `<repo>/<type>/<issue>-<slug>` off `origin/<trunk>`, runs configured `worktree.bootstrap` steps inside `worktree.shell` when set, and opens the workspace through the configured provider. Never invoke terminal-multiplexer CLIs directly.
    - Preview with `--dry-run` first when unsure of the target.
-   - If `mf-mode` halts with `HALT:` because no workspace provider is configured, stop and ask the user to configure `workspace.json` (see **mf-mode-workspace-provider**).
+   - If the worktree already exists and needs setup re-run, execute `mf-mode workspace bootstrap --cwd <path>`.
+   - If `mf-mode` halts with `HALT:` because no workspace configuration exists, stop and recommend walking through setup with **mf-mode-workspace-configuration-setup**.
 
 ## Reply
 

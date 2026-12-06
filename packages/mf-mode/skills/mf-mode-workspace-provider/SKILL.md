@@ -21,10 +21,10 @@ Use when:
 
 `mf-mode` merges two files (repo wins over global):
 
-- **Global default**: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`).
-- **Repo override (git-ignored)**: `.agents/@montflow/mode/workspace.json`.
+- **Global personal default**: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`).
+- **Repo config (git-tracked, project-specific)**: `.agents/@montflow/mode/workspace.json`.
 
-Put personal terminal preferences in the global file and repo-specific tracker overrides (or team scripts) in the repo file.
+Put personal terminal preferences in the global file and repo-specific tracker, `worktree.shell` / `worktree.bootstrap`, and shared team scripts in the git-tracked repo file. For guided repository onboarding, use the `mf-mode-workspace-configuration-setup` skill first.
 
 ## 2. Start from Built-In Presets or `extends`
 
