@@ -25,6 +25,8 @@ const run = (args: ReadonlyArray<string>, env: Record<string, string> = {}) => {
       CLAUDECODE: '',
       OPENCODE: '',
       CODEX_THREAD_ID: '',
+      ANTIGRAVITY_AGENT: '',
+      ANTIGRAVITY_CONVERSATION_ID: '',
       MF_MODE_HARNESS: '',
       ...env,
     },
