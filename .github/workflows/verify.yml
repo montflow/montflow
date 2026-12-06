@@ -1,9 +1,8 @@
 # Repo-wide verification gate.
 #
-# Runs on every pull request, merge queue entry, push to `main`, and on
-# demand, so a failure is caught before it lands on `main` instead of after.
-# Feature-branch pushes only trigger the `pull_request` run (no duplicate
-# `push` run), which halves the runner minutes per PR update.
+# Runs on every pull request, merge queue entry, and on demand, so a failure
+# is caught before it lands on `main` instead of after. Pushes to `main` do
+# not re-run verification; they only trigger `release.yml`.
 #
 # Shape:
 #   install  -> checkout, `bun install`, pack the workspace *including*
@@ -14,7 +13,9 @@
 #   verify-early -> matrix of checks that do not need a build (lint,
 #                   format). Runs off `workspace-installed` right after
 #                   `install`, without waiting for `build`.
-#   verify   -> matrix of the remaining checks. Each cell restores the built
+#   verify   -> matrix of the remaining checks (typecheck, sharded tests,
+#               tui, smoke, and a single `mf-check` cell running
+#               `bun run mf:check`). Each cell restores the built
 #               workspace, so install and build happen exactly once per run
 #               instead of once per check. The matrix then runs fully in
 #               parallel.
@@ -39,15 +40,13 @@
 # failure names a single target and CI, the local `mf:gate` script,
 # and the Lefthook pre-push hook all execute the same commands.
 #
-# Boundary with `release.yml`: that workflow is untouched. Its `checks` job
-# runs per-package test/typecheck/lint/format only for packages about to be
-# published, and it is skipped when there is nothing to release. It gates
-# publishing, not pushes.
+# Boundary with `release.yml`: `release.yml` runs only on pushes to `main`
+# and executes only the `release` job (changesets version PR or npm publish).
+# Version Packages PRs opened with `CHANGESET_GITHUB_TOKEN` are verified by
+# this workflow before merge.
 name: Verify
 
 on:
-  push:
-    branches: [main]
   pull_request:
   merge_group:
   workflow_dispatch:
@@ -197,18 +196,8 @@ jobs:
             script: test:tui
           - target: smoke
             script: smoke
-          - target: skills
-            script: mf-release:check-and-skills
-          - target: prompts
-            script: mf-prompts:check
-          - target: profiles
-            script: mf-profiles:check
-          - target: reviews
-            script: mf-reviews:check
-          - target: references
-            script: mf-references:check
-          - target: mode
-            script: mf-mode:check
+          - target: mf-check
+            script: mf:check
     steps:
       - uses: actions/checkout@v4
 
