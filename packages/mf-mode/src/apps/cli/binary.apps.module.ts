@@ -56,6 +56,7 @@ export const COMMANDS = [
   'workspace open',
   'workspace spawn',
   'workspace close',
+  'workspace bootstrap',
   'workspace resolve',
   'workspace verify',
   'issue',
@@ -487,6 +488,10 @@ const workspaceOpenCommand = Command.make(
       'space',
       'Optional existing space id to join (default: create a new space).',
     ),
+    noBootstrap: optionalBoolean(
+      'no-bootstrap',
+      'Skip configured worktree.bootstrap steps after creating a new worktree.',
+    ),
     dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
     dir: dirFlag,
   },
@@ -498,6 +503,7 @@ const workspaceOpenCommand = Command.make(
       base: Option.getOrUndefined(config.base),
       focus: config.focus,
       space: Option.getOrUndefined(config.space),
+      noBootstrap: config.noBootstrap,
       dryRun: config.dryRun,
     }).pipe(
       Effect.matchEffect({
@@ -532,6 +538,10 @@ const workspaceSpawnCommand = Command.make(
       'space',
       'Optional existing space id to join (default: create a new space).',
     ),
+    noBootstrap: optionalBoolean(
+      'no-bootstrap',
+      'Skip configured worktree.bootstrap steps after creating a new worktree.',
+    ),
     dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
     dir: dirFlag,
   },
@@ -546,6 +556,7 @@ const workspaceSpawnCommand = Command.make(
       prompt: Option.getOrUndefined(config.prompt),
       focus: config.focus,
       space: Option.getOrUndefined(config.space),
+      noBootstrap: config.noBootstrap,
       dryRun: config.dryRun,
     }).pipe(
       Effect.matchEffect({
@@ -584,14 +595,38 @@ const workspaceCloseCommand = Command.make(
   ),
 );
 
+const workspaceBootstrapCommand = Command.make(
+  'bootstrap',
+  {
+    cwd: optionalString('cwd', 'Target worktree directory. Defaults to workspace root.'),
+    dryRun: optionalBoolean('dry-run', 'Print planned bootstrap commands without running them.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.workspaceBootstrap(rootOf(config.dir), {
+      cwd: Option.getOrUndefined(config.cwd),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceBootstrap(result)),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree.',
+  ),
+);
+
 const workspaceCommand = Command.make('workspace', showConfig, workspaceResolveHandler).pipe(
   Command.withDescription(
-    'Backend-agnostic workspace management (`open`, `spawn`, `close`, `resolve`, `verify`), backed by global + repo workspace.json.',
+    'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json.',
   ),
   Command.withSubcommands([
     workspaceOpenCommand,
     workspaceSpawnCommand,
     workspaceCloseCommand,
+    workspaceBootstrapCommand,
     workspaceResolveCommand,
     workspaceVerifyCommand,
   ]),

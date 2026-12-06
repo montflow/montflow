@@ -163,6 +163,21 @@ export const resolveIssue = (
   ].join('\n');
 };
 
+export const workspaceBootstrap = (result: WorkspaceEngines.WorkspaceBootstrapResult): string => {
+  if (result.steps.length === 0) {
+    return `cwd=${token(result.cwd)} steps=0 status=noop`;
+  }
+  const header = [
+    `cwd=${token(result.cwd)}`,
+    `steps=${result.steps.length}`,
+    ...(result.dryRun ? ['dry-run=true'] : ['status=ok']),
+  ].join(' ');
+  const lines = result.steps.map(
+    (step, index) => `step=${index + 1} name=${token(step.name)} command=${token(step.command)}`,
+  );
+  return [header, ...lines].join('\n');
+};
+
 export const workspaceAction = (result: Workspace.WorkspaceActionResult): string => {
   const fields: Array<string> = [
     `slot=${result.slot}`,

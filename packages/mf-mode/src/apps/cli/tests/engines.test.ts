@@ -30,7 +30,7 @@ Vitest.describe('roles engines', () => {
       );
       Vitest.expect(
         Fs.readFileSync(NodePath.join(root, '.agents/@montflow/mode/.gitignore'), 'utf8'),
-      ).toBe('*\n');
+      ).toBe('roles.json\n');
 
       yield* Engines.unset(root, 'bug-fix');
       Vitest.expect(Renderers.show(yield* Engines.show(root)).split('\n')).toContain(

@@ -3,9 +3,9 @@ import * as Workspace from '../../modules/workspace/index.js';
 
 /**
  * Config store for workspace and issue-tracker providers:
- * - Global default: `$MF_MODE_WORKSPACE_CONFIG`, or `$XDG_CONFIG_HOME/montflow/workspace.json`,
+ * - Global personal default: `$MF_MODE_WORKSPACE_CONFIG`, or `$XDG_CONFIG_HOME/montflow/workspace.json`,
  *   or `$HOME/.config/montflow/workspace.json`.
- * - Repo override: `<root>/.agents/@montflow/mode/workspace.json` (git-ignored).
+ * - Repo config (git-tracked, project-specific): `<root>/.agents/@montflow/mode/workspace.json`.
  */
 
 export class StoreError extends Schema.TaggedError<StoreError>()('WorkspaceStore.StoreError', {
@@ -92,7 +92,6 @@ const make = Effect.gen(function* () {
     const fail = (cause: { readonly message: string }) =>
       new StoreError({ message: `Cannot write '${dir}': ${cause.message}` });
     yield* fs.makeDirectory(dir, { recursive: true }).pipe(Effect.mapError(fail));
-    yield* fs.writeFileString(path.join(dir, '.gitignore'), '*\n').pipe(Effect.mapError(fail));
     yield* fs.writeFileString(repoFileOf(root), Workspace.encode(file)).pipe(Effect.mapError(fail));
   });
 

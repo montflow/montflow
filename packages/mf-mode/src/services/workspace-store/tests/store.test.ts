@@ -33,7 +33,7 @@ Vitest.describe('WorkspaceStore', () => {
     }).pipe(Effect.provide(StoreLayer)),
   );
 
-  Vitest.it.effect('writes repo config alongside .gitignore and reads it back', () =>
+  Vitest.it.effect('writes git-tracked repo config without git-ignoring it and reads it back', () =>
     Effect.gen(function* () {
       const root = freshRoot();
       try {
@@ -42,9 +42,9 @@ Vitest.describe('WorkspaceStore', () => {
         Vitest.expect(before.exists).toBe(false);
 
         yield* store.writeRepo(root, { version: 1, extends: ['herdr-app', 'github'] });
-        Vitest.expect(
-          Fs.readFileSync(NodePath.join(root, '.agents/@montflow/mode/.gitignore'), 'utf8'),
-        ).toBe('*\n');
+        Vitest.expect(Fs.existsSync(NodePath.join(root, '.agents/@montflow/mode/.gitignore'))).toBe(
+          false,
+        );
 
         const after = yield* store.readFile(store.repoFileOf(root));
         Vitest.expect(after.exists).toBe(true);

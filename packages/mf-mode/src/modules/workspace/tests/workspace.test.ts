@@ -131,7 +131,49 @@ Vitest.describe('workspace module', () => {
     Vitest.expect(message).toContain('/repo/.agents/@montflow/mode/workspace.json');
     Vitest.expect(message).toContain('herdr-app, herdr-tui');
     Vitest.expect(message).toContain('github, linear');
+    Vitest.expect(message).toContain('mf-mode-workspace-configuration-setup');
     Vitest.expect(message).toContain('mf-mode-workspace-provider');
+    Vitest.expect(message).toContain('git-tracked');
+  });
+
+  Vitest.it('decodes and builds wrapped worktree.shell + worktree.bootstrap plans', () => {
+    const raw = JSON.stringify({
+      version: 1,
+      worktree: {
+        shell: ['nix', 'develop', '--command'],
+        bootstrap: [['bun', 'install'], { name: 'sync payload', cmd: ['bun', 'run', 'mf:doctor'] }],
+      },
+    });
+    const decoded = Workspace.decode(raw, 'repo');
+    Vitest.expect(decoded.issues).toEqual([]);
+    Vitest.expect(decoded.file?.worktree?.shell).toEqual(['nix', 'develop', '--command']);
+
+    if (decoded.file === undefined) return;
+    const resolved = Workspace.resolveOwnConfig(decoded.file, 'repo', () => undefined);
+    Vitest.expect(resolved.worktree?.bootstrap).toEqual([
+      { name: 'bun install', cmd: ['bun', 'install'] },
+      { name: 'sync payload', cmd: ['bun', 'run', 'mf:doctor'] },
+    ]);
+
+    const step0 = resolved.worktree?.bootstrap[0];
+    Vitest.expect(step0).toBeDefined();
+    if (step0 === undefined) return;
+    const wrapped = Workspace.bootstrapStepPlan(
+      step0,
+      resolved.worktree?.shell,
+      '/repo/feat/000-test',
+    );
+    Vitest.expect(wrapped).toEqual({
+      binary: 'nix',
+      args: ['develop', '--command', 'bun', 'install'],
+      cwd: '/repo/feat/000-test',
+    });
+    const direct = Workspace.bootstrapStepPlan(step0, undefined, '/repo/feat/000-test');
+    Vitest.expect(direct).toEqual({
+      binary: 'bun',
+      args: ['install'],
+      cwd: '/repo/feat/000-test',
+    });
   });
 
   Vitest.it(

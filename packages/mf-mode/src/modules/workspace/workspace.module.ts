@@ -3,12 +3,12 @@ import { Result, Schema } from 'effect';
 /**
  * Backend-agnostic workspace and issue-tracker providers.
  *
- * Pure: no IO. Global defaults live at `~/.config/montflow/workspace.json`
+ * Pure: no IO. Global personal defaults live at `~/.config/montflow/workspace.json`
  * (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`);
- * git-ignored repo overrides live at `<root>/.agents/@montflow/mode/workspace.json`.
+ * git-tracked repo config lives at `<root>/.agents/@montflow/mode/workspace.json`.
  * Repo fields merge over global defaults. Both files support `extends` pointing to
- * built-in presets or another config file path, plus custom script overrides for
- * any slot.
+ * built-in presets or another config file path, custom script overrides for any
+ * slot, and `worktree` (`shell` + `bootstrap`) setup commands.
  */
 
 export const VERSION = 1;
@@ -16,6 +16,7 @@ export const REPO_STORE_DIR = ['.agents', '@montflow', 'mode'] as const;
 export const GLOBAL_CONFIG_SUBDIR = ['montflow'] as const;
 export const FILE = 'workspace.json';
 export const GLOBAL_CONFIG_ENV = 'MF_MODE_WORKSPACE_CONFIG';
+export const SETUP_SKILL = 'mf-mode-workspace-configuration-setup';
 export const AUTHORING_SKILL = 'mf-mode-workspace-provider';
 
 export const WORKSPACE_PRESETS = ['herdr-app', 'herdr-tui'] as const;
@@ -179,6 +180,24 @@ export const IssueDomainConfig = Schema.Struct({
 });
 export type IssueDomainConfig = typeof IssueDomainConfig.Type;
 
+export const CommandArgv = Schema.NonEmptyArray(Schema.NonEmptyString);
+export type CommandArgv = typeof CommandArgv.Type;
+
+export const BootstrapStepConfig = Schema.Union([
+  CommandArgv,
+  Schema.Struct({
+    name: Schema.optional(Schema.NonEmptyString),
+    cmd: CommandArgv,
+  }),
+]);
+export type BootstrapStepConfig = typeof BootstrapStepConfig.Type;
+
+export const WorktreeConfig = Schema.Struct({
+  shell: Schema.optional(CommandArgv),
+  bootstrap: Schema.optional(Schema.Array(BootstrapStepConfig)),
+});
+export type WorktreeConfig = typeof WorktreeConfig.Type;
+
 export const ExtendsValue = Schema.Union([
   Schema.NonEmptyString,
   Schema.Array(Schema.NonEmptyString),
@@ -190,6 +209,7 @@ export const WorkspaceConfigFile = Schema.Struct({
   extends: Schema.optional(ExtendsValue),
   workspace: Schema.optional(WorkspaceDomainConfig),
   issue: Schema.optional(IssueDomainConfig),
+  worktree: Schema.optional(WorktreeConfig),
 });
 export type WorkspaceConfigFile = typeof WorkspaceConfigFile.Type;
 
@@ -392,9 +412,21 @@ export interface ResolvedIssueDomain {
   readonly view?: ResolvedSlot | undefined;
 }
 
+export interface ResolvedBootstrapStep {
+  readonly name: string;
+  readonly cmd: ReadonlyArray<string>;
+}
+
+export interface ResolvedWorktreeConfig {
+  readonly shell?: ReadonlyArray<string> | undefined;
+  readonly bootstrap: ReadonlyArray<ResolvedBootstrapStep>;
+  readonly source: string;
+}
+
 export interface ResolvedConfig {
   readonly workspace?: ResolvedWorkspaceDomain | undefined;
   readonly issue?: ResolvedIssueDomain | undefined;
+  readonly worktree?: ResolvedWorktreeConfig | undefined;
 }
 
 export interface PresetDefinition {
@@ -531,10 +563,24 @@ const mergeIssueDomain = (
   };
 };
 
+const mergeWorktreeConfig = (
+  base: ResolvedWorktreeConfig | undefined,
+  override: ResolvedWorktreeConfig | undefined,
+): ResolvedWorktreeConfig | undefined => {
+  if (base === undefined) return override;
+  if (override === undefined) return base;
+  return {
+    shell: override.shell ?? base.shell,
+    bootstrap: override.bootstrap.length > 0 ? override.bootstrap : base.bootstrap,
+    source: override.source,
+  };
+};
+
 /** Merge two resolved config layers (`override` wins over `base`). */
 export const mergeConfig = (base: ResolvedConfig, override: ResolvedConfig): ResolvedConfig => ({
   workspace: mergeWorkspaceDomain(base.workspace, override.workspace),
   issue: mergeIssueDomain(base.issue, override.issue),
+  worktree: mergeWorktreeConfig(base.worktree, override.worktree),
 });
 
 /**
@@ -623,7 +669,35 @@ export const resolveOwnConfig = (
     });
   }
 
+  if (file.worktree !== undefined) {
+    const wt = file.worktree;
+    const isCommandArgv = Schema.is(CommandArgv);
+    const bootstrap: ReadonlyArray<ResolvedBootstrapStep> = (wt.bootstrap ?? []).map((step) =>
+      isCommandArgv(step)
+        ? { name: step.join(' '), cmd: step }
+        : { name: step.name ?? step.cmd.join(' '), cmd: step.cmd },
+    );
+    result = mergeConfig(result, {
+      worktree: {
+        shell: wt.shell,
+        bootstrap,
+        source,
+      },
+    });
+  }
+
   return result;
+};
+
+/** Build the command plan for one worktree bootstrap step (wrapping with `shell` when configured). */
+export const bootstrapStepPlan = (
+  step: ResolvedBootstrapStep,
+  shell: ReadonlyArray<string> | undefined,
+  cwd: string,
+): CommandPlan => {
+  const argv = shell !== undefined && shell.length > 0 ? [...shell, ...step.cmd] : [...step.cmd];
+  const [binary = '', ...args] = argv;
+  return { binary, args, cwd };
 };
 
 // ---------------------------------------------------------------------------
@@ -652,11 +726,11 @@ export const haltMessage = (
       : `Missing required provider configuration for '${target}'`;
   return [
     `HALT: ${subject}.`,
-    'Stop and ask the user to create or update the configuration before continuing. Do not guess a backend or run terminal/tracker CLIs directly.',
+    'Stop immediately and tell the user to set up the workspace configuration before continuing. Do not guess a backend or run terminal/tracker CLIs directly.',
     '',
-    'Create one of:',
-    `  - Global default: ${globalDisplay}`,
-    `  - Repo override (git-ignored): ${paths.repoPath}`,
+    `Recommended next step: read the \`${SETUP_SKILL}\` skill to analyze this repository and walk the user through configuring:`,
+    `  - Repo config (git-tracked, project-specific): ${paths.repoPath}`,
+    `  - Global personal default (per developer): ${globalDisplay}`,
     '',
     'Available built-in presets:',
     `  - Workspace: ${WORKSPACE_PRESETS.join(', ')}`,
@@ -665,7 +739,7 @@ export const haltMessage = (
     'Minimal example:',
     '  { "version": 1, "extends": ["herdr-app", "github"] }',
     '',
-    `For custom provider scripts, read the \`${AUTHORING_SKILL}\` skill and run \`mf-mode workspace verify\`.`,
+    `For custom provider scripts, also see the \`${AUTHORING_SKILL}\` skill, then verify with \`mf-mode workspace verify\`.`,
   ].join('\n');
 };
 

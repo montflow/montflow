@@ -336,16 +336,48 @@ export const verify = (
       issueSlots.push(yield* checkSlot(slot, issues));
     }
 
+    const wt = loaded.config.worktree;
+    if (wt !== undefined) {
+      const host = yield* Host.Host;
+      if (wt.shell !== undefined && wt.shell.length > 0) {
+        const shellBin = wt.shell[0] ?? '';
+        if (shellBin.length > 0 && !(yield* host.installed(shellBin))) {
+          issues.push(
+            Workspace.errorIssue(
+              'worktree.shell',
+              `Shell wrapper binary '${shellBin}' was not found on PATH.`,
+              `Install '${shellBin}' on PATH or update worktree.shell in ${wt.source}.`,
+            ),
+          );
+        }
+      } else {
+        for (const [index, step] of wt.bootstrap.entries()) {
+          const bin = step.cmd[0] ?? '';
+          if (bin.length === 0) continue;
+          if (!Workspace.isPathScript(bin) && !(yield* host.installed(bin))) {
+            issues.push(
+              Workspace.errorIssue(
+                `worktree.bootstrap[${index + 1}]`,
+                `Bootstrap binary '${bin}' for step '${step.name}' was not found on PATH.`,
+                `Install '${bin}' on PATH or configure worktree.shell (for example ["nix", "develop", "--command"]) in ${wt.source}.`,
+              ),
+            );
+          }
+        }
+      }
+    }
+
     if (
       Workspace.errorCount(issues) === 0 &&
       loaded.config.workspace === undefined &&
-      loaded.config.issue === undefined
+      loaded.config.issue === undefined &&
+      loaded.config.worktree === undefined
     ) {
       issues.push(
         Workspace.warningIssue(
           '$',
-          'Config file exists but defines neither workspace nor issue providers.',
-          `Add "extends": ["herdr-app", "github"] or configure custom provider slots.`,
+          'Config file exists but defines no workspace, issue, or worktree configuration.',
+          `Run the \`${Workspace.SETUP_SKILL}\` skill or add "extends": ["herdr-app", "github"].`,
         ),
       );
     }
@@ -587,6 +619,62 @@ const ensureWorktreeTarget = (
     return { cwd, branch, created: true, worktreeCommand };
   });
 
+export interface BootstrapStepResult {
+  readonly name: string;
+  readonly command: string;
+  readonly dryRun: boolean;
+}
+
+export interface WorkspaceBootstrapResult {
+  readonly cwd: string;
+  readonly dryRun: boolean;
+  readonly steps: ReadonlyArray<BootstrapStepResult>;
+}
+
+const runBootstrapSteps = (
+  worktree: Workspace.ResolvedWorktreeConfig | undefined,
+  cwd: string,
+  dryRun: boolean,
+): Effect.Effect<ReadonlyArray<BootstrapStepResult>, string, Host.Host> =>
+  Effect.gen(function* () {
+    if (worktree === undefined || worktree.bootstrap.length === 0) return [];
+    const results: Array<BootstrapStepResult> = [];
+    for (const step of worktree.bootstrap) {
+      const plan = Workspace.bootstrapStepPlan(step, worktree.shell, cwd);
+      const command = Workspace.describePlan(plan);
+      if (!dryRun) {
+        const host = yield* Host.Host;
+        const done = yield* host.exec(plan.binary, plan.args, { cwd, timeoutMs: 300_000 });
+        if (done.code !== 0) {
+          const detail = firstLine(done.stderr || done.stdout);
+          return yield* Effect.fail(
+            `Worktree bootstrap step '${step.name}' failed (exit ${done.code}): ${command}${detail.length > 0 ? ` — ${detail}` : ''}`,
+          );
+        }
+      }
+      results.push({ name: step.name, command, dryRun });
+    }
+    return results;
+  });
+
+export interface WorkspaceBootstrapOptions {
+  readonly cwd?: string | undefined;
+  readonly dryRun: boolean;
+}
+
+/** Run configured `worktree.bootstrap` steps inside a worktree directory. */
+export const workspaceBootstrap = (
+  root: string,
+  options: WorkspaceBootstrapOptions,
+): Effect.Effect<WorkspaceBootstrapResult, string, Services> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const loaded = yield* loadValid(root);
+    const cwd = options.cwd === undefined ? root : path.resolve(root, options.cwd);
+    const steps = yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun);
+    return { cwd, dryRun: options.dryRun, steps };
+  });
+
 export interface WorkspaceOpenOptions {
   readonly cwd?: string | undefined;
   readonly name: string;
@@ -594,6 +682,7 @@ export interface WorkspaceOpenOptions {
   readonly base?: string | undefined;
   readonly focus: boolean;
   readonly space?: string | undefined;
+  readonly noBootstrap?: boolean | undefined;
   readonly dryRun: boolean;
 }
 
@@ -618,10 +707,20 @@ export const workspaceOpen = (
 
     const target = yield* ensureWorktreeTarget(root, name, options);
     const cwd = target.cwd;
-    const prefixCommand = (cmd: string): string =>
-      target.worktreeCommand !== undefined && options.dryRun
-        ? `${target.worktreeCommand} && ${cmd}`
-        : cmd;
+    const shouldBootstrap =
+      options.noBootstrap !== true &&
+      (target.created || (options.dryRun && target.worktreeCommand !== undefined));
+    const bootstrapSteps = shouldBootstrap
+      ? yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun)
+      : [];
+    const prefixCommand = (cmd: string): string => {
+      if (!options.dryRun) return cmd;
+      const parts: Array<string> = [];
+      if (target.worktreeCommand !== undefined) parts.push(target.worktreeCommand);
+      for (const step of bootstrapSteps) parts.push(step.command);
+      parts.push(cmd);
+      return parts.join(' && ');
+    };
 
     const request: Workspace.WorkspaceOpenRequest = {
       cwd,
@@ -812,10 +911,20 @@ export const workspaceSpawn = (
 
     const target = yield* ensureWorktreeTarget(root, name, options);
     const cwd = target.cwd;
-    const prefixCommand = (cmd: string): string =>
-      target.worktreeCommand !== undefined && options.dryRun
-        ? `${target.worktreeCommand} && ${cmd}`
-        : cmd;
+    const shouldBootstrap =
+      options.noBootstrap !== true &&
+      (target.created || (options.dryRun && target.worktreeCommand !== undefined));
+    const bootstrapSteps = shouldBootstrap
+      ? yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun)
+      : [];
+    const prefixCommand = (cmd: string): string => {
+      if (!options.dryRun) return cmd;
+      const parts: Array<string> = [];
+      if (target.worktreeCommand !== undefined) parts.push(target.worktreeCommand);
+      for (const step of bootstrapSteps) parts.push(step.command);
+      parts.push(cmd);
+      return parts.join(' && ');
+    };
 
     const request: Workspace.WorkspaceSpawnRequest = {
       cwd,

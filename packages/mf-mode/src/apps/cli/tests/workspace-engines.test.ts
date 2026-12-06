@@ -288,6 +288,105 @@ Vitest.describe('workspace and issue engines', () => {
   );
 
   Vitest.it.effect(
+    'runs worktree.bootstrap steps wrapped in worktree.shell after creating a worktree and halts on failure',
+    () =>
+      Effect.gen(function* () {
+        const repoRoot = freshDir('mf-mode-boot-repo-');
+        const mainCheckout = NodePath.join(repoRoot, 'main');
+        const bareDir = NodePath.join(repoRoot, '.bare');
+        Fs.mkdirSync(mainCheckout, { recursive: true });
+        Fs.mkdirSync(bareDir, { recursive: true });
+        const home = freshDir('mf-mode-home-');
+        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+          version: 1,
+          extends: 'herdr-app',
+        });
+        writeJson(NodePath.join(mainCheckout, '.agents/@montflow/mode/workspace.json'), {
+          version: 1,
+          worktree: {
+            shell: ['nix', 'develop', '--command'],
+            bootstrap: [['bun', 'install'], { name: 'doctor', cmd: ['bun', 'run', 'mf:doctor'] }],
+          },
+        });
+
+        const calls: Array<{ readonly binary: string; readonly args: ReadonlyArray<string> }> = [];
+        const okLayer = layer({
+          env: { HOME: home },
+          installed: ['hc', 'nix'],
+          exec: (binary, args) => {
+            calls.push({ binary, args });
+            if (binary === 'git' && args[0] === 'rev-parse') {
+              return { code: 0, stdout: `${bareDir}\n`, stderr: '' };
+            }
+            if (binary === 'git' && args[0] === 'show-ref') {
+              return { code: 1, stdout: '', stderr: '' };
+            }
+            return { code: 0, stdout: 'ok\n', stderr: '' };
+          },
+        });
+        try {
+          const verified = yield* WorkspaceEngines.verify(mainCheckout).pipe(
+            Effect.provide(okLayer),
+          );
+          Vitest.expect(verified.errorCount).toBe(0);
+
+          const opened = yield* WorkspaceEngines.workspaceOpen(mainCheckout, {
+            name: '52/boot-test',
+            type: 'feat',
+            focus: false,
+            dryRun: false,
+          }).pipe(Effect.provide(okLayer));
+          Vitest.expect(opened.worktreeCreated).toBe(true);
+
+          const nixCalls = calls.filter((c) => c.binary === 'nix');
+          Vitest.expect(nixCalls).toEqual([
+            { binary: 'nix', args: ['develop', '--command', 'bun', 'install'] },
+            { binary: 'nix', args: ['develop', '--command', 'bun', 'run', 'mf:doctor'] },
+          ]);
+
+          const standalone = yield* WorkspaceEngines.workspaceBootstrap(mainCheckout, {
+            dryRun: true,
+          }).pipe(Effect.provide(okLayer));
+          Vitest.expect(standalone.steps).toHaveLength(2);
+          Vitest.expect(standalone.steps[0]?.command).toBe('nix develop --command bun install');
+
+          // Failing bootstrap step must halt before invoking `hc run`.
+          const failCalls: Array<string> = [];
+          const failLayer = layer({
+            env: { HOME: home },
+            installed: ['hc', 'nix'],
+            exec: (binary, args) => {
+              failCalls.push(binary);
+              if (binary === 'git' && args[0] === 'rev-parse') {
+                return { code: 0, stdout: `${bareDir}\n`, stderr: '' };
+              }
+              if (binary === 'git' && args[0] === 'show-ref') {
+                return { code: 1, stdout: '', stderr: '' };
+              }
+              if (binary === 'nix') {
+                return { code: 1, stdout: '', stderr: 'lockfile broken' };
+              }
+              return { code: 0, stdout: 'ok\n', stderr: '' };
+            },
+          });
+          const failed = yield* Effect.exit(
+            WorkspaceEngines.workspaceOpen(mainCheckout, {
+              name: '52/broken-boot',
+              type: 'feat',
+              focus: false,
+              dryRun: false,
+            }).pipe(Effect.provide(failLayer)),
+          );
+          Vitest.expect(failure(failed)).toContain("Worktree bootstrap step 'bun install' failed");
+          Vitest.expect(failCalls).not.toContain('hc');
+        } finally {
+          Fs.rmSync(repoRoot, { recursive: true, force: true });
+          Fs.rmSync(home, { recursive: true, force: true });
+        }
+      }),
+  );
+
+  Vitest.it.effect(
     'runs herdr-app in local topology using herdr-app do space.new when herdr-app.sock exists',
     () =>
       Effect.gen(function* () {
