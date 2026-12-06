@@ -98,11 +98,11 @@ aliases for frozen records.
 - `bun run mf:gate` is the repo-wide gate: `lint:check`, `fmt:check`,
   `ts:check`, `turbo test`, `turbo test:tui` (the workspace TUI `.test.tsx`
   suite), `turbo smoke` (the `@opencode/plugin` loader smoke), then every
-  `mf:check` scope. CI
-  runs each check as its own matrix cell in `.github/workflows/verify.yml` (push,
-  pull request, merge queue, manual). The workflow installs and builds once,
-  saves the resulting workspace as an artifact, then fans the matrix out off
-  that single artifact.
+  `mf:check` scope. CI runs `.github/workflows/verify.yml` on pull requests,
+  merge queue entries, and manual dispatch (not on pushes to `main`). The
+  workflow installs and builds once, saves the resulting workspace as an
+  artifact, then fans the matrix out off that single artifact, running all
+  `mf:check` scopes together in a single `mf-check` cell (`bun run mf:check`).
 - `mf:gate:fast` drops the test suite and the smoke. The Lefthook
   `pre-push` hook runs it; install once per clone with
   `bun run hooks:install`, bypass with `git push --no-verify` or `LEFTHOOK=0`.
@@ -118,8 +118,9 @@ aliases for frozen records.
   package that ships one. Each artifact family runs its `doctor --check`
   (report-only) and fails on drift; `bun run mf:doctor` is the repair path for
   every payload package.
-- `release.yml` is separate: it gates publishing, not pushes, and keeps its own
-  per-package conditions.
+- `release.yml` runs only on pushes to `main` and runs only the `release` job
+  (changesets Version Packages PR creation or npm publish); verification runs on
+  PRs and merge queue entries in `verify.yml`.
 
 ## Skills
 
