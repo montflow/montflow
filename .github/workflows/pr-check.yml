@@ -42,12 +42,16 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+        if: ${{ !startsWith(github.event.pull_request.head.ref, 'changeset-release/') }}
         with:
           sparse-checkout: packages/mf-mode
 
       - uses: oven-sh/setup-bun@v2
+        if: ${{ !startsWith(github.event.pull_request.head.ref, 'changeset-release/') }}
         with:
           bun-version: "1.3.13"
 
+      # Changesets release PRs are bot-maintained ("Version Packages") and do not follow the human PR body standard.
       - name: Check title and body against the PR body standard
+        if: ${{ !startsWith(github.event.pull_request.head.ref, 'changeset-release/') }}
         run: printf '%s' "$PR_BODY" | bun packages/mf-mode/scripts/pr-check.ts --title "$PR_TITLE" --human
