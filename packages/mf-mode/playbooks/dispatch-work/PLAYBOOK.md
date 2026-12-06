@@ -1,0 +1,22 @@
+---
+name: dispatch-work
+kind: entry
+description: "Intake an issue, create and surface a clean worktree, and launch a fresh orchestrator session for any work type."
+playbooks:
+  - issue-intake
+  - worktree-setup
+---
+
+# Dispatch work
+
+**You own the launch.** Set up the issue, the isolated worktree, and a clean kickoff so a fresh orchestrator session executes the task end to end.
+
+1. Run **Issue intake** (`mf-playbooks issue-intake`) to inspect or create the tracking issue and classify the target execution playbook (`feature`, `bug-fix`, `refactoring`, `perf-issue`, `visual-parity`, `hillclimb`, or another matching execution playbook).
+2. Run **Worktree setup** (`mf-playbooks worktree-setup`) to create the branch and worktree off trunk, bootstrap dependencies if needed, and surface it via `mf-mode workspace open`.
+3. Launch a fresh orchestrator session in the new worktree via `mf-mode workspace spawn --cwd <path> --label <branch> --prompt "<kickoff>"`. Never invoke terminal-multiplexer or harness CLIs directly. If `mf-mode` halts with `HALT:` because no workspace provider is configured, stop and ask the user to configure `workspace.json` (see **mf-mode-workspace-provider**).
+   - The `<kickoff>` prompt must state the goal, tell the new session to load `/mf-mode`, bind to `<issue-id>`, and run `mf-playbooks <target-playbook>`.
+   - Include any handoff brief, constraints, or already-gathered findings so the spawned session starts without redoing intake.
+
+## Reply
+
+the issue id and URL, the target execution playbook, the worktree path and branch, and the spawned workspace id or command confirmation.

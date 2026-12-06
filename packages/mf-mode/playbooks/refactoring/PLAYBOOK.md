@@ -1,5 +1,6 @@
 ---
 name: refactoring
+kind: execution
 description: "A behavior-preserving change to structure or shape."
 skills:
   - mf-mode-architect
@@ -15,6 +16,7 @@ principles:
   - laziness-protocol
   - prove-it-works
 playbooks:
+  - issue-intake
   - opening-a-pr
 ---
 
@@ -24,7 +26,7 @@ playbooks:
 
 If the cleanup reveals a missing feature or a real bug, split it out and ship the structural change first against the pinned contract. A redesign is allowed, but name it and route to Feature. Large or cross-cutting structural work belongs to the **mf-mode-figure-it-out** skill. This playbook is the focused-to-medium change.
 
-1. Sync trunk first (`git fetch origin` and branch/worktree from current `origin/main`, or rebase the active branch onto `origin/main`), then create or link a tracking issue via `mf-mode issue create --title <title> --body <body>` or inspect an existing one with `mf-mode issue view <id>`. If `mf-mode` halts because no issue provider is configured, stop and ask the user to configure one; never run tracker CLIs directly.
+1. Run **Issue intake** (`mf-playbooks issue-intake`) unless this session was already handed a linked issue.
 2. Pin the behavior contract first. Trace the affected subsystem to learn the contract, then write a characterization test, snapshot, or equivalence harness that captures current behavior before any structure moves. If the area has no coverage, write the pin before touching structure. Type check and lint are not a pin.
 3. Name the structure the code is missing per **model-the-domain** principle. Boring code stays when the shape is already clear and local. The reshape must delete branches or invalid states, not add indirection.
 4. Name the target shape. State what the module layout, types, and call graph should be if built today (**foundational-thinking** principle, **redesign-from-first-principles** principle). If the target crosses a function boundary, run the **mf-mode-architect** skill for the shape before the move.

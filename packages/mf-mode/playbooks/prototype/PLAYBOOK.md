@@ -1,5 +1,6 @@
 ---
 name: prototype
+kind: execution
 description: "A throwaway sketch to make a design or behavioral decision cheaply, or to settle an empirical fork by observing it."
 skills:
   - mf-mode-architect

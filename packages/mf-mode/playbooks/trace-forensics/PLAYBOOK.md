@@ -1,5 +1,6 @@
 ---
 name: trace-forensics
+kind: execution
 description: "Diagnose a captured profiling artifact (cpuprofile, trace, spindump, heap snapshot)."
 principles:
   - guard-the-context-window

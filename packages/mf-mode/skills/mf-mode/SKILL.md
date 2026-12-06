@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 # MF mode
 
-Bundled skills live at `../mf-mode-<name>/SKILL.md` from this file, principles in the principles store (`mf-mode principles`), and playbooks in the playbooks store (`mf-mode playbooks`), so put this file's absolute path in every `mf-mode-generic-worker` prompt.
+Bundled skills live at `../mf-mode-<name>/SKILL.md` from this file, principles in the principles store (`mf-principles`), and playbooks in the playbooks store (`mf-playbooks`), so put this file's absolute path in every `mf-mode-generic-worker` prompt.
 
 `mf-mode` is montflow's CLI. When it is not on your PATH, run it from the repository root as `bun run --cwd .agents/references/montflow/packages/mf-mode cli <args> --dir "$PWD"`, and run `bun install --cwd .agents/references/montflow --ignore-scripts` once if it fails on a missing module.
 
@@ -22,7 +22,7 @@ The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Summary`, and final report with the goal.
 - Starting any agent, whether a Task subagent or a Project worker → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `mf-mode-generic-worker`, plus the trace line from **mf-mode-observe** when `--observe` is on.
-- A fork you could settle by running something → prototype it per `mf-mode playbooks show prototype` instead of asking.
+- A fork you could settle by running something → prototype it per `mf-playbooks prototype` instead of asking.
 - Code → name the data shape first. Across a function boundary → **mf-mode-architect**. Fan-out → **mf-mode-swarm**. Bakeoff → **mf-mode-arena**. Contested design → **mf-mode-interrogate**.
 - Prose, your reply included → **mf-mode-unslop**. Docs, PR descriptions, commit messages → **mf-mode-technical-writing**.
 - PR body → start from `mf-mode pr template`, and publish only when `mf-mode pr check` shows no error. Screenshots and report images → `mf-mode pr attach`, under `## Proof`.
@@ -32,6 +32,7 @@ The remaining triggers live only here:
 - A number you measured → **mf-mode-benchmark-checklist**.
 - PR status → the **Babysit** playbook. Landing a green stack → the **Shipping** playbook.
 - Bot review comments → judge each on its merits.
+- `/mf-mode handoff` → run **Handoff** (`mf-playbooks handoff`) to package this session's goal, findings, decisions, and branch context and dispatch a fresh worktree session.
 - Long or unattended work → **mf-mode-show-me-your-work**.
 
 ## Flags
@@ -43,7 +44,7 @@ Flags come before the task, as in `/mf-mode --observe --report <task>`, and hold
 
 ## Principles
 
-Get each principle with `mf-mode principles show <name>` and read it in full before you apply it. Never open a principle file by path: the CLI is the only reader, and a repo's own extension of a principle wins over the shipped copy. The first line names where it came from (`source=shipped`, `source=extension replaces=<name>`, `source=extension extends=<name>`). Each entry names when it applies. The name is the title in kebab case, hyphens kept and other punctuation dropped, unless the entry gives its name. `mf-mode principles list` prints every principle with when it applies.
+Get each principle with `mf-principles <name>` (or batch several in one call with `mf-principles a,b`) and read it in full before you apply it. Never open a principle file by path: the CLI is the only reader, and a repo's own extension of a principle wins over the shipped copy. The first line names where it came from (`source=shipped`, `source=extension replaces=<name>`, `source=extension extends=<name>`). Each entry names when it applies. The name is the title in kebab case, hyphens kept and other punctuation dropped, unless the entry gives its name. `mf-principles list` prints every principle with when it applies.
 
 **Core**
 
@@ -118,6 +119,8 @@ Write short declarative sentences with no long dash and no colon as a connector.
 
 ## Playbooks
 
-Match the task to a playbook and get its steps with `mf-mode playbooks show <name>`, the title in kebab case. Never open a playbook file by path: the CLI is the only reader, and a repo's own extension of a playbook wins over the shipped copy, as its first `source=` line says. `mf-mode playbooks list` prints every playbook with what it is for. Copy its steps into the todo list first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **mf-mode-figure-it-out** skill.
+Match the task to a playbook and get its steps with `mf-playbooks <name>` (or batch several with `mf-playbooks a,b`), the title in kebab case. `mf-playbooks` outputs the playbook body without frontmatter followed by a required-context footer naming the skills, principles, and child playbooks to load. Never open a playbook file by path: the CLI is the only reader, and a repo's own extension of a playbook wins over the shipped copy. `mf-playbooks list` prints every playbook with what it is for. Copy its steps into the todo list first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **mf-mode-figure-it-out** skill.
 
-Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.
+**Entry:** Dispatch work, Handoff.
+**Execution:** Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Multi-phase plan.
+**Primitives:** Issue intake, Worktree setup, Opening a PR, Worktree cleanup.

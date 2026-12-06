@@ -1,5 +1,6 @@
 ---
 name: shipping
+kind: execution
 description: "Independently verify a green stack, then land the contiguous verified run bottom-up through github by default or origin when available."
 ---
 

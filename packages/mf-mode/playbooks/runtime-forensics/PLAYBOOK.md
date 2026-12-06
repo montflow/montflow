@@ -1,5 +1,6 @@
 ---
 name: runtime-forensics
+kind: execution
 description: "Diagnose a live symptom (leak, idle-cpu spin, glitch) from instrumentation."
 principles:
   - guard-the-context-window

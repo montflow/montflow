@@ -1,5 +1,6 @@
 ---
 name: opening-a-pr
+kind: primitive
 description: "Open a ready pr from small ordered commits with a conventional commits title and a body that passes mf-mode pr check. invoked at the end of every other playbook."
 ---
 

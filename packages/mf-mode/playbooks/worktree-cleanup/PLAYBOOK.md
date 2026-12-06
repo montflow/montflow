@@ -1,5 +1,6 @@
 ---
 name: worktree-cleanup
+kind: primitive
 description: "Clean up a merged run and close its surfaced workspace, or reclaim disk from unused worktrees and stale simulators."
 ---
 
