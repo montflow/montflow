@@ -103,8 +103,9 @@ aliases for frozen records.
   `mf:check` scope. CI runs `.github/workflows/verify.yml` on pull requests,
   merge queue entries, and manual dispatch (not on pushes to `main`). The
   workflow installs and builds once, saves the resulting workspace as an
-  artifact, then fans the matrix out off that single artifact, running all
-  `mf:check` scopes together in a single `mf-check` cell (`bun run mf:check`).
+  artifact, then fans out `Lint`, `Format`, `Typecheck`, `Montflow checks`
+  (`bun run mf:check`), and the sharded `Testing` matrix (`1/3`, `2/3`, `3/3`,
+  and `tui & plugin`).
 - `mf:gate:fast` drops the test suite and the smoke. The Lefthook
   `pre-push` hook runs it; install once per clone with
   `bun run hooks:install`, bypass with `git push --no-verify` or `LEFTHOOK=0`.
