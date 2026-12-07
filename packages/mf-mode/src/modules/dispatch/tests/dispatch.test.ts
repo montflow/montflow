@@ -109,6 +109,81 @@ Vitest.describe('plan', () => {
   });
 });
 
+const env = (harness: string) => ['env', `MF_MODE_HARNESS=${harness}`];
+
+Vitest.describe('launch', () => {
+  Vitest.it('claude-code: model, effort, positional prompt', () => {
+    Vitest.expect(
+      Dispatch.launch({ harness: 'claude-code', model: 'opus', effort: 'xhigh' }, 'P'),
+    ).toEqual([...env('claude-code'), 'claude', '--model', 'opus', '--effort', 'xhigh', 'P']);
+    Vitest.expect(Dispatch.launch({ harness: 'claude-code' }, 'P')).toEqual([
+      ...env('claude-code'),
+      'claude',
+      'P',
+    ]);
+  });
+
+  Vitest.it('codex: effort as a config override, positional prompt', () => {
+    Vitest.expect(
+      Dispatch.launch({ harness: 'codex', model: 'gpt-5.5', effort: 'high' }, 'P'),
+    ).toEqual([
+      ...env('codex'),
+      'codex',
+      '--model',
+      'gpt-5.5',
+      '--config',
+      'model_reasoning_effort="high"',
+      'P',
+    ]);
+    Vitest.expect(Dispatch.launch({ harness: 'codex' }, 'P')).toEqual([
+      ...env('codex'),
+      'codex',
+      'P',
+    ]);
+  });
+
+  Vitest.it('opencode: prompt as --prompt, no model or effort', () => {
+    Vitest.expect(
+      Dispatch.launch({ harness: 'opencode', model: 'openai/gpt-5.5', effort: 'high' }, 'P'),
+    ).toEqual([...env('opencode'), 'opencode', '--prompt', 'P']);
+    Vitest.expect(Dispatch.launch({ harness: 'opencode' }, 'P')).toEqual([
+      ...env('opencode'),
+      'opencode',
+      '--prompt',
+      'P',
+    ]);
+  });
+
+  Vitest.it('pi: effort as thinking, positional prompt', () => {
+    Vitest.expect(
+      Dispatch.launch({ harness: 'pi', model: 'openai/gpt-5.5', effort: 'high' }, 'P'),
+    ).toEqual([...env('pi'), 'pi', '--model', 'openai/gpt-5.5', '--thinking', 'high', 'P']);
+    Vitest.expect(Dispatch.launch({ harness: 'pi' }, 'P')).toEqual([...env('pi'), 'pi', 'P']);
+  });
+
+  Vitest.it('antigravity: model, effort, positional prompt', () => {
+    Vitest.expect(
+      Dispatch.launch({ harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' }, 'P'),
+    ).toEqual([...env('antigravity'), 'agy', '--model', 'gemini-4-neon', '--effort', 'high', 'P']);
+    Vitest.expect(Dispatch.launch({ harness: 'antigravity' }, 'P')).toEqual([
+      ...env('antigravity'),
+      'agy',
+      'P',
+    ]);
+  });
+
+  Vitest.it('omits an undefined or empty prompt', () => {
+    Vitest.expect(Dispatch.launch({ harness: 'claude-code' }, undefined)).toEqual([
+      ...env('claude-code'),
+      'claude',
+    ]);
+    Vitest.expect(Dispatch.launch({ harness: 'opencode' }, '')).toEqual([
+      ...env('opencode'),
+      'opencode',
+    ]);
+  });
+});
+
 Vitest.describe('describe and prompt', () => {
   Vitest.it('replaces the prompt with a placeholder and quotes odd args', () => {
     const text = 'a long brief';
