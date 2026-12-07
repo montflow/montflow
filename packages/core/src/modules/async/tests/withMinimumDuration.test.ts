@@ -1,3 +1,4 @@
+import { DateTime } from 'effect';
 import * as Vitest from 'vitest';
 
 import * as Async from '../index.js';
@@ -18,9 +19,9 @@ Vitest.describe.concurrent('[runtime] Async.withMinimumDuration', () => {
         return expectedValue;
       };
 
-      const start = Date.now();
+      const start = DateTime.toEpochMillis(DateTime.nowUnsafe());
       const value = await Async.withMinimumDuration(duration, fn);
-      const end = Date.now();
+      const end = DateTime.toEpochMillis(DateTime.nowUnsafe());
       const elapsed = end - start;
 
       Vitest.expect(value).toBe(expectedValue);
@@ -38,9 +39,9 @@ Vitest.describe.concurrent('[runtime] Async.withMinimumDuration', () => {
         return expectedValue;
       };
 
-      const start = Date.now();
+      const start = DateTime.toEpochMillis(DateTime.nowUnsafe());
       const value = await Async.withMinimumDuration(duration, fn);
-      const end = Date.now();
+      const end = DateTime.toEpochMillis(DateTime.nowUnsafe());
       const elapsed = end - start;
 
       Vitest.expect(value).toBe(expectedValue);
@@ -56,12 +57,13 @@ Vitest.describe.concurrent('[runtime] Async.withMinimumDuration', () => {
 
       const fn = async () => {
         await new Promise((resolve) => setTimeout(resolve, 300));
+
         return expectedValue;
       };
 
-      const start = Date.now();
+      const start = DateTime.toEpochMillis(DateTime.nowUnsafe());
       const value = await Async.withMinimumDuration(duration, fn);
-      const end = Date.now();
+      const end = DateTime.toEpochMillis(DateTime.nowUnsafe());
       const elapsed = end - start;
 
       Vitest.expect(value).toBe(expectedValue);
@@ -88,9 +90,9 @@ Vitest.describe.concurrent('[runtime] Async.withMinimumDuration', () => {
 
       const fn = async () => expectedValue;
 
-      const start = Date.now();
+      const start = DateTime.toEpochMillis(DateTime.nowUnsafe());
       const value = await Async.withMinimumDuration(duration, fn);
-      const end = Date.now();
+      const end = DateTime.toEpochMillis(DateTime.nowUnsafe());
       const elapsed = end - start;
 
       Vitest.expect(value).toBe(expectedValue);

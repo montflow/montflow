@@ -26,6 +26,7 @@ const makeContext = () => {
   const reload = (): readonly SkillSchema.Info[] => {
     if (!dirty) return state;
     const next: SkillSchema.Info[] = [];
+
     const editor: SkillPort.SkillEditor = {
       list: () => next,
       get: (id) => next.find((skill) => skill.id === id),
@@ -34,12 +35,15 @@ const makeContext = () => {
       },
       remove: (id) => {
         const index = next.findIndex((skill) => skill.id === id);
+
         if (index !== -1) next.splice(index, 1);
       },
     };
+
     for (const transform of transforms) transform(editor);
     state = next;
     dirty = false;
+
     return state;
   };
 
@@ -52,12 +56,16 @@ const makeContext = () => {
           dirty = true;
           // Host `State.transform` rebuilds synchronously after registering.
           reload();
+
           const dispose = Effect.sync(() => {
             const index = transforms.indexOf(callback);
+
             if (index !== -1) transforms.splice(index, 1);
             dirty = true;
           });
+
           yield* Scope.addFinalizer(scope, dispose);
+
           return { dispose };
         }),
     },
@@ -82,6 +90,7 @@ Vitest.describe('SkillPort runtime', () => {
       content: '# Skill',
       autoinvoke: true,
     });
+
     Vitest.expect(skill.id).toBe('authoring-skills');
     Vitest.expect(skill.name).toBe('authoring-skills');
     Vitest.expect(skill.description).toBe('Write a skill');
@@ -97,6 +106,7 @@ Vitest.describe('SkillPort runtime', () => {
       path: '/repo/.agents/skills/plain/SKILL.md',
       content: '# Skill',
     });
+
     Vitest.expect(skill.description).toBeUndefined();
     Vitest.expect(skill.autoinvoke).toBeUndefined();
   });
@@ -124,10 +134,12 @@ Vitest.describe('SkillPort runtime', () => {
   Vitest.it.effect('fails at call time without a server context', () =>
     Effect.gen(function* () {
       const port = SkillPort.makeSkillPort({});
+
       const error = yield* port.list().pipe(
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.flip,
       );
+
       Vitest.expect(error).toBeInstanceOf(Error);
     }),
   );

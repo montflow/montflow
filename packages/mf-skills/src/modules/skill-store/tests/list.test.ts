@@ -1,11 +1,6 @@
-// eslint-disable-next-line montflow/no-node-platform-imports -- test fixture writes temp SKILL.md files.
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: temp dir joins.
-import { join } from 'node:path';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: os temp dir.
-import { tmpdir } from 'node:os';
-import { Effect } from 'effect';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, FileSystem, Path } from 'effect';
 import * as SkillStore from '../index.js';
 
 /** One fixture skill file under the temp store. */
@@ -26,26 +21,26 @@ const file = (name: string, description: string): string =>
  */
 const withStore = <A, E>(
   fixtures: ReadonlyArray<Fixture>,
-  use: (root: string) => Effect.Effect<A, E>,
-): Effect.Effect<A, E> =>
-  Effect.acquireUseRelease(
-    Effect.promise(() => mkdtemp(join(tmpdir(), 'skills-store-'))).pipe(
-      Effect.flatMap((root) =>
-        Effect.promise(() =>
-          Promise.all(
-            fixtures.map((fixture) =>
-              mkdir(join(root, '.agents', 'skills', fixture.id), { recursive: true }).then(() =>
-                writeFile(join(root, '.agents', 'skills', fixture.id, 'SKILL.md'), fixture.raw),
-              ),
-            ),
-          ).then(() => root),
-        ),
-      ),
-    ),
-    use,
-    (root) =>
-      Effect.promise(() => rm(root, { recursive: true, force: true }).then(() => undefined)),
-  );
+  use: (root: string) => Effect.Effect<A, E, SkillStore.StoreServices>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'skills-store-' });
+    yield* Effect.forEach(
+      fixtures,
+      (fixture) => {
+        const dir = path.join(root, '.agents', 'skills', fixture.id);
+
+        return fs
+          .makeDirectory(dir, { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(path.join(dir, 'SKILL.md'), fixture.raw)));
+      },
+      { discard: true },
+    );
+
+    return yield* use(root);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 Vitest.describe('SkillStore.list', () => {
   Vitest.it.effect('lists rows sorted by name and skips malformed files', () =>
@@ -67,7 +62,8 @@ Vitest.describe('SkillStore.list', () => {
   Vitest.it.effect('reads a missing store as empty', () =>
     withStore([], (root) =>
       Effect.gen(function* () {
-        const skills = yield* SkillStore.list(join(root, 'elsewhere'));
+        const path = yield* Path.Path;
+        const skills = yield* SkillStore.list(path.join(root, 'elsewhere'));
         Vitest.expect(skills).toStrictEqual([]);
       }),
     ),

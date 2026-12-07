@@ -14,5 +14,6 @@ export default tuiEntry('model-fallback', (ports) => {
     append: 'app',
     render: () => <ModelFallback.Command ports={ports} />,
   });
+
   return () => slot();
 });

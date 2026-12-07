@@ -44,6 +44,7 @@ Vitest.describe('Reference schema and codec', () => {
   Vitest.it('round-trips a pinned entry and preserves body notes', () => {
     const document = Reference.decodeReferenceFile(PINNED_ENTRY);
     Vitest.expect(document).toBeDefined();
+
     if (document === undefined) return;
     Vitest.expect(document.reference.name).toBe('opencode');
     Vitest.expect(document.reference.ref).toBe('cd9a14a6b688d4021bee381dfd39d2cef9c0f862');
@@ -54,6 +55,7 @@ Vitest.describe('Reference schema and codec', () => {
   Vitest.it('omits an absent ref when encoding a default-branch entry', () => {
     const document = Reference.decodeReferenceFile(DEFAULT_BRANCH_ENTRY);
     Vitest.expect(document).toBeDefined();
+
     if (document === undefined) return;
     Vitest.expect(document.reference.ref).toBeUndefined();
     Vitest.expect(Reference.encodeReferenceFile(document)).toBe(DEFAULT_BRANCH_ENTRY);
@@ -99,6 +101,7 @@ Vitest.describe('Reference schema and codec', () => {
       'https://github.com/sst/opencode.git',
       'https://git.example.com/team/repo',
     ];
+
     const invalid = [
       'http://github.com/sst/opencode.git',
       'ssh://git@github.com/sst/opencode.git',
@@ -112,7 +115,9 @@ Vitest.describe('Reference schema and codec', () => {
       'https://github.com/sst/opencode.git.git',
       'https://localhost/sst/opencode',
     ];
+
     for (const url of valid) Vitest.expect(Reference.isValidUrl(url), url).toBe(true);
+
     for (const url of invalid) Vitest.expect(Reference.isValidUrl(url), url).toBe(false);
   });
 
@@ -127,6 +132,7 @@ Vitest.describe('Reference schema and codec', () => {
       'refs/tags/v1',
       'refs/heads/main',
     ];
+
     const invalid = [
       '/main',
       'feat//x',
@@ -149,7 +155,9 @@ Vitest.describe('Reference schema and codec', () => {
       'abcdef',
       '0123456789abcdef0123456789abcdef012345670',
     ];
+
     for (const ref of valid) Vitest.expect(Reference.isValidRef(ref), ref).toBe(true);
+
     for (const ref of invalid) Vitest.expect(Reference.isValidRef(ref), ref).toBe(false);
   });
 
@@ -169,6 +177,7 @@ Vitest.describe('Reference schema and codec', () => {
       purpose: 'OpenCode v2 host the plugins load into.',
       notes: 'Pinned to tag v2.0.18.',
     };
+
     Vitest.expect(Reference.matches(fields, 'OPENCODE')).toBe(true);
     Vitest.expect(Reference.matches(fields, 'sst/opencode')).toBe(true);
     Vitest.expect(Reference.matches(fields, 'plugins load')).toBe(true);
@@ -192,19 +201,23 @@ Vitest.describe('Reference schema and codec', () => {
       { field: 'purpose' },
     ]);
     Vitest.expect(Reference.entryProblems(make({ ref: '-bad' }))).toMatchObject([{ field: 'ref' }]);
+
     const decoded = Reference.decodeReferenceFileDetailed(
       Reference.encodeReferenceFile({
         reference: make({ url: 'ssh://git@example.test/owner/alpha.git' }),
         body: '\n# Notes\n',
       }),
     );
+
     Vitest.expect(decoded.kind).toBe('invalid');
+
     if (decoded.kind === 'invalid') Vitest.expect(decoded.reason).toContain('url:');
   });
 
   Vitest.it('withRef sets and removes the ref line while preserving the body', () => {
     const document = Reference.decodeReferenceFile(DEFAULT_BRANCH_ENTRY);
     Vitest.expect(document).toBeDefined();
+
     if (document === undefined) return;
     const pinned = Reference.withRef(document, 'cd9a14a6b688d4021bee381dfd39d2cef9c0f862');
     Vitest.expect(pinned.reference.ref).toBe('cd9a14a6b688d4021bee381dfd39d2cef9c0f862');

@@ -2,6 +2,8 @@ import * as Vitest from 'vitest';
 
 import * as Async from '../index.js';
 
+const arrowFunction = () => {};
+
 Vitest.describe('[runtime] Async.isPromise', () => {
   Vitest.it('should be defined', () => {
     Vitest.expect(Async.isPromise).toBeDefined();
@@ -18,6 +20,7 @@ Vitest.describe('[runtime] Async.isPromise', () => {
       then: () => {},
       catch: () => {},
     };
+
     Vitest.expect(Async.isPromise(promiseLike)).toBe(true);
   });
 
@@ -27,8 +30,7 @@ Vitest.describe('[runtime] Async.isPromise', () => {
   });
 
   Vitest.it('should return false for a function', () => {
-    const func = () => {};
-    Vitest.expect(Async.isPromise(func)).toBe(false);
+    Vitest.expect(Async.isPromise(arrowFunction)).toBe(false);
   });
 
   Vitest.it('should return false for null', () => {
@@ -61,13 +63,7 @@ Vitest.describe('[runtime] Async.isPromise', () => {
     const promise = Promise.reject(new Error('test'));
     Vitest.expect(Async.isPromise(promise)).toBe(true);
 
-    try {
-      await promise;
-    } catch (error) {
-      // SAFETY: the test itself rejects the promise with `new Error("test")`,
-      // so the caught value is that Error.
-      Vitest.expect((error as Error).message).toBe('test');
-    }
+    await Vitest.expect(promise).rejects.toThrow(new Error('test'));
   });
 });
 

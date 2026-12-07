@@ -40,6 +40,7 @@ export const make = (input: {
 }): Notice => {
   const cause = reason(input.failure);
   const action = input.phase === 'retry' ? 'retrying' : 'resuming';
+
   return {
     text: `${ModelChain.label(input.from)} failed with ${cause}; ${action} on ${ModelChain.label(input.to)}.`,
     description,

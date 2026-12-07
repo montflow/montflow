@@ -1,30 +1,36 @@
-import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import { ModelChain } from '../../model-chain/index.js';
 import { FallbackStore } from '../index.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
+
+    return yield* use(root);
   });
 
-const seedStore = (root: string, text: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const target = FallbackStore.file(root);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, text, 'utf8');
+const seedStore = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = yield* FallbackStore.file(root);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFileString(target, text);
   });
 
-Vitest.describe('FallbackStore.remove runtime', () => {
-  Vitest.it.effect('deletes an existing store file', () =>
+const exists = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+  });
+
+Vitest.layer(NodeServices.layer)('FallbackStore.remove runtime', (it) => {
+  it.effect('deletes an existing store file', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* FallbackStore.write(root, {
@@ -35,39 +41,38 @@ Vitest.describe('FallbackStore.remove runtime', () => {
         const removed = yield* FallbackStore.remove(root);
 
         Vitest.expect(removed).toStrictEqual({ changed: true });
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('reports changed: false when the store is absent', () =>
+  it.effect('reports changed: false when the store is absent', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const removed = yield* FallbackStore.remove(root);
 
         Vitest.expect(removed).toStrictEqual({ changed: false });
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('leaves opencode.jsonc untouched', () =>
+  it.effect('leaves opencode.jsonc untouched', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
-        const config = join(root, 'opencode.jsonc');
-        yield* Effect.promise(() =>
-          writeFile(
-            config,
-            '{"plugins":[{"package":"@montflow/model-fallback","options":{"chain":["a/one"]}}]}\n',
-            'utf8',
-          ),
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const config = path.join(root, 'opencode.jsonc');
+        yield* fs.writeFileString(
+          config,
+          '{"plugins":[{"package":"@montflow/model-fallback","options":{"chain":["a/one"]}}]}\n',
         );
-        const before = yield* Effect.promise(() => readFile(config, 'utf8'));
+        const before = yield* fs.readFileString(config);
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
 
         yield* FallbackStore.remove(root);
 
-        Vitest.expect(yield* Effect.promise(() => readFile(config, 'utf8'))).toBe(before);
+        Vitest.expect(yield* fs.readFileString(config)).toBe(before);
       }),
     ),
   );

@@ -1,3 +1,5 @@
+import { NodeServices } from '@effect/platform-node';
+import type { StoreServices } from '../../../modules/skill-store/index.js';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -9,9 +11,11 @@ const scriptedUi = (answers: {
   readonly options?: Array<ReadonlyArray<string>>;
 }): Interactive.InteractiveUi => {
   let si = 0;
+
   return {
     select: (_title, choices) => {
       answers.options?.push(choices);
+
       return Promise.resolve(answers.selects?.[si++]);
     },
     confirm: () => Promise.resolve(false),
@@ -33,20 +37,30 @@ const skillInput = (id: string, dependencies: ReadonlyArray<string> = []) => ({
 
 const required = ['mf-skills-create'];
 
+/** `it.effect` with the platform services the skill store reads through. */
+const itEffect = <A, E>(
+  name: string,
+  self: () => Effect.Effect<A, E, StoreServices>,
+  timeout?: number,
+) => Vitest.it.effect(name, () => self().pipe(Effect.provide(NodeServices.layer)), timeout);
+
 Vitest.describe('Interactive.ensureRequirements', () => {
-  Vitest.it.effect('returns installed skills with dependencies first', () =>
+  itEffect('returns installed skills with dependencies first', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(
         skillInput('mf-skills-create', ['executing-skills']),
       );
+
       const executing = yield* Skill.decodeUnknown(skillInput('executing-skills'));
       const ui = scriptedUi({ selects: ['Continue with checked skills'] });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([authoring, executing]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       const injected = yield* Interactive.ensureRequirements(
         ui,
         store,
@@ -54,6 +68,7 @@ Vitest.describe('Interactive.ensureRequirements', () => {
         required,
         'agentic skill creation',
       );
+
       Vitest.expect(injected.map((skill) => skill.id)).toStrictEqual([
         'executing-skills',
         'mf-skills-create',
@@ -61,18 +76,21 @@ Vitest.describe('Interactive.ensureRequirements', () => {
     }),
   );
 
-  Vitest.it.effect('unchecking skips injection', () =>
+  itEffect('unchecking skips injection', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(skillInput('mf-skills-create'));
+
       const ui = scriptedUi({
         selects: ['✓ mf-skills-create — installed, will inject', 'Continue with checked skills'],
       });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([authoring]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       const injected = yield* Interactive.ensureRequirements(
         ui,
         store,
@@ -80,26 +98,30 @@ Vitest.describe('Interactive.ensureRequirements', () => {
         required,
         'agentic skill creation',
       );
+
       Vitest.expect(injected).toStrictEqual([]);
     }),
   );
 
-  Vitest.it.effect('installs missing skills before continuing', () =>
+  itEffect('installs missing skills before continuing', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(skillInput('mf-skills-create'));
       const installed: Array<Skill.Skill> = [];
       const installedNames: Array<ReadonlyArray<string>> = [];
       const notifies: Array<string> = [];
+
       const ui = scriptedUi({
         selects: ['Install missing skills', 'Continue with checked skills'],
         notifies,
       });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([...installed]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       const injected = yield* Interactive.ensureRequirements(
         ui,
         store,
@@ -111,25 +133,29 @@ Vitest.describe('Interactive.ensureRequirements', () => {
         required,
         'agentic skill creation',
       );
+
       Vitest.expect(installedNames).toStrictEqual([['mf-skills-create']]);
       Vitest.expect(injected.map((skill) => skill.id)).toStrictEqual(['mf-skills-create']);
       Vitest.expect(notifies).toStrictEqual(['Installed mf-skills-create.']);
     }),
   );
 
-  Vitest.it.effect('picking a missing skill hints at install, then continues without it', () =>
+  itEffect('picking a missing skill hints at install, then continues without it', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
+
       const ui = scriptedUi({
         selects: ['✗ mf-skills-create — not installed', 'Continue with checked skills'],
         notifies,
       });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       const injected = yield* Interactive.ensureRequirements(
         ui,
         store,
@@ -137,6 +163,7 @@ Vitest.describe('Interactive.ensureRequirements', () => {
         required,
         'agentic skill creation',
       );
+
       Vitest.expect(injected).toStrictEqual([]);
       Vitest.expect(notifies).toStrictEqual([
         "'mf-skills-create' is not installed — install missing skills first.",
@@ -144,19 +171,22 @@ Vitest.describe('Interactive.ensureRequirements', () => {
     }),
   );
 
-  Vitest.it.effect('lists continue first so one keystroke keeps going', () =>
+  itEffect('lists continue first so one keystroke keeps going', () =>
     Effect.gen(function* () {
       const options: Array<ReadonlyArray<string>> = [];
+
       const ui = scriptedUi({
         selects: ['Continue with checked skills'],
         options,
       });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       yield* Interactive.ensureRequirements(
         ui,
         store,
@@ -174,15 +204,17 @@ Vitest.describe('Interactive.ensureRequirements', () => {
     }),
   );
 
-  Vitest.it.effect('fails with cancellation when the dialog is dismissed', () =>
+  itEffect('fails with cancellation when the dialog is dismissed', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({ selects: [undefined] });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       const error = yield* Interactive.ensureRequirements(
         ui,
         store,
@@ -190,6 +222,7 @@ Vitest.describe('Interactive.ensureRequirements', () => {
         required,
         'agentic skill creation',
       ).pipe(Effect.flip);
+
       Vitest.expect(error).toBe('Cancelled.');
     }),
   );

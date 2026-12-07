@@ -28,10 +28,13 @@ const SCISSORS = /^\S -+ >8 -+$/;
 export const coAuthorLines = (message: string): ReadonlyArray<Finding> => {
   const findings: Array<Finding> = [];
   const lines = message.split(/\r?\n/);
+
   for (const [index, text] of lines.entries()) {
     if (SCISSORS.test(text)) break;
+
     if (CO_AUTHOR.test(text)) findings.push({ line: index + 1, text });
   }
+
   return findings;
 };
 

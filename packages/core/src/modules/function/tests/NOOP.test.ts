@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Function.NOOP', () => {
 Vitest.describe('[types] Function.NOOP', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Function.NOOP;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

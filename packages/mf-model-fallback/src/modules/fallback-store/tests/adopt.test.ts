@@ -1,4 +1,6 @@
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect } from 'effect';
 import { ModelChain } from '../../model-chain/index.js';
 import { FallbackStore } from '../index.js';
 
@@ -8,52 +10,61 @@ const current: FallbackStore.Config = {
 };
 
 /** A store snapshot at the shape `resolve` produces. */
-const snapshot = (overrides: Partial<FallbackStore.Snapshot>): FallbackStore.Snapshot => ({
-  path: FallbackStore.file('/workspace'),
-  present: true,
-  source: 'store',
-  config: FallbackStore.idle,
-  issues: [],
-  legacy: false,
-  ...overrides,
-});
-
-Vitest.describe('FallbackStore.adopt runtime', () => {
-  Vitest.it('keeps the current chain when the snapshot has issues', () => {
-    const adopted = FallbackStore.adopt(
-      current,
-      snapshot({
-        config: { chain: ModelChain.parse(['b/two']), triggers: ['quota'] },
-        issues: [
-          {
-            field: 'chain',
-            message: 'chain must not be empty; delete the file to disable',
-            fix: 'run mf model-fallback set --chain <provider/model>,...',
-          },
-        ],
-      }),
-    );
-
-    Vitest.expect(adopted).toStrictEqual(current);
+const snapshot = (overrides: Partial<FallbackStore.Snapshot>) =>
+  Effect.gen(function* () {
+    return {
+      path: yield* FallbackStore.file('/workspace'),
+      present: true,
+      source: 'store',
+      config: FallbackStore.idle,
+      issues: [],
+      legacy: false,
+      ...overrides,
+    } satisfies FallbackStore.Snapshot;
   });
 
-  Vitest.it('replaces the current chain with a valid snapshot', () => {
-    const config: FallbackStore.Config = {
-      chain: ModelChain.parse(['b/two', 'c/three']),
-      triggers: ['quota'],
-    };
+Vitest.layer(NodeServices.layer)('FallbackStore.adopt runtime', (it) => {
+  it.effect('keeps the current chain when the snapshot has issues', () =>
+    Effect.gen(function* () {
+      const adopted = FallbackStore.adopt(
+        current,
+        yield* snapshot({
+          config: { chain: ModelChain.parse(['b/two']), triggers: ['quota'] },
+          issues: [
+            {
+              field: 'chain',
+              message: 'chain must not be empty; delete the file to disable',
+              fix: 'run mf model-fallback set --chain <provider/model>,...',
+            },
+          ],
+        }),
+      );
 
-    const adopted = FallbackStore.adopt(current, snapshot({ config }));
+      Vitest.expect(adopted).toStrictEqual(current);
+    }),
+  );
 
-    Vitest.expect(adopted).toStrictEqual(config);
-  });
+  it.effect('replaces the current chain with a valid snapshot', () =>
+    Effect.gen(function* () {
+      const config: FallbackStore.Config = {
+        chain: ModelChain.parse(['b/two', 'c/three']),
+        triggers: ['quota'],
+      };
 
-  Vitest.it('replaces the current chain when a clean snapshot resolves idle', () => {
-    const adopted = FallbackStore.adopt(
-      current,
-      snapshot({ present: false, source: 'none', config: FallbackStore.idle }),
-    );
+      const adopted = FallbackStore.adopt(current, yield* snapshot({ config }));
 
-    Vitest.expect(adopted).toStrictEqual(FallbackStore.idle);
-  });
+      Vitest.expect(adopted).toStrictEqual(config);
+    }),
+  );
+
+  it.effect('replaces the current chain when a clean snapshot resolves idle', () =>
+    Effect.gen(function* () {
+      const adopted = FallbackStore.adopt(
+        current,
+        yield* snapshot({ present: false, source: 'none', config: FallbackStore.idle }),
+      );
+
+      Vitest.expect(adopted).toStrictEqual(FallbackStore.idle);
+    }),
+  );
 });

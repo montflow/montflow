@@ -1,16 +1,12 @@
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect, Layer } from 'effect';
-import { NodeFileSystem, NodePath as EffectNodePath } from '@effect/platform-node';
+import { Effect, Layer, Path, Schema } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
 import { WorkspaceStore } from '../index.js';
 
-const StoreLayer = WorkspaceStore.Default.pipe(
-  Layer.provide(Layer.mergeAll(NodeFileSystem.layer, EffectNodePath.layer)),
-);
+const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
 
-const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-ws-store-'));
+const StoreLayer = WorkspaceStore.Default.pipe(Layer.provideMerge(NodeServices.layer));
 
 Vitest.describe('WorkspaceStore', () => {
   Vitest.it.effect('resolves global path via env override, XDG_CONFIG_HOME, or HOME', () =>
@@ -35,27 +31,27 @@ Vitest.describe('WorkspaceStore', () => {
 
   Vitest.it.effect('writes git-tracked repo config without git-ignoring it and reads it back', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
-      try {
-        const store = yield* WorkspaceStore.WorkspaceStore;
-        const before = yield* store.readFile(store.repoFileOf(root));
-        Vitest.expect(before.exists).toBe(false);
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-ws-store-' });
 
-        yield* store.writeRepo(root, { version: 1, extends: ['herdr-app', 'github'] });
-        Vitest.expect(Fs.existsSync(NodePath.join(root, '.agents/@montflow/mode/.gitignore'))).toBe(
-          false,
-        );
+      const store = yield* WorkspaceStore.WorkspaceStore;
+      const before = yield* store.readFile(store.repoFileOf(root));
+      Vitest.expect(before.exists).toBe(false);
 
-        const after = yield* store.readFile(store.repoFileOf(root));
-        Vitest.expect(after.exists).toBe(true);
-        if (after.exists) {
-          Vitest.expect(JSON.parse(after.raw)).toEqual({
-            version: 1,
-            extends: ['herdr-app', 'github'],
-          });
-        }
-      } finally {
-        Fs.rmSync(root, { recursive: true, force: true });
+      yield* store.writeRepo(root, { version: 1, extends: ['herdr-app', 'github'] });
+      Vitest.expect(yield* fs.exists(path.join(root, '.agents/@montflow/mode/.gitignore'))).toBe(
+        false,
+      );
+
+      const after = yield* store.readFile(store.repoFileOf(root));
+      Vitest.expect(after.exists).toBe(true);
+
+      if (after.exists) {
+        Vitest.expect(fromJson(after.raw)).toEqual({
+          version: 1,
+          extends: ['herdr-app', 'github'],
+        });
       }
     }).pipe(Effect.provide(StoreLayer)),
   );

@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path } from 'effect';
+import { Effect, FileSystem, Match, Path, Schema } from 'effect';
 import {
   type LoadedManifest,
   type PayloadEntry,
@@ -134,13 +134,19 @@ const readIfPresent = (
  * it cannot be one. A skill payload is a flat name→text map, so a directory
  * (or any non-regular entry) beside `SKILL.md` is not carryable.
  */
-type PackageRead =
-  | { readonly kind: 'files'; readonly files: SkillPayload }
-  | { readonly kind: 'no-skill' }
-  | { readonly kind: 'not-a-dir' }
-  | { readonly kind: 'unreadable-dir' }
-  | { readonly kind: 'not-a-file'; readonly entry: string }
-  | { readonly kind: 'unreadable'; readonly entry: string };
+const PackageReadSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal('files'),
+    files: Schema.Record(Schema.String, Schema.String),
+  }),
+  Schema.Struct({ kind: Schema.Literal('no-skill') }),
+  Schema.Struct({ kind: Schema.Literal('not-a-dir') }),
+  Schema.Struct({ kind: Schema.Literal('unreadable-dir') }),
+  Schema.Struct({ kind: Schema.Literal('not-a-file'), entry: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal('unreadable'), entry: Schema.String }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+type PackageRead = typeof PackageReadSchema.Type;
 
 /** Read a skill's files from a directory on disk, keyed by file name. */
 const readFromPackage = (
@@ -150,25 +156,35 @@ const readFromPackage = (
 ): Effect.Effect<PackageRead> =>
   Effect.gen(function* () {
     const entries = yield* fs.readDirectory(dir).pipe(Effect.orElseSucceed(() => undefined));
+
     if (entries === undefined) {
       const info = yield* fs.stat(dir).pipe(Effect.orElseSucceed(() => undefined));
+
       if (info === undefined) return { kind: 'no-skill' } as const;
+
       return info.type === 'Directory'
         ? ({ kind: 'unreadable-dir' } as const)
         : ({ kind: 'not-a-dir' } as const);
     }
+
     const names = entries.filter((name) => !name.startsWith('.')).toSorted();
+
     if (!names.includes('SKILL.md')) return { kind: 'no-skill' } as const;
     const files: Record<string, string> = {};
+
     for (const name of names) {
       const full = path.join(dir, name);
       const info = yield* fs.stat(full).pipe(Effect.orElseSucceed(() => undefined));
+
       if (info === undefined) return { kind: 'unreadable', entry: name } as const;
+
       if (info.type !== 'File') return { kind: 'not-a-file', entry: name } as const;
       const text = yield* readIfPresent(fs, full);
+
       if (text === undefined) return { kind: 'unreadable', entry: name } as const;
       files[name] = text;
     }
+
     return { kind: 'files', files } as const;
   }).pipe(Effect.orDie);
 
@@ -203,25 +219,16 @@ export const readPayload = (
 /** The skills extension runtime, resolved lazily. */
 type SkillsLib = typeof import('@montflow/skills');
 
-let cached: Promise<SkillsLib> | undefined;
-
-/** Single lazy import: a failure clears the cache so the next run retries. */
-const importOnce = (): Promise<SkillsLib> => {
-  cached ??= import('@montflow/skills').catch((cause: unknown) => {
-    cached = undefined;
-    throw cause;
-  });
-  return cached;
-};
-
-/** The skills runtime, or undefined when it is unavailable — never fails. */
+/** The skills runtime, or undefined when it is unavailable — never fails. A failed import is retried on the next call. */
 const loadSkills = (): Effect.Effect<SkillsLib | undefined> =>
-  Effect.tryPromise(() => importOnce()).pipe(Effect.orElseSucceed(() => undefined));
+  Effect.tryPromise(() => import('@montflow/skills')).pipe(Effect.orElseSucceed(() => undefined));
 
 /** One-line rendering of a standard-verifier failure, or undefined when valid. */
 const standardIssue = (libs: SkillsLib, name: string, markdown: string): string | undefined => {
   const result = libs.Skill.verifyStandardSkillFile(name, markdown);
+
   if (result.valid) return undefined;
+
   return result.issues.map((found) => `[${found.field}] ${found.message}`).join('; ');
 };
 
@@ -268,8 +275,10 @@ export const verifyPackagedSkills = (
     // A broken skills root is one cause for every skill, so name it directly
     // instead of reporting each skill as missing from an unreadable directory.
     let rootProblem: string | undefined;
+
     if (shippedPresent) {
       const info = yield* fs.stat(shipped).pipe(Effect.orElseSucceed(() => undefined));
+
       if (info === undefined) {
         rootProblem = `Packaged skills directory '${shipped}' cannot be read.`;
       } else if (info.type !== 'Directory') {
@@ -280,6 +289,7 @@ export const verifyPackagedSkills = (
         rootProblem = `Packaged skills directory '${shipped}' cannot be read.`;
       }
     }
+
     const libs = yield* loadSkills();
     const reports: Array<PackagedSkillReport> = [];
 
@@ -287,30 +297,37 @@ export const verifyPackagedSkills = (
       const issues: Array<Verifier.Issue> = [];
       const sourceDir = path.join(shipped, name);
       let files: SkillPayload | undefined;
+
       if (rootProblem !== undefined) {
         issues.push(Verifier.issue('payload', rootProblem));
       } else if (shippedPresent) {
         const read = yield* readFromPackage(fs, path, sourceDir);
+
         if (read.kind === 'files') {
           files = read.files;
         } else {
           const dirPresent = yield* exists(fs, sourceDir);
-          const message =
-            read.kind === 'no-skill'
-              ? dirPresent
-                ? `Packaged skill '${name}' has no SKILL.md.`
-                : `Packaged skill '${name}' is missing from '${sourceDir}'.`
-              : read.kind === 'unreadable-dir'
-                ? `Packaged skill '${name}' directory '${sourceDir}' cannot be read.`
-                : read.kind === 'not-a-dir'
-                  ? `Packaged skill '${name}' path '${sourceDir}' is not a directory.`
-                  : read.kind === 'not-a-file'
-                    ? `Packaged skill '${name}' contains '${read.entry}', which is not a regular file and cannot be carried in the payload.`
-                    : `Packaged skill '${name}' has an unreadable '${read.entry}'.`;
+
+          const message = Match.value(read).pipe(
+            Match.discriminatorsExhaustive('kind')({
+              'no-skill': () =>
+                dirPresent
+                  ? `Packaged skill '${name}' has no SKILL.md.`
+                  : `Packaged skill '${name}' is missing from '${sourceDir}'.`,
+              'unreadable-dir': () =>
+                `Packaged skill '${name}' directory '${sourceDir}' cannot be read.`,
+              'not-a-dir': () => `Packaged skill '${name}' path '${sourceDir}' is not a directory.`,
+              'not-a-file': ({ entry }) =>
+                `Packaged skill '${name}' contains '${entry}', which is not a regular file and cannot be carried in the payload.`,
+              unreadable: ({ entry }) => `Packaged skill '${name}' has an unreadable '${entry}'.`,
+            }),
+          );
+
           issues.push(Verifier.issue('payload', message));
         }
       } else {
         const payload = yield* readPayload(fs, path, name, shipped);
+
         if (payload === undefined) {
           issues.push(
             Verifier.issue('payload', `Packaged skill '${name}' is unavailable in this build.`),
@@ -319,8 +336,10 @@ export const verifyPackagedSkills = (
           files = payload.files;
         }
       }
+
       if (files !== undefined) {
         const markdown = files['SKILL.md'];
+
         if (markdown === undefined) {
           issues.push(Verifier.issue('payload', `Packaged skill '${name}' has no SKILL.md.`));
         } else if (libs === undefined) {
@@ -335,8 +354,10 @@ export const verifyPackagedSkills = (
             issues.push(Verifier.issue(found.field, found.message));
           }
         }
+
         if (options.skillsDir === undefined) {
           const embedded = EMBEDDED_PAYLOAD.skill?.[name];
+
           if (embedded !== undefined && !samePayload(embedded, files)) {
             issues.push(
               Verifier.issue(
@@ -347,12 +368,14 @@ export const verifyPackagedSkills = (
           }
         }
       }
+
       reports.push({
         path: `packages/mf-references/skills/${name}/SKILL.md`,
         valid: Verifier.noErrors(issues),
         issues,
       });
     }
+
     return reports;
   });
 
@@ -360,7 +383,9 @@ export const verifyPackagedSkills = (
 const samePayload = (left: SkillPayload, right: SkillPayload): boolean => {
   const leftNames = Object.keys(left).toSorted();
   const rightNames = Object.keys(right).toSorted();
+
   if (leftNames.length !== rightNames.length) return false;
+
   return leftNames.every((name, index) => name === rightNames[index] && left[name] === right[name]);
 };
 
@@ -389,6 +414,7 @@ export const runDoctor = (
 
     // 1. store-root — the committed registry directory.
     const storeDir = path.join(root, Reference.STORE_DIR);
+
     if (yield* exists(fs, storeDir)) {
       checks.push(check('store-root', 'ok', `present ${Reference.STORE_DIR}`));
     } else if (reportOnly) {
@@ -409,21 +435,26 @@ export const runDoctor = (
     const snapshot = yield* store
       .scan(root)
       .pipe(Effect.mapError((error) => `failed: ${error.reason}`));
+
     if (!snapshot.present) {
       checks.push(check('registry', 'drifted', `store-root missing; nothing to verify`));
     } else {
       const verified = Verifier.verifyStore(snapshot, { root, invocation });
+
       const issues = verified.entries.flatMap((entry) =>
         entry.issues.map((found) => ({ entry: entry.entry, found })),
       );
+
       const errors = issues.filter(({ found }) => Verifier.isError(found));
       const warnings = issues.filter(({ found }) => Verifier.isWarning(found));
+
       const warningDetail =
         warnings.length === 0
           ? ''
           : ` warnings=${warnings.length} ${warnings
               .map(({ entry, found }) => describeIssue(entry, found))
               .join('; ')}`;
+
       if (errors.length === 0) {
         checks.push(check('registry', 'ok', `issues=0${warningDetail}`));
       } else {
@@ -442,6 +473,7 @@ export const runDoctor = (
     // 3. gitignore — one predicate, one line, never a negation or a duplicate.
     const ignoreFile = path.join(root, '.gitignore');
     const ignoreText = yield* fs.readFileString(ignoreFile).pipe(Effect.orElseSucceed(() => ''));
+
     if (Git.hasIgnoreRule(ignoreText)) {
       checks.push(check('gitignore', 'ok', `present ${Reference.IGNORE_RULE}`));
     } else if (reportOnly) {
@@ -465,7 +497,9 @@ export const runDoctor = (
       invocation,
       subject: 'reference skills',
     });
+
     const payloads = payloadResult.skills;
+
     const origins = [
       ...new Set(
         payloads.map((payload) =>
@@ -473,11 +507,13 @@ export const runDoctor = (
         ),
       ),
     ];
+
     const originDetail = origins.length === 0 ? '' : ` origin=${origins.join('+')}`;
 
     // 6. skills-installed — presence; repair mode names what it wrote.
     const installedNow = payloads.filter((payload) => payload.status === 'installed');
     const missingNow = payloads.filter((payload) => payload.status === 'missing');
+
     if (installedNow.length > 0) {
       checks.push(
         check(
@@ -501,45 +537,59 @@ export const runDoctor = (
     // 7. skills-current — freshness, file-set mismatches, and the standard.
     const currentProblems = payloads.flatMap((payload) => {
       if (payload.status === 'missing') return [`missing ${payload.name}`];
+
       if (payload.status === 'stale') {
         return [`stale ${payload.name}: ${payload.detail ?? 'content differs'}`];
       }
+
       if (payload.status === 'mismatched') {
         return [`mismatched ${payload.name}: ${payload.detail ?? 'file set differs'}`];
       }
+
       if (payload.status === 'blocked') {
         return [
           `blocked ${payload.name}: ${payload.failure?.problem ?? payload.detail ?? 'cannot repair'}`,
         ];
       }
+
       return [];
     });
+
     const extraNotes = payloads.flatMap((payload) =>
       (payload.extras ?? []).length === 0
         ? []
         : [`extra file(s): ${(payload.extras ?? []).join(', ')} in ${payload.name}`],
     );
+
     const libs = yield* loadSkills();
+
     for (const name of SKILL_NAMES) {
       const installed = yield* readIfPresent(
         fs,
         path.join(installedSkillDir(path, root, name), 'SKILL.md'),
       );
+
       if (installed === undefined) continue;
+
       if (libs === undefined) {
         currentProblems.push(`could not load @montflow/skills to verify ${name}`);
         continue;
       }
+
       const invalid = standardIssue(libs, name, installed);
+
       if (invalid !== undefined) currentProblems.push(`invalid ${name}: ${invalid}`);
     }
+
     const repairedNow = payloads.filter((payload) => payload.status === 'repaired');
+
     const currentDetail = [
       `skills=${payloads.length}`,
       ...repairedNow.map((payload) => `rewrote ${payload.name}`),
       ...extraNotes,
       ...(origins.length === 0 ? [] : [`origin=${origins.join('+')}`]),
     ].join(' ');
+
     if (currentProblems.length > 0) {
       checks.push(check('skills-current', 'drifted', currentProblems.join('; ')));
     } else if (repairedNow.length > 0) {
@@ -550,9 +600,11 @@ export const runDoctor = (
 
     // 8. retired-skills — advisory only; deleting a user skill is not doctor's job.
     const retired: Array<string> = [];
+
     for (const name of RETIRED_SKILL_NAMES) {
       if (yield* exists(fs, installedSkillDir(path, root, name))) retired.push(name);
     }
+
     if (retired.length === 0) {
       checks.push(check('retired-skills', 'ok', 'none'));
     } else {
@@ -570,6 +622,7 @@ export const runDoctor = (
 
     const drifted = checks.filter((entry) => entry.status === 'drifted').length;
     const repaired = checks.filter((entry) => entry.status === 'repaired').length;
+
     return {
       status: drifted > 0 ? 'drifted' : repaired > 0 ? 'repaired' : 'ok',
       healthy: drifted === 0,
@@ -589,6 +642,7 @@ export const doctorGateMessage = (
   invocation: string = DEFAULT_DOCTOR_INVOCATION,
 ): string => {
   const broken = result.checks.filter((entry) => entry.status === 'drifted');
+
   return [
     `Reference workspace is not ready: ${broken
       .map((entry) => `${entry.name} (${entry.detail})`)

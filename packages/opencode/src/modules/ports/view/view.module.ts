@@ -66,6 +66,7 @@ export const makeCustomViewPort = (context: ViewContext): CustomViewPort => {
     show: (render, options) => {
       if (ui === undefined) throw unavailable();
       ui.dialog.show(render);
+
       if (options !== undefined) {
         ui.dialog.set({ size: options.size, centered: options.centered ?? false });
       }

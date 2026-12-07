@@ -79,12 +79,14 @@ export const list = (
   Effect.gen(function* () {
     const store = yield* PrincipleStore.PrincipleStore;
     const { entries } = yield* store.resolve(root).pipe(Effect.mapError(storeMessage));
+
     const rows = yield* Effect.forEach(entries, ({ name, source, text }) =>
       Principle.decodeFile(name, text).pipe(
         Effect.map(({ description }): ListRow | undefined => ({ name, description, source })),
         Effect.orElseSucceed(() => undefined),
       ),
     );
+
     return rows.filter((row): row is ListRow => row !== undefined);
   });
 
@@ -104,30 +106,39 @@ export const show = (
 ): Effect.Effect<ReadonlyArray<ShowEntry>, string, PrincipleStore.PrincipleStore> =>
   Effect.gen(function* () {
     const names = Principle.parseNames(namesInput);
+
     if (names.length === 0) {
       return yield* Effect.fail(
         `No principle names provided. Run \`${invocation} list\` to see the store.`,
       );
     }
+
     const store = yield* PrincipleStore.PrincipleStore;
     const { entries } = yield* store.resolve(root).pipe(Effect.mapError(storeMessage));
+
     const byName = new Map(
       entries.filter((entry) => entry.text !== '').map((entry) => [entry.name, entry]),
     );
+
     const missing = names.filter((name) => !byName.has(name));
+
     if (missing.length === 1) {
       return yield* Effect.fail(
         `Unknown principle '${missing[0]}'. Run \`${invocation} list\` to see the store.`,
       );
     }
+
     if (missing.length > 1) {
       const quoted = missing.map((name) => `'${name}'`).join(', ');
+
       return yield* Effect.fail(
         `Unknown principles: ${quoted}. Run \`${invocation} list\` to see the store.`,
       );
     }
+
     return names.map((name): ShowEntry => {
       const entry = byName.get(name)!;
+
       return {
         name: entry.name,
         source: entry.source,
@@ -143,12 +154,14 @@ const verifyExtension = (
   const entry = resolution.entries.find(
     (candidate) => candidate.name === name && candidate.source.kind === 'extension',
   );
+
   const issues: ReadonlyArray<Principle.VerifyIssue> = [
     ...resolution.issues
       .filter((issue) => issue.name === name)
       .map(({ field, message }) => ({ field, message })),
     ...(entry === undefined ? [] : Principle.verifyFile(name, entry.text).issues),
   ];
+
   return { valid: !issues.some(Principle.isError), issues };
 };
 
@@ -167,19 +180,25 @@ export const verify = (
 ): Effect.Effect<VerifyReport, string, PrincipleStore.PrincipleStore> =>
   Effect.gen(function* () {
     const invocation = options.invocation ?? INVOCATION;
+
     if (options.all === true && options.name !== undefined) {
       return yield* Effect.fail(
         `usage: pass either <name> or --all, not both (${invocation} verify <name>)`,
       );
     }
+
     const store = yield* PrincipleStore.PrincipleStore;
+
     const [shipped, extensions] = yield* Effect.all([
       store.readAllRaw(root),
       store.readExtensionsRaw(root),
     ]).pipe(Effect.mapError(storeMessage));
+
     const resolution = Extension.resolve(shipped, extensions, Principle.KIND);
+
     const picked = (raws: ReadonlyArray<PrincipleStore.RawEntry>) =>
       options.name === undefined ? raws : raws.filter((entry) => entry.name === options.name);
+
     const selected: ReadonlyArray<VerifyEntry> = [
       ...picked(shipped).map(({ name, raw }) => ({
         name,
@@ -190,11 +209,14 @@ export const verify = (
         result: verifyExtension(resolution, name),
       })),
     ];
+
     const entries: ReadonlyArray<VerifyEntry> =
       options.name !== undefined && selected.length === 0
         ? [{ name: options.name, result: notFound }]
         : selected;
+
     const issues = entries.flatMap((entry) => entry.result.issues);
     const issueCount = Principle.errorCount(issues);
+
     return { entries, issueCount, warningCount: issues.length - issueCount };
   });

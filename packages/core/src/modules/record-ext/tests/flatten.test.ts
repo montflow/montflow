@@ -1,6 +1,9 @@
+import { DateTime } from 'effect';
 import * as Vitest from '@effect/vitest';
 
 import * as RecordExt from '../index.js';
+
+const fn = () => 1;
 
 Vitest.describe('RecordExt.flatten types', () => {
   Vitest.it('produces dot-notation keys for nested objects', () => {
@@ -36,8 +39,7 @@ Vitest.describe('RecordExt.flatten runtime', () => {
   });
 
   Vitest.it('treats Date and function values as leaves', () => {
-    const date = new Date('2020-01-01T00:00:00.000Z');
-    const fn = () => 1;
+    const date = DateTime.toDateUtc(DateTime.makeUnsafe('2020-01-01T00:00:00.000Z'));
     Vitest.expect(RecordExt.flatten({ d: date })).toStrictEqual({ d: date });
     Vitest.expect(RecordExt.flatten({ fn })).toStrictEqual({ fn });
   });

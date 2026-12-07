@@ -1,10 +1,11 @@
+import { isNumber } from 'effect/Predicate';
 import * as Vitest from '@effect/vitest';
 
 import * as BrandExt from '../index.js';
 
 Vitest.describe('BrandExt.check runtime', () => {
   const isEven = BrandExt.check(
-    (value) => typeof value === 'number' && Number.isInteger(value) && value % 2 === 0,
+    (value) => isNumber(value) && Number.isInteger(value) && value % 2 === 0,
     'must be even',
   );
 

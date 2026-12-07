@@ -1,32 +1,32 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import { ModelChain } from '../../model-chain/index.js';
 import { FallbackStore } from '../index.js';
 
 /** uid 0 reads a `chmod 000` file, so the permission case cannot fail as root. */
 const isRoot = process.getuid?.() === 0;
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
+
+    return yield* use(root);
   });
 
-const seedStore = (root: string, text: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const target = FallbackStore.file(root);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, text, 'utf8');
+const seedStore = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = yield* FallbackStore.file(root);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFileString(target, text);
   });
 
-Vitest.describe('FallbackStore.read runtime', () => {
-  Vitest.it.effect('reads a missing file as absent with no issues', () =>
+Vitest.layer(NodeServices.layer)('FallbackStore.read runtime', (it) => {
+  it.effect('reads a missing file as absent with no issues', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const document = yield* FallbackStore.read(root);
@@ -40,7 +40,7 @@ Vitest.describe('FallbackStore.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reads and decodes an existing store', () =>
+  it.effect('reads and decodes an existing store', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(
@@ -60,7 +60,7 @@ Vitest.describe('FallbackStore.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect('carries shape issues for an existing but invalid store', () =>
+  it.effect('carries shape issues for an existing but invalid store', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"chain":[]}\n');
@@ -80,10 +80,11 @@ Vitest.describe('FallbackStore.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports an unreadable store as a $ issue instead of failing', () =>
+  it.effect('reports an unreadable store as a $ issue instead of failing', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => mkdir(FallbackStore.file(root), { recursive: true }));
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.makeDirectory(yield* FallbackStore.file(root), { recursive: true });
 
         const document = yield* FallbackStore.read(root);
 
@@ -96,17 +97,16 @@ Vitest.describe('FallbackStore.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports a directory at the store file path as present with a $ issue', () =>
+  it.effect('reports a directory at the store file path as present with a $ issue', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
         yield* seedStore(root, '{"version":1,"chain":["a/one"]}\n');
         const before = yield* FallbackStore.read(root);
         Vitest.expect(before.issues).toStrictEqual([]);
-        const target = FallbackStore.file(root);
-        yield* Effect.promise(async () => {
-          await rm(target, { force: true });
-          await mkdir(target, { recursive: true });
-        });
+        const target = yield* FallbackStore.file(root);
+        yield* fs.remove(target, { force: true });
+        yield* fs.makeDirectory(target, { recursive: true });
 
         const document = yield* FallbackStore.read(root);
 
@@ -119,17 +119,18 @@ Vitest.describe('FallbackStore.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect.skipIf(isRoot)(
+  it.effect.skipIf(isRoot)(
     'reports a permission-denied store as present with a $ issue (F27)',
     () =>
       withTempDir((root) =>
         Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
           yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
-          const directory = FallbackStore.directory(root);
-          yield* Effect.promise(() => chmod(directory, 0o000));
+          const directory = yield* FallbackStore.directory(root);
+          yield* fs.chmod(directory, 0o000);
 
           const document = yield* FallbackStore.read(root).pipe(
-            Effect.ensuring(Effect.promise(() => chmod(directory, 0o700))),
+            Effect.ensuring(fs.chmod(directory, 0o700).pipe(Effect.orDie)),
           );
 
           Vitest.expect(document.present).toBe(true);
@@ -141,7 +142,7 @@ Vitest.describe('FallbackStore.read runtime', () => {
       ),
   );
 
-  Vitest.it.effect('reports malformed JSON as an issue instead of failing', () =>
+  it.effect('reports malformed JSON as an issue instead of failing', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{ "chain": [ }\n');

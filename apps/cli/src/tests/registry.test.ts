@@ -15,6 +15,7 @@ describe('registry/domains', () => {
       'mode',
       'model-fallback',
     ]);
+
     for (const spec of DOMAINS) {
       expect(DOMAIN_BY_ID.get(spec.id)).toEqual(spec);
       expect(spec.packageName).toBe(`@montflow/${spec.id}`);

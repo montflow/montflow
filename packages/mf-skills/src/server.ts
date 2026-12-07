@@ -1,3 +1,4 @@
+import { NodeServices } from '@effect/platform-node';
 import { defineTool, entry, type ServerPorts } from '@montflow/opencode';
 import { Effect, Schema, type Scope } from 'effect';
 import { Interactive } from './apps/index.js';
@@ -22,10 +23,14 @@ const notify = (message: string): void => {
 };
 
 /** Load one stored skill by id, failing with an agent-readable message. */
-const loadSkill = (cwd: string, id: string): Effect.Effect<Skill.Skill, string> =>
+const loadSkill = (
+  cwd: string,
+  id: string,
+): Effect.Effect<Skill.Skill, string, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const skills = yield* SkillStore.list(cwd);
     const found = skills.find((skill) => skill.id === id);
+
     return found === undefined
       ? yield* Effect.fail(
           `Unknown skill '${id}'. Run \`/mf-skills list\` to see the available names.`,
@@ -37,7 +42,7 @@ const loadSkill = (cwd: string, id: string): Effect.Effect<Skill.Skill, string> 
 const loadInjects = (
   cwd: string,
   ids: ReadonlyArray<string>,
-): Effect.Effect<ReadonlyArray<Skill.Skill>, string> =>
+): Effect.Effect<ReadonlyArray<Skill.Skill>, string, SkillStore.StoreServices> =>
   Effect.forEach(ids, (id) => loadSkill(cwd, id));
 
 /**
@@ -45,9 +50,9 @@ const loadInjects = (
  * not the tool call, does the writing.
  */
 const reportDispatch = (
-  effect: Effect.Effect<Skill.Skill, string>,
+  effect: Effect.Effect<Skill.Skill, string, SkillStore.StoreServices>,
   what: string,
-): Effect.Effect<string, string> =>
+): Effect.Effect<string, string, SkillStore.StoreServices> =>
   effect.pipe(
     Effect.as(`Session dispatched to ${what}.`),
     Effect.catch((error) =>
@@ -62,7 +67,9 @@ const reportDispatch = (
  * the dispatched session writes the file and the settle watcher reports the
  * outcome through the host log.
  */
-const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, Scope.Scope> =>
+const registerDispatchTools = (
+  ports: ServerPorts,
+): Effect.Effect<void, never, Scope.Scope | SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const scope = yield* Effect.scope;
     const dispatch = makeSkillSessionPorts(ports, { storeFor, scope });
@@ -80,6 +87,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
         execute: (input) =>
           Effect.gen(function* () {
             const inject = yield* loadInjects(ports.cwd, input.inject ?? []);
+
             return yield* reportDispatch(
               dispatch.generateFor(
                 ports.cwd,
@@ -91,7 +99,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
               }),
               'author a skill',
             );
-          }),
+          }).pipe(Effect.provide(NodeServices.layer)),
       }),
     );
 
@@ -110,6 +118,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
           Effect.gen(function* () {
             const skill = yield* loadSkill(ports.cwd, input.name);
             const inject = yield* loadInjects(ports.cwd, input.inject ?? []);
+
             return yield* reportDispatch(
               dispatch.modifyFor(
                 ports.cwd,
@@ -122,7 +131,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
               }),
               `update skill '${input.name}'`,
             );
-          }),
+          }).pipe(Effect.provide(NodeServices.layer)),
       }),
     );
 
@@ -141,6 +150,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
           Effect.gen(function* () {
             const skill = yield* loadSkill(ports.cwd, input.name);
             const inject = yield* loadInjects(ports.cwd, input.inject ?? []);
+
             return yield* reportDispatch(
               dispatch.transformFor(
                 ports.cwd,
@@ -153,7 +163,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
               }),
               `transform skill '${input.name}'`,
             );
-          }),
+          }).pipe(Effect.provide(NodeServices.layer)),
       }),
     );
   });
@@ -172,8 +182,9 @@ export default entry(ID, (ports) =>
       execute: (invocation) =>
         Cli.run(invocation.prompt.text, { notify }, ports.cwd).pipe(
           Effect.catch((message) => Effect.sync(() => notify(message))),
+          Effect.provide(NodeServices.layer),
         ),
     });
     yield* registerDispatchTools(ports);
-  }),
+  }).pipe(Effect.provide(NodeServices.layer)),
 );

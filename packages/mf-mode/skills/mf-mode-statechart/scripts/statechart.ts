@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-import { type ChildProcess, spawn } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { parseArgs } from "node:util";
+import { NodeServices } from "@effect/platform-node";
+import { Cause, Effect, Fiber, Stream } from "effect";
+import { FileSystem } from "effect/FileSystem";
+import { Path } from "effect/Path";
+import type { PlatformError } from "effect/PlatformError";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { killGroup } from "./kill.ts";
-import { messageOf } from "./run.ts";
+import { detailOf, messageOf } from "./run.ts";
 
 const USAGE = `Usage: statechart SPEC.tla [--config FILE] [--view FILE] [--out DIR]
 
@@ -23,143 +24,318 @@ Exit code: TLC's own on the config as written: 0 when every rule holds, 1 when a
 and 2 when TLC stops with an error, a signal kills the check, or the command cannot run. 130 or
 143 when SIGINT or SIGTERM stops the check. Only exits 0 and 1 write output.`;
 
-let stop: NodeJS.Signals | undefined;
-const stopped = new Promise<void>((resolve) => {
-  for (const name of ["SIGINT", "SIGTERM"] as const)
-    process.on(name, () => {
-      stop ??= name;
-      resolve();
-    });
+type Stopper = "SIGINT" | "SIGTERM";
+
+const SIGNAL_NUMBER = { SIGINT: 2, SIGTERM: 15 } as const;
+
+// Registered once for the whole run, so a signal during cleanup is recorded too.
+let stop: Stopper | undefined;
+
+let wake: (() => void) | undefined;
+
+for (const name of ["SIGINT", "SIGTERM"] as const)
+  process.on(name, () => {
+    stop ??= name;
+    wake?.();
+  });
+
+const stopped = Effect.callback<void>((resume) => {
+  if (stop) resume(Effect.void);
+  else wake = () => resume(Effect.void);
 });
 
-let flags;
-let specFile;
-try {
-  const args = parseArgs({
-    allowPositionals: true,
-    options: { config: { type: "string" }, view: { type: "string" }, out: { type: "string" } },
+type Flags = { config?: string; view?: string; out?: string };
+
+const unknownOption = (name: string) =>
+  `Unknown option '${name}'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "${name}"`;
+
+const parseArgv = (argv: string[]) => {
+  const flags: Flags = {};
+  const positionals: string[] = [];
+
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i] ?? "";
+
+    if (token === "--") {
+      positionals.push(...argv.slice(i + 1));
+      break;
+    }
+
+    if (!token.startsWith("-") || token === "-") {
+      positionals.push(token);
+      continue;
+    }
+
+    const match = /^--(config|view|out)(?:=([\s\S]*))?$/.exec(token);
+
+    if (!match) {
+      const at = token.indexOf("=");
+
+      return { error: unknownOption(at === -1 ? token : token.slice(0, at)) };
+    }
+
+    // SAFETY: the pattern above matches only config, view, or out, which are the Flags keys.
+    const [, group = "", inline] = match;
+    // SAFETY: the pattern matches only config, view, or out, which are the Flags keys.
+    const name = group as keyof Flags;
+
+    if (inline !== undefined) {
+      flags[name] = inline;
+      continue;
+    }
+
+    const next = argv[i + 1];
+
+    if (next === undefined) return { error: `Option '--${name} <value>' argument missing` };
+
+    if (next.startsWith("-") && next !== "-")
+      return {
+        error:
+        `Option '--${name}' argument is ambiguous.\nDid you forget to specify the option argument for '--${name}'?\nTo specify an option argument starting with a dash use '--${name}=-XYZ'.`,
+      };
+
+    flags[name] = next;
+    i++;
+  }
+
+  return { flags, positionals };
+};
+
+const signalOf = (error: PlatformError) =>
+  /signal: '([^']+)'/.exec(messageOf(error))?.[1];
+
+type Outcome = { readonly code?: number | undefined; readonly signal?: string | undefined };
+
+const outFolder = (out: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = yield* Path;
+
+    const listing = yield* fs.readDirectory(out).pipe(
+      Effect.flatMap((entries) =>
+        fs.realPath(out).pipe(Effect.map((dest) => ({ entries, dest }))),
+      ),
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(undefined)),
+      Effect.catch((error) =>
+        Effect.fail(
+          new Error(
+            `${out} cannot be the output folder. ${detailOf(error)}. Pass --out with a new folder.`,
+            { cause: error },
+          ),
+        ),
+      ),
+    );
+
+    if (listing) return listing;
+
+    const isLink = yield* fs.readLink(out).pipe(
+      Effect.as(true),
+      Effect.catch(() => Effect.succeed(false)),
+    );
+
+    if (isLink)
+      return yield* Effect.fail(
+        new Error(
+          `${out} cannot be the output folder. It is a broken link. Pass --out with a new folder.`,
+        ),
+      );
+
+    return { entries: new Array<string>(), dest: path.resolve(out) };
   });
-  flags = args.values;
-  [specFile] = args.positionals;
-  if (args.positionals.length !== 1) throw new Error("Give one SPEC.tla.");
-} catch (error) {
-  console.error(`${messageOf(error)}\n\n${USAGE}`);
-  process.exit(2);
-}
 
-const codeOf = (error: unknown) =>
-  error instanceof Error && "code" in error ? error.code : undefined;
+const statechart = (specFile: string, flags: Flags) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = yield* Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const configFile = flags.config ?? specFile.replace(/\.tla$/, ".cfg");
 
-try {
-  const configFile = flags.config ?? specFile.replace(/\.tla$/, ".cfg");
-  if (!fs.existsSync(configFile))
-    throw new Error(`Cannot find the TLC config ${configFile}. Pass --config FILE.`);
-  const out = flags.out ?? specFile.replace(/\.tla$/, "-chart");
-  let entries: string[] = [];
-  let dest: string;
-  try {
-    entries = fs.readdirSync(out);
-    dest = fs.realpathSync(out);
-  } catch (error) {
-    if (codeOf(error) !== "ENOENT")
-      throw new Error(
-        `${out} cannot be the output folder. ${messageOf(error)}. Pass --out with a new folder.`,
-        { cause: error },
+    if (!(yield* fs.exists(configFile)))
+      yield* Effect.fail(
+        new Error(`Cannot find the TLC config ${configFile}. Pass --config FILE.`),
       );
-    if (fs.lstatSync(out, { throwIfNoEntry: false }))
-      throw new Error(
-        `${out} cannot be the output folder. It is a broken link. Pass --out with a new folder.`,
-        { cause: error },
+    const out = flags.out ?? specFile.replace(/\.tla$/, "-chart");
+    const { entries, dest } = yield* outFolder(out);
+
+    if (entries.length)
+      yield* Effect.fail(
+        new Error(
+          `${out} is not empty. It has ${entries.toSorted()[0]}. The command writes only to a new or empty folder. Pass --out with a new folder.`,
+        ),
       );
-    dest = path.resolve(out);
-  }
-  if (entries.length)
-    throw new Error(
-      `${out} is not empty. It has ${entries.sort()[0]}. The command writes only to a new or empty folder. Pass --out with a new folder.`,
+
+    let base = path.dirname(dest);
+
+    while (!(yield* fs.exists(base))) base = path.dirname(base);
+
+    const stage = yield* fs.makeTempDirectory({
+      directory: base,
+      prefix: `.${path.basename(dest)}.statechart-`,
+    });
+
+    const done = path.join(stage, "done");
+    let tmp: string | undefined;
+    let janitor: ChildProcessSpawner.ChildProcessHandle | undefined;
+
+    const removeDirs = Effect.gen(function* () {
+      yield* fs.remove(stage, { recursive: true, force: true });
+
+      if (tmp) yield* fs.remove(tmp, { recursive: true, force: true });
+    }).pipe(Effect.orDie);
+
+    const killJanitor = Effect.suspend(() =>
+      janitor ? janitor.kill({ killSignal: "SIGKILL" }).pipe(Effect.ignore({ log: "Debug", message: "janitor already exited" })) : Effect.void,
     );
 
-  let base = path.dirname(dest);
-  while (!fs.existsSync(base)) base = path.dirname(base);
-  const stage = fs.mkdtempSync(path.join(base, `.${path.basename(dest)}.statechart-`));
-  const done = path.join(stage, "done");
-  let tmp: string | undefined;
-  let janitor: ChildProcess | undefined;
-  let exitCode: number;
-  try {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-"));
-    const runtime = process.versions.deno
-      ? [
-          "run",
-          "--quiet",
-          "--no-prompt",
-          "--allow-read",
-          "--allow-write",
-          "--allow-run",
-          "--allow-env",
-        ]
-      : process.execArgv;
-    const worker = spawn(
-      process.execPath,
-      [
-        ...runtime,
-        path.join(import.meta.dirname, "worker.ts"),
-        stage,
-        specFile,
-        configFile,
-        ...(flags.view ? [flags.view] : []),
-      ],
-      {
-        detached: true,
-        stdio: ["ignore", "inherit", "inherit"],
-        env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp },
-      },
-    );
-    janitor = spawn(
-      process.execPath,
-      [...runtime, path.join(import.meta.dirname, "janitor.ts"), String(worker.pid), stage, tmp],
-      { detached: true, stdio: ["pipe", "ignore", "ignore"] },
-    );
-    const toJanitor = janitor.stdin;
-    toJanitor?.on("error", () => {});
-    const exited = new Promise<number>((resolve) =>
-      worker.on("exit", (code) => {
-        toJanitor?.write("exited\n");
-        resolve(code ?? 2);
-      }),
-    );
-    await Promise.race([stopped, exited]);
-    const running = worker.exitCode === null && worker.signalCode === null;
-    const groupOutlivesWorker = process.platform !== "win32";
-    if (worker.pid !== undefined && (running || groupOutlivesWorker)) await killGroup(worker.pid);
-    const verdict = await exited;
-    if (stop) {
-      console.error(`${stop} stopped the check, so the command wrote nothing.`);
-      exitCode = 128 + os.constants.signals[stop];
-    } else if (worker.signalCode) {
-      console.error(`${worker.signalCode} killed the check, so the command wrote nothing.`);
-      exitCode = 2;
-    } else if ((verdict === 0 || verdict === 1) && fs.existsSync(done)) {
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      try {
-        fs.renameSync(done, dest);
-      } catch (error) {
-        if (codeOf(error) !== "ENOTEMPTY" && codeOf(error) !== "EEXIST") throw error;
-        throw new Error(
-          `${path.join(out, fs.readdirSync(dest).sort()[0])} appeared while the check ran, so the command wrote nothing. Pass --out with a new folder.`,
-          { cause: error },
-        );
+    const run = Effect.gen(function* () {
+      const scratch = yield* fs.makeTempDirectory({ prefix: "statechart-" });
+      tmp = scratch;
+
+      const runtime = process.versions.deno
+        ? [
+            "run",
+            "--quiet",
+            "--no-prompt",
+            "--allow-read",
+            "--allow-write",
+            "--allow-run",
+            "--allow-env",
+          ]
+        : process.execArgv;
+
+      const worker = yield* spawner.spawn(
+        ChildProcess.make(
+          process.execPath,
+          [
+            ...runtime,
+            path.join(import.meta.dirname, "worker.ts"),
+            stage,
+            specFile,
+            configFile,
+            ...(flags.view ? [flags.view] : []),
+          ],
+          {
+            detached: true,
+            stdin: "ignore",
+            stdout: "inherit",
+            stderr: "inherit",
+            env: { TMPDIR: scratch, TEMP: scratch, TMP: scratch },
+            extendEnv: true,
+          },
+        ),
+      );
+
+      const watchdog = yield* spawner.spawn(
+        ChildProcess.make(
+          process.execPath,
+          [
+            ...runtime,
+            path.join(import.meta.dirname, "janitor.ts"),
+            String(worker.pid),
+            stage,
+            scratch,
+          ],
+          { detached: true, stdin: "pipe", stdout: "ignore", stderr: "ignore" },
+        ),
+      );
+
+      janitor = watchdog;
+
+      const notifyJanitor = Stream.run(
+        Stream.make(new TextEncoder().encode("exited\n")),
+        watchdog.stdin,
+      ).pipe(Effect.ignore({ log: "Debug", message: "janitor is not listening" }));
+
+      const exited = yield* Effect.forkChild(
+        worker.exitCode.pipe(
+          Effect.map((code): Outcome => ({ code: Number(code) })),
+          Effect.catch((error) => Effect.succeed<Outcome>({ signal: signalOf(error) })),
+          Effect.tap(() => notifyJanitor),
+        ),
+      );
+
+      yield* stopped.pipe(Effect.raceFirst(Fiber.join(exited)));
+      const running = yield* worker.isRunning;
+      const groupOutlivesWorker = process.platform !== "win32";
+
+      if (running || groupOutlivesWorker) yield* killGroup(Number(worker.pid));
+      const outcome = yield* Fiber.join(exited);
+      const verdict = outcome.code ?? 2;
+
+      if (stop) {
+        console.error(`${stop} stopped the check, so the command wrote nothing.`);
+
+        return 128 + SIGNAL_NUMBER[stop];
       }
-      process.stdout.write(fs.readFileSync(path.join(dest, "report.md")));
-      console.log(`\nWrote ${out}`);
-      exitCode = verdict;
-    } else exitCode = 2;
-  } finally {
-    fs.rmSync(stage, { recursive: true, force: true });
-    if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
-    janitor?.kill("SIGKILL");
+
+      if (outcome.signal) {
+        console.error(`${outcome.signal} killed the check, so the command wrote nothing.`);
+
+        return 2;
+      }
+
+      if ((verdict === 0 || verdict === 1) && (yield* fs.exists(done))) {
+        yield* fs.makeDirectory(path.dirname(dest), { recursive: true });
+
+        yield* fs.rename(done, dest).pipe(
+          Effect.catch((error) =>
+            fs.readDirectory(dest).pipe(
+              Effect.catch(() => Effect.fail(error)),
+              Effect.flatMap((names) =>
+                Effect.fail(
+                  new Error(
+                    `${path.join(out, names.toSorted()[0] ?? "")} appeared while the check ran, so the command wrote nothing. Pass --out with a new folder.`,
+                    { cause: error },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        const report = yield* fs.readFile(path.join(dest, "report.md"));
+        process.stdout.write(report);
+        console.log(`\nWrote ${out}`);
+
+        return verdict;
+      }
+
+      return 2;
+    });
+
+    return yield* run.pipe(
+      Effect.ensuring(removeDirs),
+      Effect.ensuring(killJanitor),
+      Effect.scoped,
+    );
+  });
+
+const main = Effect.gen(function* () {
+  const parsed = parseArgv(process.argv.slice(2));
+
+  if ("error" in parsed) {
+    console.error(`${parsed.error}\n\n${USAGE}`);
+
+    return 2;
   }
-  process.exit(exitCode);
-} catch (error) {
-  console.error(messageOf(error));
-  process.exit(2);
-}
+
+  const { flags, positionals } = parsed;
+
+  if (positionals.length !== 1) {
+    console.error(`Give one SPEC.tla.\n\n${USAGE}`);
+
+    return 2;
+  }
+
+  return yield* statechart(positionals[0] ?? "", flags).pipe(
+    Effect.catchCause((cause) =>
+      Effect.sync(() => {
+        console.error(messageOf(Cause.squash(cause)));
+
+        return 2;
+      }),
+    ),
+  );
+}).pipe(Effect.provide(NodeServices.layer));
+
+main.pipe(Effect.runPromise).then((code) => process.exit(code));

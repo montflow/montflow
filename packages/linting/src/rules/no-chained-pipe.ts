@@ -11,10 +11,13 @@ function isPipeCall(node: ESTree.CallExpression): node is ESTree.CallExpression 
   callee: ESTree.StaticMemberExpression;
 } {
   if (node.optional) return false;
+
   if (node.typeArguments !== undefined && node.typeArguments !== null) return false;
   const { callee } = node;
+
   if (callee.type !== 'MemberExpression' || callee.computed) return false;
   const { property } = callee;
+
   return property.type === 'Identifier' && 'name' in property && property.name === 'pipe';
 }
 
@@ -49,14 +52,18 @@ export const noChainedPipeRule = defineRule({
     return {
       CallExpression(node) {
         if (!isPipeCall(node)) return;
+
         if (node.parent.type === 'ChainExpression') return;
         const { object } = node.callee;
+
         if (object.type !== 'CallExpression' || !isPipeCall(object)) return;
 
         const receiver = context.sourceCode.getText(object.callee.object);
+
         const args = [...object.arguments, ...node.arguments]
           .map((arg) => context.sourceCode.getText(arg))
           .join(', ');
+
         const replacement = `${receiver}.pipe(${args})`;
 
         context.report({

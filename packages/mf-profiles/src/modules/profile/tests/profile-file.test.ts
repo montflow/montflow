@@ -13,6 +13,7 @@ Vitest.describe('Profiles PROFILE.md roundtrip', () => {
         instructions: 'Be strict. Cite files.',
         checklist: ['Security issues flagged', 'Tests cover changes'],
       });
+
       const raw = Profiles.encodeProfileFile(profile);
       Vitest.expect(raw).toContain('name: code-reviewer');
       Vitest.expect(raw).toContain('## Instructions');
@@ -44,6 +45,7 @@ Vitest.describe('Profiles PROFILE.md roundtrip', () => {
         '- [ ] First item',
         '',
       ].join('\n');
+
       const decoded = yield* Profiles.decodeProfileFile('legacy-agent', raw);
       Vitest.expect(Profiles.encode(decoded)).toStrictEqual({
         name: 'legacy-agent',

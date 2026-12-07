@@ -1,8 +1,7 @@
-import { spawnSync } from 'node:child_process';
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, FileSystem, Path, Stream } from 'effect';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 
 /**
  * The built `mf` bundle must keep a working doctor for every payload-bearing
@@ -10,45 +9,80 @@ import * as Vitest from '@effect/vitest';
  * each domain's payload cleanly without any `not usable` diagnostics.
  */
 
-const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..', '..');
-const CLI_DIR = NodePath.join(REPO_ROOT, 'apps', 'cli');
-const BUNDLE = NodePath.join(CLI_DIR, 'dist', 'mf.js');
-
 const DOMAINS = ['skills', 'prompts', 'profiles', 'references', 'model-fallback', 'mode'] as const;
 
 /** Run a command and return its status and combined output. */
-const spawn = (command: string, args: ReadonlyArray<string>, cwd: string) => {
-  const result = spawnSync(command, [...args], {
-    cwd,
-    encoding: 'utf8',
-    // oxlint-disable-next-line montflow/no-process-env -- inherits runner PATH so `bun` resolves; disables update check.
-    env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1', CI: 'true' },
-  });
-  return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
-};
+const spawn = (command: string, args: ReadonlyArray<string>, cwd: string) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+    const handle = yield* spawner.spawn(
+      ChildProcess.make(command, [...args], {
+        cwd,
+        extendEnv: true,
+        env: { MONTFLOW_NO_UPDATE_CHECK: '1', CI: 'true' },
+      }),
+    );
+
+    const [stdout, stderr, status] = yield* Effect.all(
+      [
+        Stream.mkString(Stream.decodeText(handle.stdout)),
+        Stream.mkString(Stream.decodeText(handle.stderr)),
+        handle.exitCode,
+      ],
+      { concurrency: 'unbounded' },
+    );
+
+    return { status, output: `${stdout}${stderr}` };
+  }).pipe(Effect.scoped);
 
 Vitest.describe('built mf bundle doctor', () => {
-  Vitest.it(
+  Vitest.it.effect(
     'every payload-bearing domain installs and re-checks its payload via apps/cli/dist/mf.js',
-    () => {
-      const build = spawn('bun', ['run', '--shell=bun', '--cwd', CLI_DIR, 'build'], REPO_ROOT);
-      Vitest.expect(build.status, `apps/cli build: ${build.output}`).toBe(0);
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
 
-      for (const domain of DOMAINS) {
-        const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), `mf-${domain}-doctor-`));
-        try {
-          const repair = spawn('bun', [BUNDLE, domain, 'doctor', '--dir', root], root);
+        const repoRoot = path.resolve(
+          import.meta.dirname,
+          '..',
+          '..',
+          '..',
+          '..',
+          '..',
+          '..',
+          '..',
+        );
+
+        const cliDir = path.join(repoRoot, 'apps', 'cli');
+        const bundle = path.join(cliDir, 'dist', 'mf.js');
+
+        const build = yield* spawn(
+          'bun',
+          ['run', '--shell=bun', '--cwd', cliDir, 'build'],
+          repoRoot,
+        );
+
+        Vitest.expect(build.status, `apps/cli build: ${build.output}`).toBe(0);
+
+        for (const domain of DOMAINS) {
+          const root = yield* fs.makeTempDirectoryScoped({ prefix: `mf-${domain}-doctor-` });
+
+          const repair = yield* spawn('bun', [bundle, domain, 'doctor', '--dir', root], root);
           Vitest.expect(repair.status, `${domain} repair: ${repair.output}`).toBe(0);
           Vitest.expect(repair.output).not.toContain('not usable');
 
-          const check = spawn('bun', [BUNDLE, domain, 'doctor', '--check', '--dir', root], root);
+          const check = yield* spawn(
+            'bun',
+            [bundle, domain, 'doctor', '--check', '--dir', root],
+            root,
+          );
+
           Vitest.expect(check.status, `${domain} check: ${check.output}`).toBe(0);
           Vitest.expect(check.output).not.toContain('not usable');
-        } finally {
-          Fs.rmSync(root, { recursive: true, force: true });
         }
-      }
-    },
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
     180_000,
   );
 });

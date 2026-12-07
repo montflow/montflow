@@ -1,12 +1,6 @@
 import { OpenCode } from '@opencode/client';
 import { discover, headers, type Endpoint } from '@opencode/client/service';
-import { Config, Data, Effect, Schema } from 'effect';
-// eslint-disable-next-line montflow/no-node-platform-imports -- the CLI reads the host's model-preference file from disk.
-import { readFile } from 'node:fs/promises';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: resolving the user state directory.
-import { homedir } from 'node:os';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: joining the preference path.
-import { join } from 'node:path';
+import { Config, Data, Effect, FileSystem, Path, Schema } from 'effect';
 import type { ModelChain } from '../model-chain/index.js';
 
 /** One model the machine can actually run, as the live catalog reports it. */
@@ -40,6 +34,7 @@ const Preference = Schema.Struct({
   providerID: Schema.String,
   modelID: Schema.String,
 });
+
 const PreferenceFile = Schema.Struct({
   recent: Schema.optional(Schema.Array(Preference)),
   favorite: Schema.optional(Schema.Array(Preference)),
@@ -49,30 +44,49 @@ const PreferenceFile = Schema.Struct({
 const reasonOf = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
-/** State directory the host writes `model.json` into. */
-const stateDirectory = (): Effect.Effect<string> =>
+/**
+ * State directory the host writes `model.json` into. Undefined when neither
+ * XDG_STATE_HOME nor HOME is set, so there is nothing to read.
+ */
+const stateDirectory = (): Effect.Effect<string | undefined, never, Path.Path> =>
   Effect.gen(function* () {
+    const path = yield* Path.Path;
     const xdg = yield* Config.String('XDG_STATE_HOME').pipe(Effect.orElseSucceed(() => ''));
-    return xdg === '' ? join(homedir(), '.local', 'state') : xdg;
+
+    if (xdg !== '') return xdg;
+
+    const home = yield* Config.String('HOME').pipe(Effect.orElseSucceed(() => ''));
+
+    return home === '' ? undefined : path.join(home, '.local', 'state');
   });
 
 const label = (input: { readonly providerID: string; readonly modelID: string }): string =>
   `${input.providerID}/${input.modelID}`;
 
 /** Read the host's favorite/recent models. Missing or malformed files read as empty. */
-export const preferences = (): Effect.Effect<Preferences> =>
+export const preferences = (): Effect.Effect<
+  Preferences,
+  never,
+  FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
     const empty: Preferences = { favorite: [], recent: [], variant: new Map() };
     const directory = yield* stateDirectory();
-    const file = join(directory, 'opencode', 'model.json');
-    const raw = yield* Effect.tryPromise(() => readFile(file, 'utf8')).pipe(
-      Effect.orElseSucceed(() => ''),
-    );
+
+    if (directory === undefined) return empty;
+    const file = path.join(directory, 'opencode', 'model.json');
+
+    const raw = yield* fs.readFileString(file, 'utf8').pipe(Effect.orElseSucceed(() => ''));
+
     if (raw === '') return empty;
     const fallback: typeof PreferenceFile.Type = { recent: [], favorite: [], variant: {} };
-    const decoded = yield* Effect.try(() =>
-      Schema.decodeUnknownSync(PreferenceFile)(JSON.parse(raw)),
+
+    const decoded = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PreferenceFile))(
+      raw,
     ).pipe(Effect.orElseSucceed(() => fallback));
+
     return {
       favorite: (decoded.favorite ?? []).map(label),
       recent: (decoded.recent ?? []).map(label),
@@ -113,18 +127,23 @@ export const load = (input: {
   Effect.gen(function* () {
     const discovered =
       input.server === undefined ? yield* Effect.promise(() => discover()) : undefined;
+
     const url = discovered?.url ?? input.server;
+
     if (url === undefined) {
       return yield* new CatalogError({
         reason: 'No running OpenCode server found. Start `opencode serve`, or pass --server <url>.',
       });
     }
+
     const endpoint: Endpoint =
       discovered?.auth === undefined ? { url } : { url, auth: discovered.auth };
+
     const client =
       endpoint.auth === undefined
         ? OpenCode.make({ baseUrl: endpoint.url })
         : OpenCode.make({ baseUrl: endpoint.url, headers: headers(endpoint) });
+
     const result = yield* Effect.tryPromise({
       try: () => client.model.list({ location: { directory: input.directory } }),
       catch: (cause) =>
@@ -132,6 +151,7 @@ export const load = (input: {
           reason: `Could not list models from ${endpoint.url}: ${reasonOf(cause)}`,
         }),
     });
+
     return result.data.map(toCandidate).filter((candidate) => candidate.tools);
   });
 
@@ -158,6 +178,7 @@ export const rank = (
   const byLabel = new Map(candidates.map((candidate) => [candidate.label, candidate]));
   const ordered: Array<Ranked> = [];
   const seen = new Set<string>();
+
   const take = (entry: Candidate | undefined): void => {
     if (entry === undefined || seen.has(entry.label)) return;
     seen.add(entry.label);
@@ -173,16 +194,21 @@ export const rank = (
   const active = candidates
     .filter((candidate) => candidate.status !== 'deprecated')
     .toSorted(cheapest);
+
   const providers = new Set<string>();
+
   for (const candidate of active) {
     if (providers.has(candidate.providerID)) continue;
     providers.add(candidate.providerID);
     take(candidate);
   }
+
   for (const candidate of active) take(candidate);
+
   // Deprecated models stay visible so `models` and the picker can explain a
   // chain that already points at one; they are never suggested first.
   for (const candidate of candidates) take(candidate);
+
   return ordered;
 };
 
@@ -194,6 +220,7 @@ export const suggest = (
 ): ReadonlyArray<string> =>
   ranked.slice(0, max).map((candidate) => {
     const variant = prefs.variant.get(candidate.label);
+
     return variant === undefined || variant === 'default'
       ? candidate.label
       : `${candidate.label}#${variant}`;
@@ -205,7 +232,8 @@ export const unknown = (
   candidates: ReadonlyArray<Candidate>,
 ): ReadonlyArray<string> => {
   const known = new Set(candidates.map((candidate) => candidate.label));
-  return chain
-    .filter((ref) => !known.has(`${ref.providerID}/${ref.id}`))
-    .map((ref) => `${ref.providerID}/${ref.id}`);
+
+  return chain.flatMap((ref) =>
+    known.has(`${ref.providerID}/${ref.id}`) ? [] : [`${ref.providerID}/${ref.id}`],
+  );
 };

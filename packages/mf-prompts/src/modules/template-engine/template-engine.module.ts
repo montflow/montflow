@@ -1,3 +1,4 @@
+import { Effect, Result } from 'effect';
 import Handlebars from 'handlebars';
 
 /**
@@ -192,6 +193,7 @@ const record = (into: string[], name: string): void => {
 /** Best-effort legal name from arbitrary text, so a `fix` line is actionable. */
 const slugVariableName = (raw: string): string => {
   const cleaned = raw.replace(/[^a-zA-Z0-9_]/g, '_').replace(/^[^a-zA-Z_]+/, '');
+
   return cleaned === '' ? 'value' : cleaned;
 };
 
@@ -208,6 +210,7 @@ const pathProblem = (path: AstPath): TemplateIssue | undefined => {
       undefined,
       'Use a plain declared variable instead of a data variable.',
     );
+
   if (path.depth > 0)
     return issue(
       'dotted-path',
@@ -215,6 +218,7 @@ const pathProblem = (path: AstPath): TemplateIssue | undefined => {
       undefined,
       'Declare a single flat name and pass it as a string.',
     );
+
   if (path.parts.length > 1)
     return issue(
       'dotted-path',
@@ -222,6 +226,7 @@ const pathProblem = (path: AstPath): TemplateIssue | undefined => {
       undefined,
       `Declare a single flat name (use '${path.parts.join('_')}') and pass it as a string.`,
     );
+
   if (!isValidVariableName(path.original))
     return issue(
       'invalid-name',
@@ -229,6 +234,7 @@ const pathProblem = (path: AstPath): TemplateIssue | undefined => {
       undefined,
       `Rename it to match [a-zA-Z_][a-zA-Z0-9_]* (for example '${slugVariableName(path.original)}').`,
     );
+
   return undefined;
 };
 
@@ -243,8 +249,10 @@ interface WalkState {
 /** A `{{name}}` statement. Records a reference, or a helper-call problem. */
 const visitMustache = (node: AstNode, state: WalkState): void => {
   const path = node.path;
+
   if (path === undefined) return;
   const params = node.params ?? [];
+
   if (isSubExpression(path) || params.length > 0) {
     state.issues.push(
       issue(
@@ -254,9 +262,12 @@ const visitMustache = (node: AstNode, state: WalkState): void => {
         `Substitute the value directly: {{${path.original}}}. To vary the text, wrap it in {{#if …}}…{{/if}}.`,
       ),
     );
+
     return;
   }
+
   const problem = pathProblem(path);
+
   if (problem !== undefined) state.issues.push(problem);
   else {
     record(state.variables, path.original);
@@ -268,6 +279,7 @@ const visitMustache = (node: AstNode, state: WalkState): void => {
 const visitBlock = (node: AstNode, state: WalkState): boolean => {
   const name = node.path?.original ?? '';
   const params = node.params ?? [];
+
   if (!ALLOWED_BLOCKS.has(name)) {
     state.issues.push(
       issue(
@@ -277,8 +289,10 @@ const visitBlock = (node: AstNode, state: WalkState): boolean => {
         `Replace it with {{#if}} or {{#unless}}, for example {{#if ${params[0]?.original ?? 'name'}}}…{{/if}}.`,
       ),
     );
+
     return false;
   }
+
   if (params.length !== 1 || isSubExpression(params[0])) {
     state.issues.push(
       issue(
@@ -288,17 +302,24 @@ const visitBlock = (node: AstNode, state: WalkState): boolean => {
         `Write {{#${name} <name>}}…{{/${name}}} — comparisons are not supported, use a nested {{#if}}.`,
       ),
     );
+
     return false;
   }
+
   const param = params[0];
+
   if (param === undefined) return false;
   const problem = pathProblem(param);
+
   if (problem !== undefined) {
     state.issues.push(problem);
+
     return false;
   }
+
   record(state.variables, param.original);
   record(state.conditionals, param.original);
+
   return true;
 };
 
@@ -313,11 +334,16 @@ const visitBlock = (node: AstNode, state: WalkState): boolean => {
 const walk = (nodes: readonly AstNode[], state: WalkState): void => {
   for (const node of nodes) {
     let descend = true;
+
     if (node.type === 'MustacheStatement') visitMustache(node, state);
     else if (node.type === 'BlockStatement') descend = visitBlock(node, state);
+
     if (!descend) continue;
+
     if (node.body !== undefined) walk(node.body, state);
+
     if (node.program !== undefined) walk(node.program.body ?? [], state);
+
     if (node.inverse !== undefined) walk(node.inverse.body ?? [], state);
   }
 };
@@ -346,18 +372,23 @@ const parseErrorLine = (message: string): number | undefined =>
  */
 const parseErrorReason = (message: string): string => {
   const mismatch = /^(\S+) doesn't match (\S+)/u.exec(message);
+
   if (mismatch !== null) {
     const [, opener = '', closer = ''] = mismatch;
+
     return `{{#${opener}}} is closed by {{/${closer}}}`;
   }
+
   const lines = message.split('\n').filter((line) => line.trim() !== '');
   const last = lines[lines.length - 1] ?? 'could not be parsed';
+
   return last.replace(/^Expecting /u, 'expected ').replace(/, got /u, ', but found ');
 };
 
 /** First line of a thrown message — for render errors, which are already terse. */
 const firstLine = (cause: unknown): string => {
   const message = cause instanceof Error ? cause.message : String(cause);
+
   return message.split('\n')[0] ?? 'render failed';
 };
 
@@ -373,16 +404,20 @@ const firstLine = (cause: unknown): string => {
 export const inspect = (template: string): TemplateAnalysis => {
   const state: WalkState = { variables: [], references: [], conditionals: [], issues: [] };
 
-  let program: AstNode;
-  try {
-    // SAFETY: `engine.parse` returns Handlebars' `hbs.AST.Program`, whose
-    // runtime shape is exactly the `AstNode` subset declared above. It is
-    // the sole producer of this value, and `walk` below reads nothing beyond
-    // the fields `AstNode` declares.
-    program = engine.parse(template) as AstNode;
-  } catch (cause) {
+  // SAFETY: `engine.parse` returns Handlebars' `hbs.AST.Program`, whose
+  // runtime shape is exactly the `AstNode` subset declared above. It is
+  // the sole producer of this value, and `walk` below reads nothing beyond
+  // the fields `AstNode` declares.
+  const parsed = Effect.try({
+    try: () => engine.parse(template) as AstNode,
+    catch: (cause: unknown) => cause,
+  }).pipe(Effect.result, Effect.runSync);
+
+  if (Result.isFailure(parsed)) {
+    const cause = parsed.failure;
     const message = cause instanceof Error ? cause.message : String(cause);
     const line = parseErrorLine(message);
+
     return emptyAnalysis([
       issue(
         'syntax',
@@ -395,7 +430,10 @@ export const inspect = (template: string): TemplateAnalysis => {
     ]);
   }
 
+  const program = parsed.success;
+
   walk(program.body ?? [], state);
+
   return {
     variables: state.variables,
     references: state.references,
@@ -412,6 +450,7 @@ export const formatIssues = (issues: ReadonlyArray<TemplateIssue>): string =>
   issues
     .map((found) => {
       const where = found.line === undefined ? '' : ` (line ${found.line})`;
+
       return `- ${found.message}${where}\n  Fix: ${found.fix}`;
     })
     .join('\n');
@@ -441,10 +480,9 @@ export const buildContext = (variables: ReadonlyArray<ResolvedVariable>): Record
  * @returns the rendered text
  * @throws TemplateRenderError when the template fails to compile
  */
-export const render = (template: string, context: Readonly<Record<string, string>>): string => {
-  try {
-    return engine.compile(template, RENDER_OPTIONS)(context);
-  } catch (cause) {
-    throw new TemplateRenderError(`Template failed to render: ${firstLine(cause)}`, cause);
-  }
-};
+export const render = (template: string, context: Readonly<Record<string, string>>): string =>
+  Effect.try({
+    try: () => engine.compile(template, RENDER_OPTIONS)(context),
+    catch: (cause) =>
+      new TemplateRenderError(`Template failed to render: ${firstLine(cause)}`, cause),
+  }).pipe(Effect.runSync);

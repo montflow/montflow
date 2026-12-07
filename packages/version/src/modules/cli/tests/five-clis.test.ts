@@ -1,9 +1,13 @@
-import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { Effect } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, Schema, Stream } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
+import { Path } from 'effect/Path';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import * as Vitest from '@effect/vitest';
+
+const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 /**
  * The CLI identity invariant: `apps/cli` (`mf`) reports the version its
@@ -11,53 +15,101 @@ import * as Vitest from '@effect/vitest';
  * whether run from source (`src/main.ts`) or from the built bundle (`dist/mf.js`).
  */
 
-const REPO_ROOT = resolve(import.meta.dirname, '../../../../../..');
-const CLI_DIR = join(REPO_ROOT, 'apps', 'cli');
-
 interface Manifest {
   readonly name: string;
   readonly version: string;
 }
 
-const manifestOf = async (): Promise<Manifest> => {
-  const text = await readFile(join(CLI_DIR, 'package.json'), 'utf8');
+interface RunResult {
+  readonly status: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** Run a command to completion and collect its exit status and both output streams. */
+const runProcess = (
+  command: string,
+  args: ReadonlyArray<string>,
+  options?: ChildProcess.CommandOptions,
+) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+    const child = yield* spawner.spawn(
+      ChildProcess.make(command, args, { ...options, stdin: 'ignore' }),
+    );
+
+    const [status, stdout, stderr] = yield* Effect.all(
+      [
+        child.exitCode,
+        Stream.mkString(Stream.decodeText(child.stdout)),
+        Stream.mkString(Stream.decodeText(child.stderr)),
+      ],
+      { concurrency: 'unbounded' },
+    );
+
+    return { status, stdout, stderr } satisfies RunResult;
+  }).pipe(Effect.scoped);
+
+/** The repository root, six levels above this test directory. */
+const repoRoot = Effect.gen(function* () {
+  const path = yield* Path;
+
+  return path.resolve(import.meta.dirname, '../../../../../..');
+});
+
+/** The `apps/cli` package directory. */
+const cliDir = Effect.gen(function* () {
+  const path = yield* Path;
+
+  return path.join(yield* repoRoot, 'apps', 'cli');
+});
+
+const manifestOf = Effect.gen(function* () {
+  const fs = yield* FileSystem;
+  const path = yield* Path;
+  const text = yield* fs.readFileString(path.join(yield* cliDir, 'package.json'));
+
   // SAFETY: apps/cli/package.json is owned by this repository and the test
   // compares the decoded fields the binary reports; a malformed one fails loudly.
-  return JSON.parse(text) as Manifest;
-};
+  return fromJson(text) as Manifest;
+});
 
-const runEntry = (entry: string, args: ReadonlyArray<string>) => {
-  const result = spawnSync('bun', ['run', entry, ...args], {
-    cwd: CLI_DIR,
-    encoding: 'utf8',
-    // oxlint-disable-next-line montflow/no-process-env -- the spawned CLI needs the runner's PATH; only the update check is disabled.
-    env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
+/** Run the CLI entry (source or bundle) from the apps/cli directory. */
+const runEntry = (entry: string, args: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const cwd = yield* cliDir;
+
+    return yield* runProcess('bun', ['run', entry, ...args], {
+      cwd,
+      extendEnv: true,
+      env: { MONTFLOW_NO_UPDATE_CHECK: '1' },
+    });
   });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
-};
 
 /** One throwaway workspace root. */
-const withWorkspace = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
-  Effect.acquireUseRelease(
-    Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-version-cli-'))),
-    use,
-    (root) => Effect.promise(() => rm(root, { recursive: true, force: true })),
-  );
+const withWorkspace = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-version-cli-' });
 
-Vitest.describe('version across mf CLI runtime', () => {
-  Vitest.it(
-    'apps/cli/src/main.ts reports the version in apps/cli/package.json',
-    async () => {
-      const manifest = await manifestOf();
-      const main = join(CLI_DIR, 'src', 'main.ts');
-      const json = runEntry(main, ['version', '--json']);
-      const flag = runEntry(main, ['--version']);
+    return yield* use(root);
+  });
+
+Vitest.layer(NodeServices.layer)('version across mf CLI runtime', (it) => {
+  it.effect('apps/cli/src/main.ts reports the version in apps/cli/package.json', () =>
+    Effect.gen(function* () {
+      const path = yield* Path;
+      const main = path.join(yield* cliDir, 'src', 'main.ts');
+      const manifest = yield* manifestOf;
+      const json = yield* runEntry(main, ['version', '--json']);
+      const flag = yield* runEntry(main, ['--version']);
 
       Vitest.expect(json.status, 'mf version --json').toBe(0);
       Vitest.expect(json.stderr, 'mf stderr').toBe('');
       const lines = json.stdout.trim().split('\n');
       Vitest.expect(lines, 'mf stdout is one JSON line').toHaveLength(1);
-      const identity: unknown = JSON.parse(lines[0] ?? '');
+      const identity: unknown = fromJson(lines[0] ?? '');
       Vitest.expect(identity).toMatchObject({
         name: manifest.name,
         version: manifest.version,
@@ -65,35 +117,34 @@ Vitest.describe('version across mf CLI runtime', () => {
       });
       Vitest.expect(flag.status, 'mf --version').toBe(0);
       Vitest.expect(flag.stdout.trim().endsWith(`v${manifest.version}`)).toBe(true);
-    },
-    120_000,
+    }),
   );
 
-  Vitest.it.effect('version --dir reports an unmanaged store and then the manifest version', () =>
+  it.effect('version --dir reports an unmanaged store and then the manifest version', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
-        const main = join(CLI_DIR, 'src', 'main.ts');
-        const store = join(root, '.agents', 'skills');
-        yield* Effect.promise(() => mkdir(store, { recursive: true }));
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+        const main = path.join(yield* cliDir, 'src', 'main.ts');
+        const store = path.join(root, '.agents', 'skills');
+        yield* fs.makeDirectory(store, { recursive: true });
 
-        const unmanaged = runEntry(main, ['version', '--json', '--dir', root]);
-        const unmanagedIdentity: unknown = JSON.parse(unmanaged.stdout.trim());
+        const unmanaged = yield* runEntry(main, ['version', '--json', '--dir', root]);
+        const unmanagedIdentity: unknown = fromJson(unmanaged.stdout.trim());
         Vitest.expect(unmanagedIdentity).toMatchObject({ store: { status: 'unmanaged' } });
 
-        yield* Effect.promise(() =>
-          writeFile(
-            join(store, '.montflow-sync.json'),
-            `${JSON.stringify({
-              schemaVersion: 1,
-              source: { path: '/checkout', version: '7.6.5', commit: 'd'.repeat(40) },
-              syncedAt: '2026-10-28T00:00:00.000Z',
-              skills: [],
-            })}\n`,
-          ),
+        yield* fs.writeFileString(
+          path.join(store, '.montflow-sync.json'),
+          `${toJson({
+            schemaVersion: 1,
+            source: { path: '/checkout', version: '7.6.5', commit: 'd'.repeat(40) },
+            syncedAt: '2026-10-28T00:00:00.000Z',
+            skills: [],
+          })}\n`,
         );
 
-        const managed = runEntry(main, ['version', '--json', '--dir', root]);
-        const managedIdentity: unknown = JSON.parse(managed.stdout.trim());
+        const managed = yield* runEntry(main, ['version', '--json', '--dir', root]);
+        const managedIdentity: unknown = fromJson(managed.stdout.trim());
         Vitest.expect(managedIdentity).toMatchObject({
           store: { status: 'managed', version: '7.6.5', commit: 'd'.repeat(40) },
         });
@@ -102,74 +153,65 @@ Vitest.describe('version across mf CLI runtime', () => {
   );
 });
 
-Vitest.describe('built bundle runtime', () => {
-  Vitest.it(
-    'built apps/cli/dist/mf.js answers --version, version --json, and version --dir',
-    async () => {
-      const root = await mkdtemp(join(tmpdir(), 'mf-version-bundle-'));
-      try {
-        const manifest = await manifestOf();
-        const build = spawnSync('bun', ['run', '--shell=bun', 'build'], {
-          cwd: CLI_DIR,
-          encoding: 'utf8',
-        });
+Vitest.layer(NodeServices.layer)('built bundle runtime', (it) => {
+  it.effect('built apps/cli/dist/mf.js answers --version, version --json, and version --dir', () =>
+    withWorkspace((root) =>
+      Effect.gen(function* () {
+        const path = yield* Path;
+        const manifest = yield* manifestOf;
+        const cwd = yield* cliDir;
+        const build = yield* runProcess('bun', ['run', '--shell=bun', 'build'], { cwd });
         Vitest.expect(build.status, build.stderr).toBe(0);
 
-        const bundle = join(CLI_DIR, 'dist', 'mf.js');
-        const flag = runEntry(bundle, ['--version']);
+        const bundle = path.join(cwd, 'dist', 'mf.js');
+        const flag = yield* runEntry(bundle, ['--version']);
         Vitest.expect(flag.status, flag.stderr).toBe(0);
         Vitest.expect(flag.stdout.trim().endsWith(`v${manifest.version}`)).toBe(true);
 
-        const json = runEntry(bundle, ['version', '--json', '--dir', root]);
+        const json = yield* runEntry(bundle, ['version', '--json', '--dir', root]);
         Vitest.expect(json.status, json.stderr).toBe(0);
-        const identity: unknown = JSON.parse(json.stdout.trim());
+        const identity: unknown = fromJson(json.stdout.trim());
         Vitest.expect(identity).toMatchObject({
           name: manifest.name,
           version: manifest.version,
         });
-      } finally {
-        await rm(root, { recursive: true, force: true });
-      }
-    },
-    120_000,
+      }),
+    ),
   );
 });
 
-Vitest.describe('Cli.run failure contract runtime', () => {
-  Vitest.it(
-    'prints a handler failure to stderr, keeps stdout empty, and exits 1',
-    async () => {
-      await mkdir(join(REPO_ROOT, 'packages/version/.tmp'), { recursive: true });
-      const root = await mkdtemp(join(REPO_ROOT, 'packages/version/.tmp/failure-'));
-      try {
-        const script = join(root, 'failing.ts');
-        const entry = join(REPO_ROOT, 'packages/version/src/index.ts');
-        await writeFile(
-          script,
-          [
-            "import { Effect } from 'effect';",
-            "import { Command } from 'effect/cli';",
-            `import { Cli } from '${entry}';`,
-            "const command = Command.make('failing', {}, () => Effect.fail(new Error('boom')));",
-            "Cli.run({ command, identity: { name: '@montflow/test', version: '1.2.3' }, packageRoot: process.cwd() });",
-            '',
-          ].join('\n'),
-        );
+Vitest.layer(NodeServices.layer)('Cli.run failure contract runtime', (it) => {
+  it.effect('prints a handler failure to stderr, keeps stdout empty, and exits 1', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const path = yield* Path;
+      const repo = yield* repoRoot;
+      const scratch = path.join(repo, 'packages/version/.tmp');
+      yield* fs.makeDirectory(scratch, { recursive: true });
+      const root = yield* fs.makeTempDirectoryScoped({ directory: scratch, prefix: 'failure-' });
+      const script = path.join(root, 'failing.ts');
+      const entry = path.join(repo, 'packages/version/src/index.ts');
+      yield* fs.writeFileString(
+        script,
+        [
+          "import { Effect } from 'effect';",
+          "import { Command } from 'effect/cli';",
+          `import { Cli } from '${entry}';`,
+          "const command = Command.make('failing', {}, () => Effect.fail(new Error('boom')));",
+          "Cli.run({ command, identity: { name: '@montflow/test', version: '1.2.3' }, packageRoot: process.cwd() });",
+          '',
+        ].join('\n'),
+      );
 
-        const result = spawnSync('bun', ['run', script], {
-          cwd: REPO_ROOT,
-          encoding: 'utf8',
-          // oxlint-disable-next-line montflow/no-process-env -- the spawned script needs the runner's PATH; only the opt-out is overridden.
-          env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
-        });
+      const result = yield* runProcess('bun', ['run', script], {
+        cwd: repo,
+        extendEnv: true,
+        env: { MONTFLOW_NO_UPDATE_CHECK: '1' },
+      });
 
-        Vitest.expect(result.status).toBe(1);
-        Vitest.expect(result.stdout).toBe('');
-        Vitest.expect(result.stderr).toContain('boom');
-      } finally {
-        await rm(root, { recursive: true, force: true });
-      }
-    },
-    120_000,
+      Vitest.expect(result.status).toBe(1);
+      Vitest.expect(result.stdout).toBe('');
+      Vitest.expect(result.stderr).toContain('boom');
+    }),
   );
 });

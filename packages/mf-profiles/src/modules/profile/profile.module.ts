@@ -170,6 +170,7 @@ export const withIssues = (
 ): VerifyResult => {
   if (extra.length === 0) return result;
   const issues = [...result.issues, ...extra];
+
   return { valid: !issues.some(isError), issues };
 };
 
@@ -181,7 +182,9 @@ export const withIssues = (
  */
 export const declaredSkills = (markdown: string): ReadonlyArray<string> => {
   const parsed = parseProfileFile(markdown);
+
   if (parsed === null) return [];
+
   return fieldStrings(parsed.fields, 'skills');
 };
 
@@ -205,29 +208,39 @@ export const verifyProfileFile = (
 ): VerifyResult => {
   const issues: Array<VerifyIssue> = [];
   const parsed = parseProfileFile(markdown);
+
   if (parsed === null) {
     return { valid: false, issues: [verifyIssue('frontmatter', 'Missing frontmatter block.')] };
   }
+
   const { fields, body } = parsed;
   const name = fieldString(fields, 'name') ?? dirName;
+
   if (!isValidName(name))
     issues.push(
       verifyIssue('name', 'Must be lowercase alphanumeric groups joined by single hyphens.'),
     );
+
   if (name !== dirName)
     issues.push(verifyIssue('name', `Must match the directory name '${dirName}'.`));
   const description = fieldString(fields, 'description') ?? '';
+
   if (description.trim() === '')
     issues.push(verifyIssue('description', 'Required frontmatter field is missing or empty.'));
   const sections = parseBody(body);
+
   if (sections.title === '') issues.push(verifyIssue('body', 'Missing `# Title` heading.'));
+
   if (sections.instructions === '')
     issues.push(verifyIssue('body', 'Missing `## Instructions` section.'));
+
   if (sections.checklist.length === 0)
     issues.push(verifyIssue('body', 'Missing `## Review Checklist` items.'));
   const skills = options.skills;
+
   if (skills !== undefined) {
     const severity: IssueSeverity = options.strict === true ? 'error' : 'warning';
+
     for (const skill of fieldStrings(fields, 'skills')) {
       if (skills.names.has(skill)) continue;
       issues.push({
@@ -237,6 +250,7 @@ export const verifyProfileFile = (
       });
     }
   }
+
   return { valid: !issues.some(isError), issues };
 };
 
@@ -248,11 +262,13 @@ export const verifyProfileFile = (
 export const verifyInfoLine = (result: VerifyResult): string => {
   const errors = errorCount(result.issues);
   const warnings = warningCount(result.issues);
+
   if (errors === 0)
     return warnings === 0
       ? '✓ verified'
       : `✓ verified — ${warnings} warning${warnings === 1 ? '' : 's'}`;
   const warningClause = warnings === 0 ? '' : ` · ${warnings} warning${warnings === 1 ? '' : 's'}`;
+
   return `✗ not verified — ${errors} issue${errors === 1 ? '' : 's'}${warningClause}`;
 };
 
@@ -266,6 +282,7 @@ export const rename = (profile: Profile, name: string): Effect.Effect<Profile, s
   if (!isValidName(name)) {
     return Effect.fail(`invalid profile name '${name}'`);
   }
+
   return Effect.succeed(Profile.make({ ...encode(profile), name }));
 };
 
@@ -289,7 +306,9 @@ export interface ParsedProfileFile {
  */
 const fieldString = (fields: Record<string, FieldValue>, key: string): string | undefined => {
   const value = fields[key];
+
   if (value === undefined || Array.isArray(value)) return undefined;
+
   return value;
 };
 
@@ -301,7 +320,9 @@ const fieldString = (fields: Record<string, FieldValue>, key: string): string | 
  */
 const fieldStrings = (fields: Record<string, FieldValue>, key: string): ReadonlyArray<string> => {
   const value = fields[key];
+
   if (!Array.isArray(value)) return [];
+
   return value.filter((item) => item.trim() !== '');
 };
 
@@ -314,10 +335,12 @@ const unquote = (value: string): string => {
   if (value.length >= 2) {
     const first = value.charAt(0);
     const last = value.charAt(value.length - 1);
+
     if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
       return value.slice(1, -1);
     }
   }
+
   return value;
 };
 
@@ -330,39 +353,50 @@ const unquote = (value: string): string => {
  */
 export const parseProfileFile = (markdown: string): ParsedProfileFile | null => {
   const lines = markdown.split(/\r?\n/);
+
   if ((lines[0] ?? '').trim() !== FRONTMATTER_DELIMITER) return null;
   let endIndex = -1;
+
   for (let index = 1; index < lines.length; index++) {
     if ((lines[index] ?? '').trim() === FRONTMATTER_DELIMITER) {
       endIndex = index;
       break;
     }
   }
+
   if (endIndex === -1) return null;
   const fields: Record<string, FieldValue> = {};
   const fmLines = lines.slice(1, endIndex);
   let index = 0;
+
   while (index < fmLines.length) {
     const trimmed = (fmLines[index] ?? '').trim();
     index++;
+
     if (trimmed === '' || trimmed.startsWith('#')) continue;
     const match = /^([\w-]+):\s*(.*)$/.exec(trimmed);
+
     if (match === null) continue;
     const key = match[1] ?? '';
     const rawValue = unquote((match[2] ?? '').trim());
+
     if (rawValue === '') {
       const items: Array<string> = [];
+
       while (index < fmLines.length) {
         const listMatch = /^[ \t]+-\s+(.+)$/.exec(fmLines[index] ?? '');
+
         if (listMatch === null) break;
         items.push(unquote((listMatch[1] ?? '').trim()));
         index++;
       }
+
       fields[key] = items;
     } else {
       fields[key] = rawValue;
     }
   }
+
   return {
     fields,
     body: lines
@@ -394,8 +428,10 @@ export const parseBody = (body: string): ParsedBody => {
   const purposeLines: Array<string> = [];
   const instructionLines: Array<string> = [];
   const checklist: Array<string> = [];
+
   for (const line of lines) {
     const trimmed = line.trim();
+
     if (trimmed.startsWith('## ')) {
       current = trimmed.startsWith('## Purpose')
         ? 'purpose'
@@ -406,23 +442,28 @@ export const parseBody = (body: string): ParsedBody => {
             : null;
       continue;
     }
+
     if (trimmed.startsWith('# ')) {
       title = trimmed.slice(2).trim();
       current = null;
       continue;
     }
+
     if (current === 'purpose') {
       purposeLines.push(line);
     } else if (current === 'instructions') {
       instructionLines.push(line);
     } else if (current === 'checklist') {
       const itemMatch = /^-\s+(?:\[[ xX]\]\s*)?(.*)$/.exec(trimmed);
+
       if (itemMatch !== null) {
         const item = (itemMatch[1] ?? '').trim();
+
         if (item !== '') checklist.push(item);
       }
     }
   }
+
   return {
     title,
     purpose: purposeLines.join('\n').trim(),
@@ -445,6 +486,7 @@ export const decodeProfileFile = (
   markdown: string,
 ): Effect.Effect<Profile, string> => {
   const parsed = parseProfileFile(markdown);
+
   if (parsed === null) return Effect.fail(`Malformed PROFILE.md in '${dirName}'.`);
   const { fields, body } = parsed;
   const sections = parseBody(body);
@@ -456,10 +498,12 @@ export const decodeProfileFile = (
   const skills = [...fieldStrings(fields, 'skills')];
   const rawInstructions = fieldString(fields, 'instructions') ?? '';
   const instructions = rawInstructions !== '' ? rawInstructions : sections.instructions;
+
   const checklist =
     sections.checklist.length > 0
       ? [...sections.checklist]
       : [...fieldStrings(fields, 'checklist')];
+
   return decodeUnknown({
     name,
     description,
@@ -488,17 +532,23 @@ export const encodeProfileFile = (profile: Profile): string => {
     `description: ${escapeScalar(profile.description)}`,
     `model: ${profile.model}`,
   ];
+
   if (profile.skills.length > 0) {
     lines.push('skills:');
+
     for (const skill of profile.skills) lines.push(`  - ${skill}`);
   }
+
   lines.push('---', '', `# ${titleFromName(profile.name)}`, '', '## Instructions', '');
   lines.push(profile.instructions.trim(), '', '## Review Checklist', '');
+
   if (profile.checklist.length === 0) {
     lines.push('- [ ] ');
   } else {
     for (const item of profile.checklist) lines.push(`- [ ] ${item}`);
   }
+
   lines.push('');
+
   return lines.join('\n');
 };

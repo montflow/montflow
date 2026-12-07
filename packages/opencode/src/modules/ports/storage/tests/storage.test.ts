@@ -5,6 +5,7 @@ import * as StoragePort from '../index.js';
 const makeContext = () => {
   const durable = new Map<string, object>();
   const ephemeral = new Map<string, object>();
+
   const context: StoragePort.StorageContext = {
     storage: {
       store: <Value extends object>(key: string, options: { readonly initial: Value }) => {
@@ -12,23 +13,29 @@ const makeContext = () => {
         // this key, and a returning caller asks for the same `Value` again.
         const existing = (durable.get(key) ?? options.initial) as Value;
         durable.set(key, existing);
+
         const update = async (mutation: (draft: Value) => void): Promise<void> => {
           mutation(existing);
+
           return Promise.resolve();
         };
+
         return [existing, update] as const;
       },
       memory: <Value extends object>(key: string, options: { readonly initial: Value }) => {
         // SAFETY: same key-to-`Value` invariant as the durable store above.
         const existing = (ephemeral.get(key) ?? options.initial) as Value;
         ephemeral.set(key, existing);
+
         const update = (mutation: (draft: Value) => void): void => {
           mutation(existing);
         };
+
         return [existing, update] as const;
       },
     },
   };
+
   return { context, durable, ephemeral };
 };
 

@@ -1,9 +1,11 @@
-import { spawnSync } from 'node:child_process';
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, Path, Schema, Stream } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import { makeCommand } from '../index.js';
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
 /**
  * The real binary, spawned, and the text that tells agents to call it. Every
@@ -12,56 +14,108 @@ import { makeCommand } from '../index.js';
  * that does not exist.
  */
 
-const MAIN = NodePath.resolve(import.meta.dirname, '../../../../../../apps/cli/src/main.ts');
-const REPO = NodePath.resolve(import.meta.dirname, '../../../../../..');
+const REPO = Effect.fnUntraced(function* () {
+  const path = yield* Path.Path;
 
-const run = (args: ReadonlyArray<string>, env: Record<string, string> = {}) => {
-  const result = spawnSync('bun', ['run', MAIN, 'mode', ...args], {
-    encoding: 'utf8',
-    env: {
-      // oxlint-disable-next-line montflow/no-process-env -- the spawned binary needs the runner's PATH; harness markers are cleared so detection is deterministic.
-      ...process.env,
-      MONTFLOW_NO_UPDATE_CHECK: '1',
-      CLAUDECODE: '',
-      OPENCODE: '',
-      CODEX_THREAD_ID: '',
-      ANTIGRAVITY_AGENT: '',
-      ANTIGRAVITY_CONVERSATION_ID: '',
-      MF_MODE_HARNESS: '',
-      MF_MODE_WORKSPACE_CONFIG: '',
-      XDG_CONFIG_HOME: NodePath.join(Os.tmpdir(), 'mf-mode-test-empty-xdg'),
-      ...env,
-    },
-  });
-  return { status: result.status, stdout: result.stdout };
-};
+  return path.resolve(import.meta.dirname, '../../../../../..');
+});
+
+/** Runs the real binary with the harness markers cleared, and captures its exit status and stdout. */
+const run = Effect.fnUntraced(function* (
+  args: ReadonlyArray<string>,
+  env: Record<string, string> = {},
+) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const repo = yield* REPO();
+  const main = path.join(repo, 'apps/cli/src/main.ts');
+  const xdg = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-test-empty-xdg-' });
+
+  const child = yield* spawner.spawn(
+    ChildProcess.make('bun', ['run', main, 'mode', ...args], {
+      extendEnv: true,
+      env: {
+        // oxlint-disable-next-line montflow/no-process-env -- the spawned binary needs the runner's PATH; harness markers are cleared so detection is deterministic.
+        ...process.env,
+        MONTFLOW_NO_UPDATE_CHECK: '1',
+        CLAUDECODE: '',
+        OPENCODE: '',
+        CODEX_THREAD_ID: '',
+        ANTIGRAVITY_AGENT: '',
+        ANTIGRAVITY_CONVERSATION_ID: '',
+        MF_MODE_HARNESS: '',
+        MF_MODE_WORKSPACE_CONFIG: '',
+        XDG_CONFIG_HOME: xdg,
+        ...env,
+      },
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'ignore',
+    }),
+  );
+
+  const [stdout, status] = yield* Effect.all(
+    [child.stdout.pipe(Stream.decodeText(), Stream.mkString), child.exitCode],
+    { concurrency: 'unbounded' },
+  );
+
+  return { status, stdout };
+}, Effect.scoped);
 
 /** Every Markdown file under a directory, recursively. */
-const markdown = (dir: string): ReadonlyArray<string> =>
-  Fs.existsSync(dir)
-    ? Fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })
-        .filter((file) => file.endsWith('.md'))
-        .map((file) => NodePath.join(dir, file))
-    : [];
+const markdown = Effect.fnUntraced(function* (dir: string) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
 
-/** The text that tells agents (and people) to run `mf-mode`. */
-const SOURCES = (): ReadonlyArray<string> => [
-  ...Fs.readdirSync(NodePath.join(REPO, '.agents/skills'))
-    .filter((name) => name === 'mf-mode' || name.startsWith('mf-mode-'))
-    .flatMap((name) => markdown(NodePath.join(REPO, '.agents/skills', name))),
-  ...markdown(NodePath.join(REPO, 'packages/mf-mode/playbooks')),
-  ...markdown(NodePath.join(REPO, 'packages/mf-mode/principles')),
-  ...markdown(NodePath.join(REPO, 'packages/mf-profiles/profiles')),
-  NodePath.join(REPO, 'packages/mf-mode/PLAYBOOKS.md'),
-  NodePath.join(REPO, 'README.md'),
-  NodePath.join(REPO, 'packages/mf-mode/README.md'),
-];
+  if (!(yield* fs.exists(dir))) return [];
+
+  return (yield* fs.readDirectory(dir, { recursive: true }))
+    .filter((file) => file.endsWith('.md'))
+    .map((file) => path.join(dir, file));
+});
+
+/** The text that tells agents (and people) to run `mf mode`. */
+const SOURCES = Effect.fnUntraced(function* () {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+  const repo = yield* REPO();
+  const skills = path.join(repo, '.agents/skills');
+
+  const names = (yield* fs.readDirectory(skills)).filter(
+    (name) => name === 'mf-mode' || name.startsWith('mf-mode-'),
+  );
+
+  const files: Array<string> = [];
+
+  for (const name of names) {
+    files.push(...(yield* markdown(path.join(skills, name))));
+  }
+
+  files.push(...(yield* markdown(path.join(repo, 'packages/mf-mode/playbooks'))));
+  files.push(...(yield* markdown(path.join(repo, 'packages/mf-mode/principles'))));
+  files.push(...(yield* markdown(path.join(repo, 'packages/mf-profiles/profiles'))));
+  files.push(
+    path.join(repo, 'packages/mf-mode/PLAYBOOKS.md'),
+    path.join(repo, 'README.md'),
+    path.join(repo, 'packages/mf-mode/README.md'),
+  );
+
+  return files;
+});
 
 /** The markdown mf-mode ships to agents: its skills, playbooks, principles, and profiles. */
-const SHIPPED_TEXT = (): ReadonlyArray<string> =>
-  ['skills', 'playbooks', 'principles', 'profiles'].flatMap((dir) =>
-    markdown(NodePath.join(REPO, 'packages/mf-mode', dir)),
-  );
+const SHIPPED_TEXT = Effect.fnUntraced(function* () {
+  const path = yield* Path.Path;
+  const repo = yield* REPO();
+  const files: Array<string> = [];
+
+  for (const dir of ['skills', 'playbooks', 'principles', 'profiles']) {
+    files.push(...(yield* markdown(path.join(repo, 'packages/mf-mode', dir))));
+  }
+
+  return files;
+});
 
 /** A path into the playbook or principle store, which agents must read through the CLI. */
 const STORE_FILE = /@montflow\/(?:playbooks|principles)\/|\/(?:PLAYBOOK|PRINCIPLE)\.md\b/;
@@ -75,6 +129,7 @@ const commandPaths = (command: CommandNode, parent: string): ReadonlyArray<strin
   command.subcommands.flatMap(({ commands }) =>
     commands.flatMap((child) => {
       const name = parent === '' ? child.name : `${parent} ${child.name}`;
+
       return [name, ...commandPaths(child, name)];
     }),
   );
@@ -83,174 +138,204 @@ const COMMANDS = commandPaths(makeCommand(), '');
 
 Vitest.describe('mf mode through the CLI', () => {
   // One spawn per command path; on a loaded CI runner each `bun run` takes a few seconds.
-  Vitest.it(
+  Vitest.it.effect(
     'has every command the COMMANDS list names',
-    () => {
-      for (const command of COMMANDS) {
-        Vitest.expect(run([...command.split(' '), '--help']).status, command).toBe(0);
-      }
-    },
+    () =>
+      Effect.gen(function* () {
+        for (const command of COMMANDS) {
+          Vitest.expect((yield* run([...command.split(' '), '--help'])).status, command).toBe(0);
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
     120_000,
   );
 
-  Vitest.it('every mf mode command named in shipped text exists', () => {
-    const unknown: Array<string> = [];
-    let found = 0;
-    for (const file of SOURCES()) {
-      if (NodePath.basename(file) === 'CHANGELOG.md') continue;
-      const text = Fs.readFileSync(file, 'utf8');
-      for (const match of text.matchAll(INVOCATION)) {
-        found += 1;
-        const [, first = '', second] = match;
-        const ok =
-          COMMANDS.includes(first) &&
-          (second === undefined ||
-            !COMMANDS.some((command) => command.startsWith(`${first} `)) ||
-            COMMANDS.includes(`${first} ${second}`));
-        if (!ok) unknown.push(`${NodePath.relative(REPO, file)}: ${match[0].replace(/^`/, '')}`);
-      }
-    }
-    Vitest.expect(unknown).toEqual([]);
-    Vitest.expect(found).toBeGreaterThan(0);
-  });
+  Vitest.it.effect('every mf mode command named in shipped text exists', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const repo = yield* REPO();
+      const unknown: Array<string> = [];
+      let found = 0;
 
-  Vitest.it(
+      for (const file of yield* SOURCES()) {
+        const text = yield* fs.readFileString(file);
+
+        for (const match of text.matchAll(INVOCATION)) {
+          found += 1;
+          const [, first = '', second] = match;
+
+          const ok =
+            COMMANDS.includes(first) &&
+            (second === undefined ||
+              !COMMANDS.some((command) => command.startsWith(`${first} `)) ||
+              COMMANDS.includes(`${first} ${second}`));
+
+          if (!ok) unknown.push(`${path.relative(repo, file)}: ${match[0].replace(/^`/, '')}`);
+        }
+      }
+
+      Vitest.expect(unknown).toEqual([]);
+      Vitest.expect(found).toBeGreaterThan(0);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect(
     'shipped text reads playbooks and principles through the CLI, never a store file',
-    () => {
-      const files = SHIPPED_TEXT();
-      const offenders = files.flatMap((file) =>
-        Fs.readFileSync(file, 'utf8')
-          .split('\n')
-          .flatMap((line, index) =>
-            STORE_FILE.test(line)
-              ? [`${NodePath.relative(REPO, file)}:${index + 1}: ${line.trim()}`]
-              : [],
-          ),
-      );
-      Vitest.expect(offenders).toStrictEqual([]);
-      Vitest.expect(files.length).toBeGreaterThan(0);
-    },
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const repo = yield* REPO();
+        const files = yield* SHIPPED_TEXT();
+        const offenders: Array<string> = [];
+
+        for (const file of files) {
+          const text = yield* fs.readFileString(file);
+
+          text.split('\n').forEach((line, index) => {
+            if (STORE_FILE.test(line)) {
+              offenders.push(`${path.relative(repo, file)}:${index + 1}: ${line.trim()}`);
+            }
+          });
+        }
+
+        Vitest.expect(offenders).toStrictEqual([]);
+        Vitest.expect(files.length).toBeGreaterThan(0);
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  Vitest.it(
+  Vitest.it.effect(
     'playbooks stay backend-agnostic and work-initiation playbooks require mf mode issue',
-    () => {
-      const playbookDir = NodePath.join(REPO, 'packages/mf-mode/playbooks');
-      const files = markdown(playbookDir);
-      const hardcoded = /\b(?:herdr|tmux|hc\s+run|gh\s+issue|linear\s+issue)\b/i;
-      const offenders = files.flatMap((file) =>
-        Fs.readFileSync(file, 'utf8')
-          .split('\n')
-          .flatMap((line, index) =>
-            hardcoded.test(line)
-              ? [`${NodePath.relative(REPO, file)}:${index + 1}: ${line.trim()}`]
-              : [],
-          ),
-      );
-      Vitest.expect(offenders).toStrictEqual([]);
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const repo = yield* REPO();
+        const playbookDir = path.join(repo, 'packages/mf-mode/playbooks');
+        const files = yield* markdown(playbookDir);
+        const hardcoded = /\b(?:herdr|tmux|hc\s+run|gh\s+issue|linear\s+issue)\b/i;
+        const offenders: Array<string> = [];
 
-      const issueIntake = Fs.readFileSync(
-        NodePath.join(playbookDir, 'issue-intake', 'PLAYBOOK.md'),
-        'utf8',
-      );
-      Vitest.expect(issueIntake, 'issue-intake').toContain('mf mode issue create');
-      Vitest.expect(issueIntake, 'issue-intake').toContain('mf mode issue view');
+        for (const file of files) {
+          const text = yield* fs.readFileString(file);
 
-      const workInitiation = [
-        'feature',
-        'bug-fix',
-        'refactoring',
-        'perf-issue',
-        'hillclimb',
-        'visual-parity',
-      ];
-      for (const name of workInitiation) {
-        const text = Fs.readFileSync(NodePath.join(playbookDir, name, 'PLAYBOOK.md'), 'utf8');
-        Vitest.expect(text, name).toContain('issue-intake');
-      }
-    },
+          text.split('\n').forEach((line, index) => {
+            if (hardcoded.test(line)) {
+              offenders.push(`${path.relative(repo, file)}:${index + 1}: ${line.trim()}`);
+            }
+          });
+        }
+
+        Vitest.expect(offenders).toStrictEqual([]);
+
+        const issueIntake = yield* fs.readFileString(
+          path.join(playbookDir, 'issue-intake', 'PLAYBOOK.md'),
+        );
+
+        Vitest.expect(issueIntake, 'issue-intake').toContain('mf mode issue create');
+        Vitest.expect(issueIntake, 'issue-intake').toContain('mf mode issue view');
+
+        const workInitiation = [
+          'feature',
+          'bug-fix',
+          'refactoring',
+          'perf-issue',
+          'hillclimb',
+          'visual-parity',
+        ];
+
+        for (const name of workInitiation) {
+          const text = yield* fs.readFileString(path.join(playbookDir, name, 'PLAYBOOK.md'));
+          Vitest.expect(text, name).toContain('issue-intake');
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  Vitest.it('verify covers roles and workspace in one run', () => {
-    const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-verify-'));
-    try {
-      Vitest.expect(run(['doctor', '--dir', root]).status).toBe(0);
-      const ok = run(['verify', '--dir', root]);
+  Vitest.it.effect('verify covers roles and workspace in one run', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-verify-' });
+
+      Vitest.expect((yield* run(['doctor', '--dir', root])).status).toBe(0);
+      const ok = yield* run(['verify', '--dir', root]);
       Vitest.expect(ok.status).toBe(0);
       Vitest.expect(ok.stdout).toMatch(/section=roles[\s\S]*section=workspace/);
-    } finally {
-      Fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  Vitest.it(
+  Vitest.it.effect(
     'workspace and issue commands halt when unconfigured and resolve merged configs',
-    () => {
-      const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-ws-bin-'));
-      const xdg = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-ws-xdg-'));
-      try {
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-ws-bin-' });
+        const xdg = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-ws-xdg-' });
+
         const env = { XDG_CONFIG_HOME: xdg };
-        const halted = run(['workspace', 'resolve', '--dir', root], env);
+        const halted = yield* run(['workspace', 'resolve', '--dir', root], env);
         Vitest.expect(halted.status).toBe(1);
         Vitest.expect(halted.stdout).toContain('HALT:');
 
-        const globalConfig = NodePath.join(xdg, 'montflow/workspace.json');
-        Fs.mkdirSync(NodePath.dirname(globalConfig), { recursive: true });
-        Fs.writeFileSync(
+        const globalConfig = path.join(xdg, 'montflow/workspace.json');
+        yield* fs.makeDirectory(path.dirname(globalConfig), { recursive: true });
+        yield* fs.writeFileString(
           globalConfig,
-          JSON.stringify({ version: 1, extends: ['herdr-tui', 'github'] }),
+          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
         );
 
-        const resolvedWs = run(['workspace', 'resolve', '--dir', root], env);
+        const resolvedWs = yield* run(['workspace', 'resolve', '--dir', root], env);
         Vitest.expect(resolvedWs.status).toBe(0);
         Vitest.expect(resolvedWs.stdout).toContain('domain=workspace provider=herdr-tui');
 
-        const badName = run(
+        const badName = yield* run(
           ['workspace', 'open', '--cwd', root, '--name', 'feat/demo', '--dry-run', '--dir', root],
           env,
         );
+
         Vitest.expect(badName.status).toBe(1);
         Vitest.expect(badName.stdout).toContain("Invalid workspace name 'feat/demo'");
 
-        const dryOpen = run(
+        const dryOpen = yield* run(
           ['workspace', 'open', '--cwd', root, '--name', '52/demo', '--dry-run', '--dir', root],
           env,
         );
+
         Vitest.expect(dryOpen.status).toBe(0);
         Vitest.expect(dryOpen.stdout).toContain('herdr workspace create');
         Vitest.expect(dryOpen.stdout).toContain('--label 52/demo');
 
-        const dryIssue = run(
+        const dryIssue = yield* run(
           ['issue', 'create', '--title', 'Test issue', '--dry-run', '--dir', root],
           env,
         );
+
         Vitest.expect(dryIssue.status).toBe(0);
         Vitest.expect(dryIssue.stdout).toContain('gh issue create');
 
         // Broken repo config causes `mf mode verify` to fail loudly in section=workspace.
-        const repoConfig = NodePath.join(root, '.agents/@montflow/mode/workspace.json');
-        Fs.mkdirSync(NodePath.dirname(repoConfig), { recursive: true });
-        Fs.writeFileSync(repoConfig, JSON.stringify({ version: 1, extends: 'unknown-backend' }));
-        Vitest.expect(run(['doctor', '--dir', root], env).status).toBe(0);
-        const badVerify = run(['verify', '--dir', root], env);
+        const repoConfig = path.join(root, '.agents/@montflow/mode/workspace.json');
+        yield* fs.makeDirectory(path.dirname(repoConfig), { recursive: true });
+        yield* fs.writeFileString(repoConfig, toJson({ version: 1, extends: 'unknown-backend' }));
+        Vitest.expect((yield* run(['doctor', '--dir', root], env)).status).toBe(0);
+        const badVerify = yield* run(['verify', '--dir', root], env);
         Vitest.expect(badVerify.status).toBe(1);
         Vitest.expect(badVerify.stdout).toContain("Unknown preset 'unknown-backend'");
-      } finally {
-        Fs.rmSync(root, { recursive: true, force: true });
-        Fs.rmSync(xdg, { recursive: true, force: true });
-      }
-    },
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  Vitest.it('set, resolve, verify, and dispatch agree over one workspace', () => {
-    const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-bin-'));
-    try {
-      Vitest.expect(run(['roles', 'verify', '--dir', root]).status).toBe(0);
+  Vitest.it.effect('set, resolve, verify, and dispatch agree over one workspace', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-bin-' });
+
+      Vitest.expect((yield* run(['roles', 'verify', '--dir', root])).status).toBe(0);
       Vitest.expect(
-        run(['roles', 'set', 'feature', '--seat', 'codex:fable', '--dir', root]).status,
+        (yield* run(['roles', 'set', 'feature', '--seat', 'codex:fable', '--dir', root])).status,
       ).toBe(1);
       Vitest.expect(
-        run([
+        (yield* run([
           'roles',
           'set',
           'feature',
@@ -258,30 +343,42 @@ Vitest.describe('mf mode through the CLI', () => {
           'claude-code:opus:xhigh,codex:gpt-5.5:high',
           '--dir',
           root,
-        ]).status,
+        ])).status,
       ).toBe(0);
-      Vitest.expect(run(['roles', '--dir', root]).stdout).toContain(
+      Vitest.expect((yield* run(['roles', '--dir', root])).stdout).toContain(
         'feature: claude-code:opus:xhigh,codex:gpt-5.5:high',
       );
 
-      Vitest.expect(run(['roles', 'resolve', 'feature', '--dir', root]).status).toBe(1);
-      const fromCodex = run(['roles', 'resolve', 'feature', '--harness', 'codex', '--dir', root]);
+      Vitest.expect((yield* run(['roles', 'resolve', 'feature', '--dir', root])).status).toBe(1);
+
+      const fromCodex = yield* run([
+        'roles',
+        'resolve',
+        'feature',
+        '--harness',
+        'codex',
+        '--dir',
+        root,
+      ]);
+
       Vitest.expect(fromCodex.stdout).toMatch(/^seat=1 run=(dispatch|native|dropped) /m);
 
-      const native = run(['roles', 'resolve', 'feature', '--dir', root], {
+      const native = yield* run(['roles', 'resolve', 'feature', '--dir', root], {
         MF_MODE_HARNESS: 'claude-code',
       });
+
       Vitest.expect(native.stdout).toContain(
         'seat=1 run=native harness=claude-code model=opus effort=xhigh',
       );
 
-      Fs.writeFileSync(NodePath.join(root, 'brief.md'), 'Do it.\n');
-      const refused = run(
+      yield* fs.writeFileString(path.join(root, 'brief.md'), 'Do it.\n');
+
+      const refused = yield* run(
         [
           'dispatch',
           'feature',
           '--brief',
-          NodePath.join(root, 'brief.md'),
+          path.join(root, 'brief.md'),
           '--profile',
           'none',
           '--dry-run',
@@ -290,14 +387,13 @@ Vitest.describe('mf mode through the CLI', () => {
         ],
         { MF_MODE_HARNESS: 'claude-code' },
       );
+
       Vitest.expect(refused.status).toBe(1);
       Vitest.expect(refused.stdout).toContain('runs natively on claude-code');
 
-      Vitest.expect(run(['roles', 'verify', '--dir', root]).stdout.trim()).toBe(
+      Vitest.expect((yield* run(['roles', 'verify', '--dir', root])).stdout.trim()).toBe(
         'summary issues=0 warnings=0',
       );
-    } finally {
-      Fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

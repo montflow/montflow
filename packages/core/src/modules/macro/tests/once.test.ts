@@ -2,6 +2,28 @@ import * as Vitest from 'vitest';
 
 import * as Macro from '../index.js';
 
+const generateId = () => Math.random();
+
+const concat = (a: string, b: string, c: string) => a + b + c;
+
+const createState = () => ({ count: 0 });
+
+const returnsNumber = () => 42;
+
+const pairOf = (a: number, b: string) => ({ a, b });
+
+const returnsVoid = () => {
+  /* void */
+};
+
+const fn1 = () => 'result1';
+
+const fn2 = () => 'result2';
+
+const fn3 = () => 'result';
+
+const fn4 = () => 'result';
+
 Vitest.describe('[runtime] Macro.once', () => {
   Vitest.it('should be defined', () => {
     Vitest.expect(Macro.once).toBeDefined();
@@ -13,29 +35,28 @@ Vitest.describe('[runtime] Macro.once', () => {
 
       const expensiveOperation = () => {
         executionCount++;
+
         return 'result';
       };
 
-      const _operation = Macro.once('nullary-once', expensiveOperation);
+      const operation = Macro.once('nullary-once', expensiveOperation);
 
       Vitest.expect(executionCount).toBe(0);
 
-      const result1 = _operation();
+      const result1 = operation();
       Vitest.expect(executionCount).toBe(1);
       Vitest.expect(result1).toBe('result');
 
-      const result2 = _operation();
+      const result2 = operation();
       Vitest.expect(executionCount).toBe(1);
       Vitest.expect(result2).toBe('result');
 
-      const result3 = _operation();
+      const result3 = operation();
       Vitest.expect(executionCount).toBe(1);
       Vitest.expect(result3).toBe('result');
     });
 
     Vitest.it('should cache and return the same result', () => {
-      const generateId = () => Math.random();
-
       const getId = Macro.once('nullary-cache', generateId);
 
       const id1 = getId();
@@ -53,15 +74,15 @@ Vitest.describe('[runtime] Macro.once', () => {
         sideEffect++;
       };
 
-      const _operation = Macro.once('nullary-void', doSomething);
+      const operation = Macro.once('nullary-void', doSomething);
 
-      _operation();
+      operation();
       Vitest.expect(sideEffect).toBe(1);
 
-      _operation();
+      operation();
       Vitest.expect(sideEffect).toBe(1);
 
-      _operation();
+      operation();
       Vitest.expect(sideEffect).toBe(1);
     });
   });
@@ -72,6 +93,7 @@ Vitest.describe('[runtime] Macro.once', () => {
 
       const expensiveOperation = (a: number, b: string, c: boolean) => {
         executionCount++;
+
         return { a, b, c };
       };
 
@@ -93,8 +115,6 @@ Vitest.describe('[runtime] Macro.once', () => {
     });
 
     Vitest.it('should bind arguments at creation time', () => {
-      const concat = (a: string, b: string, c: string) => a + b + c;
-
       const operation = Macro.once('bind-args', concat, 'hello', ' ', 'world');
 
       const result = operation();
@@ -107,6 +127,7 @@ Vitest.describe('[runtime] Macro.once', () => {
 
       const compute = (x: number, y: number) => {
         callCount++;
+
         return x * y + Math.random();
       };
 
@@ -123,12 +144,14 @@ Vitest.describe('[runtime] Macro.once', () => {
 
     Vitest.it('should handle complex argument types', () => {
       type Config = { host: string; port: number };
+
       type Options = { timeout: number; retries: number };
 
       let callCount = 0;
 
       const createConnection = (config: Config, options: Options) => {
         callCount++;
+
         return { ...config, ...options, connected: true };
       };
 
@@ -155,9 +178,6 @@ Vitest.describe('[runtime] Macro.once', () => {
 
   Vitest.describe('error handling', () => {
     Vitest.it('should throw OnceAlreadyExistsError when registering duplicate id', () => {
-      const fn1 = () => 'result1';
-      const fn2 = () => 'result2';
-
       Macro.once('duplicate-once-id', fn1);
 
       Vitest.expect(() => {
@@ -166,19 +186,11 @@ Vitest.describe('[runtime] Macro.once', () => {
     });
 
     Vitest.it('should throw with correct error message', () => {
-      const fn1 = () => 'result';
-      const fn2 = () => 'result';
+      Macro.once('duplicate-once-msg', fn3);
 
-      Macro.once('duplicate-once-msg', fn1);
-
-      try {
-        Macro.once('duplicate-once-msg', fn2);
-        Vitest.expect.fail('Should have thrown');
-      } catch (error) {
-        Vitest.expect(error).toBeInstanceOf(Macro.OnceAlreadyExistsError);
-        // SAFETY: the caught error was asserted to be a OnceAlreadyExistsError above.
-        Vitest.expect((error as Error).message).toContain('duplicate-once-msg');
-      }
+      const duplicate = Vitest.expect(() => Macro.once('duplicate-once-msg', fn4));
+      duplicate.toThrow(Macro.OnceAlreadyExistsError);
+      duplicate.toThrow('duplicate-once-msg');
     });
   });
 
@@ -188,6 +200,7 @@ Vitest.describe('[runtime] Macro.once', () => {
 
       const fn = () => {
         executed = true;
+
         return 'result';
       };
 
@@ -201,6 +214,7 @@ Vitest.describe('[runtime] Macro.once', () => {
 
       const fn = () => {
         executed = true;
+
         return 'result';
       };
 
@@ -218,6 +232,7 @@ Vitest.describe('[runtime] Macro.once', () => {
 
       const fn = (x: number) => {
         executed = true;
+
         return x * 2;
       };
 
@@ -248,8 +263,6 @@ Vitest.describe('[runtime] Macro.once', () => {
     });
 
     Vitest.it('should preserve mutations on returned objects', () => {
-      const createState = () => ({ count: 0 });
-
       const getState = Macro.once('mutable-state', createState);
 
       const state1 = getState();
@@ -265,15 +278,17 @@ Vitest.describe('[runtime] Macro.once', () => {
 Vitest.describe('[types] Macro.once', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.once;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 
   Vitest.it('should correctly type nullary function', () => {
-    const fn = () => 42;
+    const fn = returnsNumber;
 
-    const _operation = Macro.once('type-nullary', fn);
+    const operation = Macro.once('type-nullary', fn);
 
-    type OperationType = typeof _operation;
+    type OperationType = typeof operation;
+
     type Result = ReturnType<OperationType>;
 
     Vitest.expectTypeOf<OperationType>().toEqualTypeOf<() => number>();
@@ -281,11 +296,12 @@ Vitest.describe('[types] Macro.once', () => {
   });
 
   Vitest.it('should correctly type function with arguments', () => {
-    const fn = (a: number, b: string) => ({ a, b });
+    const fn = pairOf;
 
-    const _operation = Macro.once('type-with-args', fn, 42, 'test');
+    const operation = Macro.once('type-with-args', fn, 42, 'test');
 
-    type OperationType = typeof _operation;
+    type OperationType = typeof operation;
+
     type Result = ReturnType<OperationType>;
 
     Vitest.expectTypeOf<OperationType>().toEqualTypeOf<() => { a: number; b: string }>();
@@ -293,13 +309,11 @@ Vitest.describe('[types] Macro.once', () => {
   });
 
   Vitest.it('should correctly type void return', () => {
-    const fn = () => {
-      /* void */
-    };
+    const fn = returnsVoid;
 
-    const _operation = Macro.once('type-void', fn);
+    const operation = Macro.once('type-void', fn);
 
-    type OperationType = typeof _operation;
+    type OperationType = typeof operation;
 
     Vitest.expectTypeOf<OperationType>().toEqualTypeOf<() => void>();
   });

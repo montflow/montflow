@@ -1,23 +1,18 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Effect } from 'effect';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, FileSystem, Path } from 'effect';
+import * as SkillStore from '../../../modules/skill-store/index.js';
 import * as Engines from '../engines.apps.module.js';
 import * as Renderers from '../renderers.apps.module.js';
 
 /** A body in the conventional three-section layout. */
 const BODY = '# When To Use\n\ndemo.\n\n# Pipeline\n\n1. do it.\n\n# Reference\n\n- none.\n';
 
-/** A throwaway workspace root. */
-const freshRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'mf-skills-list-'));
-
-const cleanup = (root: string): Effect.Effect<void> =>
-  Effect.promise(() => rm(root, { recursive: true, force: true }));
-
 /** Seed one verifying montflow skill and one that decodes but fails verification. */
-const seed = (root: string): Effect.Effect<void, string> =>
+const seed = (root: string) =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
     yield* Engines.create(
       { cwd: root },
       {
@@ -31,24 +26,23 @@ const seed = (root: string): Effect.Effect<void, string> =>
         dependencies: [],
       },
     );
-    const dir = join(root, '.agents', 'skills', 'mf-bad');
-    yield* Effect.promise(() => mkdir(dir, { recursive: true }));
-    yield* Effect.promise(() =>
-      writeFile(
-        join(dir, 'SKILL.md'),
-        '---\nname: mf-bad\ndescription: A skill missing the required sections.\n---\n\nno sections here\n',
-      ),
+    const dir = path.join(root, '.agents', 'skills', 'mf-bad');
+    yield* fs.makeDirectory(dir, { recursive: true });
+    yield* fs.writeFileString(
+      path.join(dir, 'SKILL.md'),
+      '---\nname: mf-bad\ndescription: A skill missing the required sections.\n---\n\nno sections here\n',
     );
   });
 
-const withRoot = <A>(run: (root: string) => Effect.Effect<A, string>): Effect.Effect<A, string> =>
+/** Runs `run` against a seeded, fresh workspace root removed when the effect ends. */
+const withRoot = <A>(run: (root: string) => Effect.Effect<A, string, SkillStore.StoreServices>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(freshRoot);
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-skills-list-' });
     yield* seed(root);
-    const value = yield* run(root);
-    yield* cleanup(root);
-    return value;
-  });
+
+    return yield* run(root);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 Vitest.describe('Engines.list status filter', () => {
   Vitest.it.effect('returns every skill when no status is given', () =>

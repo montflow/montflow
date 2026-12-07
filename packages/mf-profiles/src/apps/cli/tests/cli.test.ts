@@ -1,15 +1,13 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { join } from 'node:path';
-import { Effect, Layer } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, Layer, Path } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import * as Vitest from '@effect/vitest';
 import * as Cli from '../index.js';
 import * as Interactive from '../../interactive/index.js';
 import { ProfileStore } from '../../../services/index.js';
 
-/** Platform layers plus the store, for headless CLI tests. */
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
-const TestLive = Layer.provide(ProfileStore.Default, NodeLive);
+/** The store, on the platform services, for headless CLI tests. */
+const TestLive = Layer.provide(ProfileStore.Default, NodeServices.layer);
 
 /** Notify-only UI: dialogs reject so any prompt attempt fails the test. */
 const scriptedUi = (notifies: Array<string>): Interactive.InteractiveUi => ({
@@ -27,14 +25,17 @@ const scriptedUi = (notifies: Array<string>): Interactive.InteractiveUi => ({
  * @returns Effect completing with the body value
  */
 const withTempDir = (
-  fn: (dir: string) => Effect.Effect<void, string, ProfileStore.ProfileStore>,
+  fn: (
+    dir: string,
+  ) => Effect.Effect<void, string, ProfileStore.ProfileStore | FileSystem | Path.Path>,
 ): Effect.Effect<void, string> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-profiles-cli-' });
+
     return yield* fn(dir).pipe(Effect.provide(TestLive));
   }).pipe(
-    Effect.provide(NodeLive),
+    Effect.provide(NodeServices.layer),
     Effect.mapError((error) => String(error)),
     Effect.scoped,
   );
@@ -159,16 +160,21 @@ Vitest.describe('Cli.run', () => {
             Effect.flip,
             Effect.mapError(() => 'should have failed'),
           );
+
           Vitest.expect(missing).toContain('--description');
+
           const badSlug = yield* Cli.run('create "Bad Name" --description d', ui, dir).pipe(
             Effect.flip,
             Effect.mapError(() => 'should have failed'),
           );
+
           Vitest.expect(badSlug).toContain('kebab-case');
+
           const unknown = yield* Cli.run('show nope', ui, dir).pipe(
             Effect.flip,
             Effect.mapError(() => 'should have failed'),
           );
+
           Vitest.expect(unknown).toContain("Unknown profile 'nope'");
         }),
       );
@@ -182,6 +188,7 @@ Vitest.describe('Cli verify', () => {
       Effect.gen(function* () {
         const create =
           'create %s --description "Does X." --instructions "Do X." --checklist "Done"';
+
         yield* Cli.run(create.replace('%s', 'alpha'), scriptedUi([]), dir);
         yield* Cli.run(create.replace('%s', 'beta'), scriptedUi([]), dir);
 
@@ -201,10 +208,12 @@ Vitest.describe('Cli verify', () => {
           scriptedUi([]),
           dir,
         );
+
         const error = yield* Cli.run('verify ghost', scriptedUi([]), dir).pipe(
           Effect.flip,
           Effect.mapError(() => 'should have failed'),
         );
+
         Vitest.expect(error).toContain('[ghost]');
         Vitest.expect(error).toContain('Profile not found.');
       }),
@@ -251,16 +260,14 @@ Vitest.describe('Cli list --status', () => {
 
         yield* Effect.gen(function* () {
           const fs = yield* FileSystem;
-          const badDir = join(dir, '.agents', '@montflow', 'profiles', 'bad');
+          const path = yield* Path.Path;
+          const badDir = path.join(dir, '.agents', '@montflow', 'profiles', 'bad');
           yield* fs.makeDirectory(badDir, { recursive: true });
           yield* fs.writeFileString(
-            join(badDir, 'PROFILE.md'),
+            path.join(badDir, 'PROFILE.md'),
             '---\nname: bad\ndescription: Missing the checklist.\n---\n\n# bad\n\n## Instructions\n\nDo things.\n',
           );
-        }).pipe(
-          Effect.mapError((error) => String(error)),
-          Effect.provide(NodeLive),
-        );
+        }).pipe(Effect.mapError((error) => String(error)));
 
         const valid: Array<string> = [];
         yield* Cli.run('list --status valid', scriptedUi(valid), dir);
@@ -282,19 +289,19 @@ Vitest.describe('Cli list --status', () => {
         Effect.gen(function* () {
           yield* Effect.gen(function* () {
             const fs = yield* FileSystem;
-            const root = join(dir, '.agents', '@montflow', 'profiles');
-            const skills = join(dir, '.agents', 'skills');
-            yield* fs.makeDirectory(join(root, 'mf-profiles-effect-reviewer'), { recursive: true });
-            yield* fs.makeDirectory(join(skills, 'effect'), { recursive: true });
-            yield* fs.writeFileString(join(skills, 'effect', 'SKILL.md'), '# effect\n');
+            const path = yield* Path.Path;
+            const root = path.join(dir, '.agents', '@montflow', 'profiles');
+            const skills = path.join(dir, '.agents', 'skills');
+            yield* fs.makeDirectory(path.join(root, 'mf-profiles-effect-reviewer'), {
+              recursive: true,
+            });
+            yield* fs.makeDirectory(path.join(skills, 'effect'), { recursive: true });
+            yield* fs.writeFileString(path.join(skills, 'effect', 'SKILL.md'), '# effect\n');
             yield* fs.writeFileString(
-              join(root, 'mf-profiles-effect-reviewer', 'PROFILE.md'),
+              path.join(root, 'mf-profiles-effect-reviewer', 'PROFILE.md'),
               `---\nname: mf-profiles-effect-reviewer\ndescription: Reviews Effect code.\nskills:\n  - effect\n  - missing-skill\n---\n\n# Effect Reviewer\n\n## Instructions\n\nReview.\n\n## Review Checklist\n\n- [ ] Done\n`,
             );
-          }).pipe(
-            Effect.mapError((error) => String(error)),
-            Effect.provide(NodeLive),
-          );
+          }).pipe(Effect.mapError((error) => String(error)));
 
           const shown: Array<string> = [];
           yield* Cli.run('list --status valid', scriptedUi(shown), dir);

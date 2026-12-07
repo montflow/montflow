@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 import manifest from '../../package.json' with { type: 'json' };
 
 const CLI_DIR = `${import.meta.dirname}/../..`;
+
 const REPO_ROOT = `${import.meta.dirname}/../../../..`;
+
 const MAIN_PATH = `${CLI_DIR}/src/main.ts`;
 
 const runCli = (args: ReadonlyArray<string>) =>
@@ -19,9 +21,11 @@ const runCli = (args: ReadonlyArray<string>) =>
         stderr: 'pipe',
       },
     );
+
     const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
     const stderr = yield* handle.stderr.pipe(Stream.decodeText(), Stream.mkString);
     const exitCode = yield* handle.exitCode;
+
     return { exitCode, stdout, stderr };
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
 
@@ -43,12 +47,14 @@ describe('mf CLI end-to-end', () => {
 
     const jsonVer = await runCli(['version', '--json', '--no-update-check', '--dir', REPO_ROOT]);
     expect(jsonVer.exitCode).toBe(0);
+
     const VersionJson = Schema.fromJsonString(
       Schema.Struct({
         name: Schema.String,
         version: Schema.String,
       }),
     );
+
     const parsed = Schema.decodeUnknownSync(VersionJson)(jsonVer.stdout.trim());
     expect(parsed.name).toBe('@montflow/mf');
     expect(parsed.version).toBe(manifest.version);

@@ -11,6 +11,7 @@ import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
 const verboseFlag = optionalBoolean('verbose', 'Show per-item detail. Default is token-lean.');
 
 const nameArg = Argument.String('name').pipe(
@@ -36,6 +37,7 @@ const editFlags = {
 };
 
 const BINARY_EXECUTE_INVOCATION = 'mf prompts execute';
+
 const BINARY_DOCTOR_INVOCATION = 'mf prompts doctor';
 
 const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
@@ -64,7 +66,9 @@ export const makeCommand = () => {
         const root = Option.getOrUndefined(config.dir) ?? process.cwd();
         const result = yield* Engines.doctor(root, config.check, BINARY_DOCTOR_INVOCATION);
         yield* Console.log(Renderers.doctor(result));
+
         if (!result.healthy) yield* exitFailed;
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(Command.withDescription('Install or verify the packaged prompt skills.'));
@@ -83,6 +87,7 @@ export const makeCommand = () => {
       reportCommandResult(
         Effect.gen(function* () {
           const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
+
           return yield* Engines.list(scope(config.dir), { status });
         }),
         (prompts) =>
@@ -121,10 +126,13 @@ export const makeCommand = () => {
           },
           config.name,
         );
+
         if (!resolved.ok) {
           return yield* reportCommandResult(Effect.fail(resolved.message), (text: string) => text);
         }
+
         yield* Console.log(`Rendered for ${resolved.model}:\n\n${resolved.text}`);
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(
@@ -155,15 +163,21 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const name = Option.getOrUndefined(config.name);
+
         if (config.all || name === undefined) {
           const all = yield* Engines.verifyAll(scope(config.dir), { strict: config.strict });
           yield* Console.log(Renderers.verifyAll(all, { verbose: config.verbose }));
+
           if (all.entries.some((entry) => !entry.result.valid)) yield* exitFailed;
+
           return yield* Effect.void;
         }
+
         const result = yield* Engines.verify(scope(config.dir), name, { strict: config.strict });
         yield* Console.log(Renderers.verify(name, result, { verbose: config.verbose }));
+
         if (!result.valid) yield* exitFailed;
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(

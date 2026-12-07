@@ -1,11 +1,14 @@
-import { Effect, Layer } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, Layer, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Engines from '../engines.apps.module.js';
 import * as Renderers from '../renderers.apps.module.js';
 import { PromptStore } from '../../../services/index.js';
 
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
+
 /** A prompt that verifies clean. */
-const validRaw = JSON.stringify({
+const validRaw = toJson({
   name: 'good',
   description: 'Does X.',
   template: 'Do X.',
@@ -15,7 +18,7 @@ const validRaw = JSON.stringify({
 });
 
 /** A prompt whose empty template is its only issue. */
-const invalidRaw = JSON.stringify({
+const invalidRaw = toJson({
   name: 'bad',
   description: 'Does X.',
   template: '',
@@ -45,6 +48,7 @@ const stubLayer: Layer.Layer<PromptStore.PromptStore> = Layer.succeed(
     save: () => Effect.fail(new PromptStore.StoreError({ message: 'unused' })),
     readRaw: (_cwd: string, name: string) => {
       const entry = entries.find((candidate) => candidate.name === name);
+
       return entry === undefined
         ? Effect.fail(new PromptStore.StoreError({ message: `Unknown prompt '${name}'.` }))
         : Effect.succeed(entry.raw);
@@ -53,7 +57,11 @@ const stubLayer: Layer.Layer<PromptStore.PromptStore> = Layer.succeed(
   }),
 );
 
-const run = () => Engines.verifyAll({ cwd: '/repo' }).pipe(Effect.provide(stubLayer));
+const run = () =>
+  Engines.verifyAll({ cwd: '/repo' }).pipe(
+    Effect.provide(stubLayer),
+    Effect.provide(NodeServices.layer),
+  );
 
 Vitest.describe('Engines.verifyAll', () => {
   Vitest.it.effect('reports corrupt and invalid files that list would drop', () =>

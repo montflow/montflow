@@ -84,18 +84,25 @@ const SINGLE_EFFECT_OR_OPTIONS_OPS = new Set(['forever']);
 /** Whether the call shape is a data-first use of a pipeable Effect member. */
 function isDataFirstCall(name: string, args: Array<ESTree.Argument>): boolean {
   if (SINGLE_EFFECT_OPS.has(name)) return args.length === 1;
+
   if (SINGLE_EFFECT_OR_OPTIONS_OPS.has(name)) {
     if (args.length === 2) return true;
+
     return args.length === 1 && args[0]?.type !== 'ObjectExpression';
   }
+
   if (DUAL_TWO_ARG_OPS.has(name)) return args.length === 2;
+
   if (DUAL_THREE_ARG_OPS.has(name)) return args.length === 3;
+
   if (DUAL_TWO_OR_THREE_ARG_OPS.has(name)) {
     if (args.length === 3) return true;
+
     // Effect.zip(that, options) is the curried form — only flag a
     // two-argument call when the second argument is not an options object.
     return args.length === 2 && args[1]?.type !== 'ObjectExpression';
   }
+
   return false;
 }
 
@@ -110,13 +117,17 @@ function isDataFirstCall(name: string, args: Array<ESTree.Argument>): boolean {
 function isEffectNamespace(sourceCode: SourceCode, node: ESTree.Node, name: string): boolean {
   if (node.type !== 'Identifier' || node.name !== name) return false;
   let scope: Scope | null = sourceCode.getScope(node);
+
   while (scope !== null) {
     const variable = scope.set.get(name);
+
     if (variable !== undefined) {
       return variable.defs.some((def: Definition) => isEffectImport(def));
     }
+
     scope = scope.upper;
   }
+
   return name === 'Effect';
 }
 
@@ -124,10 +135,13 @@ function isEffectNamespace(sourceCode: SourceCode, node: ESTree.Node, name: stri
 function isEffectImport(def: Definition): boolean {
   if (def.type !== 'ImportBinding') return false;
   const { parent, node } = def;
+
   if (parent?.type !== 'ImportDeclaration') return false;
+
   if (parent.source.value !== 'effect' && !parent.source.value.startsWith('effect/')) {
     return false;
   }
+
   // import { Effect } / import { Effect as Fx } — but not Layer, Stream, ...
   return (
     node.type === 'ImportSpecifier' &&
@@ -143,6 +157,7 @@ function needsParens(node: ESTree.Argument): boolean {
     node.type === 'ChainExpression' || node.type === 'ParenthesizedExpression'
       ? node.expression
       : node;
+
   return (
     unwrapped.type !== 'Identifier' &&
     unwrapped.type !== 'CallExpression' &&
@@ -176,23 +191,33 @@ export const noDataFirstEffectRule = defineRule({
     return {
       CallExpression(node) {
         const { callee } = node;
+
         if (callee.type !== 'MemberExpression' || callee.computed) return;
         const { object, property } = callee;
+
         if (object.type !== 'Identifier') return;
+
         if (property.type !== 'Identifier' || !('name' in property)) return;
         const name = property.name;
+
         if (!isDataFirstCall(name, node.arguments)) return;
+
         if (!isEffectNamespace(context.sourceCode, object, object.name)) return;
+
         // A spread first argument cannot be moved into pipe textually.
         if (node.arguments.some((arg) => arg.type === 'SpreadElement')) return;
 
         const [first, ...rest] = node.arguments;
+
         if (first === undefined) return;
         const namespace = context.sourceCode.getText(object);
+
         const receiver = needsParens(first)
           ? `(${context.sourceCode.getText(first)})`
           : context.sourceCode.getText(first);
+
         const restText = rest.map((arg) => context.sourceCode.getText(arg)).join(', ');
+
         const replacement =
           rest.length === 0
             ? `${receiver}.pipe(${namespace}.${name})`

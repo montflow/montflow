@@ -75,8 +75,11 @@ const DOMAIN_BY_PACKAGE: ReadonlyMap<string, DomainSpec> = new Map(
  */
 export const resolveDomain = (input: string): DomainSpec | undefined => {
   const trimmed = input.trim();
+
   if (trimmed === '') return undefined;
   const byPackage = DOMAIN_BY_PACKAGE.get(trimmed);
+
   if (byPackage !== undefined) return byPackage;
+
   return DOMAINS.find((spec) => spec.id === trimmed);
 };

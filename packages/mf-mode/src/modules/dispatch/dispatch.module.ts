@@ -36,6 +36,7 @@ export const plan = (candidate: Roles.Candidate, prompt: string, access: Access)
   const { harness, model, effort } = candidate;
   const env = { [Roles.HARNESS_ENV]: harness };
   const binary = Roles.BINARIES[harness];
+
   switch (harness) {
     case 'claude-code':
       return {
@@ -140,6 +141,7 @@ export const launch = (
   const { harness, model, effort } = target;
   const text = prompt === undefined || prompt.length === 0 ? [] : [prompt];
   const head = ['env', `${Roles.HARNESS_ENV}=${harness}`, Roles.BINARIES[harness]] as const;
+
   switch (harness) {
     case 'claude-code':
     case 'antigravity':
@@ -174,6 +176,7 @@ const quote = (arg: string): string =>
 export const describe = (value: Plan, prompt: string): string => {
   const args = value.args.map((arg) => (arg === prompt ? PROMPT_PLACEHOLDER : quote(arg)));
   const stdin = value.stdin === undefined ? '' : ` < ${PROMPT_PLACEHOLDER}`;
+
   return `${value.binary} ${args.join(' ')}${stdin}`;
 };
 
@@ -184,6 +187,7 @@ export const describe = (value: Plan, prompt: string): string => {
  */
 export const body = (raw: string): string => {
   const match = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(raw);
+
   return (match === null ? raw : raw.slice(match[0].length)).trim();
 };
 

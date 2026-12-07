@@ -1,5 +1,8 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
+import { FileSystem } from 'effect/FileSystem';
+import { Path } from 'effect/Path';
+import { ChildProcessSpawner } from 'effect/process';
 import { exitFailed, optionalBoolean, optionalString } from '@montflow/version/cli';
 import { Pr } from '../../modules/index.js';
 import { Roles } from '../../modules/index.js';
@@ -17,7 +20,9 @@ const exitWith = (code: number) =>
   });
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
 const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');
+
 const verboseFlag = optionalBoolean('verbose', 'Add detail to the same output.');
 
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
@@ -54,6 +59,7 @@ export const makeCommand = () => {
     'harness',
     `The harness you are running in (${Roles.HARNESSES.join(', ')}). Detected when omitted.`,
   );
+
   const roleArgument = Argument.String('role').pipe(
     Argument.withDescription(`Role name: ${Roles.ROLES.join(', ')}.`),
   );
@@ -114,6 +120,7 @@ export const makeCommand = () => {
       Effect.gen(function* () {
         const report = yield* Engines.verify(rootOf(config.dir));
         yield* Console.log(Renderers.verify(report, config));
+
         if (report.errorCount > 0) yield* exitFailed;
       }).pipe(Effect.catch(refuse)),
   ).pipe(
@@ -161,6 +168,7 @@ export const makeCommand = () => {
       Effect.gen(function* () {
         const result = yield* Engines.doctor(rootOf(config.dir), config.check);
         yield* Console.log(result.message);
+
         if (!result.healthy) yield* exitFailed;
       }),
   ).pipe(
@@ -175,12 +183,13 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const root = rootOf(config.dir);
+
         const sections: ReadonlyArray<{
           readonly name: string;
           readonly run: Effect.Effect<
             { readonly text: string; readonly errors: number },
             string,
-            never
+            FileSystem | Path | ChildProcessSpawner.ChildProcessSpawner
           >;
         }> = [
           {
@@ -204,15 +213,21 @@ export const makeCommand = () => {
             ),
           },
         ];
+
         let failed = false;
+
         for (const section of sections) {
           yield* Console.log(`section=${section.name}`);
+
           const outcome = yield* section.run.pipe(
             Effect.catch((message) => Effect.succeed({ text: message, errors: 1 })),
           );
+
           yield* Console.log(outcome.text);
+
           if (outcome.errors > 0) failed = true;
         }
+
         if (failed) yield* exitFailed;
       }),
   ).pipe(
@@ -319,7 +334,9 @@ export const makeCommand = () => {
           bodyFile: config.bodyFile,
           title: Option.getOrUndefined(config.title),
         });
+
         yield* Console.log(Pr.render(report, { human: config.human }));
+
         if (report.errors > 0) yield* exitFailed;
       }).pipe(Effect.catch(refuse)),
   ).pipe(
@@ -365,6 +382,7 @@ export const makeCommand = () => {
       Effect.gen(function* () {
         const report = yield* WorkspaceEngines.verify(rootOf(config.dir));
         yield* Console.log(WorkspaceRenderers.verify(report, config));
+
         if (report.errorCount > 0) yield* exitFailed;
       }).pipe(Effect.catch(refuse)),
   ).pipe(

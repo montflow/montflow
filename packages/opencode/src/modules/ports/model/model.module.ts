@@ -121,6 +121,7 @@ const descriptorOf = (entry: ModelEntry): ModelDescriptor => {
     providerID: entry.providerID,
     modelID: entry.id,
   };
+
   return entry.variants === undefined
     ? descriptor
     : { ...descriptor, variants: entry.variants.map((variant) => variant.id) };
@@ -133,13 +134,18 @@ const descriptorOf = (entry: ModelEntry): ModelDescriptor => {
  */
 const read = <A>(context: ModelContext, select: (editor: ModelEditor) => A): Effect.Effect<A> => {
   const model = context.model;
+
   if (model === undefined) return Effect.die(unavailable());
+
   return Effect.gen(function* () {
     let value: A | undefined;
+
     const registration = yield* model.transform((editor) => {
       value = select(editor);
     });
+
     yield* registration.dispose;
+
     // SAFETY: `transform` runs the callback synchronously, so `select` assigns
     // before the scope closes; a host contract change dies here, not silently.
     return value as A;
@@ -153,6 +159,7 @@ const findEntry = (
   modelID: string,
 ): ModelEntry | undefined => {
   const catalog = context.data?.location.model.list();
+
   return catalog?.find((entry) => entry.providerID === providerID && entry.id === modelID);
 };
 
@@ -161,7 +168,9 @@ export const makeModelPort = (context: ModelContext): ModelPort => ({
   list: (providerID) => {
     if (context.model === undefined) {
       const catalog = context.data?.location.model.list();
+
       if (catalog === undefined) return Effect.die(unavailable());
+
       return Effect.succeed(
         (providerID === undefined
           ? catalog
@@ -169,6 +178,7 @@ export const makeModelPort = (context: ModelContext): ModelPort => ({
         ).map(descriptorOf),
       );
     }
+
     return read(context, (editor) =>
       (providerID === undefined ? editor.list() : editor.list(providerID)).map(descriptorOf),
     );
@@ -176,21 +186,26 @@ export const makeModelPort = (context: ModelContext): ModelPort => ({
   get: (providerID, modelID) => {
     if (context.model === undefined) {
       if (context.data === undefined) return Effect.die(unavailable());
+
       return Effect.succeed(findEntry(context, providerID, modelID));
     }
+
     return read(context, (editor) => editor.get(providerID, modelID));
   },
   default: () => {
     if (context.model === undefined) {
       const ui = context.ui;
+
       if (ui === undefined) return Effect.die(unavailable());
       const current = ui.model.current();
+
       return Effect.succeed(
         current === undefined
           ? undefined
           : { providerID: current.providerID, modelID: current.modelID },
       );
     }
+
     return read(context, (editor) => editor.default.get());
   },
   resolve: (label) =>

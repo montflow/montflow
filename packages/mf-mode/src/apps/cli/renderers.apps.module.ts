@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import * as Roles from '../../modules/roles/index.js';
 import type * as Engines from './engines.apps.module.js';
 
@@ -27,11 +28,13 @@ const table = (
   const widths = headers.map((header, index) =>
     rows.reduce((width, row) => Math.max(width, (row[index] ?? '').length), header.length),
   );
+
   const line = (cells: ReadonlyArray<string>): string =>
     cells
       .map((cell, index) => pad(cell, widths[index] ?? 0))
       .join('  ')
       .trimEnd();
+
   return [
     line(headers),
     widths.map((width) => '-'.repeat(width)).join('  '),
@@ -40,7 +43,10 @@ const table = (
 };
 
 /** A value safe for one `key=value` token. */
-const token = (value: string): string => (/^[^\s"]+$/.test(value) ? value : JSON.stringify(value));
+const JsonStringLiteral = Schema.fromJsonString(Schema.String);
+
+const token = (value: string): string =>
+  /^[^\s"]+$/.test(value) ? value : Schema.encodeSync(JsonStringLiteral)(value);
 
 /**
  * Every role: `<role>: default`, or its seats as specs, seats split by ` | `.
@@ -62,8 +68,10 @@ export const show = (
             Roles.formatSeat(seat).replaceAll(',', ' > '),
           ]),
     );
+
     return table(['ROLE', 'SEAT', 'CANDIDATES (in preference order)'], body);
   }
+
   return rows
     .map((row) =>
       row.seats === undefined
@@ -86,6 +94,7 @@ export const changed = (row: Engines.ShowRow): string =>
  */
 export const verify = (report: Engines.VerifyReport, options: RenderOptions = AGENT): string => {
   const lines: Array<string> = [];
+
   if (!report.exists) {
     lines.push(
       options.human
@@ -93,27 +102,34 @@ export const verify = (report: Engines.VerifyReport, options: RenderOptions = AG
         : `no-file path=${report.path}`,
     );
   }
+
   for (const issue of report.issues) {
     const label =
       issue.severity === 'error' ? (options.human ? '✗' : 'error') : options.human ? '⚠' : 'warn';
+
     lines.push(`${label} [${issue.path}] ${issue.message}`);
   }
+
   const warnings = report.issues.length - report.errorCount;
   lines.push(
     options.human
       ? `errors ${report.errorCount} · warnings ${warnings}`
       : `summary issues=${report.errorCount} warnings=${warnings}`,
   );
+
   return lines.join('\n');
 };
 
 /** What a lead does with one seat. */
 const nextOf = (resolution: Roles.Resolution, seat: Roles.ResolvedSeat): string => {
   if (seat.run === 'dropped') return 'skip this seat and say so';
+
   if (resolution.role === 'orchestrator') return 'mf mode workspace spawn launches it';
+
   if (seat.run === 'dispatch') {
     return `mf mode dispatch ${resolution.role} --seat ${seat.seat} --brief <file>`;
   }
+
   return seat.candidate === undefined
     ? `spawn with your subagent tool on the ${resolution.role} default in the mf-mode Subagents section`
     : 'spawn with your subagent tool on this model and effort';
@@ -133,7 +149,9 @@ const skippedOf = (seat: Roles.ResolvedSeat): string =>
 export const resolve = (resolution: Roles.Resolution, options: RenderOptions = AGENT): string => {
   if (options.human) {
     const headers = ['SEAT', 'HARNESS', 'MODEL', 'EFFORT', 'RUN'];
+
     if (options.verbose) headers.push('SKIPPED');
+
     const rows = resolution.seats.map((seat) => {
       const cells = [
         String(seat.seat),
@@ -142,28 +160,39 @@ export const resolve = (resolution: Roles.Resolution, options: RenderOptions = A
         seat.candidate?.effort ?? '',
         seat.run,
       ];
+
       if (options.verbose) cells.push(skippedOf(seat));
+
       return cells;
     });
+
     return [
       `${resolution.role} (${resolution.source === 'set' ? 'set' : 'unset: mf-mode defaults'}) from ${resolution.current}`,
       table(headers, rows),
     ].join('\n');
   }
+
   const header = `role=${resolution.role} source=${resolution.source} current=${resolution.current} seats=${resolution.seats.length}`;
+
   const lines = resolution.seats.map((seat) => {
     const fields: Array<string> = [`seat=${seat.seat}`, `run=${seat.run}`];
+
     if (seat.run !== 'dropped') {
       fields.push(`harness=${seat.candidate?.harness ?? resolution.current}`);
       fields.push(`model=${token(seat.candidate?.model ?? 'default')}`);
+
       if (seat.candidate?.effort !== undefined) fields.push(`effort=${seat.candidate.effort}`);
     }
+
     if ((options.verbose || seat.run === 'dropped') && seat.skipped.length > 0) {
       fields.push(`skipped=${token(skippedOf(seat))}`);
     }
+
     fields.push(`next=${token(nextOf(resolution, seat))}`);
+
     return fields.join(' ');
   });
+
   return [header, ...lines].join('\n');
 };
 

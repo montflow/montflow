@@ -10,19 +10,25 @@ const moduleNotFoundError = (specifier: string): Error => {
   const err: Error & { code?: string } = new Error(
     `Cannot find package '${specifier}' (ERR_MODULE_NOT_FOUND)`,
   );
+
   err.code = 'ERR_MODULE_NOT_FOUND';
+
   return err;
 };
 
 const makeSkillsOnlyImporter = () => {
   const attempted: Array<string> = [];
+
   const importer = async (specifier: string) => {
     attempted.push(specifier);
+
     if (specifier === '@montflow/skills') {
       return await import('@montflow/skills');
     }
+
     throw moduleNotFoundError(specifier);
   };
+
   return { attempted, importer };
 };
 
@@ -33,20 +39,27 @@ describe('loader/lazy-load', () => {
 
   it('loads @montflow/skills when only @montflow/skills is resolvable', async () => {
     const { attempted, importer } = makeSkillsOnlyImporter();
+
     const pkg = await resolveDomainPackage('@montflow/skills', REPO_ROOT, { importer }).pipe(
+      Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
+
     expect(pkg).toBeDefined();
     expect(attempted).toEqual(['@montflow/skills']);
   });
 
   it('fails with MissingDomainPackageError and install hint when @montflow/prompts is absent', async () => {
     const { importer } = makeSkillsOnlyImporter();
+
     const result = await resolveDomainPackage('@montflow/prompts', REPO_ROOT, { importer }).pipe(
       Effect.result,
+      Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
+
     expect(Result.isFailure(result)).toBe(true);
+
     if (Result.isFailure(result)) {
       expect(result.failure).toBeInstanceOf(MissingDomainPackageError);
       expect(result.failure.message).toContain('@montflow/prompts');
@@ -59,6 +72,7 @@ describe('loader/lazy-load', () => {
     const stdout: Array<string> = [];
     const stderr: Array<string> = [];
     const baseConsole = await Console.consoleWith((c) => Effect.succeed(c)).pipe(Effect.runPromise);
+
     const testConsole: Console.Console = {
       ...baseConsole,
       log: (...args) => {
@@ -88,6 +102,7 @@ describe('loader/lazy-load', () => {
     const { attempted, importer } = makeSkillsOnlyImporter();
     const stderr: Array<string> = [];
     const baseConsole = await Console.consoleWith((c) => Effect.succeed(c)).pipe(Effect.runPromise);
+
     const testConsole: Console.Console = {
       ...baseConsole,
       error: (...args) => {

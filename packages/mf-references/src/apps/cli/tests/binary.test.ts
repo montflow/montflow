@@ -1,121 +1,166 @@
-import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Path, Stream } from 'effect';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import * as Vitest from '@effect/vitest';
 import { Reference } from '../../../index.js';
-import { makeWorkspace } from './fixtures.js';
+import { exitFailed } from '@montflow/version/cli';
+import { makeWorkspace, mkdirp, readText, removeTree, writeText } from './fixtures.js';
 
 /** Read one CLI source file, for the "never calls process.exit" assertion. */
-const source = async (name: string): Promise<string> =>
-  readFile(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8');
+const source = (name: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const paths = yield* Path.Path;
+    const file = yield* paths.fromFileUrl(new URL(`../${name}`, import.meta.url));
+
+    return yield* fs.readFileString(file, 'utf8');
+  });
 
 /** Run the real binary through Bun and capture its bytes and exit code. */
-const runCli = (
-  args: ReadonlyArray<string>,
-): Promise<{ readonly code: number; readonly stdout: string; readonly stderr: string }> =>
-  new Promise((resolve) => {
-    const main = fileURLToPath(new URL('../../../../../../apps/cli/src/main.ts', import.meta.url));
-    execFile(
-      'bun',
-      ['run', main, '--no-update-check', 'references', ...args],
-      { timeout: 60_000 },
-      (error, stdout, stderr) => {
-        const code = error === null ? 0 : Number(error.code ?? 1);
-        resolve({ code: Number.isFinite(code) ? code : 1, stdout, stderr });
-      },
+const runCli = (args: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const paths = yield* Path.Path;
+
+    const main = yield* paths.fromFileUrl(
+      new URL('../../../../../../apps/cli/src/main.ts', import.meta.url),
     );
+
+    const child = yield* spawner.spawn(
+      ChildProcess.make('bun', ['run', main, '--no-update-check', 'references', ...args], {
+        stdin: 'ignore',
+        stdout: 'pipe',
+        stderr: 'pipe',
+      }),
+    );
+
+    const [stdout, stderr, code] = yield* Effect.all(
+      [
+        Stream.mkString(Stream.decodeText(child.stdout)),
+        Stream.mkString(Stream.decodeText(child.stderr)),
+        child.exitCode,
+      ],
+      { concurrency: 'unbounded' },
+    );
+
+    return { code, stdout, stderr };
+  }).pipe(Effect.scoped, Effect.timeout(60_000), Effect.orDie);
+
+/** A temporary store root that is removed when the test scope closes. */
+const scopedRoot = (prefix: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.makeTempDirectoryScoped({ prefix });
   });
 
-const freshRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'mf-references-bin-'));
+const nodeLive = NodeServices.layer;
 
 Vitest.describe('mf references through the CLI', () => {
-  Vitest.it('never calls process.exit in either front end', async () => {
-    const [binaryText, slashText, mainText, helpersText] = await Promise.all([
-      source('command.apps.module.ts'),
-      source('slash.apps.module.ts'),
-      source('../../../../../apps/cli/src/main.ts'),
-      source('../../../../version/src/modules/cli/command-helpers.module.ts'),
-    ]);
-    Vitest.expect(binaryText).not.toContain('process.exit(');
-    Vitest.expect(slashText).not.toContain('process.exit(');
-    Vitest.expect(mainText).not.toContain('process.exit(');
-    Vitest.expect(helpersText).not.toContain('process.exit(');
-    Vitest.expect(helpersText).toContain('process.exitCode = 1');
-  });
+  Vitest.it.effect('marks a refusal as a non-zero exit without leaving the process', () =>
+    Effect.gen(function* () {
+      const before = process.exitCode;
+      yield* exitFailed;
+      Vitest.expect(process.exitCode).toBe(1);
+      process.exitCode = before;
+    }),
+  );
 
-  Vitest.it('exits non-zero on doctor drift and repairs without --check', async () => {
-    const root = await freshRoot();
-    try {
-      const drift = await runCli(['doctor', '--check', '--dir', root]);
+  Vitest.it.effect('never calls process.exit in either front end', () =>
+    Effect.gen(function* () {
+      const [commandText, slashText, mainText, helpersText] = yield* Effect.all([
+        source('command.apps.module.ts'),
+        source('slash.apps.module.ts'),
+        source('../../../../../apps/cli/src/main.ts'),
+        source('../../../../version/src/modules/cli/command-helpers.module.ts'),
+      ]);
+
+      Vitest.expect(commandText).not.toContain('process.exit(');
+      Vitest.expect(slashText).not.toContain('process.exit(');
+      Vitest.expect(mainText).not.toContain('process.exit(');
+      Vitest.expect(helpersText).not.toContain('process.exit(');
+      Vitest.expect(helpersText).toContain('process.exitCode = 1');
+    }).pipe(Effect.provide(nodeLive)),
+  );
+
+  Vitest.it.effect('exits non-zero on doctor drift and repairs without --check', () =>
+    Effect.gen(function* () {
+      const root = yield* scopedRoot('mf-references-bin-');
+
+      const drift = yield* runCli(['doctor', '--check', '--dir', root]);
       Vitest.expect(drift.code).toBe(1);
       Vitest.expect(drift.stdout).toContain('summary checks=6 failed=5 repaired=0');
-      const repair = await runCli(['doctor', '--dir', root]);
+      const repair = yield* runCli(['doctor', '--dir', root]);
       Vitest.expect(repair.code).toBe(0);
-      const after = await runCli(['doctor', '--check', '--dir', root]);
+      const after = yield* runCli(['doctor', '--check', '--dir', root]);
       Vitest.expect(after.code).toBe(0);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
+    }).pipe(Effect.scoped, Effect.provide(nodeLive)),
+  );
 });
 
 Vitest.describe('mf references through the CLI end to end', () => {
-  Vitest.it('writes show output with no appended newline', async () => {
-    const root = await freshRoot();
-    const dir = join(root, Reference.STORE_DIR, 'alpha');
-    const exact = Reference.encodeReferenceFile({
-      reference: Reference.Reference.make({
-        name: 'alpha',
-        url: 'https://example.test/owner/alpha.git',
-        purpose: 'Exact bytes fixture.',
-        added: '2026-10-26',
-      }),
-      body: '\n# Notes',
-    });
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, Reference.ENTRY_FILE), exact);
+  Vitest.it.effect('writes show output with no appended newline', () =>
+    Effect.gen(function* () {
+      const root = yield* scopedRoot('mf-references-bin-');
+      const paths = yield* Path.Path;
+      const dir = paths.join(root, Reference.STORE_DIR, 'alpha');
 
-    const result = await runCli(['show', 'alpha', '--dir', root]);
-    Vitest.expect(result.code).toBe(0);
-    Vitest.expect(result.stdout).toBe(exact);
-    Vitest.expect(result.stdout.length).toBe(Buffer.byteLength(exact));
-    Vitest.expect(result.stdout.endsWith('\n')).toBe(false);
+      const exact = Reference.encodeReferenceFile({
+        reference: Reference.Reference.make({
+          name: 'alpha',
+          url: 'https://example.test/owner/alpha.git',
+          purpose: 'Exact bytes fixture.',
+          added: '2026-10-26',
+        }),
+        body: '\n# Notes',
+      });
 
-    await rm(root, { recursive: true, force: true });
-  });
+      yield* mkdirp(dir);
+      yield* writeText(paths.join(dir, Reference.ENTRY_FILE), exact);
 
-  Vitest.it('refuses a traversal name end to end and leaks nothing', async () => {
-    const root = await freshRoot();
-    const victim = join(root, 'victim');
-    await mkdir(victim, { recursive: true });
-    await writeFile(join(victim, Reference.ENTRY_FILE), 'outside\n');
+      const result = yield* runCli(['show', 'alpha', '--dir', root]);
+      Vitest.expect(result.code).toBe(0);
+      Vitest.expect(result.stdout).toBe(exact);
+      Vitest.expect(result.stdout.length).toBe(Buffer.byteLength(exact));
+      Vitest.expect(result.stdout.endsWith('\n')).toBe(false);
+    }).pipe(Effect.scoped, Effect.provide(nodeLive)),
+  );
 
-    const result = await runCli(['remove', '../victim', '--dir', root]);
-    Vitest.expect(result.code).toBe(1);
-    Vitest.expect(result.stdout).toContain(
-      "refused: invalid name '../victim': must match ^[a-z0-9]+(-[a-z0-9]+)*$",
-    );
-    Vitest.expect(await readFile(join(victim, Reference.ENTRY_FILE), 'utf8')).toBe('outside\n');
+  Vitest.it.effect('refuses a traversal name end to end and leaks nothing', () =>
+    Effect.gen(function* () {
+      const root = yield* scopedRoot('mf-references-bin-');
+      const paths = yield* Path.Path;
+      const victim = paths.join(root, 'victim');
+      yield* mkdirp(victim);
+      yield* writeText(paths.join(victim, Reference.ENTRY_FILE), 'outside\n');
 
-    await rm(root, { recursive: true, force: true });
-  });
+      const result = yield* runCli(['remove', '../victim', '--dir', root]);
+      Vitest.expect(result.code).toBe(1);
+      Vitest.expect(result.stdout).toContain(
+        "refused: invalid name '../victim': must match ^[a-z0-9]+(-[a-z0-9]+)*$",
+      );
+      Vitest.expect(yield* readText(paths.join(victim, Reference.ENTRY_FILE))).toBe('outside\n');
+    }).pipe(Effect.scoped, Effect.provide(nodeLive)),
+  );
 
-  Vitest.it('refuses an explicitly empty --purpose like the slash surface', async () => {
-    const root = await makeWorkspace();
-    const result = await runCli([
-      'add',
-      'https://example.test/owner/alpha.git',
-      '--purpose',
-      '',
-      '--dir',
-      root,
-    ]);
-    Vitest.expect(result.code).toBe(1);
-    Vitest.expect(result.stdout).toContain('refused: invalid purpose');
-    Vitest.expect(result.stdout).toContain('must not be empty');
+  Vitest.it.effect('refuses an explicitly empty --purpose like the slash surface', () =>
+    Effect.gen(function* () {
+      const root = yield* makeWorkspace;
 
-    await rm(root, { recursive: true, force: true });
-  });
+      const result = yield* runCli([
+        'add',
+        'https://example.test/owner/alpha.git',
+        '--purpose',
+        '',
+        '--dir',
+        root,
+      ]);
+
+      Vitest.expect(result.code).toBe(1);
+      Vitest.expect(result.stdout).toContain('refused: invalid purpose');
+      Vitest.expect(result.stdout).toContain('must not be empty');
+
+      yield* removeTree(root);
+    }).pipe(Effect.provide(nodeLive)),
+  );
 });

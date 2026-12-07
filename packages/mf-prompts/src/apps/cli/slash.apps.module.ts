@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as PromptExecute from '../../modules/prompt-execute/index.js';
 import { PromptStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
@@ -51,51 +51,62 @@ const KNOWN_EDIT_FLAGS: ReadonlySet<string> = new Set([
 ]);
 
 /** Parsed `/mf-prompts` invocation. Never prompts — gaps fail. */
-export type CliAction =
-  | { readonly kind: 'Help' }
-  | { readonly kind: 'Doctor'; readonly check: boolean }
-  | { readonly kind: 'List'; readonly status: string | undefined }
-  | {
-      readonly kind: 'Inspect';
-      readonly name: string;
-      readonly values: Record<string, string>;
-    }
-  | {
-      readonly kind: 'Execute';
-      readonly name: string;
-      readonly model: string | undefined;
-      readonly values: Record<string, string>;
-    }
-  | { readonly kind: 'Show'; readonly name: string }
-  | {
-      readonly kind: 'Verify';
-      readonly name: string | undefined;
-      readonly all: boolean;
-      readonly strict: boolean;
-      readonly dir: string | undefined;
-    }
-  | { readonly kind: 'Render'; readonly name: string; readonly values: Record<string, string> }
-  | {
-      readonly kind: 'Create';
-      readonly name: string;
-      readonly template: string;
-      readonly description: string | undefined;
-      readonly model: string | undefined;
-      readonly skills: readonly string[] | undefined;
-      readonly variables: readonly string[] | undefined;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'Modify';
-      readonly name: string;
-      readonly template: string | undefined;
-      readonly description: string | undefined;
-      readonly model: string | undefined;
-      readonly skills: readonly string[] | undefined;
-      readonly variables: readonly string[] | undefined;
-      readonly dir: string | undefined;
-    }
-  | { readonly kind: 'Delete'; readonly name: string; readonly dir: string | undefined };
+const CliActionSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('Help') }),
+  Schema.Struct({ kind: Schema.Literal('Doctor'), check: Schema.Boolean }),
+  Schema.Struct({ kind: Schema.Literal('List'), status: Schema.UndefinedOr(Schema.String) }),
+  Schema.Struct({
+    kind: Schema.Literal('Inspect'),
+    name: Schema.String,
+    values: Schema.Record(Schema.String, Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Execute'),
+    name: Schema.String,
+    model: Schema.UndefinedOr(Schema.String),
+    values: Schema.Record(Schema.String, Schema.String),
+  }),
+  Schema.Struct({ kind: Schema.Literal('Show'), name: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal('Verify'),
+    name: Schema.UndefinedOr(Schema.String),
+    all: Schema.Boolean,
+    strict: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Render'),
+    name: Schema.String,
+    values: Schema.Record(Schema.String, Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Create'),
+    name: Schema.String,
+    template: Schema.String,
+    description: Schema.UndefinedOr(Schema.String),
+    model: Schema.UndefinedOr(Schema.String),
+    skills: Schema.UndefinedOr(Schema.Array(Schema.String)),
+    variables: Schema.UndefinedOr(Schema.Array(Schema.String)),
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Modify'),
+    name: Schema.String,
+    template: Schema.UndefinedOr(Schema.String),
+    description: Schema.UndefinedOr(Schema.String),
+    model: Schema.UndefinedOr(Schema.String),
+    skills: Schema.UndefinedOr(Schema.Array(Schema.String)),
+    variables: Schema.UndefinedOr(Schema.Array(Schema.String)),
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Delete'),
+    name: Schema.String,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type CliAction = typeof CliActionSchema.Type;
 
 /** Token split: bare positionals plus `--flag value` / `--flag=value` pairs. */
 interface SplitTokens {
@@ -114,19 +125,25 @@ const splitTokens = (tokens: readonly string[], known: ReadonlySet<string>): Spl
   const positionals: string[] = [];
   const pairs: Array<[string, string]> = [];
   const unknown: string[] = [];
+
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index] ?? '';
+
     if (!token.startsWith('--')) {
       positionals.push(token);
       continue;
     }
+
     const body = token.slice(2);
     const equals = body.indexOf('=');
+
     if (equals > 0) {
       pairs.push([body.slice(0, equals), body.slice(equals + 1)]);
       continue;
     }
+
     const next = tokens[index + 1];
+
     if (next !== undefined && !next.startsWith('--')) {
       pairs.push([body, next]);
       index++;
@@ -134,10 +151,13 @@ const splitTokens = (tokens: readonly string[], known: ReadonlySet<string>): Spl
       pairs.push([body, '']);
     }
   }
+
   const flags = Object.fromEntries(pairs);
+
   for (const key of Object.keys(flags)) {
     if (!known.has(key)) unknown.push(`--${key}`);
   }
+
   return { positionals, flags, unknown };
 };
 
@@ -146,10 +166,12 @@ const one = (value: string | undefined): string | undefined =>
 
 const csv = (value: string | undefined): readonly string[] | undefined => {
   if (value === undefined || value === '') return undefined;
+
   const parts = value
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part !== '');
+
   return parts.length > 0 ? parts : undefined;
 };
 
@@ -160,10 +182,13 @@ const csv = (value: string | undefined): readonly string[] | undefined => {
  */
 export const tokenize = (args: string): readonly string[] => {
   const tokens: string[] = [];
+
   for (const match of args.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/gu)) {
     const token = match[1] ?? match[2] ?? match[3] ?? '';
+
     if (token !== '') tokens.push(token);
   }
+
   return tokens;
 };
 
@@ -176,18 +201,26 @@ export const tokenize = (args: string): readonly string[] => {
 export const parseCliArgs = (args: string): CliAction => {
   const tokens = tokenize(args);
   const head = tokens[0];
+
   if (head === undefined) return { kind: 'Help' };
+
   switch (head) {
     case 'doctor': {
       const split = splitTokens(tokens.slice(1), KNOWN_RUN_FLAGS);
+
       if (split.unknown.length > 0) return { kind: 'Help' };
+
       return { kind: 'Doctor', check: split.flags['check'] !== undefined };
     }
+
     case 'list': {
       const split = splitTokens(tokens.slice(1), KNOWN_LIST_FLAGS);
+
       if (split.unknown.length > 0) return { kind: 'Help' };
+
       return { kind: 'List', status: one(split.flags['status']) };
     }
+
     case 'inspect':
       return tokens[1] === undefined
         ? { kind: 'Help' }
@@ -195,7 +228,9 @@ export const parseCliArgs = (args: string): CliAction => {
     case 'execute': {
       if (tokens[1] === undefined) return { kind: 'Help' };
       const split = splitTokens(tokens.slice(2), KNOWN_RUN_FLAGS);
+
       if (split.unknown.length > 0) return { kind: 'Help' };
+
       return {
         kind: 'Execute',
         name: tokens[1],
@@ -203,16 +238,20 @@ export const parseCliArgs = (args: string): CliAction => {
         values: Engines.keyValues(split.positionals),
       };
     }
+
     case 'show':
       return tokens[1] === undefined ? { kind: 'Help' } : { kind: 'Show', name: tokens[1] };
     case 'verify': {
       const strict = tokens.includes('--strict');
+
       const split = splitTokens(
         tokens.slice(1).filter((token) => token !== '--strict'),
         new Set(['all', 'dir']),
       );
+
       if (split.unknown.length > 0) return { kind: 'Help' };
       const name = split.positionals[0];
+
       return {
         kind: 'Verify',
         name,
@@ -221,6 +260,7 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'render':
       return tokens[1] === undefined
         ? { kind: 'Help' }
@@ -228,14 +268,19 @@ export const parseCliArgs = (args: string): CliAction => {
     case 'delete': {
       if (tokens[1] === undefined) return { kind: 'Help' };
       const split = splitTokens(tokens.slice(2), KNOWN_EDIT_FLAGS);
+
       if (split.unknown.length > 0) return { kind: 'Help' };
+
       return { kind: 'Delete', name: tokens[1], dir: one(split.flags['dir']) };
     }
+
     case 'create':
     case 'modify': {
       const split = splitTokens(tokens.slice(1), KNOWN_EDIT_FLAGS);
       const name = split.positionals[0];
+
       if (name === undefined || split.unknown.length > 0) return { kind: 'Help' };
+
       const shared = {
         name,
         description: one(split.flags['description']),
@@ -244,10 +289,12 @@ export const parseCliArgs = (args: string): CliAction => {
         variables: csv(split.flags['variable']),
         dir: one(split.flags['dir']),
       };
+
       return head === 'create'
         ? { kind: 'Create', template: one(split.flags['template']) ?? '', ...shared }
         : { kind: 'Modify', template: one(split.flags['template']), ...shared };
     }
+
     case 'help':
     case '--help':
     case '-h':
@@ -277,9 +324,10 @@ export const run = (
   ui: CliUi,
   cwd: string,
   execute: PromptExecute.PromptExecutor,
-): Effect.Effect<void, string, PromptStore.PromptStore> => {
+): Effect.Effect<void, string, PromptStore.PromptStore | FileSystem.FileSystem | Path.Path> => {
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
+
   return Effect.gen(function* () {
     switch (action.kind) {
       case 'Help':
@@ -287,18 +335,25 @@ export const run = (
       case 'Doctor': {
         const result = yield* Engines.doctor(cwd, action.check);
         yield* say(Renderers.doctor(result));
+
         if (!result.healthy) return yield* Effect.fail(Renderers.gate(result));
+
         return;
       }
+
       case 'List': {
         const status = yield* Engines.resolveListStatus(action.status);
         const prompts = yield* Engines.list({ cwd }, { status });
+
         return yield* say(Renderers.list(prompts, { verbose: false, status: action.status }));
       }
+
       case 'Inspect': {
         const found = yield* Engines.inspect({ cwd }, action.name, action.values);
+
         return yield* say(Renderers.inspect(found.summary));
       }
+
       case 'Execute': {
         const resolved = yield* Engines.plan(
           {
@@ -309,7 +364,9 @@ export const run = (
           },
           action.name,
         );
+
         if (!resolved.ok) return yield* Effect.fail(resolved.message);
+
         const reply = yield* execute({
           cwd,
           name: action.name,
@@ -317,35 +374,47 @@ export const run = (
           text: resolved.text,
           skills: resolved.skills,
         });
+
         return yield* say(reply);
       }
+
       case 'Show': {
         const prompt = yield* Engines.load({ cwd }, action.name);
+
         return yield* say(Renderers.show(prompt));
       }
+
       case 'Verify': {
         if (action.all || action.name === undefined) {
           const report = yield* Engines.verifyAll(
             { cwd: action.dir ?? cwd },
             { strict: action.strict },
           );
+
           yield* say(Renderers.verifyAll(report));
+
           if (report.entries.some((entry) => !entry.result.valid)) {
             return yield* Effect.fail(`verification failed:\n${Renderers.verifyAll(report)}`);
           }
+
           return;
         }
+
         const result = yield* Engines.verify({ cwd: action.dir ?? cwd }, action.name, {
           strict: action.strict,
         });
+
         yield* say(Renderers.verify(action.name, result));
+
         if (!result.valid) {
           return yield* Effect.fail(
             `'${action.name}' failed verification:\n${Renderers.verify(action.name, result)}`,
           );
         }
+
         return;
       }
+
       case 'Create': {
         const prompt = yield* Engines.create({
           cwd: action.dir ?? cwd,
@@ -356,8 +425,10 @@ export const run = (
           skills: action.skills,
           variables: action.variables,
         });
+
         return yield* say(Renderers.created(prompt));
       }
+
       case 'Modify': {
         const prompt = yield* Engines.modify({
           cwd: action.dir ?? cwd,
@@ -368,12 +439,15 @@ export const run = (
           skills: action.skills,
           variables: action.variables,
         });
+
         return yield* say(Renderers.saved(prompt));
       }
+
       case 'Render':
         return yield* say(yield* Engines.render({ cwd }, action.name, action.values));
       case 'Delete': {
         yield* Engines.remove({ cwd: action.dir ?? cwd }, action.name);
+
         return yield* say(Renderers.deleted(action.name));
       }
     }

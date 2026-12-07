@@ -19,10 +19,13 @@ export const noClockAccessRule = defineRule({
       CallExpression(node) {
         if (node.callee.type !== 'MemberExpression' || node.callee.computed) return;
         const { object, property } = node.callee;
+
         if (!isGlobalIdentifier(context.sourceCode, object, 'Date')) return;
+
         if (property.type !== 'Identifier' || !('name' in property) || property.name !== 'now') {
           return;
         }
+
         context.report({
           node: node.callee,
           messageId: 'clockAccess',
@@ -33,6 +36,7 @@ export const noClockAccessRule = defineRule({
         // new Date(millis) is a pure timestamp conversion; only the
         // zero-argument form reads the wall clock.
         if (node.arguments.length > 0) return;
+
         if (!isGlobalIdentifier(context.sourceCode, node.callee, 'Date')) return;
         context.report({
           node: node.callee,

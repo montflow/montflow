@@ -13,6 +13,7 @@ Vitest.describe('parseMarkdown', () => {
     const parsed = parseMarkdown(
       '---\nskills:   # optional\n  - one\n  # skipped\n  - two\nname: x\n---\n',
     );
+
     Vitest.expect(parsed?.fields).toStrictEqual({ skills: ['one', 'two'], name: 'x' });
   });
 

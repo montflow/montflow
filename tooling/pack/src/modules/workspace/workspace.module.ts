@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import path from 'node:path';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 
 /** A workspace manifest, as packing consumes it. */
 export interface Manifest {
@@ -28,32 +27,50 @@ export interface Workspace {
 const GROUPS = ['packages', 'apps', 'tooling'] as const;
 
 /** Read one JSON manifest. */
-export const readManifest = (file: string): Manifest => {
-  const raw: Manifest = JSON.parse(readFileSync(file, 'utf8'));
-  return raw;
-};
+export const readManifest = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const text = yield* fs.readFileString(file);
+
+    // SAFETY: the manifest is a package.json this repository owns; the workspace
+    // scan reads only the fields `Manifest` names and fails on a missing one.
+    const raw = (yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
+      text,
+    )) as Manifest;
+
+    return raw;
+  });
 
 /** Read every workspace package under the scanned groups. */
-const readPackages = (root: string): readonly WorkspacePackage[] =>
-  GROUPS.flatMap((group) => {
-    const directory = path.join(root, group);
-    if (!existsSync(directory)) return [];
-    return readdirSync(directory, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => `${group}/${entry.name}`)
-      .filter((dir) => existsSync(path.join(root, dir, 'package.json')))
-      .map((dir) => ({
-        dir,
-        manifestPath: path.join(root, dir, 'package.json'),
-        manifest: readManifest(path.join(root, dir, 'package.json')),
-      }));
+const readPackages = (root: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const packages: WorkspacePackage[] = [];
+
+    for (const group of GROUPS) {
+      const directory = path.join(root, group);
+
+      if (!(yield* fs.exists(directory))) continue;
+
+      for (const name of yield* fs.readDirectory(directory)) {
+        const dir = `${group}/${name}`;
+        const manifestPath = path.join(root, dir, 'package.json');
+
+        if ((yield* fs.stat(path.join(root, dir))).type !== 'Directory') continue;
+
+        if (!(yield* fs.exists(manifestPath))) continue;
+
+        packages.push({ dir, manifestPath, manifest: yield* readManifest(manifestPath) });
+      }
+    }
+
+    return packages;
   });
 
 /** Read the repository state packing needs. */
-export const readWorkspace = (root: string): Workspace => ({
-  root,
-  packages: readPackages(root),
-});
+export const readWorkspace = (root: string) =>
+  readPackages(root).pipe(Effect.map((packages): Workspace => ({ root, packages })));
 
 /**
  * A package that exposes an OpenCode plugin server entry. The adapter library

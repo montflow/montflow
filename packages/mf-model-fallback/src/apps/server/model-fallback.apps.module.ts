@@ -1,7 +1,8 @@
 import type { Plugin } from '@opencode/plugin/effect';
 import type { Model } from '@opencode/schema/model';
 import type { Session } from '@opencode/schema/session';
-import { Effect, Ref, Stream, type Scope } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Path, Ref, Stream, type Scope } from 'effect';
 import { FallbackNotice, FallbackStore, FallbackTrigger, ModelChain } from '../../modules/index.js';
 import { FallbackState } from '../../services/index.js';
 
@@ -9,6 +10,7 @@ import { FallbackState } from '../../services/index.js';
 export const ID = 'model-fallback';
 
 type Context = Plugin.Context;
+
 type Event = Stream.Success<ReturnType<Context['event']['subscribe']>>;
 
 interface SwitchInput {
@@ -36,6 +38,7 @@ const switchTo = (context: Context, input: SwitchInput): Effect.Effect<boolean> 
         model: input.to as Model.Ref,
       })
       .pipe(Effect.as(true), Effect.catch(describeFailure('switch model', false)));
+
     if (!switched) return false;
 
     const notice = FallbackNotice.make({
@@ -44,6 +47,7 @@ const switchTo = (context: Context, input: SwitchInput): Effect.Effect<boolean> 
       to: input.to,
       failure: input.failure,
     });
+
     yield* context.session
       .synthetic({
         sessionID: input.sessionID,
@@ -53,6 +57,7 @@ const switchTo = (context: Context, input: SwitchInput): Effect.Effect<boolean> 
         resume: input.resume,
       })
       .pipe(Effect.catch(describeFailure('record notice', false)));
+
     return true;
   });
 
@@ -78,11 +83,13 @@ const advance = (
     const tried = yield* state.tried(input.sessionID);
     yield* state.mark(input.sessionID, ModelChain.key(input.from));
     const next = ModelChain.next(input.config.chain, input.from, tried);
+
     if (next === undefined) {
       yield* Effect.logWarning(
         `[${ID}] no fallback left after ${ModelChain.label(input.from)}; leaving the session on it.`,
       );
     }
+
     return next;
   });
 
@@ -96,9 +103,12 @@ const onRetry = (
     .hook('retry', (input) =>
       Effect.gen(function* () {
         const config = yield* Ref.get(current);
+
         if (!FallbackTrigger.matches(input.error, config.triggers)) return;
         const to = yield* advance(state, { sessionID: input.sessionID, from: input.model, config });
+
         if (to === undefined) return;
+
         const switched = yield* switchTo(context, {
           sessionID: input.sessionID,
           from: input.model,
@@ -107,6 +117,7 @@ const onRetry = (
           failure: input.error,
           resume: false,
         });
+
         if (switched) input.decision = { retry: true, delay: 0 };
       }),
     )
@@ -121,16 +132,21 @@ const onFailure = (
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
     const config = yield* Ref.get(current);
+
     if (!FallbackTrigger.matches(event.data.error, config.triggers)) return;
+
     const session = yield* context.session
       .get({ sessionID: event.data.sessionID })
       .pipe(Effect.catch(describeFailure('read session', undefined)));
+
     if (session === undefined || session.model === undefined) return;
+
     const to = yield* advance(state, {
       sessionID: event.data.sessionID,
       from: session.model,
       config,
     });
+
     if (to === undefined) return;
     yield* switchTo(context, {
       sessionID: event.data.sessionID,
@@ -153,7 +169,9 @@ const onEvents = (
       if (event.type === 'session.execution.failed') {
         return onFailure(context, state, current, event);
       }
+
       if (event.type === 'session.deleted') return state.forget(event.data.sessionID);
+
       return Effect.void;
     }),
     Effect.forkScoped,
@@ -172,6 +190,7 @@ const reportIssues = (snapshot: FallbackStore.Snapshot): Effect.Effect<void> =>
 const report = (snapshot: FallbackStore.Snapshot): Effect.Effect<void> =>
   Effect.gen(function* () {
     const chain = snapshot.config.chain.map(ModelChain.label).join(' -> ');
+
     if (snapshot.source === 'none' || snapshot.config.chain.length === 0) {
       yield* Effect.logWarning(
         `[${ID}] no fallback chain configured; write ${snapshot.path} (see mf model-fallback status).`,
@@ -179,11 +198,13 @@ const report = (snapshot: FallbackStore.Snapshot): Effect.Effect<void> =>
     } else {
       yield* Effect.logInfo(`[${ID}] chain from ${snapshot.source}: ${FallbackStore.plain(chain)}`);
     }
+
     if (snapshot.legacy) {
       yield* Effect.logWarning(
         `[${ID}] opencode.jsonc options are ignored while the store is valid; run mf model-fallback migrate.`,
       );
     }
+
     yield* reportIssues(snapshot);
   });
 
@@ -192,16 +213,19 @@ export const reload = (
   root: string,
   options: Context['options'],
   current: Ref.Ref<FallbackStore.Config>,
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const previous = yield* Ref.get(current);
     const next = yield* FallbackStore.resolve(root, options);
     const adopted = FallbackStore.adopt(previous, next);
+
     if (next.issues.length > 0) {
       yield* Effect.logWarning(`[${ID}] store edit rejected; keeping the chain in force.`);
       yield* reportIssues(next);
+
       return;
     }
+
     yield* Ref.set(current, adopted);
     yield* report(next);
   });
@@ -209,7 +233,11 @@ export const reload = (
 /** Resolve the store at activation, then register hooks and the change watcher. */
 const run = (
   context: Context,
-): Effect.Effect<void, never, FallbackState.FallbackState | Scope.Scope> =>
+): Effect.Effect<
+  void,
+  never,
+  FallbackState.FallbackState | FileSystem.FileSystem | Path.Path | Scope.Scope
+> =>
   Effect.gen(function* () {
     const root = context.location.directory;
     const initial = yield* FallbackStore.resolve(root, context.options);
@@ -226,4 +254,4 @@ const run = (
 
 /** Activate the plugin: store-backed config, retry hook, and terminal-failure resume. */
 export const activate = (context: Context): Effect.Effect<void, never, Scope.Scope> =>
-  run(context).pipe(Effect.provide(FallbackState.Default));
+  run(context).pipe(Effect.provide(FallbackState.Default), Effect.provide(NodeServices.layer));

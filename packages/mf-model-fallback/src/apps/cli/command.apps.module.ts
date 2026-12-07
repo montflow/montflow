@@ -1,4 +1,4 @@
-import { Console, Effect, Option } from 'effect';
+import { Console, Effect, Option, Schema } from 'effect';
 import { Command, Flag } from 'effect/cli';
 import {
   exitFailed,
@@ -10,23 +10,29 @@ import * as Engines from './engines.apps.module.js';
 import { ModelChain } from '../../modules/index.js';
 import * as Renderers from './renderers.apps.module.js';
 
+/** Pretty-printed JSON for CLI output; the value shape is the caller's, so it is typed unknown. */
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
+
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
 const serverFlag = optionalString(
   'server',
   'OpenCode server URL. Defaults to the discovered local service.',
 );
+
 const jsonFlag = optionalBoolean('json', 'Print the result as JSON.');
 
 const reportModelResult = <A, R>(
   self: Effect.Effect<A, string, R>,
   render: (value: A) => string,
   json: boolean,
-  serialize: (value: A) => string = (value) => JSON.stringify(value, null, 2),
+  serialize: (value: A) => string = (value) => toJson(value),
 ) => reportCommandResult(self, json ? serialize : render);
 
 const scopeOf = (dir: Option.Option<string>, server: Option.Option<string>): Engines.Scope => {
   const cwd = Option.getOrUndefined(dir) ?? process.cwd();
   const url = Option.getOrUndefined(server);
+
   return url === undefined ? { cwd } : { cwd, server: url };
 };
 
@@ -41,7 +47,7 @@ export const makeCommand = () => {
       Engines.show(scopeOf(config.dir, Option.none())),
       Renderers.show,
       config.json,
-      (value) => JSON.stringify(withLabels(value), null, 2),
+      (value) => toJson(withLabels(value)),
     ),
   );
 
@@ -55,13 +61,13 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const result = yield* Engines.status(scopeOf(config.dir, Option.none()));
-        yield* Console.log(
-          config.json ? JSON.stringify(withLabels(result), null, 2) : Renderers.status(result),
-        );
+        yield* Console.log(config.json ? toJson(withLabels(result)) : Renderers.status(result));
+
         if (!result.ok || (config.check && result.chain.length === 0)) {
           if (config.check && result.chain.length === 0 && !config.json) {
             yield* Console.log('No chain configured. Run `mf model-fallback set --chain ...`.');
           }
+
           yield* exitFailed;
         }
       }).pipe(
@@ -126,7 +132,7 @@ export const makeCommand = () => {
         }),
         Renderers.set,
         config.json,
-        (value) => JSON.stringify(withLabels(value), null, 2),
+        (value) => toJson(withLabels(value)),
       ),
   );
 
@@ -135,7 +141,7 @@ export const makeCommand = () => {
       Engines.migrate(scopeOf(config.dir, Option.none())),
       Renderers.migrate,
       config.json,
-      (value) => JSON.stringify(withLabels(value), null, 2),
+      (value) => toJson(withLabels(value)),
     ),
   );
 
@@ -147,7 +153,7 @@ export const makeCommand = () => {
         Engines.verify(scopeOf(config.dir, config.server)),
         Renderers.verify,
         config.json,
-        (value) => JSON.stringify(withLabels(value), null, 2),
+        (value) => toJson(withLabels(value)),
       ),
   );
 
@@ -157,9 +163,8 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const result = yield* Engines.doctor(scopeOf(config.dir, Option.none()), config.check);
-        yield* Console.log(
-          config.json ? JSON.stringify(result, null, 2) : Renderers.doctor(result),
-        );
+        yield* Console.log(config.json ? toJson(result) : Renderers.doctor(result));
+
         if (!result.healthy) yield* exitFailed;
       }).pipe(
         Effect.catch((message) =>

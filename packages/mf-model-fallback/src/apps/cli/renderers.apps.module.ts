@@ -46,26 +46,32 @@ const issues = (
 /** `status` output. */
 export const status = (result: Engines.StatusResult): string => {
   const lines = [result.ok ? `✓ ${result.path}` : `✗ ${result.path}`, `source: ${result.source}`];
+
   if (result.chain.length === 0) {
     lines.push('chain: none');
   } else {
     lines.push('chain:');
     lines.push(chainBlock(result.chain));
   }
+
   lines.push(`triggers: ${result.triggers.join(', ')}`);
   lines.push(...issues(result.issues));
+
   if (result.legacy) {
     lines.push('legacy opencode.jsonc options are ignored; run `mf model-fallback migrate`.');
   }
+
   if (result.ok && result.chain.length === 0) {
     lines.push('not configured: run `mf model-fallback set --chain <provider/model>,...`.');
   }
+
   return lines.join('\n');
 };
 
 /** `show` output. */
 export const show = (result: Engines.ShowResult): string => {
   const lines = [`source: ${result.source}`, result.path];
+
   if (result.chain.length === 0) {
     lines.push('chain: none (not configured)');
     lines.push('Run `mf model-fallback set --chain <provider/model>,...`.');
@@ -73,10 +79,13 @@ export const show = (result: Engines.ShowResult): string => {
     lines.push(chainBlock(result.chain));
     lines.push(`triggers: ${result.triggers.join(', ')}`);
   }
+
   lines.push(...issues(result.issues));
+
   if (result.legacy) {
     lines.push('legacy opencode.jsonc options are ignored; run `mf model-fallback migrate`.');
   }
+
   return lines.join('\n');
 };
 
@@ -88,11 +97,14 @@ const context = (tokens: number): string =>
 /** `models` output. */
 export const models = (result: Engines.ModelsResult): string => {
   if (result.available.length === 0) return 'No models available from the running host.';
+
   const rows = result.available.map((candidate, index) => {
     const marker = candidate.favorite ? '*' : candidate.recent ? '+' : ' ';
     const deprecated = candidate.status === 'deprecated' ? ' (deprecated)' : '';
+
     return `${String(index + 1).padStart(2)}${marker} ${candidate.label}  ${candidate.name}${deprecated}  ${context(candidate.context)} · ${cost(candidate.outputCost)}`;
   });
+
   return [...rows, '', `* favorite  + recent`, `suggested: ${result.suggested.join(',')}`].join(
     '\n',
   );
@@ -101,22 +113,27 @@ export const models = (result: Engines.ModelsResult): string => {
 /** `set` output. */
 export const set = (result: Engines.SetResult): string => {
   const action = result.changed ? 'Updated' : 'Unchanged';
+
   const lines = [
     `${action} ${result.path}`,
     chainBlock(result.chain),
     `triggers: ${result.triggers.join(', ')}`,
   ];
+
   if (result.unknown.length > 0) {
     lines.push(`unknown models kept (--allow-unknown): ${result.unknown.join(', ')}`);
   }
+
   if (!result.checked && result.note !== undefined) {
     lines.push(`not checked against the catalog: ${result.note}`);
   }
+
   if (result.legacy) {
     lines.push(
       'legacy opencode.jsonc options are now ignored; run `mf model-fallback migrate` to clear them.',
     );
   }
+
   return lines.join('\n');
 };
 
@@ -141,10 +158,13 @@ export const verify = (result: Engines.VerifyResult): string =>
 /** `remove` output. */
 export const remove = (result: Engines.RemoveResult): string => {
   const lines = result.changed ? [`Removed ${result.path}.`] : [`No store file at ${result.path}.`];
+
   if (result.cleared) lines.push('Cleared the legacy opencode.jsonc options.');
+
   if (result.warning !== undefined) {
     lines.push(`Could not clear legacy options: ${result.warning}`);
   }
+
   return lines.join('\n');
 };
 
@@ -153,5 +173,6 @@ export const doctor = (result: Doctor.DoctorResult): string => {
   const rows = result.artifacts.map(
     (artifact) => `  ${artifact.status.padEnd(9)} ${artifact.name}  ${artifact.detail}`,
   );
+
   return [`doctor: ${result.status}`, ...rows, result.message].join('\n');
 };

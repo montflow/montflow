@@ -26,6 +26,7 @@ describe('packages/engines', () => {
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
+
     expect(rows).toHaveLength(7);
     expect(rows.find((row) => row.id === 'skills')?.installed).toBe(true);
     expect(rows.find((row) => row.id === 'mode')?.installed).toBe(true);
@@ -52,8 +53,10 @@ describe('packages/engines', () => {
 
   it('installs local and global packages with bun and npm without hitting the network', async () => {
     const recorded: Array<Packages.CommandInvocation> = [];
+
     const runner: Packages.CommandRunner = (invocation) => {
       recorded.push(invocation);
+
       return Effect.succeed({ exitCode: 0, stdout: 'ok', stderr: '' });
     };
 
@@ -110,8 +113,10 @@ describe('packages/engines', () => {
 
   it('removes local and global packages with bun and npm', async () => {
     const recorded: Array<Packages.CommandInvocation> = [];
+
     const runner: Packages.CommandRunner = (invocation) => {
       recorded.push(invocation);
+
       return Effect.succeed({ exitCode: 0, stdout: 'ok', stderr: '' });
     };
 
@@ -145,6 +150,7 @@ describe('packages/engines', () => {
       Effect.result,
       Effect.runPromise,
     );
+
     expect(result).toEqual(
       Result.fail("Montflow domain 'model-fallback' is only available in a Montflow checkout."),
     );
@@ -152,8 +158,10 @@ describe('packages/engines', () => {
 
   it('refuses unknown package names before invoking the package manager', async () => {
     let called = false;
+
     const runner: Packages.CommandRunner = () => {
       called = true;
+
       return Effect.succeed({ exitCode: 0, stdout: '', stderr: '' });
     };
 
@@ -165,6 +173,7 @@ describe('packages/engines', () => {
 
     expect(called).toBe(false);
     expect(Result.isFailure(result)).toBe(true);
+
     if (Result.isFailure(result)) {
       expect(result.failure).toContain("Unknown Montflow package 'nonexistent'");
     }

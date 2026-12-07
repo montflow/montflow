@@ -73,11 +73,13 @@ Vitest.describe('check', () => {
     Vitest.it('lists every standard section in order and marks the optional ones', () => {
       const body = template();
       Vitest.expect(headingsOf(body)).toStrictEqual(HEADINGS);
+
       for (const section of SECTIONS) {
         const comment = body.split(`## ${section.heading}\n`)[1]?.split('\n')[0] ?? '';
         Vitest.expect(comment).toContain(section.purpose);
         Vitest.expect(comment.includes('(optional, drop if empty)')).toBe(!section.required);
       }
+
       Vitest.expect(body.endsWith('-->\n')).toBe(true);
     });
 
@@ -104,6 +106,7 @@ Vitest.describe('check', () => {
         /## (.+)\n<!--[^]*?-->/g,
         (_match, heading: string) => `## ${heading}\n${CONTENT.get(heading) ?? ''}`,
       );
+
       Vitest.expect(check({ body: filled }).findings).toStrictEqual([]);
     });
   });
@@ -251,11 +254,14 @@ Vitest.describe('check', () => {
         { length: 6 },
         (_, index) => `- Change ${index + 1} updates one part of the checker and its tests.`,
       ).join('\n');
+
       const longLink = `- [the run](https://example.com/${'x'.repeat(320)})`;
+
       const body = replacing('What changed', sixBullets).replace(
         CONTENT.get('Follow-ups') ?? '',
         longLink,
       );
+
       Vitest.expect(check({ body }).findings).toStrictEqual([]);
     });
 
@@ -264,6 +270,7 @@ Vitest.describe('check', () => {
         '## Blast Radius\n',
         '## Blast Radius\n![before and after](https://example.com/diff.png)\n',
       );
+
       Vitest.expect(check({ body }).findings).toStrictEqual([]);
     });
   });
@@ -279,10 +286,13 @@ Vitest.describe('check', () => {
       ['Blast Radius', CONTENT.get('Blast Radius') ?? ''],
       ['Verification', CONTENT.get('Verification') ?? ''],
     ]);
+
     const report = check({ body: oldStyle });
+
     const folds = report.findings
       .filter((entry) => entry.rule === 'unknown-section')
       .map((entry) => [entry.section, entry.fix]);
+
     Vitest.expect(folds).toStrictEqual([
       ['Why', Vitest.expect.stringContaining('## Summary')],
       ['Scope', Vitest.expect.stringContaining('## Blast Radius')],
@@ -307,6 +317,7 @@ Vitest.describe('check', () => {
       '<!-- not a comment -->',
       FENCE,
     ].join('\n');
+
     const report = check({ body: replacing('Verification', verification) });
     Vitest.expect(report.findings).toStrictEqual([]);
   });
@@ -335,12 +346,15 @@ Vitest.describe('check', () => {
       '## Notes',
       '',
     ].join('\n');
+
     const report = check({ body: messy, title: 'bad title' });
     Vitest.expect(report.errors).toBeGreaterThan(0);
     Vitest.expect(report.hints).toBeGreaterThan(0);
+
     for (const entry of report.findings) {
       Vitest.expect(entry.fix.endsWith('.')).toBe(true);
       Vitest.expect(entry.fix.slice(0, -1)).not.toMatch(/[.!?]\s/);
+
       if (entry.section !== undefined) Vitest.expect(entry.fix).toContain(`## ${entry.section}`);
     }
   });
@@ -381,6 +395,7 @@ Vitest.describe('render', () => {
       body: without('Verification').replace('## Decisions', '## Choices'),
       title: 'bad',
     });
+
     const [header, ...rest] = render(report, { human: true }).split('\n');
     Vitest.expect(header).toContain(`errors ${report.errors}`);
     Vitest.expect(rest.filter((line) => line.startsWith('✗ '))).toHaveLength(report.errors);

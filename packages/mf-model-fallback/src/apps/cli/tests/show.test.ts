@@ -1,48 +1,49 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import { FallbackStore, FallbackTrigger, ModelChain } from '../../../modules/index.js';
 import { show } from '../index.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
+
+    return yield* use(root);
   });
 
-const seedStore = (root: string, text: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const target = FallbackStore.file(root);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, text, 'utf8');
+const seedStore = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = yield* FallbackStore.file(root);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFileString(target, text);
   });
 
 /** Write the legacy plugin options entry the host used to read. */
-const seedOptions = (root: string, options: string): Effect.Effect<void> =>
-  Effect.promise(() =>
-    writeFile(
-      join(root, 'opencode.jsonc'),
+const seedOptions = (root: string, options: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.writeFileString(
+      path.join(root, 'opencode.jsonc'),
       `{"plugins":[{"package":"@montflow/model-fallback","options":${options}}]}\n`,
-      'utf8',
-    ),
-  );
+    );
+  });
 
 const labels = (chain: ReadonlyArray<ModelChain.Ref>): ReadonlyArray<string> =>
   chain.map((ref) => ModelChain.label(ref));
 
-Vitest.describe('Engines.show runtime', () => {
-  Vitest.it.effect('reports source none and an idle chain on an empty directory', () =>
+Vitest.layer(NodeServices.layer)('Engines.show runtime', (it) => {
+  it.effect('reports source none and an idle chain on an empty directory', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const result = yield* show({ cwd: root });
 
         Vitest.expect(result).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: false,
           source: 'none',
           chain: [],
@@ -54,7 +55,7 @@ Vitest.describe('Engines.show runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports the store chain and triggers with source store', () =>
+  it.effect('reports the store chain and triggers with source store', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(
@@ -65,7 +66,7 @@ Vitest.describe('Engines.show runtime', () => {
         const result = yield* show({ cwd: root });
 
         Vitest.expect(result.present).toBe(true);
-        Vitest.expect(result.path).toBe(FallbackStore.file(root));
+        Vitest.expect(result.path).toBe(yield* FallbackStore.file(root));
         Vitest.expect(result.source).toBe('store');
         Vitest.expect(labels(result.chain)).toStrictEqual(['a/one', 'b/two']);
         Vitest.expect(result.triggers).toStrictEqual(['auth', 'quota']);
@@ -74,7 +75,7 @@ Vitest.describe('Engines.show runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports legacy opencode.jsonc options with source options', () =>
+  it.effect('reports legacy opencode.jsonc options with source options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedOptions(root, '{"chain":["b/two"]}');
@@ -90,7 +91,7 @@ Vitest.describe('Engines.show runtime', () => {
     ),
   );
 
-  Vitest.it.effect('prefers a valid store over legacy options', () =>
+  it.effect('prefers a valid store over legacy options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
@@ -105,7 +106,7 @@ Vitest.describe('Engines.show runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports store issues while falling back to legacy options', () =>
+  it.effect('reports store issues while falling back to legacy options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"chain":[]}\n');
@@ -127,7 +128,7 @@ Vitest.describe('Engines.show runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports store issues with source none when there are no options', () =>
+  it.effect('reports store issues with source none when there are no options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"chain":["a/one"],"triggers":["nope"]}\n');

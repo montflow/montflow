@@ -16,6 +16,7 @@ Vitest.describe('[types] Constructor.Nonary', () => {
       void,
       never
     >;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

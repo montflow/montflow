@@ -1,31 +1,37 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import type { PortsContext } from '@montflow/opencode';
-import { Effect, type Scope } from 'effect';
+import { Effect, Path, type Scope } from 'effect';
 import {
   makeClone,
   makeOrigin,
   makeWorkspace,
+  mkdirp,
   PURPOSE,
+  removeTree,
   seedEntry,
   seedStoreRoot,
   URL,
+  writeText,
 } from '../apps/cli/tests/fixtures.js';
 import { Git, Reference } from '../modules/index.js';
 import server, { addSuccessText } from '../server.js';
 import tui from '../tui.js';
 
 type CommandDomain = NonNullable<PortsContext['command']>;
+
 type CommandEditor = Parameters<CommandDomain['transform']>[0] extends (editor: infer E) => void
   ? E
   : never;
+
 type CommandDefinition = Parameters<CommandEditor['add']>[0];
 
 type ToolDomain = NonNullable<PortsContext['tool']>;
+
 type ToolEditor = Parameters<ToolDomain['transform']>[0] extends (editor: infer E) => void
   ? E
   : never;
+
 type ToolDefinition = Parameters<ToolEditor['add']>[0];
 
 /**
@@ -37,11 +43,13 @@ const makeHost = (directory: string) => {
   const commands: CommandDefinition[] = [];
   const tools: ToolDefinition[] = [];
   const dispatches: Array<string> = [];
+
   const trap = (operation: string) =>
     Effect.sync(() => {
       dispatches.push(operation);
       throw new Error(`reference tools must not call the session port (${operation})`);
     });
+
   const context: PortsContext = {
     location: { directory },
     command: {
@@ -54,6 +62,7 @@ const makeHost = (directory: string) => {
               commands.push(definition);
             },
           } as CommandEditor);
+
           return { dispose: Effect.void };
         }),
       list: () => Effect.succeed({ data: [] }),
@@ -69,7 +78,9 @@ const makeHost = (directory: string) => {
             update: () => {},
             remove: () => {},
           };
+
           callback(editor);
+
           return { dispose: Effect.void };
         }),
       list: () => Effect.succeed([]),
@@ -81,6 +92,7 @@ const makeHost = (directory: string) => {
       context: () => trap('context'),
     },
   };
+
   return { context, commands, tools, dispatches };
 };
 
@@ -100,6 +112,7 @@ const register = (root: string) =>
   Effect.gen(function* () {
     const host = makeHost(root);
     yield* plugin.effect(host.context).pipe(Effect.scoped);
+
     return host;
   });
 
@@ -107,7 +120,9 @@ const register = (root: string) =>
 const toolNamed = (host: { readonly tools: ReadonlyArray<ToolDefinition> }, name: string) =>
   Effect.gen(function* () {
     const tool = host.tools.find((entry) => entry.name === name);
+
     if (tool === undefined) return yield* Effect.die(`the ${name} tool did not register`);
+
     return tool;
   });
 
@@ -127,27 +142,33 @@ const invoke = <Input>(tool: ToolDefinition, input: Input) =>
   );
 
 /** Write one entry whose body carries searchable notes. */
-const seedWithNotes = async (root: string, slug: string, notes: string): Promise<void> => {
-  const reference = Reference.Reference.make({
-    name: slug,
-    url: `https://example.test/montflow/${slug}.git`,
-    purpose: `Reference ${slug} for the find tool.`,
-    added: '2026-10-26',
-  });
-  const dir = join(root, Reference.STORE_DIR, slug);
-  await mkdir(dir, { recursive: true });
-  await writeFile(
-    join(dir, Reference.ENTRY_FILE),
-    Reference.encodeReferenceFile({ reference, body: `\n${notes}\n` }),
-  );
-};
+const seedWithNotes = (root: string, slug: string, notes: string) =>
+  Effect.gen(function* () {
+    const paths = yield* Path.Path;
 
-const cleanup = (root: string) => Effect.promise(() => rm(root, { recursive: true, force: true }));
+    const reference = Reference.Reference.make({
+      name: slug,
+      url: `https://example.test/montflow/${slug}.git`,
+      purpose: `Reference ${slug} for the find tool.`,
+      added: '2026-10-26',
+    });
+
+    const dir = paths.join(root, Reference.STORE_DIR, slug);
+    yield* mkdirp(dir);
+    yield* writeText(
+      paths.join(dir, Reference.ENTRY_FILE),
+      Reference.encodeReferenceFile({ reference, body: `\n${notes}\n` }),
+    );
+  });
+
+const nodeLive = NodeServices.layer;
+
+const cleanup = (root: string) => removeTree(root);
 
 Vitest.describe('references server plugin', () => {
   Vitest.it.effect('registers /mf-references and exactly the two deterministic tools', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
+      const root = yield* makeWorkspace;
       const host = yield* register(root);
       Vitest.expect(host.commands.map((entry) => entry.name)).toStrictEqual(['mf-references']);
       Vitest.expect(host.commands[0]?.description).toContain('mf-references');
@@ -157,7 +178,7 @@ Vitest.describe('references server plugin', () => {
       ]);
       Vitest.expect(host.dispatches).toStrictEqual([]);
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it('builds the single success line for created and routed adds', () => {
@@ -167,11 +188,13 @@ Vitest.describe('references server plugin', () => {
       url: 'https://github.com/Effect-TS/effect-smol',
       message: 'created effect https://github.com/Effect-TS/effect-smol',
     };
+
     Vitest.expect(addSuccessText(created)).toBe(
       'created effect https://github.com/Effect-TS/effect-smol; registered .agents/@montflow/references/effect/REFERENCE.md.',
     );
 
     const notice = `routed add -> update opencode: ${URL} is already registered as opencode`;
+
     const routed: Git.AddRouted = {
       kind: 'routed',
       slug: 'opencode',
@@ -180,12 +203,13 @@ Vitest.describe('references server plugin', () => {
       update: { kind: 'present', slug: 'opencode', message: 'present opencode' },
       message: notice,
     };
+
     Vitest.expect(addSuccessText(routed)).toBe(`${notice}; present opencode.`);
   });
 
   Vitest.it.effect('a reference_add refusal is a displayable string and dispatches nothing', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
+      const root = yield* makeWorkspace;
       const host = yield* register(root);
       const tool = yield* toolNamed(host, 'reference_add');
       const error = yield* invoke(tool, { url: 'git@github.com:owner/repo.git' }).pipe(Effect.flip);
@@ -193,20 +217,18 @@ Vitest.describe('references server plugin', () => {
       Vitest.expect(error.message).toContain('use the https URL');
       Vitest.expect(host.dispatches).toStrictEqual([]);
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('reference_find returns an exact entry with its clone path', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
-      yield* Effect.promise(() => seedStoreRoot(root));
-      yield* Effect.promise(() =>
-        seedEntry(root, {
-          name: 'opencode',
-          url: 'https://github.com/sst/opencode.git',
-          purpose: PURPOSE,
-        }),
-      );
+      const root = yield* makeWorkspace;
+      yield* seedStoreRoot(root);
+      yield* seedEntry(root, {
+        name: 'opencode',
+        url: 'https://github.com/sst/opencode.git',
+        purpose: PURPOSE,
+      });
       const host = yield* register(root);
       const tool = yield* toolNamed(host, 'reference_find');
       const result = yield* invoke(tool, { query: 'opencode' });
@@ -219,12 +241,10 @@ Vitest.describe('references server plugin', () => {
         ].join('\n'),
       );
 
-      const origin = yield* Effect.promise(makeOrigin);
+      const origin = yield* makeOrigin;
       const cloneUrl = 'https://example.test/montflow/effect.git';
-      yield* Effect.promise(() =>
-        seedEntry(root, { name: 'effect', url: cloneUrl, purpose: 'Effect runtime sources.' }),
-      );
-      yield* Effect.promise(() => makeClone(root, 'effect', origin.dir, cloneUrl));
+      yield* seedEntry(root, { name: 'effect', url: cloneUrl, purpose: 'Effect runtime sources.' });
+      yield* makeClone(root, 'effect', origin.dir, cloneUrl);
       const installed = yield* invoke(tool, { query: cloneUrl });
       Vitest.expect(installed.content).toBe(
         [
@@ -237,21 +257,19 @@ Vitest.describe('references server plugin', () => {
 
       Vitest.expect(host.dispatches).toStrictEqual([]);
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('reference_find matches purpose and notes as candidate rows', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
-      yield* Effect.promise(() => seedStoreRoot(root));
-      yield* Effect.promise(() =>
-        seedEntry(root, {
-          name: 'alpha',
-          url: 'https://example.test/montflow/alpha.git',
-          purpose: 'WebSocket protocol implementation for the fixture.',
-        }),
-      );
-      yield* Effect.promise(() => seedWithNotes(root, 'beta', 'Hibernates until the first byte.'));
+      const root = yield* makeWorkspace;
+      yield* seedStoreRoot(root);
+      yield* seedEntry(root, {
+        name: 'alpha',
+        url: 'https://example.test/montflow/alpha.git',
+        purpose: 'WebSocket protocol implementation for the fixture.',
+      });
+      yield* seedWithNotes(root, 'beta', 'Hibernates until the first byte.');
       const host = yield* register(root);
       const tool = yield* toolNamed(host, 'reference_find');
 
@@ -269,7 +287,7 @@ Vitest.describe('references server plugin', () => {
       );
       Vitest.expect(host.dispatches).toStrictEqual([]);
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it('loads the TUI entry as an id-only no-op', () => {

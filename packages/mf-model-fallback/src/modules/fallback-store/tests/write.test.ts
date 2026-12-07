@@ -1,44 +1,58 @@
-import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import { FallbackTrigger } from '../../fallback-trigger/index.js';
 import { ModelChain } from '../../model-chain/index.js';
 import { FallbackStore } from '../index.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
+
+    return yield* use(root);
   });
 
-const seedStore = (root: string, text: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const target = FallbackStore.file(root);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, text, 'utf8');
+const seedStore = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = yield* FallbackStore.file(root);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFileString(target, text);
   });
 
-const readText = (root: string): Effect.Effect<string> =>
-  Effect.promise(() => readFile(FallbackStore.file(root), 'utf8'));
+const readText = (root: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
 
-Vitest.describe('FallbackStore.write runtime', () => {
-  Vitest.it.effect('creates the store file, and its parents, from nothing', () =>
+    return yield* fs.readFileString(yield* FallbackStore.file(root));
+  });
+
+const exists = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+  });
+
+Vitest.layer(NodeServices.layer)('FallbackStore.write runtime', (it) => {
+  it.effect('creates the store file, and its parents, from nothing', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
+        const target = yield* FallbackStore.file(root);
+
         const written = yield* FallbackStore.write(root, {
           chain: ModelChain.parse(['a/one', 'b/two']),
           triggers: ['auth'],
         });
 
-        Vitest.expect(written).toStrictEqual({ path: FallbackStore.file(root), changed: true });
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(true);
-        Vitest.expect(JSON.parse(yield* readText(root))).toStrictEqual({
+        Vitest.expect(written).toStrictEqual({ path: target, changed: true });
+        Vitest.expect(yield* exists(target)).toBe(true);
+        Vitest.expect(
+          Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(yield* readText(root)),
+        ).toStrictEqual({
           version: 1,
           chain: ['a/one', 'b/two'],
           triggers: ['auth'],
@@ -47,7 +61,7 @@ Vitest.describe('FallbackStore.write runtime', () => {
     ),
   );
 
-  Vitest.it.effect('writes the default triggers when they are passed through', () =>
+  it.effect('writes the default triggers when they are passed through', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* FallbackStore.write(root, {
@@ -67,7 +81,7 @@ Vitest.describe('FallbackStore.write runtime', () => {
     ),
   );
 
-  Vitest.it.effect('preserves unknown top-level keys and reports the bytes moved', () =>
+  it.effect('preserves unknown top-level keys and reports the bytes moved', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(
@@ -81,7 +95,9 @@ Vitest.describe('FallbackStore.write runtime', () => {
         });
 
         Vitest.expect(written.changed).toBe(true);
-        Vitest.expect(JSON.parse(yield* readText(root))).toStrictEqual({
+        Vitest.expect(
+          Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(yield* readText(root)),
+        ).toStrictEqual({
           future: { keep: true },
           version: 1,
           chain: ['a/one'],
@@ -91,13 +107,14 @@ Vitest.describe('FallbackStore.write runtime', () => {
     ),
   );
 
-  Vitest.it.effect('is idempotent: a repeat write reports changed: false and keeps the bytes', () =>
+  it.effect('is idempotent: a repeat write reports changed: false and keeps the bytes', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const config: FallbackStore.Config = {
           chain: ModelChain.parse(['a/one', 'b/two']),
           triggers: ['auth'],
         };
+
         const first = yield* FallbackStore.write(root, config);
         const before = yield* readText(root);
 
@@ -110,7 +127,7 @@ Vitest.describe('FallbackStore.write runtime', () => {
     ),
   );
 
-  Vitest.it.effect('writes an explicit empty triggers array', () =>
+  it.effect('writes an explicit empty triggers array', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* FallbackStore.write(root, {
@@ -126,7 +143,7 @@ Vitest.describe('FallbackStore.write runtime', () => {
     ),
   );
 
-  Vitest.it.effect('refuses to overwrite a store that is not valid JSON', () =>
+  it.effect('refuses to overwrite a store that is not valid JSON', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{ "chain": [ }\n');

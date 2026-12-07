@@ -64,29 +64,39 @@ type MutableAgent = { -readonly [K in keyof Agent.Info]: Agent.Info[K] };
  */
 export const defineAgent = (definition: AgentDefinition): Agent.Info => {
   const base = AgentSchema.Info.default(AgentSchema.ID.make(definition.id));
+
   const agent: MutableAgent = {
     ...base,
     name: AgentSchema.Name.make(definition.name),
     mode: definition.mode ?? 'subagent',
     hidden: definition.hidden ?? false,
   };
+
   if (definition.description !== undefined) agent.description = definition.description;
+
   if (definition.system !== undefined) agent.system = definition.system;
   const model = definition.model?.trim() ?? '';
+
   if (model !== '') agent.model = ModelSchema.Ref.parse(model);
+
   return agent;
 };
 
 /** Run a callback over the host agent editor inside a closed scope. */
 const read = <A>(context: AgentContext, select: (editor: AgentEditor) => A): Effect.Effect<A> => {
   const domain = context.agent;
+
   if (domain === undefined) return Effect.die(unavailable());
+
   return Effect.gen(function* () {
     let value: A | undefined;
+
     const registration = yield* domain.transform((editor) => {
       value = select(editor);
     });
+
     yield* registration.dispose;
+
     // SAFETY: `transform` runs the callback synchronously, so `select` assigns
     // before the scope closes; a host contract change dies here, not silently.
     return value as A;
@@ -103,7 +113,9 @@ const write = (
   apply: (editor: AgentEditor) => void,
 ): Effect.Effect<void, never, Scope.Scope> => {
   const domain = context.agent;
+
   if (domain === undefined) return Effect.die(unavailable());
+
   return Effect.asVoid(domain.transform(apply));
 };
 

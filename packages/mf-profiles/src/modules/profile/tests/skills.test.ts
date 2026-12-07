@@ -53,6 +53,7 @@ Vitest.describe('Profiles.withIssues', () => {
     const result = Profiles.withIssues(valid, [
       { field: 'skills', message: "Skill 'missing' is not installed under .agents/skills/." },
     ]);
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues).toStrictEqual([
       { field: 'skills', message: "Skill 'missing' is not installed under .agents/skills/." },
@@ -79,6 +80,7 @@ Do X.
 
 - [ ] Done
 `;
+
   /** Only `effect` is installed; `missing` is the unresolved name. */
   const skills: Profiles.SkillResolution = { root: '/ws', names: new Set(['effect']) };
 
@@ -99,6 +101,7 @@ Do X.
       skills,
       strict: true,
     });
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toContain("'missing'");
     Vitest.expect(result.issues[0]?.severity).toBe('error');

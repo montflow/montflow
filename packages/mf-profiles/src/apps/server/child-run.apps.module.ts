@@ -26,16 +26,20 @@ export const agentOf = (profile: Profiles.Profile) => {
     profile.checklist.length === 0
       ? ''
       : `## Review Checklist\n\n${profile.checklist.map((item) => `- [ ] ${item}`).join('\n')}`;
+
   const system = [profile.instructions.trim(), checklist]
     .filter((part) => part !== '')
     .join('\n\n');
+
   const base = {
     id: agentIdOf(profile.name),
     name: Profiles.titleFromName(profile.name),
     description: profile.description,
     mode: 'subagent' as const,
   };
+
   const withSystem = system === '' ? base : { ...base, system };
+
   return profile.model.trim() === '' ? withSystem : { ...withSystem, model: profile.model.trim() };
 };
 
@@ -87,19 +91,24 @@ export const runProfile = (
           cause instanceof Error ? cause.message : String(cause)
         }`,
     });
+
     // Idempotent: the host editor creates the agent when it is missing, so a
     // profile authored after the load-time sync becomes resolvable here. The
     // registration belongs to the plugin scope, not this tool call.
     const label = (model ?? profile.model).trim();
+
     if (label === '') {
       return yield* Effect.fail(
         `Profile '${profile.name}' pins no model; pass one as provider/model-id.`,
       );
     }
+
     const resolved = yield* ports.model
       .resolve(label)
       .pipe(Effect.mapError((error) => error.message));
+
     yield* ports.agent.upsert(definition).pipe(Effect.provideService(Scope.Scope, scope));
+
     const sessionID = yield* ports.session
       .create({
         title: `profile: ${profile.name}`,
@@ -107,10 +116,13 @@ export const runProfile = (
         model: resolved,
       })
       .pipe(Effect.mapError((error) => error.message));
+
     yield* ports.session.prompt(sessionID, task).pipe(Effect.mapError((error) => error.message));
     yield* ports.session.wait(sessionID).pipe(Effect.mapError((error) => error.message));
+
     const reply = yield* ports.session
       .reply(sessionID)
       .pipe(Effect.mapError((error) => error.message));
+
     return reply ?? `Completed session ${sessionID}.`;
   });

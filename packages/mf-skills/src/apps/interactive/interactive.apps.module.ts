@@ -1,4 +1,5 @@
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
+import type { StoreServices as SkillStoreServices } from '../../modules/skill-store/index.js';
 import * as Skill from '../../modules/skill/index.js';
 
 /** Slash-command name registered by {@link register} (invoke as `/mf-skills`). */
@@ -114,11 +115,11 @@ export interface InteractiveUi {
 
 /** Persistence port the consuming extension injects (file store, memory, router). */
 export interface SkillStore {
-  readonly list: () => Effect.Effect<readonly Skill.Skill[], string>;
-  readonly save: (skill: Skill.Skill) => Effect.Effect<void, string>;
-  readonly delete: (id: string) => Effect.Effect<void, string>;
+  readonly list: () => Effect.Effect<readonly Skill.Skill[], string, SkillStoreServices>;
+  readonly save: (skill: Skill.Skill) => Effect.Effect<void, string, SkillStoreServices>;
+  readonly delete: (id: string) => Effect.Effect<void, string, SkillStoreServices>;
   /** Raw `SKILL.md` contents for mechanical verification. Fails on unknown ids. */
-  readonly readRaw: (id: string) => Effect.Effect<string, string>;
+  readonly readRaw: (id: string) => Effect.Effect<string, string, SkillStoreServices>;
 }
 
 /** One model offered for agentic sessions: `provider/model-id` plus current-session marker. */
@@ -134,7 +135,9 @@ export interface GenerateInput {
   readonly inject: ReadonlyArray<Skill.Skill>;
 }
 
-export type SkillGenerator = (input: GenerateInput) => Effect.Effect<Skill.Skill, string>;
+export type SkillGenerator = (
+  input: GenerateInput,
+) => Effect.Effect<Skill.Skill, string, SkillStoreServices>;
 
 /** Agentic skill modification port the consuming extension injects (child agent session). */
 export interface ModifyInput {
@@ -144,7 +147,9 @@ export interface ModifyInput {
   readonly inject: ReadonlyArray<Skill.Skill>;
 }
 
-export type SkillModifier = (input: ModifyInput) => Effect.Effect<Skill.Skill, string>;
+export type SkillModifier = (
+  input: ModifyInput,
+) => Effect.Effect<Skill.Skill, string, SkillStoreServices>;
 
 /** Minimal model reference carried from the OpenCode context (provider + id only). */
 export interface ModelRef {
@@ -176,16 +181,18 @@ export type ModelPickerFn = (models: ReadonlyArray<ModelOption>) => Promise<stri
  * locks input while a closed Effect runs). Absent outside the TUI
  * (runs the Effect directly).
  */
-export type LoadingFn = <A, E>(
+export type LoadingFn = <A, E, R>(
   message: string,
-  self: Effect.Effect<A, E, never>,
-) => Effect.Effect<A, E>;
+  self: Effect.Effect<A, E, R>,
+) => Effect.Effect<A, E, R>;
 
 /**
  * Skill installer port the consuming extension injects (fetches missing
  * skills into the workspace store).
  */
-export type SkillInstaller = (names: ReadonlyArray<string>) => Effect.Effect<void, string>;
+export type SkillInstaller = (
+  names: ReadonlyArray<string>,
+) => Effect.Effect<void, string, SkillStoreServices>;
 
 /** Command environment: dialogs, cwd, resolved picker options, and injected ports. */
 export interface CommandEnv {
@@ -200,16 +207,23 @@ export interface CommandEnv {
   readonly transform: SkillModifier;
 }
 
+/** A struct whose `kind` literal names the variant, the tag `toTaggedUnion` reads. */
+const tagged = <const K extends string, const F extends Schema.Struct.Fields>(kind: K, fields: F) =>
+  Schema.Struct({ kind: Schema.Literal(kind), ...fields });
+
 /** Parsed `/mf-skills` invocation. */
-export type Action =
-  | { readonly kind: 'Menu' }
-  | { readonly kind: 'Browse' }
-  | { readonly kind: 'List' }
-  | { readonly kind: 'Help' }
-  | { readonly kind: 'Create'; readonly name: string | undefined }
-  | { readonly kind: 'Show'; readonly name: string }
-  | { readonly kind: 'Modify'; readonly name: string | undefined }
-  | { readonly kind: 'Delete'; readonly name: string | undefined };
+const ActionSchema = Schema.Union([
+  tagged('Menu', {}),
+  tagged('Browse', {}),
+  tagged('List', {}),
+  tagged('Help', {}),
+  tagged('Create', { name: Schema.UndefinedOr(Schema.String) }),
+  tagged('Show', { name: Schema.String }),
+  tagged('Modify', { name: Schema.UndefinedOr(Schema.String) }),
+  tagged('Delete', { name: Schema.UndefinedOr(Schema.String) }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type Action = typeof ActionSchema.Type;
 
 /**
  * Split args on whitespace, keeping `"quoted spans"` together (quotes stripped).
@@ -219,9 +233,11 @@ export type Action =
 export const tokenize = (args: string): readonly string[] => {
   const tokens: string[] = [];
   const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
+
   for (const match of args.matchAll(pattern)) {
     tokens.push(match[1] ?? match[2] ?? match[3] ?? '');
   }
+
   return tokens.filter((token) => token !== '');
 };
 
@@ -234,7 +250,9 @@ export const tokenize = (args: string): readonly string[] => {
 export const parseAction = (args: string): Action => {
   const tokens = tokenize(args);
   const head = tokens[0];
+
   if (head === undefined) return { kind: 'Menu' };
+
   switch (head) {
     case 'browse':
       return { kind: 'Browse' };
@@ -270,8 +288,10 @@ export const listSkills = (
   Effect.sync(() => {
     if (skills.length === 0) {
       ui.notify('No skills yet — create one with `/mf-skills create <name>`.', 'info');
+
       return;
     }
+
     ui.notify(skills.map((skill) => `• ${skill.id} — ${skill.description}`).join('\n'), 'info');
   });
 
@@ -287,9 +307,11 @@ export const showSkill = (
   ui: InteractiveUi,
   skills: readonly Skill.Skill[],
   name: string,
-): Effect.Effect<void, string> => {
+): Effect.Effect<void, string, SkillStoreServices> => {
   const skill = skills.find((candidate) => candidate.id === name || candidate.name === name);
+
   if (skill === undefined) return Effect.fail(`Unknown skill '${name}'.`);
+
   return Effect.sync(() => {
     const header = skill.description === '' ? skill.id : `${skill.id} — ${skill.description}`;
     ui.notify(
@@ -309,20 +331,27 @@ export const showSkill = (
 export const createManual = (
   ui: InteractiveUi,
   name: string | undefined,
-): Effect.Effect<Skill.Skill, string> =>
+): Effect.Effect<Skill.Skill, string, SkillStoreServices> =>
   Effect.gen(function* () {
     let resolved = (name ?? '').trim();
+
     if (resolved === '') {
       const entered = yield* Effect.promise(() => ui.input('Skill name', 'code-reviewer'));
+
       if (entered === undefined) return yield* Effect.fail(CANCELLED);
       resolved = entered.trim();
     }
+
     if (resolved === '') return yield* Effect.fail('Skill name must not be empty.');
     const id = Skill.slugify(resolved);
+
     if (!Skill.isValidName(id)) return yield* Effect.fail(`Invalid skill name '${resolved}'.`);
     const description = yield* Effect.promise(() => ui.input('Description'));
+
     if (description === undefined) return yield* Effect.fail(CANCELLED);
+
     if (description.trim() === '') return yield* Effect.fail('Description must not be empty.');
+
     return yield* Skill.decodeUnknown({
       id,
       name: resolved,
@@ -349,24 +378,30 @@ export const resolveModifyTarget = (
   ui: InteractiveUi,
   skills: readonly Skill.Skill[],
   name: string | undefined,
-): Effect.Effect<Skill.Skill, string> =>
+): Effect.Effect<Skill.Skill, string, SkillStoreServices> =>
   Effect.gen(function* () {
     let resolved = name;
+
     if (resolved === undefined) {
       if (skills.length === 0) return yield* Effect.fail('No skills yet — create one first.');
+
       const chosen = yield* Effect.promise(() =>
         ui.select(
           'Modify skill',
           skills.map((skill) => skill.id),
         ),
       );
+
       if (chosen === undefined) return yield* Effect.fail(CANCELLED);
       resolved = chosen;
     }
+
     const skill = skills.find(
       (candidate) => candidate.id === resolved || candidate.name === resolved,
     );
+
     if (skill === undefined) return yield* Effect.fail(`Unknown skill '${resolved}'.`);
+
     return skill;
   });
 
@@ -389,22 +424,30 @@ export const pickAgenticModel = (
   modelPicker: ModelPickerFn | undefined,
   verb: string,
   loading?: LoadingFn | undefined,
-): Effect.Effect<string | undefined, string> =>
+): Effect.Effect<string | undefined, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const silent = loading !== undefined;
+
     if (models.length === 0) {
       if (!silent)
         yield* Effect.sync(() => ui.notify(`${verb} skill with the session model…`, 'info'));
+
       return undefined;
     }
+
     if (modelPicker !== undefined) {
       const picked = yield* Effect.promise(() => modelPicker(models));
+
       if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
       if (!silent) yield* Effect.sync(() => ui.notify(`${verb} skill with ${picked}…`, 'info'));
+
       return picked;
     }
+
     const picked = yield* pickModel(ui, models);
     yield* Effect.sync(() => ui.notify(`${verb} skill with ${picked}…`, 'info'));
+
     return picked;
   });
 
@@ -416,11 +459,11 @@ export const pickAgenticModel = (
  * @param self - closed Effect to run
  * @returns Effect resolving to the wrapped value, failing with its error
  */
-export const runWithLoading = <A, E>(
+export const runWithLoading = <A, E, R>(
   loading: LoadingFn | undefined,
   message: string,
-  self: Effect.Effect<A, E, never>,
-): Effect.Effect<A, E> => (loading !== undefined ? loading(message, self) : self);
+  self: Effect.Effect<A, E, R>,
+): Effect.Effect<A, E, R> => (loading !== undefined ? loading(message, self) : self);
 
 /** Row label advancing the gate with the checked skills. */
 export const REQUIREMENTS_CONTINUE = 'Continue with checked skills';
@@ -459,14 +502,18 @@ export const MENU_REQUIREMENTS: ReadonlyArray<string> = [
  */
 export const menuInfoLine = (statuses: ReadonlyArray<Skill.RequirementStatus>): string => {
   const missing = Skill.missingRequirements(statuses);
+
   if (missing.length === 0) return '✓ dependencies installed';
+
   return '✗ dependencies missing';
 };
 
 /** Display row for one required skill: checked when it will inject. */
 export const requirementRow = (status: Skill.RequirementStatus, selected: boolean): string => {
   if (!status.present) return `✗ ${status.name} — not installed`;
+
   if (selected) return `✓ ${status.name} — installed, will inject`;
+
   return `○ ${status.name} — installed, skip`;
 };
 
@@ -490,44 +537,59 @@ export const ensureRequirements = (
   required: ReadonlyArray<string>,
   purpose: string,
   selected?: ReadonlySet<string> | undefined,
-): Effect.Effect<ReadonlyArray<Skill.Skill>, string> =>
+): Effect.Effect<ReadonlyArray<Skill.Skill>, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const installed = yield* store.list();
     const statuses = Skill.checkRequirements(installed, required);
+
     const checked =
       selected ?? new Set(statuses.filter((status) => status.present).map((status) => status.name));
+
     const missing = Skill.missingRequirements(statuses);
+
     const rows = [
       REQUIREMENTS_CONTINUE,
       ...statuses.map((status) => requirementRow(status, checked.has(status.name))),
       ...(missing.length > 0 ? [REQUIREMENTS_INSTALL] : []),
     ];
+
     const picked = yield* Effect.promise(() => ui.select(`Options — ${purpose}`, rows));
+
     if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
     if (picked === REQUIREMENTS_CONTINUE) {
       return Skill.resolveInjection(installed, [...checked]);
     }
+
     if (picked === REQUIREMENTS_INSTALL) {
       yield* installer(missing);
       yield* Effect.sync(() => ui.notify(`Installed ${missing.join(', ')}.`, 'info'));
+
       return yield* ensureRequirements(ui, store, installer, required, purpose, undefined);
     }
+
     const status = statuses.find(
       (candidate) => requirementRow(candidate, checked.has(candidate.name)) === picked,
     );
+
     if (status === undefined) return yield* Effect.fail(`Unknown requirement '${picked}'.`);
+
     if (!status.present) {
       yield* Effect.sync(() =>
         ui.notify(`'${status.name}' is not installed — install missing skills first.`, 'info'),
       );
+
       return yield* ensureRequirements(ui, store, installer, required, purpose, checked);
     }
+
     const next = new Set(checked);
+
     if (next.has(status.name)) {
       next.delete(status.name);
     } else {
       next.add(status.name);
     }
+
     return yield* ensureRequirements(ui, store, installer, required, purpose, next);
   });
 
@@ -544,14 +606,18 @@ export const modifyManual = (
   ui: InteractiveUi,
   skills: readonly Skill.Skill[],
   name: string | undefined,
-): Effect.Effect<Skill.Skill, string> =>
+): Effect.Effect<Skill.Skill, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const skill = yield* resolveModifyTarget(ui, skills, name);
+
     const description = yield* Effect.promise(() =>
       ui.input(`Description for '${skill.id}'`, skill.description),
     );
+
     if (description === undefined) return yield* Effect.fail(CANCELLED);
+
     if (description.trim() === '') return yield* Effect.fail('Description must not be empty.');
+
     return yield* Skill.decodeUnknown({ ...Skill.encode(skill), description }).pipe(
       Effect.mapError(() => `Invalid description for skill '${skill.id}'.`),
     );
@@ -582,9 +648,10 @@ export const modifyAgentic = (
   installer: SkillInstaller,
   modelPicker?: ModelPickerFn | undefined,
   loading?: LoadingFn | undefined,
-): Effect.Effect<Skill.Skill, string> =>
+): Effect.Effect<Skill.Skill, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const skill = yield* resolveModifyTarget(ui, skills, name);
+
     const inject = yield* ensureRequirements(
       ui,
       store,
@@ -592,17 +659,22 @@ export const modifyAgentic = (
       Skill.MODIFICATION_REQUIREMENTS,
       'agentic skill modification',
     );
+
     const entered = yield* Effect.promise(() =>
       ui.input(`How should the agent change '${skill.id}'?`),
     );
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const instruction = entered.trim();
+
     if (instruction === '') return yield* Effect.fail('Instruction must not be empty.');
     const modelLabel = yield* pickAgenticModel(ui, models, modelPicker, 'Modifying', loading);
+
     const message =
       modelLabel === undefined
         ? `Modifying skill '${skill.id}' with the session model…`
         : `Modifying skill '${skill.id}' with ${modelLabel}…`;
+
     return yield* runWithLoading(
       loading,
       message,
@@ -631,12 +703,14 @@ export const modifySkill = (
   installer: SkillInstaller,
   modelPicker?: ModelPickerFn | undefined,
   loading?: LoadingFn | undefined,
-): Effect.Effect<Skill.Skill, string> =>
+): Effect.Effect<Skill.Skill, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const mode = yield* Effect.promise(() =>
       ui.select('Modify skill', ['Modify with agent', 'Modify manually']),
     );
+
     if (mode === undefined) return yield* Effect.fail(CANCELLED);
+
     if (mode === 'Modify with agent')
       return yield* modifyAgentic(
         ui,
@@ -649,6 +723,7 @@ export const modifySkill = (
         modelPicker,
         loading,
       );
+
     return yield* modifyManual(ui, skills, name);
   });
 
@@ -665,14 +740,19 @@ export const modelOptions = (
 ): ReadonlyArray<ModelOption> => {
   const options: Array<ModelOption> = [];
   const seen = new Set<string>();
+
   const push = (provider: string, id: string, isCurrent: boolean): void => {
     const label = `${provider}/${id}`;
+
     if (seen.has(label)) return;
     seen.add(label);
     options.push({ label, current: isCurrent });
   };
+
   if (current !== undefined) push(current.provider, current.id, true);
+
   for (const entry of catalog) push(entry.provider, entry.id, false);
+
   return options;
 };
 
@@ -690,6 +770,7 @@ export const resolveModelOptions = (source: ModelSource): ReadonlyArray<ModelOpt
       source.scopedModels.map((scoped) => scoped.model),
     );
   }
+
   return modelOptions(source.model, source.modelRegistry.getAvailable());
 };
 
@@ -705,13 +786,17 @@ export const resolveModelOptions = (source: ModelSource): ReadonlyArray<ModelOpt
 export const matchesFilter = (label: string, query: string): boolean => {
   const haystack = label.toLowerCase();
   const needle = query.trim().toLowerCase();
+
   if (needle === '') return true;
   let position = 0;
+
   for (const char of needle) {
     position = haystack.indexOf(char, position);
+
     if (position === -1) return false;
     position++;
   }
+
   return true;
 };
 
@@ -731,9 +816,11 @@ export const PICK_ANOTHER = 'Pick another model…';
 const modelLabelFor = (
   models: ReadonlyArray<ModelOption>,
   picked: string,
-): Effect.Effect<string, string> => {
+): Effect.Effect<string, string, SkillStoreServices> => {
   const match = models.find((option) => displayModel(option) === picked || option.label === picked);
+
   if (match === undefined) return Effect.fail(`Unknown model '${picked}'.`);
+
   return Effect.succeed(match.label);
 };
 
@@ -749,29 +836,41 @@ const modelLabelFor = (
 export const pickModel = (
   ui: InteractiveUi,
   models: ReadonlyArray<ModelOption>,
-): Effect.Effect<string, string> =>
+): Effect.Effect<string, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const first = yield* Effect.promise(() =>
       ui.select('Model for the authoring session', [...models.map(displayModel), PICK_ANOTHER]),
     );
+
     if (first === undefined) return yield* Effect.fail(CANCELLED);
+
     if (first !== PICK_ANOTHER) return yield* modelLabelFor(models, first);
     const search = ui.searchSelect;
+
     if (search !== undefined) {
       const picked = yield* Effect.promise(() => search('Filter models', models.map(displayModel)));
+
       if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
       return yield* modelLabelFor(models, picked);
     }
+
     const entered = yield* Effect.promise(() => ui.input('Filter models', 'sonnet'));
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const query = entered.trim();
+
     const candidates =
       query === '' ? models : models.filter((option) => matchesFilter(option.label, query));
+
     if (candidates.length === 0) return yield* Effect.fail(`No models match '${query}'.`);
+
     const picked = yield* Effect.promise(() =>
       ui.select('Model for the authoring session', candidates.map(displayModel)),
     );
+
     if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
     return yield* modelLabelFor(candidates, picked);
   });
 
@@ -795,7 +894,7 @@ export const createAgentic = (
   installer: SkillInstaller,
   modelPicker?: ModelPickerFn | undefined,
   loading?: LoadingFn | undefined,
-): Effect.Effect<Skill.Skill, string> =>
+): Effect.Effect<Skill.Skill, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const inject = yield* ensureRequirements(
       ui,
@@ -804,15 +903,20 @@ export const createAgentic = (
       Skill.GENERATION_REQUIREMENTS,
       'agentic skill creation',
     );
+
     const entered = yield* Effect.promise(() => ui.input('Describe the skill'));
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const description = entered.trim();
+
     if (description === '') return yield* Effect.fail('Description must not be empty.');
     const modelLabel = yield* pickAgenticModel(ui, models, modelPicker, 'Generating', loading);
+
     const message =
       modelLabel === undefined
         ? 'Generating skill with the session model…'
         : `Generating skill with ${modelLabel}…`;
+
     return yield* runWithLoading(loading, message, generate({ description, modelLabel, inject }));
   });
 
@@ -835,14 +939,17 @@ export const createSkill = (
   name: string | undefined,
   modelPicker?: ModelPickerFn | undefined,
   loading?: LoadingFn | undefined,
-): Effect.Effect<Skill.Skill, string> =>
+): Effect.Effect<Skill.Skill, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const mode = yield* Effect.promise(() =>
       ui.select('Create skill', ['Create with agent', 'Create manually']),
     );
+
     if (mode === undefined) return yield* Effect.fail(CANCELLED);
+
     if (mode === 'Create with agent')
       return yield* createAgentic(ui, models, generate, store, installer, modelPicker, loading);
+
     return yield* createManual(ui, name);
   });
 
@@ -873,7 +980,7 @@ export const completeCreate = (
   modelPicker: ModelPickerFn | undefined,
   loading: LoadingFn | undefined,
   menu: MenuFn | undefined,
-): Effect.Effect<void, string> =>
+): Effect.Effect<void, string, SkillStoreServices> =>
   Effect.gen(function* () {
     yield* Effect.sync(() =>
       ui.notify(`Saved skill '${skill.id}' — .agents/skills/${skill.id}/SKILL.md`, 'info'),
@@ -906,29 +1013,37 @@ export const deleteSkill = (
   skills: readonly Skill.Skill[],
   store: SkillStore,
   name: string | undefined,
-): Effect.Effect<string, string> =>
+): Effect.Effect<string, string, SkillStoreServices> =>
   Effect.gen(function* () {
     let resolved = name;
+
     if (resolved === undefined) {
       if (skills.length === 0) return yield* Effect.fail('No skills yet — create one first.');
+
       const chosen = yield* Effect.promise(() =>
         ui.select(
           'Delete skill',
           skills.map((skill) => skill.id),
         ),
       );
+
       if (chosen === undefined) return yield* Effect.fail(CANCELLED);
       resolved = chosen;
     }
+
     const skill = skills.find(
       (candidate) => candidate.id === resolved || candidate.name === resolved,
     );
+
     if (skill === undefined) return yield* Effect.fail(`Unknown skill '${resolved}'.`);
+
     const confirmed = yield* Effect.promise(() =>
       ui.confirm(`Delete skill '${skill.id}'?`, 'This removes its SKILL.md and cannot be undone.'),
     );
+
     if (!confirmed) return yield* Effect.fail(CANCELLED);
     yield* store.delete(skill.id);
+
     return skill.id;
   });
 
@@ -956,7 +1071,7 @@ export const browse = (
   modelPicker?: ModelPickerFn | undefined,
   loading?: LoadingFn | undefined,
   menu?: MenuFn | undefined,
-): Effect.Effect<void, string> =>
+): Effect.Effect<void, string, SkillStoreServices> =>
   browseFrom(ui, store, true, models, modify, transform, installer, modelPicker, loading, menu);
 
 /** Detail-menu entry re-running mechanical verification on the file. */
@@ -989,7 +1104,7 @@ export const detailOptions = (result: Skill.VerifyResult): ReadonlyArray<string>
 export const verifySkill = (
   store: SkillStore,
   id: string,
-): Effect.Effect<Skill.VerifyResult, string> =>
+): Effect.Effect<Skill.VerifyResult, string, SkillStoreServices> =>
   store.readRaw(id).pipe(Effect.map((raw) => Skill.verifySkillFile(id, raw)));
 
 /**
@@ -1007,12 +1122,16 @@ export const notifyVerifyResult = (
   Effect.sync(() => {
     if (result.diverged === true) {
       ui.notify(`✓ '${id}' diverged from the standard format by flag.`, 'info');
+
       return;
     }
+
     if (result.valid) {
       ui.notify(`✓ '${id}' matches the standard format.`, 'info');
+
       return;
     }
+
     ui.notify(
       `✗ '${id}' has ${result.issues.length} issue${result.issues.length === 1 ? '' : 's'}:\n${result.issues.map((found) => `• [${found.field}] ${found.message}`).join('\n')}`,
       'info',
@@ -1052,7 +1171,7 @@ export const transformAgentic = (
   installer: SkillInstaller,
   modelPicker?: ModelPickerFn | undefined,
   loading?: LoadingFn | undefined,
-): Effect.Effect<Skill.Skill, string> =>
+): Effect.Effect<Skill.Skill, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const inject = yield* ensureRequirements(
       ui,
@@ -1061,11 +1180,14 @@ export const transformAgentic = (
       Skill.TRANSFORM_REQUIREMENTS,
       'skill format transform',
     );
+
     const modelLabel = yield* pickAgenticModel(ui, models, modelPicker, 'Transforming', loading);
+
     const message =
       modelLabel === undefined
         ? `Transforming skill '${skill.id}' with the session model…`
         : `Transforming skill '${skill.id}' with ${modelLabel}…`;
+
     return yield* runWithLoading(
       loading,
       message,
@@ -1102,25 +1224,31 @@ const detailFrom = (
   modelPicker: ModelPickerFn | undefined,
   loading: LoadingFn | undefined,
   menu: MenuFn | undefined,
-): Effect.Effect<void, string> =>
+): Effect.Effect<void, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const result = yield* verifySkill(store, id).pipe(Effect.orElseSucceed(() => undefined));
+
     if (result === undefined) return;
     const title = `Skill '${id}'`;
     const info = [Skill.verifyInfoLine(result)];
     const options = detailOptions(result);
     let detail: string | undefined;
+
     if (menu !== undefined) {
       detail = yield* menu(title, info, options);
     } else {
       yield* Effect.sync(() => ui.notify(info.join('\n'), 'info'));
       detail = yield* Effect.promise(() => ui.select(title, [...options]));
     }
+
     if (detail === undefined || detail === 'Back') return;
+
     if (detail === 'Show') {
       const fresh = yield* store.list();
+
       if (!fresh.some((skill) => skill.id === id || skill.name === id)) return;
       yield* showSkill(ui, fresh, id);
+
       return yield* detailFrom(
         ui,
         store,
@@ -1134,8 +1262,10 @@ const detailFrom = (
         menu,
       );
     }
+
     if (detail === 'Modify') {
       const fresh = yield* store.list();
+
       const skill = yield* modifySkill(
         ui,
         fresh,
@@ -1147,8 +1277,10 @@ const detailFrom = (
         modelPicker,
         loading,
       );
+
       yield* store.save(skill);
       yield* Effect.sync(() => ui.notify(`Saved skill '${skill.id}'.`, 'info'));
+
       return yield* detailFrom(
         ui,
         store,
@@ -1162,9 +1294,11 @@ const detailFrom = (
         menu,
       );
     }
+
     if (detail === DETAIL_REVERIFY) {
       const reverified = yield* verifySkill(store, id);
       yield* notifyVerifyResult(ui, id, reverified);
+
       return yield* detailFrom(
         ui,
         store,
@@ -1178,10 +1312,13 @@ const detailFrom = (
         menu,
       );
     }
+
     if (detail === DETAIL_TRANSFORM) {
       const fresh = yield* store.list();
       const target = fresh.find((skill) => skill.id === id || skill.name === id);
+
       if (target === undefined) return;
+
       const transformed = yield* transformAgentic(
         ui,
         target,
@@ -1192,8 +1329,10 @@ const detailFrom = (
         modelPicker,
         loading,
       );
+
       yield* store.save(transformed);
       yield* Effect.sync(() => ui.notify(`Saved skill '${transformed.id}'.`, 'info'));
+
       return yield* detailFrom(
         ui,
         store,
@@ -1207,12 +1346,15 @@ const detailFrom = (
         menu,
       );
     }
+
     if (detail === 'Delete') {
       const fresh = yield* store.list();
       const deleted = yield* deleteSkill(ui, fresh, store, id);
       yield* Effect.sync(() => ui.notify(`Deleted skill '${deleted}'.`, 'info'));
+
       return;
     }
+
     return yield* Effect.fail(`Unknown detail choice '${detail}'.`);
   });
 
@@ -1227,14 +1369,18 @@ const browseFrom = (
   modelPicker: ModelPickerFn | undefined,
   loading: LoadingFn | undefined,
   menu: MenuFn | undefined,
-): Effect.Effect<void, string> =>
+): Effect.Effect<void, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const skills = yield* store.list();
+
     if (skills.length === 0) {
       if (first) return yield* Effect.fail('No skills yet — create one first.');
+
       return;
     }
+
     const search = ui.searchSelect;
+
     const picked = yield* Effect.promise(() =>
       search !== undefined
         ? search(
@@ -1243,6 +1389,7 @@ const browseFrom = (
           )
         : ui.select('Browse skills', [...skills.map((skill) => skill.id), 'Back']),
     );
+
     if (picked === undefined || picked === 'Back') return;
     yield* detailFrom(
       ui,
@@ -1256,6 +1403,7 @@ const browseFrom = (
       loading,
       menu,
     );
+
     return yield* browseFrom(
       ui,
       store,
@@ -1287,7 +1435,7 @@ export const run = (
   generate: SkillGenerator,
   modify: SkillModifier,
   transform?: SkillModifier | undefined,
-): Effect.Effect<void, string> =>
+): Effect.Effect<void, string, SkillStoreServices> =>
   Effect.gen(function* () {
     const ui = env.ui;
     const models = env.models;
@@ -1296,19 +1444,26 @@ export const run = (
     const installer = env.installer;
     const fixer = transform ?? env.transform ?? modify;
     const action = parseAction(args);
+
     switch (action.kind) {
       case 'Help': {
         yield* Effect.sync(() => ui.notify(USAGE, 'info'));
+
         return;
       }
+
       case 'Browse': {
         yield* browse(ui, store, models, modify, fixer, installer, modelPicker, loading, env.menu);
+
         return;
       }
+
       case 'List': {
         yield* store.list().pipe(Effect.flatMap((skills) => listSkills(ui, skills)));
+
         return;
       }
+
       case 'Create': {
         const skill = yield* createSkill(
           ui,
@@ -1320,6 +1475,7 @@ export const run = (
           modelPicker,
           loading,
         );
+
         yield* store.save(skill);
         yield* completeCreate(
           ui,
@@ -1333,15 +1489,20 @@ export const run = (
           loading,
           env.menu,
         );
+
         return;
       }
+
       case 'Show': {
         const skills = yield* store.list();
         yield* showSkill(ui, skills, action.name);
+
         return;
       }
+
       case 'Modify': {
         const skills = yield* store.list();
+
         const skill = yield* modifySkill(
           ui,
           skills,
@@ -1353,37 +1514,49 @@ export const run = (
           modelPicker,
           loading,
         );
+
         yield* store.save(skill);
         yield* Effect.sync(() => ui.notify(`Saved skill '${skill.id}'.`, 'info'));
+
         return;
       }
+
       case 'Delete': {
         const skills = yield* store.list();
         const id = yield* deleteSkill(ui, skills, store, action.name);
         yield* Effect.sync(() => ui.notify(`Deleted skill '${id}'.`, 'info'));
+
         return;
       }
+
       case 'Menu': {
         const menuSkills = yield* store.list();
         const menuStatuses = Skill.checkRequirements(menuSkills, MENU_REQUIREMENTS);
         const menuMissing = Skill.missingRequirements(menuStatuses);
+
         const options =
           menuMissing.length === 0
             ? ['Browse skills', 'Create skill', 'Exit']
             : ['Browse skills', 'Create skill', MENU_INSTALL, 'Exit'];
+
         const menuTitle = 'Skills';
         const menuInfo = [menuInfoLine(menuStatuses)];
         const menu = env.menu;
+
         const chosen =
           menu !== undefined
             ? yield* menu(menuTitle, menuInfo, options)
             : yield* Effect.promise(() => ui.select(menuTitle, options));
+
         if (chosen === undefined) return yield* Effect.fail(CANCELLED);
+
         switch (chosen) {
           case 'Browse skills': {
             yield* browse(ui, store, models, modify, fixer, installer, modelPicker, loading, menu);
+
             return;
           }
+
           case MENU_INSTALL: {
             yield* ensureRequirements(
               ui,
@@ -1392,8 +1565,10 @@ export const run = (
               MENU_REQUIREMENTS,
               'skills extension setup',
             );
+
             return yield* run('', env, store, generate, modify, fixer);
           }
+
           case 'Create skill': {
             const skill = yield* createSkill(
               ui,
@@ -1405,6 +1580,7 @@ export const run = (
               modelPicker,
               loading,
             );
+
             yield* store.save(skill);
             yield* completeCreate(
               ui,
@@ -1418,11 +1594,14 @@ export const run = (
               loading,
               menu,
             );
+
             return;
           }
+
           case 'Exit': {
             return;
           }
+
           default: {
             return yield* Effect.fail(`Unknown menu choice '${chosen}'.`);
           }

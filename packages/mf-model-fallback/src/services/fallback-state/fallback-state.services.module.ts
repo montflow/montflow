@@ -1,6 +1,7 @@
 import { Context, Effect, Layer, Ref } from 'effect';
 
 export const Id = '@montflow/FallbackState';
+
 export type Id = typeof Id;
 
 const make = Effect.gen(function* () {
@@ -15,6 +16,7 @@ const make = Effect.gen(function* () {
       const keys = new Set(next.get(sessionID) ?? []);
       keys.add(model);
       next.set(sessionID, keys);
+
       return next;
     });
 
@@ -22,6 +24,7 @@ const make = Effect.gen(function* () {
     Ref.update(sessions, (all) => {
       const next = new Map(all);
       next.delete(sessionID);
+
       return next;
     });
 

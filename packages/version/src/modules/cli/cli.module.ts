@@ -1,5 +1,5 @@
 import { NodeServices } from '@effect/platform-node';
-import { Console, Effect, Match, Option, Stdio } from 'effect';
+import { Cause, Console, Effect, Match, Option, Schema, Stdio } from 'effect';
 import { CliError } from 'effect/cli';
 import { Command, Flag } from 'effect/cli';
 import {
@@ -68,6 +68,7 @@ export const report = (identity: Identity, store: StoreState): VersionReport => 
 });
 
 const orUnknown = (value: string | undefined): string => value ?? 'unknown';
+
 const orUnknownBoolean = (value: boolean | undefined): string =>
   value === undefined ? 'unknown' : value ? 'yes' : 'no';
 
@@ -83,6 +84,7 @@ const storeLine = (store: StoreReport): string =>
     ),
     Match.when({ status: 'managed' }, (managed) => {
       const version = orUnknown(managed.version);
+
       return managed.commit === undefined ? version : `${version} (${managed.commit})`;
     }),
     Match.exhaustive,
@@ -98,13 +100,15 @@ export const human = (value: VersionReport): string => {
     `ref       ${orUnknown(value.ref)}`,
     `checkout  ${orUnknown(value.checkout)}`,
   ];
+
   if (value.store !== undefined) lines.push(`store     ${storeLine(value.store)}`);
+
   return lines.join('\n');
 };
 
 /** JSON form: the same fields, with absent git/store facts omitted. */
 export const json = (value: VersionReport): string =>
-  JSON.stringify({
+  Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({
     name: value.name,
     version: value.version,
     commit: value.commit,
@@ -206,7 +210,9 @@ export const versionReport = Effect.fn('Cli.versionReport')(function* (
     packageRoot: options.packageRoot,
     generated: options.generated,
   });
+
   const store = yield* readStore(options.dir ?? process.cwd());
+
   return report(identity, store);
 });
 
@@ -238,6 +244,7 @@ export const versionCommand = (options: VersionCommandOptions) =>
             packageRoot: options.packageRoot,
             generated: options.generated,
           });
+
           const result = yield* runUpdateCheck({
             packageName: identity.name,
             currentVersion: identity.version,
@@ -248,14 +255,19 @@ export const versionCommand = (options: VersionCommandOptions) =>
             args: process.argv.slice(2),
             force: true,
           });
+
           yield* Console.log(
-            config.json ? JSON.stringify(result.verdict) : checkLine(result.verdict),
+            config.json
+              ? Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(result.verdict)
+              : checkLine(result.verdict),
           );
+
           if (checkExit(result.verdict) === 1) {
             yield* Effect.sync(() => {
               process.exitCode = 1;
             });
           }
+
           return;
         }
 
@@ -264,6 +276,7 @@ export const versionCommand = (options: VersionCommandOptions) =>
           generated: options.generated,
           dir: Option.getOrUndefined(config.dir),
         });
+
         yield* Console.log(config.json ? json(value) : human(value));
       }),
   ).pipe(Command.withDescription('Print this CLI build identity and the installed store version.'));
@@ -295,15 +308,18 @@ export interface AnnounceOptions {
  */
 export const announce = Effect.fn('Cli.announce')(function* (options: AnnounceOptions) {
   if (skipReason(environment(), options.args) !== undefined) return;
+
   if (!shouldAnnounce(options.args)) return;
 
   const identity = yield* describe({
     packageRoot: options.packageRoot,
     generated: options.identity,
   }).pipe(Effect.orElseSucceed(() => undefined));
+
   if (identity === undefined) return;
 
   const checkout = identity.checkout ?? options.packageRoot;
+
   const result = yield* runUpdateCheck({
     packageName: identity.name,
     currentVersion: identity.version,
@@ -312,6 +328,7 @@ export const announce = Effect.fn('Cli.announce')(function* (options: AnnounceOp
     env: environment(),
     args: options.args,
   });
+
   if (result.verdict.state !== 'behind' && result.verdict.state !== 'diverged') return;
 
   const claimed = yield* claimNotice({
@@ -321,6 +338,7 @@ export const announce = Effect.fn('Cli.announce')(function* (options: AnnounceOp
     checkout,
     env: environment(),
   });
+
   if (!claimed) return;
 
   yield* Console.error(
@@ -358,6 +376,7 @@ export const execute = <Name extends string, Input, ContextInput, E>(
       E,
       NodeServices.NodeServices
     >;
+
     yield* announce({
       packageRoot: options.packageRoot,
       identity: options.identity,
@@ -380,16 +399,23 @@ export const execute = <Name extends string, Input, ContextInput, E>(
 export const run = <Name extends string, Input, ContextInput, E>(
   options: RunOptions<Name, Input, ContextInput, E>,
 ): void => {
-  execute(options)
-    .pipe(Effect.provide(NodeServices.layer), Effect.runPromise)
-    .catch((cause: unknown) => {
-      // `Command.run` renders its own CliError; a handler failure or defect was
-      // not rendered, so a silent exit-1 would hide the only diagnostic.
-      if (!CliError.isCliError(cause)) {
-        process.stderr.write(`${cause instanceof Error ? cause.message : String(cause)}\n`);
-      }
-      process.exitCode = 1;
-    });
+  execute(options).pipe(
+    Effect.provide(NodeServices.layer),
+    Effect.catchCause((cause) =>
+      Effect.sync(() => {
+        const failure: unknown = Cause.squash(cause);
+
+        // `Command.run` renders its own CliError; a handler failure or defect was
+        // not rendered, so a silent exit-1 would hide the only diagnostic.
+        if (!CliError.isCliError(failure)) {
+          process.stderr.write(`${failure instanceof Error ? failure.message : String(failure)}\n`);
+        }
+
+        process.exitCode = 1;
+      }),
+    ),
+    Effect.runPromise,
+  );
 };
 
 export type { BuildInfoError };

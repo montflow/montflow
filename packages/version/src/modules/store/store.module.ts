@@ -45,14 +45,6 @@ export interface SyncManifest {
 }
 
 /** What a workspace store looks like from the outside. */
-export type StoreState =
-  | { readonly status: 'absent' }
-  | { readonly status: 'unmanaged' }
-  | { readonly status: 'corrupt' }
-  | { readonly status: 'unreadable' }
-  | { readonly status: 'unsupported'; readonly schemaVersion: number }
-  | { readonly status: 'managed'; readonly manifest: SyncManifest };
-
 const ManifestSkillSchema = Schema.Struct({
   name: Schema.String,
   version: Schema.String,
@@ -76,27 +68,29 @@ const SyncManifestSchema = Schema.Struct({
   skills: Schema.Array(ManifestSkillSchema),
 });
 
+/** What a workspace store looks like from the outside. */
+const StoreStateSchema = Schema.Union([
+  Schema.Struct({ status: Schema.tag('absent') }),
+  Schema.Struct({ status: Schema.tag('unmanaged') }),
+  Schema.Struct({ status: Schema.tag('corrupt') }),
+  Schema.Struct({ status: Schema.tag('unreadable') }),
+  Schema.Struct({ status: Schema.tag('unsupported'), schemaVersion: Schema.Number }),
+  Schema.Struct({ status: Schema.tag('managed'), manifest: SyncManifestSchema }),
+]).pipe(Schema.toTaggedUnion('status'));
+
+export type StoreState = typeof StoreStateSchema.Type;
+
+const SyncManifestJson = Schema.fromJsonString(SyncManifestSchema);
+
+const SchemaVersionJson = Schema.fromJsonString(Schema.Struct({ schemaVersion: Schema.Int }));
+
 /** Decode a manifest document, or `undefined` when it does not match. */
-export const decode = (text: string): SyncManifest | undefined => {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return Option.getOrUndefined(Schema.decodeUnknownOption(SyncManifestSchema)(parsed));
-  } catch {
-    return undefined;
-  }
-};
+export const decode = (text: string): SyncManifest | undefined =>
+  Option.getOrUndefined(Schema.decodeUnknownOption(SyncManifestJson)(text));
 
 /** Read just the schema version, so a future shape is not mistaken for corruption. */
-const schemaVersionOf = (text: string): number | undefined => {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return Option.getOrUndefined(
-      Schema.decodeUnknownOption(Schema.Struct({ schemaVersion: Schema.Int }))(parsed),
-    )?.schemaVersion;
-  } catch {
-    return undefined;
-  }
-};
+const schemaVersionOf = (text: string): number | undefined =>
+  Option.getOrUndefined(Schema.decodeUnknownOption(SchemaVersionJson)(text))?.schemaVersion;
 
 /** `<workspace>/.agents/skills`. */
 export const dir = (path: Path.Path, root: string): string => path.join(root, '.agents', 'skills');
@@ -120,6 +114,7 @@ export const read = Effect.fn('Store.read')(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const store = dir(path, root);
+
   const presence = yield* fs.stat(store).pipe(
     Effect.map(() => 'present' as const),
     Effect.catch((error) =>
@@ -131,8 +126,11 @@ export const read = Effect.fn('Store.read')(function* (root: string) {
       ),
     ),
   );
+
   if (presence === 'absent') return { status: 'absent' } as const;
+
   if (presence === 'unreadable') return { status: 'unreadable' } as const;
+
   const readResult = yield* fs.readFileString(file(path, root)).pipe(
     Effect.map((text) => ({ status: 'text', text }) as const),
     Effect.catch((error) =>
@@ -144,15 +142,21 @@ export const read = Effect.fn('Store.read')(function* (root: string) {
       ),
     ),
   );
+
   if (readResult.status === 'absent') return { status: 'unmanaged' } as const;
+
   if (readResult.status === 'unreadable') return { status: 'unreadable' } as const;
 
   const version = schemaVersionOf(readResult.text);
+
   if (version === undefined) return { status: 'corrupt' } as const;
+
   if (version !== SCHEMA_VERSION) {
     return { status: 'unsupported', schemaVersion: version } as const;
   }
+
   const manifest = decode(readResult.text);
+
   return manifest === undefined
     ? ({ status: 'corrupt' } as const)
     : ({ status: 'managed', manifest } as const);
@@ -169,9 +173,11 @@ const hex = (bytes: Uint8Array): string =>
 export const digest = (bytes: Uint8Array): Effect.Effect<string, string, Crypto.Crypto> =>
   Effect.gen(function* () {
     const crypto = yield* Crypto.Crypto;
+
     const value = yield* crypto
       .digest('SHA-256', bytes)
       .pipe(Effect.mapError((cause) => `store: cannot hash skill bytes: ${String(cause)}`));
+
     return hex(value);
   });
 
@@ -194,12 +200,16 @@ export const hashSkill = (
   Effect.gen(function* () {
     const names = Object.keys(files).toSorted();
     const hashes: Record<string, string> = {};
+
     for (const name of names) {
       const bytes = files[name];
+
       if (bytes === undefined) continue;
       hashes[name] = yield* digest(bytes);
     }
+
     const canonical = names.map((name) => `${name}:${hashes[name] ?? ''}`).join('\n');
+
     return { sha256: yield* digest(new TextEncoder().encode(canonical)), files: hashes };
   });
 
@@ -220,31 +230,31 @@ export const serialize = (manifest: SyncManifest): string => {
         version: skill.version,
         sha256: skill.sha256,
       };
+
       if (skill.files !== undefined) {
         entry.files = Object.fromEntries(
           Object.entries(skill.files).toSorted(([a], [b]) => byCodePoint(a, b)),
         );
       }
+
       if (skill.removed === true) entry.removed = true;
+
       return entry;
     })
     .toSorted((a, b) => byCodePoint(a.name, b.name));
-  return `${JSON.stringify(
-    {
-      schemaVersion: manifest.schemaVersion,
-      source: {
-        path: manifest.source.path,
-        remote: manifest.source.remote,
-        commit: manifest.source.commit,
-        ref: manifest.source.ref,
-        version: manifest.source.version,
-      },
-      syncedAt: manifest.syncedAt,
-      skills,
+
+  return `${Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))({
+    schemaVersion: manifest.schemaVersion,
+    source: {
+      path: manifest.source.path,
+      remote: manifest.source.remote,
+      commit: manifest.source.commit,
+      ref: manifest.source.ref,
+      version: manifest.source.version,
     },
-    null,
-    2,
-  )}\n`;
+    syncedAt: manifest.syncedAt,
+    skills,
+  })}\n`;
 };
 
 /** Same manifest apart from `syncedAt`, so an untouched sync writes nothing. */

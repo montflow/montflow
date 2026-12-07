@@ -81,12 +81,14 @@ export const list = (
   Effect.gen(function* () {
     const store = yield* PlaybookStore.PlaybookStore;
     const { entries } = yield* store.resolve(root).pipe(Effect.mapError(storeMessage));
+
     const rows = yield* Effect.forEach(entries, ({ name, source, text }) =>
       Playbook.decodeFile(name, text).pipe(
         Effect.map(({ description }): ListRow | undefined => ({ name, description, source })),
         Effect.orElseSucceed(() => undefined),
       ),
     );
+
     return rows.filter((row): row is ListRow => row !== undefined);
   });
 
@@ -106,24 +108,30 @@ export const show = (
 ): Effect.Effect<string, string, PlaybookStore.PlaybookStore> =>
   Effect.gen(function* () {
     const names = parseNames(namesInput);
+
     if (names.length === 0) {
       return yield* Effect.fail(
         `usage: pass one or more playbook names (${invocation} <name>[,<name>...]).`,
       );
     }
+
     const store = yield* PlaybookStore.PlaybookStore;
     const { entries } = yield* store.resolve(root).pipe(Effect.mapError(storeMessage));
     const byName = new Map(entries.map((entry) => [entry.name, entry]));
     const rendered: Array<string> = [];
+
     for (const name of names) {
       const entry = byName.get(name);
+
       if (entry === undefined || entry.text === '') {
         return yield* Effect.fail(
           `Unknown playbook '${name}'. Run \`${invocation} list\` to see the store.`,
         );
       }
+
       rendered.push(Playbook.formatForDisplay(entry.text));
     }
+
     return rendered.join('\n');
   });
 
@@ -143,12 +151,14 @@ const verifyExtension = (
   const entry = resolution.entries.find(
     (candidate) => candidate.name === name && candidate.source.kind === 'extension',
   );
+
   const issues: ReadonlyArray<Playbook.VerifyIssue> = [
     ...resolution.issues
       .filter((issue) => issue.name === name)
       .map(({ field, message }) => ({ field, message })),
     ...(entry === undefined ? [] : Playbook.verifyFile(name, entry.text, references).issues),
   ];
+
   return { valid: !issues.some(Playbook.isError), issues };
 };
 
@@ -169,24 +179,32 @@ export const verify = (
 ): Effect.Effect<VerifyReport, string, PlaybookStore.PlaybookStore> =>
   Effect.gen(function* () {
     const invocation = options.invocation ?? INVOCATION;
+
     if (options.all === true && options.name !== undefined) {
       return yield* Effect.fail(
         `usage: pass either <name> or --all, not both (${invocation} verify <name>)`,
       );
     }
+
     const store = yield* PlaybookStore.PlaybookStore;
+
     const [shipped, extensions] = yield* Effect.all([
       store.readAllRaw(root),
       store.readExtensionsRaw(root),
     ]).pipe(Effect.mapError(storeMessage));
+
     const baseReferences = yield* store.references(root);
     const resolution = Extension.resolve(shipped, extensions, Playbook.KIND);
+
     const playbookGraph = new Map<string, ReadonlyArray<string>>(
       resolution.entries.map(({ name, text }) => [name, Playbook.playbookRefsOf(text)]),
     );
+
     const references: Playbook.References = { ...baseReferences, playbookGraph };
+
     const picked = (raws: ReadonlyArray<PlaybookStore.RawEntry>) =>
       options.name === undefined ? raws : raws.filter((entry) => entry.name === options.name);
+
     const selected: ReadonlyArray<VerifyEntry> = [
       ...picked(shipped).map(({ name, raw }) => ({
         name,
@@ -197,11 +215,14 @@ export const verify = (
         result: verifyExtension(resolution, name, references),
       })),
     ];
+
     const entries: ReadonlyArray<VerifyEntry> =
       options.name !== undefined && selected.length === 0
         ? [{ name: options.name, result: notFound }]
         : selected;
+
     const issues = entries.flatMap((entry) => entry.result.issues);
     const issueCount = Playbook.errorCount(issues);
+
     return { entries, issueCount, warningCount: issues.length - issueCount };
   });

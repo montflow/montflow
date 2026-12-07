@@ -1,3 +1,5 @@
+import { Schema } from 'effect';
+
 /**
  * The standard for an agent-written PR body, and the checker that holds a body
  * to it before the worker publishes: seven `##` sections in a fixed order, at
@@ -111,8 +113,11 @@ const ERRORS: ReadonlySet<Rule> = new Set<Rule>([
 ]);
 
 const SUMMARY_SENTENCES = 3;
+
 const SUMMARY_CHARACTERS = 400;
+
 const MAX_BULLETS = 6;
+
 const WALL_CHARACTERS = 300;
 
 /** One body line: a fenced line keeps its text, any other loses its HTML comments. */
@@ -142,24 +147,37 @@ interface Body {
 }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
+
 const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+/;
+
 const TOP_BULLET = /^ ?(?:[-*+]|\d+[.)])\s+/;
+
 const TOKEN = /\b(TODO|TBD|FIXME)\b/;
+
 /** A tool's byline: the robot footer or "Generated with/by <tool>". */
 const BYLINE =
   /^\s*🤖|\bgenerated (?:with|by)\b.*\b(?:claude|codex|cursor|copilot|chatgpt|gemini|opencode|devin|aider)\b/iu;
+
 /**
  * A `Co-authored-by:` trailer line, any case, leading whitespace allowed. A PR
  * body and a commit message carry none; `commit/` shares this rule.
  */
 export const CO_AUTHOR = /^\s*co-authored-by:/iu;
+
 const INLINE_CODE = /`[^`]+`/;
+
 const INLINE_CODES = /`[^`]+`/g;
+
 const LINK = /\[[^\]]*\]\([^)]+\)|<https?:\/\/[^>\s]+>|https?:\/\/\S+/;
+
 const IMAGE = /!\[[^\]]*\]\([^)]+\)|<img\b[^>]*>/i;
+
 const ATTACHMENTS = /!?\[[^\]]*\]\([^)]+\)|<img\b[^>]*>|<https?:\/\/[^>\s]+>|https?:\/\/\S+/gi;
+
 const LINK_TEXT = /!?\[([^\]]*)\]\([^)]+\)/g;
+
 const BARE_TARGETS = /<img\b[^>]*>|<https?:\/\/[^>\s]+>|https?:\/\/\S+/gi;
 
 /**
@@ -170,47 +188,59 @@ const scan = (body: string): ReadonlyArray<Line> => {
   const lines: Array<Line> = [];
   let fence: string | undefined;
   let inComment = false;
+
   for (const raw of body.split(/\r?\n/)) {
     const marker = inComment ? undefined : FENCE.exec(raw)?.[1];
+
     if (fence !== undefined) {
       const closes =
         marker !== undefined &&
         marker.charAt(0) === fence.charAt(0) &&
         marker.length >= fence.length &&
         raw.trim() === marker;
+
       if (closes) fence = undefined;
       lines.push({ text: raw, fenced: true, comments: 0 });
       continue;
     }
+
     if (marker !== undefined) {
       fence = marker;
       lines.push({ text: raw, fenced: true, comments: 0 });
       continue;
     }
+
     let text = '';
     let comments = 0;
     let rest = raw;
+
     while (rest !== '') {
       const at = rest.indexOf(inComment ? '-->' : '<!--');
+
       if (at === -1) {
         if (!inComment) text += rest;
         break;
       }
+
       if (!inComment) {
         text += rest.slice(0, at);
         comments += 1;
       }
+
       rest = rest.slice(at + (inComment ? 3 : 4));
       inComment = !inComment;
     }
+
     lines.push({ text, fenced: false, comments });
   }
+
   return lines;
 };
 
 const headingOf = (line: Line): Heading | undefined => {
   if (line.fenced) return undefined;
   const match = HEADING.exec(line.text);
+
   return match === null
     ? undefined
     : { level: match[1]?.length ?? 0, title: (match[2] ?? '').trim() };
@@ -224,13 +254,16 @@ const standardOf = (title: string): Section | undefined =>
 const split = (lines: ReadonlyArray<Line>): ReadonlyArray<Block> => {
   const starts = lines.flatMap((line, index) => {
     const heading = headingOf(line);
+
     return heading?.level === 2 ? [{ index, title: heading.title }] : [];
   });
+
   const preamble: Block = {
     title: undefined,
     standard: undefined,
     lines: lines.slice(0, starts[0]?.index ?? lines.length),
   };
+
   return [
     preamble,
     ...starts.map((start, position) => ({
@@ -252,6 +285,7 @@ const evidence = (lines: ReadonlyArray<Line>): boolean =>
 
 const attachmentOnly = (text: string): boolean => {
   const rest = text.replace(ATTACHMENTS, '');
+
   return rest !== text && /^[\s\d\-*+>|,;:.()]*$/.test(rest);
 };
 
@@ -263,8 +297,10 @@ const visibleLength = (text: string): number =>
 const longestParagraph = (lines: ReadonlyArray<Line>): number => {
   let longest = 0;
   let current = 0;
+
   for (const line of lines) {
     const text = line.text.trim();
+
     if (line.fenced || text === '' || headingOf(line) !== undefined || text.startsWith('|')) {
       current = 0;
     } else if (!attachmentOnly(text)) {
@@ -273,6 +309,7 @@ const longestParagraph = (lines: ReadonlyArray<Line>): number => {
       longest = Math.max(longest, current);
     }
   }
+
   return longest;
 };
 
@@ -385,14 +422,17 @@ const stem = (word: string): string =>
 /** The standard section an unknown heading belongs in: an alias, else the best purpose match. */
 const foldTarget = (title: string): string => {
   const exact = FOLD.get(normalize(title));
+
   if (exact !== undefined) return exact;
   const tokens = title.toLowerCase().match(/[a-z]+/g) ?? [];
-  const ranked = SECTIONS.map((section) => {
+
+  const ranked = SECTIONS.flatMap((section) => {
     const vocabulary = new Set(
-      (`${section.heading} ${section.purpose}`.toLowerCase().match(/[a-z]+/g) ?? [])
-        .filter((word) => word.length > 3 && !STOP.has(word))
-        .map(stem),
+      (`${section.heading} ${section.purpose}`.toLowerCase().match(/[a-z]+/g) ?? []).flatMap(
+        (word) => (word.length > 3 && !STOP.has(word) ? [stem(word)] : []),
+      ),
     );
+
     const score = tokens.reduce(
       (total, token) =>
         total +
@@ -400,10 +440,10 @@ const foldTarget = (title: string): string => {
         (vocabulary.has(stem(token)) ? 1 : 0),
       0,
     );
-    return { heading: section.heading, score };
-  })
-    .filter((entry) => entry.score > 0)
-    .toSorted((left, right) => right.score - left.score);
+
+    return score > 0 ? [{ heading: section.heading, score }] : [];
+  }).toSorted((left, right) => right.score - left.score);
+
   return ranked[0]?.heading ?? 'What changed';
 };
 
@@ -428,6 +468,7 @@ const whereOf = (block: Block): string =>
 /** The purpose's first sentence, lowercased to follow "with". */
 const askOf = (section: Section): string => {
   const first = section.purpose.split('. ')[0] ?? section.purpose;
+
   return `${first.charAt(0).toLowerCase()}${first.slice(1)}`.replace(/\.$/, '');
 };
 
@@ -450,20 +491,23 @@ const titleFormat = (body: Body): ReadonlyArray<Finding> =>
       ];
 
 const missingSection = (body: Body): ReadonlyArray<Finding> =>
-  SECTIONS.filter(
-    (section) => section.required && blocksOf(body, section.heading).length === 0,
-  ).map((section) =>
-    finding(
-      'missing-section',
-      section.heading,
-      `## ${section.heading} is missing.`,
-      `Add a ## ${section.heading} section with ${askOf(section)}.`,
-    ),
+  SECTIONS.flatMap((section) =>
+    section.required && blocksOf(body, section.heading).length === 0
+      ? [
+          finding(
+            'missing-section',
+            section.heading,
+            `## ${section.heading} is missing.`,
+            `Add a ## ${section.heading} section with ${askOf(section)}.`,
+          ),
+        ]
+      : [],
   );
 
 const duplicateSection = (body: Body): ReadonlyArray<Finding> =>
   SECTIONS.flatMap((section) => {
     const count = blocksOf(body, section.heading).length;
+
     return count > 1
       ? [
           finding(
@@ -479,8 +523,10 @@ const duplicateSection = (body: Body): ReadonlyArray<Finding> =>
 const emptySection = (body: Body): ReadonlyArray<Finding> =>
   body.blocks.flatMap((block) => {
     if (block.title === undefined || block.lines.some(filled)) return [];
+
     if (block.standard?.required === true) {
       const heading = block.standard.heading;
+
       return [
         finding(
           'empty-section',
@@ -490,7 +536,9 @@ const emptySection = (body: Body): ReadonlyArray<Finding> =>
         ),
       ];
     }
+
     const heading = sectionOf(block);
+
     return [
       finding(
         'empty-section',
@@ -520,6 +568,7 @@ const placeholderToken = (body: Body): ReadonlyArray<Finding> =>
         line.fenced ? undefined : TOKEN.exec(line.text.replace(INLINE_CODES, ''))?.[1],
       )
       .find((match) => match !== undefined);
+
     return token === undefined
       ? []
       : [
@@ -550,6 +599,7 @@ const attribution = (body: Body): ReadonlyArray<Finding> =>
 
 const tooLong = (body: Body): ReadonlyArray<Finding> => {
   const count = body.lines.filter(filled).length;
+
   return count > MAX_LINES
     ? [
         finding(
@@ -564,6 +614,7 @@ const tooLong = (body: Body): ReadonlyArray<Finding> => {
 
 const verificationEvidence = (body: Body): ReadonlyArray<Finding> => {
   const lines = linesOf(body, 'Verification');
+
   return lines.some(filled) && !evidence(lines)
     ? [
         finding(
@@ -580,16 +631,21 @@ const order = (body: Body): ReadonlyArray<Finding> => {
   const seen = body.blocks.flatMap((block) =>
     block.standard === undefined ? [] : [block.standard],
   );
+
   const present = seen.filter((section, index) => seen.indexOf(section) === index);
+
   const misplaced = present.find((section, index) =>
     present
       .slice(0, index)
       .some((earlier) => SECTIONS.indexOf(earlier) > SECTIONS.indexOf(section)),
   );
+
   if (misplaced === undefined) return [];
-  const expected = SECTIONS.filter((section) => present.includes(section))
-    .map((section) => section.heading)
-    .join(', ');
+
+  const expected = SECTIONS.flatMap((section) =>
+    present.includes(section) ? [section.heading] : [],
+  ).join(', ');
+
   return [
     finding(
       'order',
@@ -617,10 +673,13 @@ const unknownSection = (body: Body): ReadonlyArray<Finding> =>
 const wrongLevel = (body: Body): ReadonlyArray<Finding> =>
   body.lines.flatMap((line) => {
     const heading = headingOf(line);
+
     const standard =
       heading === undefined || heading.level === 2 ? undefined : standardOf(heading.title);
+
     if (heading === undefined || standard === undefined) return [];
     const written = `${'#'.repeat(heading.level)} ${heading.title}`;
+
     return [
       finding(
         'wrong-level',
@@ -636,7 +695,9 @@ const summaryLength = (body: Body): ReadonlyArray<Finding> => {
     .filter((line) => !line.fenced && filled(line))
     .map((line) => line.text.trim())
     .join(' ');
+
   const sentences = sentenceCount(text);
+
   return sentences > SUMMARY_SENTENCES || text.length > SUMMARY_CHARACTERS
     ? [
         finding(
@@ -651,8 +712,10 @@ const summaryLength = (body: Body): ReadonlyArray<Finding> => {
 
 const bullets = (body: Body): ReadonlyArray<Finding> => {
   const lines = linesOf(body, 'What changed');
+
   if (!lines.some(filled)) return [];
   const count = lines.filter((line) => !line.fenced && TOP_BULLET.test(line.text)).length;
+
   if (count === 0) {
     return [
       finding(
@@ -663,6 +726,7 @@ const bullets = (body: Body): ReadonlyArray<Finding> => {
       ),
     ];
   }
+
   return count > MAX_BULLETS
     ? [
         finding(
@@ -679,6 +743,7 @@ const wallOfText = (body: Body): ReadonlyArray<Finding> =>
   body.blocks.flatMap((block) => {
     if (block.standard?.heading === 'Summary') return [];
     const longest = longestParagraph(block.lines);
+
     return longest > WALL_CHARACTERS
       ? [
           finding(
@@ -718,6 +783,7 @@ const noProof = (body: Body): ReadonlyArray<Finding> =>
 
 const proofWithoutEvidence = (body: Body): ReadonlyArray<Finding> => {
   const lines = linesOf(body, 'Proof');
+
   return lines.some(filled) && !evidence(lines)
     ? [
         finding(
@@ -764,10 +830,13 @@ export const check = (input: {
 }): Report => {
   const lines = scan(input.body);
   const body: Body = { title: input.title, lines, blocks: split(lines) };
+
   const findings = RULES.flatMap((rule) => rule(body)).toSorted(
     (left, right) => rankOf(left) - rankOf(right),
   );
+
   const errors = findings.filter((entry) => entry.severity === 'error').length;
+
   return { findings, errors, hints: findings.length - errors, lines: lines.filter(filled).length };
 };
 
@@ -778,8 +847,11 @@ export const template = (): string =>
       `## ${section.heading}\n<!-- ${section.required ? '' : '(optional, drop if empty) '}${section.purpose} -->`,
   ).join('\n\n')}\n`;
 
+const encodeJsonString = Schema.encodeSync(Schema.fromJsonString(Schema.String));
+
 const nextOf = (report: Report): string => {
   if (report.errors > 0) return 'fix the errors, then check again';
+
   return report.hints > 0 ? 'fix the hints that apply, then publish' : 'publish';
 };
 
@@ -792,6 +864,7 @@ const nextOf = (report: Report): string => {
 export const render = (report: Report, options: { readonly human: boolean }): string => {
   if (options.human) {
     const verdict = report.errors > 0 ? 'PR body not ready' : 'PR body ready';
+
     return [
       `${verdict} · errors ${report.errors} · hints ${report.hints} · lines ${report.lines}/${MAX_LINES}`,
       ...report.findings.map(
@@ -799,12 +872,13 @@ export const render = (report: Report, options: { readonly human: boolean }): st
       ),
     ].join('\n');
   }
+
   return [
     `pr-check errors=${report.errors} hints=${report.hints} lines=${report.lines}/${MAX_LINES}`,
     ...report.findings.map(
       (entry) =>
-        `${entry.severity} rule=${entry.rule}${entry.section === undefined ? '' : ` section=${JSON.stringify(entry.section)}`} fix=${JSON.stringify(entry.fix)}`,
+        `${entry.severity} rule=${entry.rule}${entry.section === undefined ? '' : ` section=${encodeJsonString(entry.section)}`} fix=${encodeJsonString(entry.fix)}`,
     ),
-    `next=${JSON.stringify(nextOf(report))}`,
+    `next=${encodeJsonString(nextOf(report))}`,
   ].join('\n');
 };

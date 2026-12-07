@@ -42,8 +42,11 @@ const variable = (
     required: overrides.required ?? true,
     default: overrides.default ?? '',
   };
+
   if (overrides.options !== undefined) input.options = overrides.options;
+
   if (overrides.when !== undefined) input.when = overrides.when;
+
   return new Prompts.Variable(input);
 };
 
@@ -75,6 +78,7 @@ Vitest.describe('Prompts.resolveValues', () => {
       variable('defaulted', { default: 'from default' }),
       variable('blank'),
     ];
+
     Vitest.expect(
       Prompts.resolveValues(variables, { supplied: 'from user', defaulted: '' }),
     ).toStrictEqual([
@@ -112,6 +116,7 @@ const isolated = variable('isolated', {
   options: ['yes', 'no'],
   required: true,
 });
+
 const origin = variable('origin', {
   required: false,
   when: when({ controller: 'isolated', equals: 'yes' }),
@@ -125,11 +130,13 @@ Vitest.describe('Prompts.isVisible', () => {
   Vitest.it('compares the controller effective value: supplied, default, then empty', () => {
     Vitest.expect(Prompts.isVisible('origin', [isolated, origin], { isolated: 'yes' })).toBe(true);
     Vitest.expect(Prompts.isVisible('origin', [isolated, origin], { isolated: 'no' })).toBe(false);
+
     const defaulted = variable('isolated', {
       type: 'select',
       options: ['yes', 'no'],
       default: 'yes',
     });
+
     Vitest.expect(Prompts.isVisible('origin', [defaulted, origin], {})).toBe(true);
     Vitest.expect(Prompts.isVisible('origin', [isolated, origin], {})).toBe(false);
   });
@@ -139,10 +146,12 @@ Vitest.describe('Prompts.isVisible', () => {
       required: false,
       when: when({ controller: 'isolated', equals: 'yes' }),
     });
+
     const child = variable('child', {
       required: false,
       when: when({ controller: 'gate', equals: 'go' }),
     });
+
     Vitest.expect(
       Prompts.isVisible('child', [isolated, gate, child], { isolated: 'no', gate: 'go' }),
     ).toBe(false);
@@ -150,10 +159,12 @@ Vitest.describe('Prompts.isVisible', () => {
 
   Vitest.it('resolves truthy visibility through a confirm controller', () => {
     const flag = variable('flag', { type: 'confirm', required: false });
+
     const child = variable('child', {
       required: false,
       when: when({ controller: 'flag', truthy: true }),
     });
+
     Vitest.expect(Prompts.isVisible('child', [flag, child], { flag: 'yes' })).toBe(true);
     Vitest.expect(Prompts.isVisible('child', [flag, child], { flag: '' })).toBe(false);
     Vitest.expect(Prompts.isVisible('child', [flag, child], {})).toBe(false);
@@ -165,10 +176,12 @@ Vitest.describe('Prompts.isVisible', () => {
       required: false,
       when: when({ controller: 'isolated', equals: 'yes' }),
     });
+
     const child = variable('child', {
       required: false,
       when: when({ controller: 'gate', truthy: true }),
     });
+
     Vitest.expect(
       Prompts.isVisible('child', [isolated, gate, child], { isolated: 'no', gate: 'yes' }),
     ).toBe(false);
@@ -195,6 +208,7 @@ Vitest.describe('Prompts.missingRequired', () => {
       variable('defaulted', { required: false, default: 'x' }),
       variable('skippable', { required: false }),
     ];
+
     Vitest.expect(Prompts.missingRequired(variables, { answered: 'here' })).toStrictEqual([
       'needed',
     ]);
@@ -209,6 +223,7 @@ Vitest.describe('Prompts.missingRequired', () => {
       required: true,
       when: when({ controller: 'isolated', equals: 'yes' }),
     });
+
     Vitest.expect(
       Prompts.missingRequired([isolated, requiredOrigin], { isolated: 'no' }),
     ).toStrictEqual([]);
@@ -368,6 +383,7 @@ Vitest.describe('Prompts.VariableEntry codec', () => {
       name: 'origin',
       when: { controller: 'isolated', equals: 'yes' },
     };
+
     Vitest.expect(encode(decode(file))).toStrictEqual(file);
   });
 
@@ -376,6 +392,7 @@ Vitest.describe('Prompts.VariableEntry codec', () => {
       name: 'branch',
       when: { controller: 'flag', truthy: true },
     };
+
     Vitest.expect(encode(decode(file))).toStrictEqual(file);
   });
 
@@ -385,6 +402,7 @@ Vitest.describe('Prompts.VariableEntry codec', () => {
       label: 'Use a worktree?',
       type: 'confirm',
     };
+
     const decoded = decode(file);
     Vitest.expect(decoded).toMatchObject({
       name: 'flag',
@@ -402,11 +420,14 @@ Vitest.describe('Prompts.VariableEntry codec', () => {
       name: 'flag',
       type: 'confirm',
     };
+
     const decoded = decode(file);
+
     const child: VariableFileValue = {
       name: 'child',
       when: { controller: 'flag', truthy: true },
     };
+
     Vitest.expect(encode(decoded)).toStrictEqual(file);
     Vitest.expect(encode(decode(child))).toStrictEqual(child);
   });
@@ -426,6 +447,7 @@ Vitest.describe('Prompts.VariableEntry codec', () => {
       required: false,
       default: 'src/',
     };
+
     Vitest.expect(encode(decode(file))).toStrictEqual(file);
   });
 
@@ -437,6 +459,7 @@ Vitest.describe('Prompts.VariableEntry codec', () => {
       source: 'specs',
       required: false,
     };
+
     Vitest.expect(encode(decode(file))).toStrictEqual(file);
   });
 
@@ -446,6 +469,7 @@ Vitest.describe('Prompts.VariableEntry codec', () => {
       type: 'textarea',
       internal: true,
     };
+
     Vitest.expect(encode(decode(file))).toStrictEqual(file);
   });
 });
@@ -456,6 +480,7 @@ Vitest.describe('Prompts.make', () => {
       'audit',
       'Audit {{files}} for {{focus}}{{#if scope}} in {{scope}}{{/if}}',
     );
+
     Vitest.expect(prompt.variables.map((entry) => entry.name)).toStrictEqual([
       'files',
       'focus',
@@ -468,6 +493,7 @@ Vitest.describe('Prompts.make', () => {
     const prompt = Prompts.make('audit', 'Audit {{files}}', 'Audits.', '', [
       variable('files', { label: 'Files' }),
     ]);
+
     Vitest.expect(prompt.variables[0]?.label).toBe('Files');
   });
 });

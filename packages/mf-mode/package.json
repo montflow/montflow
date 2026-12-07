@@ -52,7 +52,7 @@
     "lint:check": "oxlint --deny-warnings .",
     "lint:fix": "oxlint . --fix",
     "test": "vitest run --typecheck",
-    "ts:check": "tsc --noEmit",
+    "ts:check": "tsc --noEmit && tsc --noEmit -p skills/mf-mode-statechart/scripts && tsc --noEmit -p skills/mf-mode/scripts/watch-pr",
     "generate:payload": "bun run scripts/generate-embedded-payload.ts"
   },
   "dependencies": {
@@ -63,9 +63,10 @@
   "devDependencies": {
     "@effect/vitest": "4.0.1",
     "@types/node": "^26.1.2",
+    "commander": "14.0.0",
     "effect": "4.0.1",
     "oxfmt": "0.63.0",
-    "oxlint": "1.78.0",
+    "oxlint": "1.91.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.4"
   },

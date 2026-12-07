@@ -32,7 +32,9 @@ const entryDir = (path: Path.Path, root: string, slug: string): string | undefin
   const base = storeDir(path, root);
   const dir = path.join(base, slug);
   const relative = path.relative(base, dir);
+
   if (relative !== slug || path.isAbsolute(relative)) return undefined;
+
   return dir;
 };
 
@@ -51,6 +53,7 @@ const requireEntryDir = (
   operation: string,
 ): Effect.Effect<string, StoreError> => {
   const dir = entryDir(path, root, slug);
+
   return dir === undefined
     ? Effect.fail(new StoreError({ operation, reason: `Invalid reference name '${slug}'.` }))
     : Effect.succeed(dir);
@@ -72,6 +75,7 @@ const requireRealDirectory = (
         }),
       );
     }
+
     return undefined;
   });
 
@@ -83,10 +87,13 @@ const make = Effect.gen(function* () {
   const list = Effect.fn('ReferenceStore.list')(function* (root: string) {
     const dir = storeDir(path, root);
     const present = yield* fs.exists(dir);
+
     if (!present) {
       const missing: ReadonlyArray<string> = [];
+
       return missing;
     }
+
     const names = yield* fs
       .readDirectory(dir)
       .pipe(
@@ -94,14 +101,19 @@ const make = Effect.gen(function* () {
           () => new StoreError({ operation: 'list', reason: `Cannot read '${dir}'.` }),
         ),
       );
+
     const slugs: Array<string> = [];
+
     for (const name of names) {
       if (name.startsWith('.')) continue;
       const target = path.join(dir, name);
+
       if (yield* isSymlink(fs, target)) continue;
       const info = yield* fs.stat(target).pipe(Effect.orElseSucceed(() => undefined));
+
       if (info !== undefined && info.type === 'Directory') slugs.push(name);
     }
+
     return slugs.toSorted();
   });
 
@@ -109,10 +121,13 @@ const make = Effect.gen(function* () {
   const names = Effect.fn('ReferenceStore.names')(function* (root: string) {
     const dir = storeDir(path, root);
     const present = yield* fs.exists(dir);
+
     if (!present) {
       const missing: ReadonlyArray<string> = [];
+
       return missing;
     }
+
     const found = yield* fs
       .readDirectory(dir)
       .pipe(
@@ -120,19 +135,25 @@ const make = Effect.gen(function* () {
           () => new StoreError({ operation: 'names', reason: `Cannot read '${dir}'.` }),
         ),
       );
+
     const occupied: Array<string> = [];
+
     for (const name of found) {
       if (name.startsWith('.')) continue;
       const target = path.join(dir, name);
       const info = yield* fs.stat(target).pipe(Effect.orElseSucceed(() => undefined));
+
       if (info?.type === 'Directory') {
         const empty: ReadonlyArray<string> = [];
         const files = yield* fs.readDirectory(target).pipe(Effect.orElseSucceed(() => empty));
+
         // A clone kept by `remove --keep-clone` is not an occupied entry.
         if (!files.includes(Reference.ENTRY_FILE) && files.includes(Reference.SOURCE_DIR)) continue;
       }
+
       occupied.push(name);
     }
+
     return occupied.toSorted();
   });
 
@@ -142,6 +163,7 @@ const make = Effect.gen(function* () {
     slug: string,
   ) {
     const dir = yield* requireEntryDir(path, root, slug, 'exists');
+
     return yield* fs.exists(dir);
   });
 
@@ -149,10 +171,13 @@ const make = Effect.gen(function* () {
   const scan = Effect.fn('ReferenceStore.scan')(function* (root: string) {
     const dir = storeDir(path, root);
     const present = yield* fs.exists(dir);
+
     if (!present) {
       const missing: StoreSnapshot = { present: false, entries: [] };
+
       return missing;
     }
+
     const children = yield* fs
       .readDirectory(dir)
       .pipe(
@@ -160,22 +185,30 @@ const make = Effect.gen(function* () {
           () => new StoreError({ operation: 'scan', reason: `Cannot read '${dir}'.` }),
         ),
       );
+
     const entries: Array<StoreSnapshot['entries'][number]> = [];
+
     for (const name of children.toSorted()) {
       if (name.startsWith('.')) continue;
       const oneDir = path.join(dir, name);
+
       if (yield* isSymlink(fs, oneDir)) continue;
       const info = yield* fs.stat(oneDir).pipe(Effect.orElseSucceed(() => undefined));
+
       if (info === undefined || info.type !== 'Directory') continue;
+
       const files = yield* fs.readDirectory(oneDir).pipe(
         Effect.orElseSucceed(() => {
           const empty: ReadonlyArray<string> = [];
+
           return empty;
         }),
       );
+
       // A directory with a clone but no entry is a clone kept by
       // `remove --keep-clone`; it is not a registered reference.
       if (!files.includes(Reference.ENTRY_FILE) && files.includes(Reference.SOURCE_DIR)) continue;
+
       const raw = files.includes(Reference.ENTRY_FILE)
         ? yield* fs.readFileString(path.join(oneDir, Reference.ENTRY_FILE)).pipe(
             Effect.mapError(
@@ -187,15 +220,19 @@ const make = Effect.gen(function* () {
             ),
           )
         : undefined;
+
       const extraFiles = files
         .filter(
           (file) =>
             file !== Reference.ENTRY_FILE && file !== Reference.SOURCE_DIR && !file.startsWith('.'),
         )
         .toSorted();
+
       entries.push({ slug: name, raw, extraFiles });
     }
+
     const snapshot: StoreSnapshot = { present: true, entries };
+
     return snapshot;
   });
 
@@ -204,6 +241,7 @@ const make = Effect.gen(function* () {
     const dir = yield* requireEntryDir(path, root, slug, 'read');
     yield* requireRealDirectory(fs, dir, slug, 'read');
     const file = path.join(dir, Reference.ENTRY_FILE);
+
     return yield* fs
       .readFileString(file)
       .pipe(
@@ -217,6 +255,7 @@ const make = Effect.gen(function* () {
   const readOne = Effect.fn('ReferenceStore.readOne')(function* (root: string, slug: string) {
     const raw = yield* readRaw(root, slug);
     const document = Reference.decodeReferenceFile(raw);
+
     if (document === undefined) {
       return yield* Effect.fail(
         new StoreError({
@@ -225,6 +264,7 @@ const make = Effect.gen(function* () {
         }),
       );
     }
+
     return document.reference;
   });
 
@@ -275,6 +315,7 @@ const make = Effect.gen(function* () {
     options: { readonly keepClone?: boolean | undefined } = {},
   ) {
     const dir = yield* requireEntryDir(path, root, slug, 'remove');
+
     if (yield* isSymlink(fs, dir)) {
       return yield* Effect.fail(
         new StoreError({
@@ -283,12 +324,15 @@ const make = Effect.gen(function* () {
         }),
       );
     }
+
     const info = yield* fs.stat(dir).pipe(Effect.orElseSucceed(() => undefined));
+
     if (info === undefined) {
       return yield* Effect.fail(
         new StoreError({ operation: 'remove', reason: `No reference '${slug}'.` }),
       );
     }
+
     if (info.type !== 'Directory') {
       return yield* Effect.fail(
         new StoreError({
@@ -297,6 +341,7 @@ const make = Effect.gen(function* () {
         }),
       );
     }
+
     if (options.keepClone === true) {
       const children = yield* fs.readDirectory(dir).pipe(
         Effect.mapError(
@@ -307,6 +352,7 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
+
       for (const child of children) {
         if (child === Reference.SOURCE_DIR) continue;
         yield* fs.remove(path.join(dir, child), { recursive: true }).pipe(
@@ -319,8 +365,10 @@ const make = Effect.gen(function* () {
           ),
         );
       }
+
       return;
     }
+
     yield* fs.remove(dir, { recursive: true }).pipe(
       Effect.mapError(
         (cause) =>
@@ -337,6 +385,7 @@ const make = Effect.gen(function* () {
     const dir = yield* requireEntryDir(path, root, slug, 'read');
     yield* requireRealDirectory(fs, dir, slug, 'read');
     const file = path.join(dir, Reference.ENTRY_FILE);
+
     return yield* fs.exists(file);
   });
 
@@ -344,6 +393,7 @@ const make = Effect.gen(function* () {
 });
 
 export const Id = '@montflow/ReferenceStore';
+
 export type Id = typeof Id;
 
 export type Impl = Effect.Success<typeof make>;

@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.cast', () => {
 Vitest.describe('[types] Macro.cast', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.cast;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

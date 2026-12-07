@@ -3,6 +3,7 @@ import * as ViewPort from '../index.js';
 
 const makeContext = () => {
   const calls: Array<string> = [];
+
   const context: ViewPort.ViewContext = {
     ui: {
       dialog: {
@@ -13,6 +14,7 @@ const makeContext = () => {
       panel: {
         open: (name) => {
           calls.push(`open:${name}`);
+
           return true;
         },
         close: () => calls.push('close'),
@@ -20,6 +22,7 @@ const makeContext = () => {
       },
     },
   };
+
   return { context, calls };
 };
 

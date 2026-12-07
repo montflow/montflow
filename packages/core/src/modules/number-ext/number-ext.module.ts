@@ -1,6 +1,6 @@
 import { dual } from 'effect/Function';
-import * as Number from 'effect/Number';
-import type * as Predicate from 'effect/Predicate';
+import { isNumber } from 'effect/Number';
+import type { Predicate, Refinement } from 'effect/Predicate';
 
 /**
  * Checks if the given thing is an integer.
@@ -8,8 +8,8 @@ import type * as Predicate from 'effect/Predicate';
  * @param thing The thing to check.
  * @returns True if the thing is an integer, false otherwise.
  */
-export const isInt: Predicate.Refinement<unknown, number> = (thing: unknown): thing is number =>
-  Number.isNumber(thing) && globalThis.Number.isInteger(thing);
+export const isInt: Refinement<unknown, number> = (thing: unknown): thing is number =>
+  isNumber(thing) && globalThis.Number.isInteger(thing);
 
 /**
  * Checks if the given thing is a float.
@@ -17,8 +17,8 @@ export const isInt: Predicate.Refinement<unknown, number> = (thing: unknown): th
  * @param thing The thing to check.
  * @returns True if the thing is a float, false otherwise.
  */
-export const isFloat: Predicate.Refinement<unknown, number> = (thing: unknown): thing is number =>
-  Number.isNumber(thing) && !globalThis.Number.isInteger(thing) && !globalThis.Number.isNaN(thing);
+export const isFloat: Refinement<unknown, number> = (thing: unknown): thing is number =>
+  isNumber(thing) && !globalThis.Number.isInteger(thing) && !globalThis.Number.isNaN(thing);
 
 /**
  * Checks if the given number is positive.
@@ -26,8 +26,7 @@ export const isFloat: Predicate.Refinement<unknown, number> = (thing: unknown): 
  * @param n The number to check.
  * @returns True if the number is positive, false otherwise.
  */
-export const isPositive: Predicate.Predicate<number> = (n: number): boolean =>
-  Number.isNumber(n) && n > 0;
+export const isPositive: Predicate<number> = (n: number): boolean => isNumber(n) && n > 0;
 
 /**
  * Checks if the given number is negative.
@@ -35,8 +34,7 @@ export const isPositive: Predicate.Predicate<number> = (n: number): boolean =>
  * @param n The number to check.
  * @returns True if the number is negative, false otherwise.
  */
-export const isNegative: Predicate.Predicate<number> = (n: number): boolean =>
-  Number.isNumber(n) && n < 0;
+export const isNegative: Predicate<number> = (n: number): boolean => isNumber(n) && n < 0;
 
 /**
  * Checks if the given number is non-negative.
@@ -44,8 +42,7 @@ export const isNegative: Predicate.Predicate<number> = (n: number): boolean =>
  * @param n The number to check.
  * @returns True if the number is non-negative, false otherwise.
  */
-export const isNonNegative: Predicate.Predicate<number> = (n: number): boolean =>
-  Number.isNumber(n) && n >= 0;
+export const isNonNegative: Predicate<number> = (n: number): boolean => isNumber(n) && n >= 0;
 
 /**
  * Checks if the given number is non-positive.
@@ -53,8 +50,7 @@ export const isNonNegative: Predicate.Predicate<number> = (n: number): boolean =
  * @param n The number to check.
  * @returns True if the number is non-positive, false otherwise.
  */
-export const isNonPositive: Predicate.Predicate<number> = (n: number): boolean =>
-  Number.isNumber(n) && n <= 0;
+export const isNonPositive: Predicate<number> = (n: number): boolean => isNumber(n) && n <= 0;
 
 /**
  * Checks if the given number is a divisor of another number.

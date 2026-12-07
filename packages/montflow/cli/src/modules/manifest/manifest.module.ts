@@ -101,6 +101,7 @@ type DecodedManifest = typeof ManifestSchema.Type;
 /** A safe relative path: no absolute root, no traversal, no backslashes. */
 export const isSafeRelativePath = (value: string): boolean => {
   if (value === '' || value.startsWith('/') || value.includes('\\')) return false;
+
   return value.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
 };
 
@@ -108,6 +109,7 @@ export const isSafeRelativePath = (value: string): boolean => {
 export const expectedTarget = (kind: PayloadKind, name: string): string => {
   const root = INSTALL_ROOT[kind];
   const extension = FILE_EXTENSION[kind];
+
   return extension === undefined ? `${root}/${name}` : `${root}/${name}${extension}`;
 };
 
@@ -119,23 +121,31 @@ const entryProblem = (
   if (!SLUG_PATTERN.test(entry.name)) {
     return `payloads[${index}].name is not a slug`;
   }
+
   if (!isSafeRelativePath(entry.source)) {
     return `payloads[${index}].source is not a safe package-relative path`;
   }
+
   if (!isSafeRelativePath(entry.target)) {
     return `payloads[${index}].target is not a safe workspace-relative path`;
   }
+
   const expected = expectedTarget(entry.kind, entry.name);
+
   if (entry.target !== expected) {
     return `payloads[${index}].target must be '${expected}' for ${entry.kind} '${entry.name}'`;
   }
+
   const extension = FILE_EXTENSION[entry.kind];
+
   if (extension !== undefined) {
     const basename = entry.source.split('/').at(-1) ?? '';
+
     if (basename !== `${entry.name}${extension}`) {
       return `payloads[${index}].source must be named '${entry.name}${extension}' for ${entry.kind} '${entry.name}'`;
     }
   }
+
   return undefined;
 };
 
@@ -152,25 +162,33 @@ const entryProblem = (
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- imported JSON is an external boundary decoded by Schema on the next statement.
 export const loadManifest = (raw: unknown, expectedPackage: string): LoadedManifest => {
   const decoded = Result.try(() => Schema.decodeUnknownSync(ManifestSchema)(raw));
+
   if (Result.isFailure(decoded)) {
     return { ok: false, problem: `payload.json does not decode: ${String(decoded.failure)}` };
   }
+
   const manifest = decoded.success;
+
   if (manifest.package !== expectedPackage) {
     return {
       ok: false,
       problem: `payload.json declares package '${manifest.package}', expected '${expectedPackage}'`,
     };
   }
+
   if (manifest.payloads.length === 0) {
     return { ok: false, problem: 'payload.json must declare at least one payload' };
   }
+
   const entries: Array<PayloadEntry> = [];
   const seen = new Set<string>();
+
   for (const [index, entry] of manifest.payloads.entries()) {
     const problem = entryProblem(entry, index);
+
     if (problem !== undefined) return { ok: false, problem };
     const key = `${entry.kind}:${entry.name}`;
+
     if (seen.has(key)) return { ok: false, problem: `payload.json declares ${key} twice` };
     seen.add(key);
     entries.push({
@@ -180,6 +198,7 @@ export const loadManifest = (raw: unknown, expectedPackage: string): LoadedManif
       target: entry.target,
     });
   }
+
   return { ok: true, manifest: { schema: 1, package: manifest.package, payloads: entries } };
 };
 
@@ -204,9 +223,11 @@ export const namesOf = (loaded: LoadedManifest, kind: PayloadKind): ReadonlyArra
  */
 export const nameAt = (loaded: LoadedManifest, kind: PayloadKind, index: number): string => {
   const name = namesOf(loaded, kind)[index];
+
   if (name === undefined) {
     throw new Error(`payload.json does not declare ${kind} #${index}`);
   }
+
   return name;
 };
 

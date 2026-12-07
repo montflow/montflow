@@ -1,7 +1,7 @@
-import { NodePath } from '@effect/platform-node';
-import { Effect, Path } from 'effect';
+import { Effect, Path, Schema } from 'effect';
 import * as Doctor from '../doctor/index.js';
 import * as Sync from '../sync/index.js';
+import type { StoreServices as SkillStoreServices } from '../../modules/skill-store/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
 
@@ -134,7 +134,9 @@ const FALSE_VALUES: ReadonlySet<string> = new Set(['false', 'no', 'off', '0', 'n
  */
 const booleanLiteral = (raw: string): boolean | undefined => {
   if (TRUE_VALUES.has(raw)) return true;
+
   if (FALSE_VALUES.has(raw)) return false;
+
   return undefined;
 };
 
@@ -170,14 +172,17 @@ const splitTokens = (tokens: readonly string[], grammar: FlagGrammar): SplitToke
 
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index] ?? '';
+
     if (terminated) {
       positionals.push(token);
       continue;
     }
+
     if (token === '--') {
       terminated = true;
       continue;
     }
+
     if (!token.startsWith('--')) {
       // A single-dash token is a flag the grammar does not define; a bare `-`
       // and anything else stay values.
@@ -185,6 +190,7 @@ const splitTokens = (tokens: readonly string[], grammar: FlagGrammar): SplitToke
       else positionals.push(token);
       continue;
     }
+
     const body = token.slice(2);
     const equals = body.indexOf('=');
     const name = equals === -1 ? body : body.slice(0, equals);
@@ -193,18 +199,22 @@ const splitTokens = (tokens: readonly string[], grammar: FlagGrammar): SplitToke
     if (grammar.booleans.has(name)) {
       if (inline !== undefined) {
         const parsed = booleanLiteral(inline);
+
         if (parsed === undefined) invalid.push(name);
         else if (!(name in booleans)) booleans[name] = parsed;
         continue;
       }
+
       const next = tokens[index + 1];
       const literal = next === undefined ? undefined : booleanLiteral(next);
+
       if (literal !== undefined) {
         if (!(name in booleans)) booleans[name] = literal;
         index++;
       } else if (!(name in booleans)) {
         booleans[name] = true;
       }
+
       continue;
     }
 
@@ -217,7 +227,9 @@ const splitTokens = (tokens: readonly string[], grammar: FlagGrammar): SplitToke
       if (!(name in values)) values[name] = inline;
       continue;
     }
+
     const next = tokens[index + 1];
+
     if (next !== undefined && !isFlagToken(next)) {
       if (!(name in values)) values[name] = next;
       index++;
@@ -262,68 +274,86 @@ const one = (value: string | undefined): string | undefined =>
   value === undefined || value === '' ? undefined : value;
 
 /** Parsed `/mf-skills` invocation. Never prompts — gaps fail. */
-export type CliAction =
-  /**
-   * Usage. `invalid` marks malformed input — a typo the caller must fix — so
-   * `run` can fail instead of reporting success; a bare or unknown command is
-   * help the caller asked for and stays successful.
-   */
-  | { readonly kind: 'Help'; readonly invalid?: boolean }
-  | { readonly kind: 'Doctor'; readonly check: boolean; readonly dir: string | undefined }
-  | {
-      readonly kind: 'List';
-      readonly status: string | undefined;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | { readonly kind: 'Show'; readonly name: string; readonly dir: string | undefined }
-  | {
-      readonly kind: 'Verify';
-      readonly name: string | undefined;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'Create';
-      readonly name: string;
-      readonly description: string | undefined;
-      readonly body: string | undefined;
-      readonly author: string | undefined;
-      readonly version: string | undefined;
-      readonly license: string | undefined;
-      readonly groups: ReadonlyArray<string> | undefined;
-      readonly dependencies: ReadonlyArray<string> | undefined;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'Modify';
-      readonly name: string;
-      readonly description: string | undefined;
-      readonly body: string | undefined;
-      readonly author: string | undefined;
-      readonly version: string | undefined;
-      readonly license: string | undefined;
-      readonly groups: ReadonlyArray<string> | undefined;
-      readonly dependencies: ReadonlyArray<string> | undefined;
-      readonly dir: string | undefined;
-    }
-  | { readonly kind: 'Delete'; readonly name: string; readonly dir: string | undefined }
-  | {
-      readonly kind: 'Sync';
-      /** Canonical `--source`; `--from` is the alias folded into it. */
-      readonly source: string | undefined;
-      /** Canonical `--target`; `--dir` is the alias folded into it. */
-      readonly target: string | undefined;
-      readonly check: boolean;
-      readonly verbose: boolean;
-    };
+/** A struct whose `kind` literal names the variant, the tag `toTaggedUnion` reads. */
+const tagged = <const K extends string, const F extends Schema.Struct.Fields>(kind: K, fields: F) =>
+  Schema.Struct({ kind: Schema.Literal(kind), ...fields });
+
+/** A string flag or positional, absent when the user did not pass it. */
+const Text = Schema.UndefinedOr(Schema.String);
+
+/** Fields a `create` or `modify` action carries, shared by both variants. */
+const SkillEditFields = {
+  name: Schema.String,
+  description: Text,
+  body: Text,
+  author: Text,
+  version: Text,
+  license: Text,
+  groups: Schema.UndefinedOr(Schema.Array(Schema.String)),
+  dependencies: Schema.UndefinedOr(Schema.Array(Schema.String)),
+  dir: Text,
+} as const;
+
+/**
+ * Usage. `invalid` marks malformed input, a typo the caller must fix, so `run`
+ * can fail instead of reporting success; a bare or unknown command is help the
+ * caller asked for and stays successful.
+ */
+const HelpAction = tagged('Help', { invalid: Schema.optional(Schema.Boolean) });
+
+const DoctorAction = tagged('Doctor', { check: Schema.Boolean, dir: Text });
+
+const ListAction = tagged('List', {
+  status: Text,
+  verbose: Schema.Boolean,
+  dir: Text,
+});
+
+const ShowAction = tagged('Show', { name: Schema.String, dir: Text });
+
+const VerifyAction = tagged('Verify', {
+  name: Text,
+  verbose: Schema.Boolean,
+  dir: Text,
+});
+
+const CreateAction = tagged('Create', SkillEditFields);
+
+const ModifyAction = tagged('Modify', SkillEditFields);
+
+const DeleteAction = tagged('Delete', { name: Schema.String, dir: Text });
+
+const SyncAction = tagged('Sync', {
+  /** Canonical `--source`; `--from` is the alias folded into it. */
+  source: Text,
+  /** Canonical `--target`; `--dir` is the alias folded into it. */
+  target: Text,
+  check: Schema.Boolean,
+  verbose: Schema.Boolean,
+});
+
+const CliActionSchema = Schema.Union([
+  HelpAction,
+  DoctorAction,
+  ListAction,
+  ShowAction,
+  VerifyAction,
+  CreateAction,
+  ModifyAction,
+  DeleteAction,
+  SyncAction,
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type CliAction = typeof CliActionSchema.Type;
 
 const csv = (value: string | undefined): ReadonlyArray<string> | undefined => {
   if (value === undefined || value === '') return undefined;
+
   const parts = value
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part !== '');
+
   return parts.length > 0 ? parts : undefined;
 };
 
@@ -338,10 +368,12 @@ const csv = (value: string | undefined): ReadonlyArray<string> | undefined => {
  */
 export const tokenize = (args: string): readonly string[] => {
   const tokens: string[] = [];
+
   for (const match of args.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/gu)) {
     // A quoted group is pushed even when empty; `\S+` never matches empty.
     tokens.push(match[1] ?? match[2] ?? match[3] ?? '');
   }
+
   return tokens;
 };
 
@@ -356,27 +388,34 @@ export const tokenize = (args: string): readonly string[] => {
 export const parseCliArgs = (args: string): CliAction => {
   const tokens = tokenize(args);
   const head = tokens[0];
+
   if (head === undefined) return { kind: 'Help' };
 
   /** The command's split, or undefined when it breaks that command's grammar. */
   const splitFor = (grammar: FlagGrammar): SplitTokens | undefined => {
     const split = splitTokens(tokens.slice(1), grammar);
+
     return isMalformed(split, grammar) ? undefined : split;
   };
 
   switch (head) {
     case 'doctor': {
       const split = splitFor(DOCTOR_GRAMMAR);
+
       if (split === undefined) return INVALID;
+
       return {
         kind: 'Doctor',
         check: split.booleans['check'] ?? false,
         dir: one(split.values['dir']),
       };
     }
+
     case 'sync': {
       const split = splitFor(SYNC_GRAMMAR);
+
       if (split === undefined) return INVALID;
+
       return {
         kind: 'Sync',
         // Canonical wins when both names are supplied. An empty canonical
@@ -387,9 +426,12 @@ export const parseCliArgs = (args: string): CliAction => {
         verbose: split.booleans['verbose'] ?? false,
       };
     }
+
     case 'list': {
       const split = splitFor(LIST_GRAMMAR);
+
       if (split === undefined) return INVALID;
+
       return {
         kind: 'List',
         status: one(split.values['status']),
@@ -397,15 +439,21 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.values['dir']),
       };
     }
+
     case 'show': {
       const split = splitFor(SHOW_GRAMMAR);
       const name = split?.positionals[0];
+
       if (split === undefined || name === undefined) return INVALID;
+
       return { kind: 'Show', name, dir: one(split.values['dir']) };
     }
+
     case 'verify': {
       const split = splitFor(VERIFY_GRAMMAR);
+
       if (split === undefined) return INVALID;
+
       return {
         kind: 'Verify',
         name: split.positionals[0],
@@ -413,17 +461,23 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.values['dir']),
       };
     }
+
     case 'delete': {
       const split = splitFor(DELETE_GRAMMAR);
       const name = split?.positionals[0];
+
       if (split === undefined || name === undefined) return INVALID;
+
       return { kind: 'Delete', name, dir: one(split.values['dir']) };
     }
+
     case 'create':
     case 'modify': {
       const split = splitFor(EDIT_GRAMMAR);
       const name = split?.positionals[0];
+
       if (split === undefined || name === undefined) return INVALID;
+
       const shared = {
         name,
         // Text flags keep an empty quoted value: `--description ""` is a real
@@ -437,8 +491,10 @@ export const parseCliArgs = (args: string): CliAction => {
         dependencies: csv(split.values['dependencies']),
         dir: one(split.values['dir']),
       };
+
       return head === 'create' ? { kind: 'Create', ...shared } : { kind: 'Modify', ...shared };
     }
+
     case 'help':
     case '--help':
     case '-h':
@@ -462,9 +518,14 @@ export type CliUi = {
  * @param cwd - project working directory
  * @returns Effect completing once done, failing with a displayable message
  */
-export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, string> => {
+export const run = (
+  args: string,
+  ui: CliUi,
+  cwd: string,
+): Effect.Effect<void, string, SkillStoreServices> => {
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
+
   return Effect.gen(function* () {
     // Resolve every path flag once, against the session directory. A relative
     // `--dir .`, `--source .`, or `--target .` must never fall through to
@@ -473,8 +534,10 @@ export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, s
     // the session's.
     const paths = yield* Effect.gen(function* () {
       const path = yield* Path.Path;
+
       const resolvePath = (value: string | undefined): string | undefined =>
         value === undefined ? undefined : path.resolve(cwd, value);
+
       if (action.kind === 'Sync') {
         return {
           dir: undefined,
@@ -482,12 +545,13 @@ export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, s
           target: resolvePath(action.target),
         };
       }
+
       return {
         dir: action.kind === 'Help' ? undefined : resolvePath(action.dir),
         source: undefined,
         target: undefined,
       };
-    }).pipe(Effect.provide(NodePath.layer));
+    });
 
     switch (action.kind) {
       case 'Help':
@@ -496,16 +560,21 @@ export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, s
         // believe it synced. A bare or unknown command stays a successful
         // usage report.
         if (action.invalid === true) return yield* Effect.fail(USAGE);
+
         return yield* say(USAGE);
       case 'Doctor': {
         const result = yield* Doctor.runDoctor(paths.dir ?? cwd, {
           check: action.check,
           invocation: '/mf-skills doctor',
         });
+
         yield* say(Renderers.doctor(result));
+
         if (!result.healthy) return yield* Effect.fail(Renderers.doctor(result));
+
         return;
       }
+
       case 'Sync': {
         const result = yield* Sync.runSync({
           from: paths.source,
@@ -516,37 +585,49 @@ export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, s
           cwd,
           invocation: '/mf-skills sync',
         });
+
         // Notified once here; the failure below names the fix rather than
         // repeating the report, so the reader does not read it twice.
         yield* say(Renderers.sync(result, { verbose: action.verbose }));
+
         if (result.check && result.drifted) {
           return yield* Effect.fail(Renderers.syncRefusal(result));
         }
+
         return;
       }
+
       case 'List': {
         const status = yield* Engines.resolveListStatus(action.status);
         const skills = yield* Engines.list({ cwd, dir: paths.dir }, { status });
+
         return yield* say(
           Renderers.list(skills, { verbose: action.verbose, status: action.status }),
         );
       }
+
       case 'Show': {
         const raw = yield* Engines.load({ cwd, dir: paths.dir }, action.name);
+
         return yield* say(Renderers.show(raw));
       }
+
       case 'Verify': {
         const report = yield* Engines.verify({ cwd, dir: paths.dir }, action.name);
         yield* say(Renderers.verify(report, { verbose: action.verbose }));
+
         if (!report.valid) {
           return yield* Effect.fail(`Verification failed:\n${Renderers.verify(report)}`);
         }
+
         return;
       }
+
       case 'Create': {
         if (action.description === undefined) {
           return yield* Effect.fail('create requires --description "text".');
         }
+
         const skill = yield* Engines.create(
           { cwd, dir: paths.dir },
           {
@@ -560,8 +641,10 @@ export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, s
             dependencies: action.dependencies ?? [],
           },
         );
+
         return yield* say(Renderers.created(skill));
       }
+
       case 'Modify': {
         const skill = yield* Engines.modify(
           { cwd, dir: paths.dir },
@@ -576,10 +659,13 @@ export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, s
             dependencies: action.dependencies,
           },
         );
+
         return yield* say(Renderers.saved(skill));
       }
+
       case 'Delete': {
         yield* Engines.remove({ cwd, dir: paths.dir }, action.name);
+
         return yield* say(Renderers.deleted(action.name));
       }
     }

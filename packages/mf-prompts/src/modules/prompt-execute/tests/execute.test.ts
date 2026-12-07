@@ -23,8 +23,10 @@ const variable = (
     required: rest.required ?? true,
     default: rest.default ?? '',
   };
+
   const withOptions = rest.options === undefined ? base : { ...base, options: [...rest.options] };
   const withWhen = rest.when === undefined ? withOptions : { ...withOptions, when: rest.when };
+
   return new Prompts.Variable(withWhen);
 };
 
@@ -52,6 +54,7 @@ Vitest.describe('PromptExecute.inspect', () => {
     const summary = PromptExecute.inspect({
       prompt: prompt('Do X.', [], { model: 'opencode-go/fast', skills: ['planning-git-commits'] }),
     });
+
     Vitest.expect(summary.name).toBe('commit');
     Vitest.expect(summary.description).toBe('Draft a commit message.');
     Vitest.expect(summary.model).toBe('opencode-go/fast');
@@ -67,6 +70,7 @@ Vitest.describe('PromptExecute.inspect', () => {
       ]),
       values: { a: 'given' },
     });
+
     Vitest.expect(summary.variables.map((entry) => [entry.name, entry.value])).toStrictEqual([
       ['a', 'given'],
       ['b', 'fallback'],
@@ -79,6 +83,7 @@ Vitest.describe('PromptExecute.inspect', () => {
       prompt: prompt('{{a}}', [variable('a', { required: false, default: 'fallback' })]),
       values: { a: '' },
     });
+
     Vitest.expect(summary.variables[0]?.value).toBe('fallback');
   });
 
@@ -90,6 +95,7 @@ Vitest.describe('PromptExecute.inspect', () => {
         variable('c', { default: 'x' }),
       ]),
     });
+
     Vitest.expect(summary.missing).toStrictEqual(['a']);
   });
 
@@ -99,6 +105,7 @@ Vitest.describe('PromptExecute.inspect', () => {
         variable('scope', { required: false }),
       ]),
     });
+
     Vitest.expect(summary.variables[0]?.conditional).toBe(true);
   });
 
@@ -106,6 +113,7 @@ Vitest.describe('PromptExecute.inspect', () => {
     const summary = PromptExecute.inspect({
       prompt: prompt('{{#if a}}{{a}}{{/if}}', [variable('a', { required: false })]),
     });
+
     Vitest.expect(summary.variables[0]?.conditional).toBe(false);
   });
 
@@ -125,6 +133,7 @@ Vitest.describe('PromptExecute.table', () => {
         ]),
       }),
     );
+
     const header = text.split('\n').find((line) => line.includes('NAME'));
     Vitest.expect(header).toBeDefined();
     // Every body row starts its NAME column at the same offset as the header.
@@ -137,6 +146,7 @@ Vitest.describe('PromptExecute.table', () => {
     const text = PromptExecute.table(
       PromptExecute.inspect({ prompt: prompt('{{a}}', [variable('a')]) }),
     );
+
     Vitest.expect(text).toMatch(/─+/u);
   });
 
@@ -153,6 +163,7 @@ Vitest.describe('PromptExecute.table', () => {
         prompt: prompt('{{a}} {{b}}', [variable('a'), variable('b', { required: false })]),
       }),
     );
+
     Vitest.expect(text).toContain('2 (1 required, 1 optional)');
   });
 
@@ -160,6 +171,7 @@ Vitest.describe('PromptExecute.table', () => {
     const text = PromptExecute.table(
       PromptExecute.inspect({ prompt: prompt('{{a}}', [variable('a')]) }),
     );
+
     Vitest.expect(text).toContain('Missing required values: a');
     Vitest.expect(text).toContain('"required": false');
   });
@@ -170,6 +182,7 @@ Vitest.describe('PromptExecute.table', () => {
         prompt: prompt('{{a}}', [variable('a', { label: 'Files to audit' })]),
       }),
     );
+
     Vitest.expect(text).toContain('a (Files to audit)');
   });
 
@@ -177,6 +190,7 @@ Vitest.describe('PromptExecute.table', () => {
     const text = PromptExecute.table(
       PromptExecute.inspect({ prompt: prompt('{{a}}', [variable('a')]) }),
     );
+
     // oxlint-disable-next-line no-control-regex -- asserting the absence of escapes is the point.
     Vitest.expect(/\[/u.test(text)).toBe(false);
   });
@@ -189,7 +203,9 @@ Vitest.describe('PromptExecute.execute', () => {
       model: 'opencode-go/fast',
       values: { scope: 'src/' },
     });
+
     Vitest.expect(plan.ok).toBe(true);
+
     if (!plan.ok) return;
     Vitest.expect(plan.model).toBe('opencode-go/fast');
     Vitest.expect(plan.text).toBe('Some text this is the scope: src/\n');
@@ -200,6 +216,7 @@ Vitest.describe('PromptExecute.execute', () => {
     const plan = PromptExecute.execute({
       prompt: prompt('Do X.', [], { model: 'pinned/model' }),
     });
+
     Vitest.expect(plan).toMatchObject({ ok: true, model: 'pinned/model' });
   });
 
@@ -208,6 +225,7 @@ Vitest.describe('PromptExecute.execute', () => {
       prompt: prompt('Do X.', [], { model: 'pinned/model' }),
       model: 'other/model',
     });
+
     Vitest.expect(plan).toMatchObject({ ok: true, model: 'other/model' });
   });
 
@@ -216,12 +234,14 @@ Vitest.describe('PromptExecute.execute', () => {
       prompt: prompt('Do X.', [], { skills: ['planning-git-commits'] }),
       model: 'p/m',
     });
+
     Vitest.expect(plan).toMatchObject({ ok: true, skills: ['planning-git-commits'] });
   });
 
   Vitest.it('blocks with a model message that names the flag and the file', () => {
     const plan = PromptExecute.execute({ prompt: prompt('Do X.', []) });
     Vitest.expect(plan.ok).toBe(false);
+
     if (plan.ok) return;
     Vitest.expect(plan.problem).toBe('missing-model');
     Vitest.expect(plan.message).toContain('--model provider/model-id');
@@ -233,7 +253,9 @@ Vitest.describe('PromptExecute.execute', () => {
       prompt: prompt('{{a}} {{b}}', [variable('a'), variable('b')]),
       model: 'p/m',
     });
+
     Vitest.expect(plan.ok).toBe(false);
+
     if (plan.ok) return;
     Vitest.expect(plan.problem).toBe('missing-variables');
     Vitest.expect(plan.missing).toStrictEqual(['a', 'b']);
@@ -247,7 +269,9 @@ Vitest.describe('PromptExecute.execute', () => {
       prompt: prompt('{{a}}', [variable('a')]),
       model: 'p/m',
     });
+
     Vitest.expect(plan.ok).toBe(false);
+
     if (plan.ok) return;
     Vitest.expect(plan.message).toContain('needs 1 required value.');
   });
@@ -258,7 +282,9 @@ Vitest.describe('PromptExecute.execute', () => {
       model: 'p/m',
       values: { a: 'x' },
     });
+
     Vitest.expect(plan.ok).toBe(false);
+
     if (plan.ok) return;
     Vitest.expect(plan.missing).toStrictEqual(['b']);
   });
@@ -269,6 +295,7 @@ Vitest.describe('PromptExecute.execute', () => {
       model: 'p/m',
       values: { a: 'x' },
     });
+
     Vitest.expect(plan).toMatchObject({ ok: true });
   });
 
@@ -285,6 +312,7 @@ Vitest.describe('PromptExecute.execute', () => {
   Vitest.it('points an unparseable template at verify', () => {
     const plan = PromptExecute.execute({ prompt: prompt('{{#if a}}unclosed', []) });
     Vitest.expect(plan.ok).toBe(false);
+
     if (plan.ok) return;
     Vitest.expect(plan.message).toContain("verify 'commit'");
   });
@@ -299,7 +327,9 @@ Vitest.describe('PromptExecute.execute', () => {
       prompt: prompt(CONDITIONAL, [variable('scope', { required: false })]),
       model: 'p/m',
     });
+
     Vitest.expect(plan).toMatchObject({ ok: true });
+
     if (!plan.ok) return;
     Vitest.expect(plan.text).toBe('Use git to find the unstaged changes.\n');
   });
@@ -313,6 +343,7 @@ Vitest.describe('PromptExecute.execute', () => {
       skills: [],
       model: '',
     });
+
     const plan = PromptExecute.execute({ prompt: decoded, model: 'p/m', values: { scope: 'x' } });
     Vitest.expect(plan).toMatchObject({ ok: true, text: 'Some text this is the scope: x\n' });
   });
@@ -349,7 +380,9 @@ Vitest.describe('PromptExecute.execute file-level verification', () => {
       model: 'p/m',
       values: { scope: 'src/' },
     });
+
     Vitest.expect(plan.ok).toBe(false);
+
     if (plan.ok) return;
     Vitest.expect(plan.problem).toBe('invalid-prompt');
     Vitest.expect(plan.message).toContain("'branch'");
@@ -361,6 +394,7 @@ Vitest.describe('PromptExecute.execute file-level verification', () => {
       prompt: fixture('Do X', [required('unused')]),
       model: 'p/m',
     });
+
     Vitest.expect(plan).toMatchObject({ ok: false, problem: 'invalid-prompt' });
   });
 
@@ -370,6 +404,7 @@ Vitest.describe('PromptExecute.execute file-level verification', () => {
       model: 'p/m',
       values: { a: '1', b: '2' },
     });
+
     Vitest.expect(plan).toMatchObject({ ok: false, problem: 'invalid-prompt' });
   });
 
@@ -379,6 +414,7 @@ Vitest.describe('PromptExecute.execute file-level verification', () => {
       model: 'p/m',
       values: { scope: 'src/' },
     });
+
     Vitest.expect(plan).toMatchObject({ ok: true, text: 'Do X about src/' });
   });
 });
@@ -400,6 +436,7 @@ Vitest.describe('PromptExecute visibility', () => {
       prompt: branchPrompt(),
       values: { isolated: 'no' },
     });
+
     const origin = summary.variables.find((entry) => entry.name === 'origin');
     Vitest.expect(origin?.condition).toStrictEqual({ controller: 'isolated', equals: 'yes' });
     Vitest.expect(origin?.visible).toBe(false);
@@ -411,11 +448,14 @@ Vitest.describe('PromptExecute visibility', () => {
       prompt: branchPrompt(),
       values: { isolated: 'no' },
     });
+
     Vitest.expect(hidden.missing).toStrictEqual([]);
+
     const shown = PromptExecute.inspect({
       prompt: branchPrompt(),
       values: { isolated: 'yes' },
     });
+
     Vitest.expect(shown.missing).toStrictEqual(['origin']);
   });
 
@@ -423,6 +463,7 @@ Vitest.describe('PromptExecute visibility', () => {
     const hidden = PromptExecute.table(
       PromptExecute.inspect({ prompt: branchPrompt(), values: { isolated: 'no' } }),
     );
+
     Vitest.expect(hidden).toContain('isolated');
     Vitest.expect(hidden).toContain('origin');
     Vitest.expect(hidden).toContain('select when isolated=yes (hidden)');
@@ -430,6 +471,7 @@ Vitest.describe('PromptExecute visibility', () => {
     const shown = PromptExecute.table(
       PromptExecute.inspect({ prompt: branchPrompt(), values: { isolated: 'yes' } }),
     );
+
     Vitest.expect(shown).toContain('isolated=yes');
     Vitest.expect(shown).not.toContain('(hidden)');
   });
@@ -440,6 +482,7 @@ Vitest.describe('PromptExecute visibility', () => {
       model: 'p/m',
       values: { isolated: 'no', origin: 'main' },
     });
+
     Vitest.expect(plan).toMatchObject({ ok: true, text: 'no' });
   });
 
@@ -449,7 +492,9 @@ Vitest.describe('PromptExecute visibility', () => {
       model: 'p/m',
       values: { isolated: 'maybe' },
     });
+
     Vitest.expect(plan).toMatchObject({ ok: false, problem: 'invalid-values' });
+
     if (plan.ok) return;
     Vitest.expect(plan.message).toContain("'maybe'");
     Vitest.expect(plan.message).toContain("'isolated'");
@@ -463,6 +508,7 @@ Vitest.describe('PromptExecute visibility', () => {
       model: 'p/m',
       values: { isolated: 'no', origin: 'not-an-option' },
     });
+
     Vitest.expect(plan).toMatchObject({ ok: true, text: 'no' });
   });
 });
@@ -480,6 +526,7 @@ Vitest.describe('PromptExecute confirm variables', () => {
       prompt: confirmPrompt(),
       values: { flag: 'yes' },
     });
+
     const flag = shown.variables.find((entry) => entry.name === 'flag');
     const child = shown.variables.find((entry) => entry.name === 'child');
     Vitest.expect(flag?.type).toBe('confirm');
@@ -495,6 +542,7 @@ Vitest.describe('PromptExecute confirm variables', () => {
     const text = PromptExecute.table(
       PromptExecute.inspect({ prompt: confirmPrompt(), values: { flag: 'yes' } }),
     );
+
     Vitest.expect(text).toContain('confirm');
     Vitest.expect(text).toContain('text when flag is set');
   });
@@ -505,6 +553,7 @@ Vitest.describe('PromptExecute confirm variables', () => {
       model: 'p/m',
       values: { flag: 'yes', child: 'x' },
     });
+
     Vitest.expect(accepted).toMatchObject({ ok: true, text: 'Flag: yes Child: x.' });
 
     const unchecked = PromptExecute.execute({
@@ -512,6 +561,7 @@ Vitest.describe('PromptExecute confirm variables', () => {
       model: 'p/m',
       values: { flag: '' },
     });
+
     Vitest.expect(unchecked).toMatchObject({ ok: true, text: 'Flag: ' });
 
     const refused = PromptExecute.execute({
@@ -519,7 +569,9 @@ Vitest.describe('PromptExecute confirm variables', () => {
       model: 'p/m',
       values: { flag: 'no' },
     });
+
     Vitest.expect(refused).toMatchObject({ ok: false, problem: 'invalid-values' });
+
     if (refused.ok) return;
     Vitest.expect(refused.message).toContain("'no'");
     Vitest.expect(refused.message).toContain("'flag'");

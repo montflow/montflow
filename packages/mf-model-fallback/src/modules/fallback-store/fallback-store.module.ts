@@ -1,12 +1,16 @@
-import { Data, Effect, Ref, Schema, type Scope } from 'effect';
-// eslint-disable-next-line montflow/no-node-platform-imports -- the store is read and watched by the plugin and CLI, outside an Effect platform layer.
-import { existsSync, statSync } from 'node:fs';
-// eslint-disable-next-line montflow/no-node-platform-imports -- atomic store writes: unique temp name plus rename.
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: unique temp-file names.
-import { randomUUID } from 'node:crypto';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: store paths.
-import { dirname, join } from 'node:path';
+import {
+  Crypto,
+  Data,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Predicate,
+  Ref,
+  Schema,
+  type PlatformError,
+  type Scope,
+} from 'effect';
 import { FallbackConfig } from '../fallback-config/index.js';
 import { FallbackTrigger } from '../fallback-trigger/index.js';
 import { ModelChain } from '../model-chain/index.js';
@@ -69,19 +73,34 @@ const reasonOf = (cause: unknown): string =>
 export const plain = (value: string): string => value.replaceAll(/\p{Cc}/gu, ' ');
 
 /** Store directory for a workspace root. */
-export const directory = (root: string): string => join(root, ...segments);
+export const directory = (root: string): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+
+    return path.join(root, ...segments);
+  });
 
 /** Store file for a workspace root. */
-export const file = (root: string): string => join(directory(root), 'config.json');
+export const file = (root: string): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const dir = yield* directory(root);
 
-/** Guard for a JSON object; external values are decoded, never trusted. */
-// eslint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type -- the store file is external JSON; this guard is its boundary.
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  // eslint-disable-next-line anti-slop/no-runtime-typeof -- same boundary: distinguish a JSON object from arrays and scalars.
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+    return path.join(dir, 'config.json');
+  });
 
 const isString = Schema.is(Schema.String);
+
 const isArray = Schema.is(Schema.Array(Schema.Unknown));
+
+/** A JSON object, never an array; external values are decoded, never trusted. */
+// eslint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type -- the store file is external JSON; this guard is its boundary.
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  Schema.is(Schema.Record(Schema.String, Schema.Unknown))(value) && !isArray(value);
+
+/** Parse one configured label, or none when it is not a valid reference. */
+const parseEntry = (entry: string): Option.Option<ReadonlyArray<ModelChain.Ref>> =>
+  Effect.try(() => ModelChain.parse([entry])).pipe(Effect.option, Effect.runSync);
 
 /** Decoded document: the config plus every reason it is unusable. */
 export interface Decoded {
@@ -95,7 +114,8 @@ export const decode = (
   raw: unknown,
 ): Decoded => {
   const issues: Array<Issue> = [];
-  if (!isRecord(raw)) {
+
+  if (!isJsonObject(raw)) {
     return {
       config: idle,
       issues: [
@@ -109,6 +129,7 @@ export const decode = (
   }
 
   const rawVersion = raw['version'];
+
   if (rawVersion !== undefined && rawVersion !== version) {
     issues.push({
       field: 'version',
@@ -120,6 +141,7 @@ export const decode = (
   const chain: Array<ModelChain.Ref> = [];
   const seen = new Set<string>();
   const rawChain = raw['chain'];
+
   if (!isArray(rawChain)) {
     issues.push({
       field: 'chain',
@@ -135,6 +157,7 @@ export const decode = (
   } else {
     for (const [index, entry] of rawChain.entries()) {
       const field = `chain[${index}]`;
+
       if (!isString(entry)) {
         issues.push({
           field,
@@ -143,10 +166,10 @@ export const decode = (
         });
         continue;
       }
-      let parsed: ModelChain.Ref | undefined;
-      try {
-        [parsed] = ModelChain.parse([entry]);
-      } catch {
+
+      const parsedEntry = parseEntry(entry);
+
+      if (Option.isNone(parsedEntry)) {
         issues.push({
           field,
           message: `invalid model reference '${plain(entry)}'`,
@@ -154,8 +177,12 @@ export const decode = (
         });
         continue;
       }
+
+      const [parsed] = parsedEntry.value;
+
       if (parsed === undefined) continue;
       const key = ModelChain.key(parsed);
+
       if (seen.has(key)) {
         issues.push({
           field,
@@ -164,6 +191,7 @@ export const decode = (
         });
         continue;
       }
+
       seen.add(key);
       chain.push(parsed);
     }
@@ -171,6 +199,7 @@ export const decode = (
 
   const triggers: Array<FallbackTrigger.Trigger> = [];
   const rawTriggers = raw['triggers'];
+
   if (rawTriggers === undefined) {
     triggers.push(...FallbackTrigger.defaults);
   } else if (!isArray(rawTriggers)) {
@@ -182,6 +211,7 @@ export const decode = (
   } else {
     for (const [index, entry] of rawTriggers.entries()) {
       const field = `triggers[${index}]`;
+
       if (!isString(entry)) {
         issues.push({
           field,
@@ -190,7 +220,9 @@ export const decode = (
         });
         continue;
       }
+
       const trigger = FallbackTrigger.from(entry);
+
       if (trigger === undefined) {
         issues.push({
           field,
@@ -199,6 +231,7 @@ export const decode = (
         });
         continue;
       }
+
       if (!triggers.includes(trigger)) triggers.push(trigger);
     }
   }
@@ -211,19 +244,34 @@ export const decode = (
 
 /** Errno code on a caught filesystem error, when it has one. */
 const WithCode = Schema.Struct({ code: Schema.String });
+
 const codeOf = (cause: unknown): string | undefined =>
   Schema.is(WithCode)(cause) ? cause.code : undefined;
 
-const readText = (target: string): Effect.Effect<string | undefined, StoreError> =>
-  Effect.tryPromise({
-    try: () => readFile(target, 'utf8'),
-    catch: (cause) => {
-      const code = codeOf(cause);
-      return new StoreError({
-        reason: `Could not read ${target}: ${reasonOf(cause)}`,
-        absent: code === 'ENOENT' || code === 'ENOTDIR',
-      });
-    },
+/** The message of the Node error under a platform error, so messages match the old reads. */
+const messageOf = (error: PlatformError.PlatformError): string =>
+  reasonOf(Predicate.isTagged(error.reason, 'BadArgument') ? error : error.reason.cause);
+
+/** The errno code of the Node error under a platform error, when it has one. */
+const errnoOf = (error: PlatformError.PlatformError): string | undefined =>
+  Predicate.isTagged(error.reason, 'BadArgument') ? undefined : codeOf(error.reason.cause);
+
+const readText = (
+  target: string,
+): Effect.Effect<string | undefined, StoreError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.readFileString(target, 'utf8').pipe(
+      Effect.mapError((error) => {
+        const code = errnoOf(error);
+
+        return new StoreError({
+          reason: `Could not read ${target}: ${messageOf(error)}`,
+          absent: code === 'ENOENT' || code === 'ENOTDIR',
+        });
+      }),
+    );
   });
 
 /**
@@ -231,9 +279,12 @@ const readText = (target: string): Effect.Effect<string | undefined, StoreError>
  * shape issues rather than hard failures, so a valid legacy configuration can
  * still win and a running plugin keeps its chain.
  */
-export const read = (root: string): Effect.Effect<Document> =>
+export const read = (
+  root: string,
+): Effect.Effect<Document, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
-    const target = file(root);
+    const target = yield* file(root);
+
     const loaded = yield* readText(target).pipe(
       Effect.match({
         onFailure: (error) => ({
@@ -244,9 +295,11 @@ export const read = (root: string): Effect.Effect<Document> =>
         onSuccess: (text) => ({ ok: true as const, text }),
       }),
     );
+
     if (!loaded.ok && loaded.absent) {
       return { present: false, config: idle, issues: [] };
     }
+
     if (!loaded.ok) {
       return {
         present: true,
@@ -254,11 +307,15 @@ export const read = (root: string): Effect.Effect<Document> =>
         issues: [{ field: '$', message: plain(loaded.reason ?? 'unreadable store') }],
       };
     }
+
     const text = loaded.text;
+
     if (text === undefined) return { present: false, config: idle, issues: [] };
-    const parsed = yield* Effect.try(() => JSON.parse(text)).pipe(
+
+    const parsed = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
       Effect.orElseSucceed(() => undefined),
     );
+
     if (parsed === undefined) {
       return {
         present: true,
@@ -272,6 +329,7 @@ export const read = (root: string): Effect.Effect<Document> =>
         ],
       };
     }
+
     return { present: true, ...decode(parsed) };
   });
 
@@ -283,9 +341,10 @@ export const resolve = (
   root: string,
   // eslint-disable-next-line anti-slop/no-unknown-parameters -- host plugin options arrive untyped; this is the boundary parse.
   options: unknown,
-): Effect.Effect<Snapshot> =>
+): Effect.Effect<Snapshot, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const legacy = yield* legacyConfig(options);
+
     return yield* resolveWith(root, legacy.config, legacy.issue);
   });
 
@@ -296,6 +355,7 @@ const legacyConfig = (
 ): Effect.Effect<{ readonly config?: Config | undefined; readonly issue?: Issue | undefined }> =>
   Effect.gen(function* () {
     if (options === undefined) return {};
+
     return yield* FallbackConfig.decode(options).pipe(
       Effect.match({
         onFailure: (error) => ({
@@ -315,9 +375,9 @@ export const resolveWith = (
   root: string,
   legacy: Config | undefined,
   legacyIssue?: Issue | undefined,
-): Effect.Effect<Snapshot> =>
+): Effect.Effect<Snapshot, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
-    const target = file(root);
+    const target = yield* file(root);
     const store = yield* read(root);
     const valid = store.present && store.issues.length === 0;
     const issues = legacyIssue === undefined ? store.issues : [...store.issues, legacyIssue];
@@ -332,6 +392,7 @@ export const resolveWith = (
         legacy: legacy !== undefined,
       };
     }
+
     if (legacy !== undefined && legacy.chain.length > 0) {
       return {
         path: target,
@@ -342,6 +403,7 @@ export const resolveWith = (
         legacy: false,
       };
     }
+
     return {
       path: target,
       present: store.present,
@@ -372,7 +434,8 @@ const serialize = (
     chain: config.chain.map((ref) => ModelChain.label(ref)),
     triggers: config.triggers,
   };
-  return `${JSON.stringify(document, null, 2)}\n`;
+
+  return `${Schema.encodeSync(Schema.fromJsonString(Schema.Json, { space: 2 }))(document)}\n`;
 };
 
 /**
@@ -383,9 +446,17 @@ const serialize = (
 export const write = (
   root: string,
   config: Config,
-): Effect.Effect<{ readonly path: string; readonly changed: boolean }, StoreError> =>
+): Effect.Effect<
+  { readonly path: string; readonly changed: boolean },
+  StoreError,
+  FileSystem.FileSystem | Path.Path | Crypto.Crypto
+> =>
   Effect.gen(function* () {
-    const target = file(root);
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const crypto = yield* Crypto.Crypto;
+    const target = yield* file(root);
+
     const existing =
       (yield* readText(target).pipe(
         Effect.catch((error) =>
@@ -394,42 +465,59 @@ export const write = (
             : Effect.fail(error),
         ),
       )) ?? '';
-    const base = yield* Effect.try({
-      try: () => {
-        const parsed: unknown = existing.trim() === '' ? {} : JSON.parse(existing);
-        return isRecord(parsed) ? parsed : {};
-      },
-      catch: () => new StoreError({ reason: `${target} is not valid JSON; fix it before writing` }),
-    });
+
+    const base = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(
+      existing.trim() === '' ? '{}' : existing,
+    ).pipe(
+      Effect.mapError(
+        () => new StoreError({ reason: `${target} is not valid JSON; fix it before writing` }),
+      ),
+      Effect.map((parsed) => (isJsonObject(parsed) ? parsed : {})),
+    );
+
     const text = serialize(base, config);
+
     if (text === existing) return { path: target, changed: false };
-    yield* Effect.tryPromise({
-      try: async () => {
-        await mkdir(dirname(target), { recursive: true });
-        const temporary = `${target}.${randomUUID()}.tmp`;
-        try {
-          await writeFile(temporary, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-          await rename(temporary, target);
-        } catch (cause) {
-          await rm(temporary, { force: true }).catch(() => undefined);
-          throw cause;
-        }
-      },
-      catch: (cause) => new StoreError({ reason: `Could not write ${target}: ${reasonOf(cause)}` }),
-    });
+
+    const writeFailed = (cause: PlatformError.PlatformError) =>
+      new StoreError({ reason: `Could not write ${target}: ${messageOf(cause)}` });
+
+    const temporary = `${target}.${yield* crypto.randomUUIDv4.pipe(Effect.mapError(writeFailed))}.tmp`;
+
+    yield* fs
+      .makeDirectory(path.dirname(target), { recursive: true })
+      .pipe(Effect.mapError(writeFailed));
+    yield* fs.writeFileString(temporary, text, { mode: 0o600, flag: 'wx' }).pipe(
+      Effect.mapError(writeFailed),
+      Effect.andThen(fs.rename(temporary, target).pipe(Effect.mapError(writeFailed))),
+      Effect.onError(() =>
+        fs
+          .remove(temporary, { force: true })
+          .pipe(Effect.ignore({ log: 'Warn', message: `could not remove ${temporary}` })),
+      ),
+    );
+
     return { path: target, changed: true };
   });
 
 /** Delete the store file. Removing an absent file reports `changed: false`. */
-export const remove = (root: string): Effect.Effect<{ readonly changed: boolean }, StoreError> =>
+export const remove = (
+  root: string,
+): Effect.Effect<{ readonly changed: boolean }, StoreError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
-    const target = file(root);
-    if (!existsSync(target)) return { changed: false };
-    yield* Effect.tryPromise({
-      try: () => rm(target, { recursive: true, force: true }),
-      catch: (cause) =>
-        new StoreError({ reason: `Could not remove ${target}: ${reasonOf(cause)}` }),
-    });
+    const fs = yield* FileSystem.FileSystem;
+    const target = yield* file(root);
+    const present = yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false));
+
+    if (!present) return { changed: false };
+    yield* fs
+      .remove(target, { recursive: true, force: true })
+      .pipe(
+        Effect.mapError(
+          (cause) => new StoreError({ reason: `Could not remove ${target}: ${messageOf(cause)}` }),
+        ),
+      );
+
     return { changed: true };
   });
 
@@ -440,14 +528,21 @@ export const remove = (root: string): Effect.Effect<{ readonly changed: boolean 
  * dot-named entries (`.agents`), and replacing the watched directory emits no
  * move event.
  */
-export const changeToken = (root: string): string => {
-  try {
-    const info = statSync(file(root));
-    return `${info.size}:${info.mtimeMs}`;
-  } catch {
-    return 'absent';
-  }
-};
+export const changeToken = (
+  root: string,
+): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const target = yield* file(root);
+
+    return yield* fs.stat(target).pipe(
+      Effect.match({
+        onFailure: () => 'absent',
+        onSuccess: (info) =>
+          `${info.size}:${Option.match(info.mtime, { onNone: () => 0, onSome: (date) => date.getTime() })}`,
+      }),
+    );
+  });
 
 /**
  * Watch for store changes and run `onChange` once per observed change. Scoped:
@@ -456,14 +551,15 @@ export const changeToken = (root: string): string => {
  */
 export const watch = (
   root: string,
-  onChange: Effect.Effect<void>,
-): Effect.Effect<void, never, Scope.Scope> =>
+  onChange: Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
   Effect.gen(function* () {
-    const token = yield* Ref.make(changeToken(root));
+    const token = yield* Ref.make(yield* changeToken(root));
     yield* Effect.gen(function* () {
       yield* Effect.sleep('1 second');
-      const next = yield* Effect.sync(() => changeToken(root));
+      const next = yield* changeToken(root);
       const previous = yield* Ref.getAndSet(token, next);
+
       if (next !== previous) yield* onChange;
     }).pipe(Effect.forever, Effect.forkScoped, Effect.asVoid);
   });

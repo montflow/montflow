@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.undefined', () => {
 Vitest.describe('[types] Macro.undefined', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.undefined;
+
     Vitest.expectTypeOf<Test>().toEqualTypeOf<undefined>();
   });
 });

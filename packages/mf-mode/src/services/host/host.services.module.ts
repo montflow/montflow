@@ -1,10 +1,5 @@
-// oxlint-disable-next-line montflow/no-node-platform-imports -- Host.Default is the package's single process seam: PATH probes and the dispatch spawn, argv-only, no shell.
-import { spawn } from 'node:child_process';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- PATH probing needs an executable-bit check, which the Effect FileSystem does not expose.
-import * as Fs from 'node:fs';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- PATH is split with the platform's delimiter.
-import * as NodePath from 'node:path';
-import { Context, Effect, Layer } from 'effect';
+import { Context, Effect, FileSystem, Layer, Option, Path, Stream } from 'effect';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import type * as Dispatch from '../../modules/dispatch/index.js';
 
 /**
@@ -52,6 +47,7 @@ export interface Captured {
 }
 
 export const Id = '@montflow/ModeHost';
+
 export type Id = typeof Id;
 
 export class Host extends Context.Service<Host, Impl>()(Id) {}
@@ -60,68 +56,123 @@ const environment = (): Readonly<Record<string, string | undefined>> =>
   // oxlint-disable-next-line montflow/no-process-env -- the binary's composition root: harness detection reads the environment the CLI runs under.
   process.env;
 
-const executable = (file: string): boolean => {
-  try {
-    Fs.accessSync(file, Fs.constants.X_OK);
-    return Fs.statSync(file).isFile();
-  } catch {
-    return false;
+const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+const decode = (chunks: ReadonlyArray<Uint8Array>): string => {
+  const bytes = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
   }
+
+  return new TextDecoder().decode(bytes);
 };
 
-const make = (): Impl => {
+const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const env = environment();
+
+  const delimiter = path.sep === '\\' ? ';' : ':';
+
+  // The Effect FileSystem exposes no execute permission check, so this reads the
+  // mode bits: any execute bit on a regular file counts.
+  const executable = (file: string): Effect.Effect<boolean> =>
+    fs.stat(file).pipe(
+      Effect.map((info) => info.type === 'File' && (info.mode & 0o111) !== 0),
+      Effect.catch(() => Effect.succeed(false)),
+    );
+
+  const installed = (binary: string): Effect.Effect<boolean> =>
+    Effect.forEach(
+      (env['PATH'] ?? '')
+        .split(delimiter)
+        .filter((dir) => dir.length > 0)
+        .map((dir) => path.join(dir, binary)),
+      executable,
+    ).pipe(Effect.map((found) => found.some(Boolean)));
+
   return {
     env,
-    installed: (binary) =>
-      Effect.sync(() =>
-        (env['PATH'] ?? '')
-          .split(NodePath.delimiter)
-          .filter((dir) => dir.length > 0)
-          .some((dir) => executable(NodePath.join(dir, binary))),
-      ),
-    executable: (file) => Effect.sync(() => executable(file)),
+    installed,
+    executable,
     run: (plan, cwd) =>
-      Effect.callback<number>((resume) => {
-        const child = spawn(plan.binary, [...plan.args], {
-          cwd,
-          env: { ...env, ...plan.env },
-          stdio: [plan.stdin === undefined ? 'ignore' : 'pipe', 'inherit', 'inherit'],
-        });
-        child.on('error', () => resume(Effect.succeed(127)));
-        child.on('close', (code) => resume(Effect.succeed(code ?? 1)));
-        if (plan.stdin !== undefined && child.stdin !== null) child.stdin.end(plan.stdin);
-      }),
+      spawner
+        .spawn(
+          ChildProcess.make(plan.binary, [...plan.args], {
+            cwd,
+            env: { ...env, ...plan.env },
+            stdin: plan.stdin === undefined ? 'ignore' : Stream.make(encode(plan.stdin)),
+            stdout: 'inherit',
+            stderr: 'inherit',
+          }),
+        )
+        .pipe(
+          Effect.matchEffect({
+            onFailure: () => Effect.succeed(127),
+            onSuccess: (handle) => handle.exitCode.pipe(Effect.catch(() => Effect.succeed(1))),
+          }),
+          Effect.scoped,
+        ),
     exec: (binary, args, options = {}) =>
-      Effect.callback<Captured>((resume) => {
-        const out: Array<Buffer> = [];
-        const err: Array<Buffer> = [];
-        const child = spawn(binary, [...args], {
-          cwd: options.cwd,
-          env: options.env === undefined ? env : { ...env, ...options.env },
-          timeout: options.timeoutMs ?? 60_000,
-          stdio: [options.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
-        });
-        child.stdout?.on('data', (chunk: Buffer) => out.push(chunk));
-        child.stderr?.on('data', (chunk: Buffer) => err.push(chunk));
-        child.on('error', (error) =>
-          resume(Effect.succeed({ code: 127, stdout: '', stderr: error.message })),
-        );
-        child.on('close', (code, signal) =>
-          resume(
-            Effect.succeed({
-              code: signal === 'SIGTERM' ? 124 : (code ?? 1),
-              stdout: Buffer.concat(out).toString('utf8'),
-              stderr: Buffer.concat(err).toString('utf8'),
-            }),
-          ),
-        );
-        if (options.stdin !== undefined && child.stdin !== null) child.stdin.end(options.stdin);
-      }),
-  };
-};
+      Effect.suspend(() => {
+        const out: Array<Uint8Array> = [];
+        const err: Array<Uint8Array> = [];
 
-export const Default = Layer.sync(Host, make);
+        const captured = (code: number): Captured => ({
+          code,
+          stdout: decode(out),
+          stderr: decode(err),
+        });
+
+        return spawner
+          .spawn(
+            ChildProcess.make(binary, [...args], {
+              cwd: options.cwd,
+              env: options.env === undefined ? env : { ...env, ...options.env },
+              stdin: options.stdin === undefined ? 'ignore' : Stream.make(encode(options.stdin)),
+              stdout: 'pipe',
+              stderr: 'pipe',
+            }),
+          )
+          .pipe(
+            Effect.matchEffect({
+              onFailure: (error) =>
+                Effect.succeed<Captured>({ code: 127, stdout: '', stderr: error.message }),
+              onSuccess: (handle) =>
+                Effect.all(
+                  [
+                    Stream.runForEach(handle.stdout, (chunk) =>
+                      Effect.sync(() => {
+                        out.push(chunk);
+                      }),
+                    ).pipe(Effect.ignore({ log: 'Warn', message: 'stream read failed' })),
+                    Stream.runForEach(handle.stderr, (chunk) =>
+                      Effect.sync(() => {
+                        err.push(chunk);
+                      }),
+                    ).pipe(Effect.ignore({ log: 'Warn', message: 'stream read failed' })),
+                    handle.exitCode.pipe(Effect.catch(() => Effect.succeed(1))),
+                  ],
+                  { concurrency: 'unbounded' },
+                ).pipe(Effect.map(([, , code]) => captured(code))),
+            }),
+            Effect.scoped,
+            Effect.timeoutOption(options.timeoutMs ?? 60_000),
+            Effect.map(Option.getOrElse(() => captured(124))),
+          );
+      }),
+  } satisfies Impl;
+});
+
+/**
+ * The host backed by the platform's child process spawner, file system and
+ * path services. The entrypoint provides those services.
+ */
+export const Default = Layer.effect(Host, make);
 
 /**
  * A host with a fixed environment, a fixed set of installed binaries, and a
@@ -144,6 +195,7 @@ export const fake = (options: {
     run: (plan) =>
       Effect.sync(() => {
         options.runs?.push(plan);
+
         return options.exitCode ?? 0;
       }),
     exec: (binary, args, execOptions = {}) =>

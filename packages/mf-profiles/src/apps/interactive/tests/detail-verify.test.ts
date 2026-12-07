@@ -1,5 +1,5 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Effect, Layer } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -36,6 +36,7 @@ const scriptedUi = (answers: {
 }): Interactive.InteractiveUi => {
   let si = 0;
   let ii = 0;
+
   return {
     select: (_title, _choices) => Promise.resolve(answers.selects?.[si++]),
     confirm: () => Promise.resolve(false),
@@ -45,9 +46,6 @@ const scriptedUi = (answers: {
     },
   };
 };
-
-/** Platform layers for the detail-panel skill-resolution test. */
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 
 const testProfile = Profiles.decodeUnknown({
   name: 'code-reviewer',
@@ -77,8 +75,10 @@ const menuQueue = (
   answers: ReadonlyArray<string | undefined>,
 ): Interactive.MenuFn => {
   let mi = 0;
+
   return (title, info, options) => {
     seen.push({ title, info, options });
+
     return Effect.succeed(answers[mi++]);
   };
 };
@@ -126,6 +126,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['code-reviewer', 'Back'] });
       yield* Interactive.run(
         'browse',
@@ -142,17 +143,19 @@ Vitest.describe('Interactive.detail verify panel', () => {
           options: ['Show', 'Modify', 'Re-verify', 'Delete', 'Fix to standard', 'Back'],
         },
       ]);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('re-verify notifies the issue list and returns to the menu', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
+
       const seen: Array<{
         readonly title: string;
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['code-reviewer', 'Back'], notifies });
       yield* Interactive.run(
         'browse',
@@ -166,7 +169,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
       Vitest.expect(notifies.length).toBe(1);
       Vitest.expect(notifies[0]).toContain("✗ 'code-reviewer' has 3 issues:");
       Vitest.expect(notifies[0]).toContain('[body]');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('fix runs the fixer with model picker and optional extra prompt', () =>
@@ -174,25 +177,30 @@ Vitest.describe('Interactive.detail verify panel', () => {
       const notifies: Array<string> = [];
       const saved: Array<string> = [];
       const received: Array<Interactive.ModifyInput> = [];
+
       const seen: Array<{
         readonly title: string;
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({
         selects: ['code-reviewer', 'Continue with checked skills', 'Back'],
         inputs: ['Also mention security.'],
         notifies,
       });
+
       const env: Interactive.CommandEnv = {
         ...envFor(ui, menuQueue(seen, ['Fix to standard', 'Back'])),
         models: [{ label: 'a/m', current: true }],
         modelPicker: () => Promise.resolve('a/m'),
         transform: (input) => {
           received.push(input);
+
           return Effect.succeed(input.profile);
         },
       };
+
       yield* Interactive.run(
         'browse',
         env,
@@ -208,7 +216,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
       Vitest.expect(saved).toStrictEqual(['code-reviewer']);
       Vitest.expect(notifies).toContain("Saved profile 'code-reviewer'.");
       Vitest.expect(seen.length).toBe(2);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it('verifies a valid file', () => {
@@ -225,6 +233,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
         { field: 'skills', message: 'Missing skill.', severity: 'warning' },
       ],
     };
+
     Vitest.expect(Profiles.verifyInfoLine(result)).toBe('✗ not verified — 1 issue · 1 warning');
   });
 
@@ -267,6 +276,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['code-reviewer', 'Back'] });
       const env: Interactive.CommandEnv = { ...envFor(ui, menuQueue(seen, ['Back'])), cwd: dir };
       yield* Interactive.run(
@@ -278,6 +288,6 @@ Vitest.describe('Interactive.detail verify panel', () => {
         () => Effect.fail('unused'),
       );
       Vitest.expect(seen[0]?.info).toStrictEqual(['✓ verified — 1 warning']);
-    }).pipe(Effect.provide(NodeLive), Effect.scoped),
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 });

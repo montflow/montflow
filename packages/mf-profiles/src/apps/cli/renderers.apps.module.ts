@@ -32,15 +32,19 @@ export const list = (entries: ReadonlyArray<ProfileListEntry>): string =>
 export const show = (profile: Profiles.Profile): string => {
   const header =
     profile.description === '' ? profile.name : `${profile.name} — ${profile.description}`;
+
   const meta = [
     profile.model === '' ? null : `model: ${profile.model}`,
     profile.skills.length === 0 ? null : `skills: ${profile.skills.join(', ')}`,
   ].filter((line): line is string => line !== null);
+
   const checklist =
     profile.checklist.length === 0
       ? ''
       : `\n\nReview checklist:\n${profile.checklist.map((item) => `- [ ] ${item}`).join('\n')}`;
+
   const instructions = profile.instructions === '' ? '(no instructions yet)' : profile.instructions;
+
   return `${header}${meta.length > 0 ? `\n${meta.join('\n')}` : ''}\n\n${instructions}${checklist}`;
 };
 
@@ -59,10 +63,13 @@ export const verify = (name: string, result: Profiles.VerifyResult): string => {
   const errors = Profiles.errorCount(result.issues);
   const warnings = Profiles.warningCount(result.issues);
   const warningClause = warnings === 0 ? '' : ` · ${warnings} warning${warnings === 1 ? '' : 's'}`;
+
   const header = result.valid
     ? `✓ '${name}' matches the standard format — ${warnings} warning${warnings === 1 ? '' : 's'}:`
     : `✗ '${name}' has ${errors} issue${errors === 1 ? '' : 's'}${warningClause}:`;
+
   const findings = result.issues.map((found) => `• [${found.field}] ${found.message}`).join('\n');
+
   return `${header}\n${findings}`;
 };
 
@@ -73,16 +80,21 @@ export const verify = (name: string, result: Profiles.VerifyResult): string => {
  */
 export const renderVerifyAll = (report: ProfileVerifyReport, verbose = false): string => {
   const lines: Array<string> = [];
+
   for (const entry of report.entries) {
     if (entry.result.valid && entry.result.issues.length === 0 && !verbose) continue;
     lines.push(`${entry.name}: ${Profiles.verifyInfoLine(entry.result)}`);
+
     for (const issue of entry.result.issues) lines.push(`  ${issue.field}: ${issue.message}`);
   }
+
   if (report.entries.length === 0) lines.push('No profiles.');
   const profiles = report.entries.length;
   lines.push(
     `${profiles} profile${profiles === 1 ? '' : 's'} \u00b7 ${report.issueCount} issue${report.issueCount === 1 ? '' : 's'} \u00b7 ${report.warningCount} warning${report.warningCount === 1 ? '' : 's'}`,
   );
+
   for (const warning of report.warnings) lines.push(`! ${warning}`);
+
   return lines.join('\n');
 };

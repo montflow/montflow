@@ -15,6 +15,7 @@ const makeContext = (registered: Array<Tool.Info & { readonly id: string }> = []
   const added: Array<Tool.Info> = [];
   const updated: Array<string> = [];
   const removed: Array<string> = [];
+
   const context: ToolPort.ToolContext = {
     tool: {
       transform: (callback) =>
@@ -27,17 +28,20 @@ const makeContext = (registered: Array<Tool.Info & { readonly id: string }> = []
             update: (id, update) => {
               updated.push(id);
               const tool = registered.find((candidate) => candidate.id === id);
+
               if (tool !== undefined) update(tool);
             },
             remove: (id) => {
               removed.push(id);
             },
           });
+
           return { dispose: Effect.void };
         }),
       list: () => Effect.succeed(registered),
     },
   };
+
   return { context, added, updated, removed };
 };
 
@@ -62,12 +66,15 @@ Vitest.describe('ToolPort runtime', () => {
   Vitest.it.effect('defineTool maps a host-free descriptor onto Tool.Info', () =>
     Effect.gen(function* () {
       let seen: ToolPort.ToolRunContext | undefined;
+
       const tool = definition((values, context) =>
         Effect.sync(() => {
           seen = context;
+
           return `inspected ${values.name}`;
         }),
       );
+
       Vitest.expect(tool.name).toBe('prompt_inspect');
       Vitest.expect(tool.description).toBe('inspect');
       Vitest.expect(tool.input).toBe(input);
@@ -117,11 +124,13 @@ Vitest.describe('ToolPort runtime', () => {
   Vitest.it.effect('fails at call time without a server context', () =>
     Effect.gen(function* () {
       const port = ToolPort.makeToolPort({});
+
       const error = yield* port.add(definition(() => Effect.succeed('ok'))).pipe(
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.flip,
         Effect.scoped,
       );
+
       Vitest.expect(error).toBeInstanceOf(Error);
     }),
   );

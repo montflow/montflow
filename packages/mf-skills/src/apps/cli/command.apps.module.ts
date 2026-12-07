@@ -18,16 +18,21 @@ const dirFlag = optionalString(
   'dir',
   'Workspace root containing .agents/skills. Defaults to the working directory.',
 );
+
 const sourceFlag = optionalString(
   'source',
   'Checkout to copy skills from. Defaults to the checkout this package runs from.',
 );
+
 const fromFlag = optionalString('from', 'Alias for --source.');
+
 const targetFlag = optionalString(
   'target',
   'Workspace root to write .agents/skills into. Defaults to the working directory.',
 );
+
 const targetAliasFlag = optionalString('dir', 'Alias for --target.');
+
 const verboseFlag = optionalBoolean('verbose', 'Show per-item detail. Default is token-lean.');
 
 const nameArg = Argument.String('name').pipe(
@@ -69,12 +74,16 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const root = Option.getOrUndefined(config.dir) ?? process.cwd();
+
         const result = yield* Doctor.runDoctor(root, {
           check: config.check,
           invocation: 'mf skills doctor',
         });
+
         yield* Console.log(Renderers.doctor(result));
+
         if (!result.healthy) yield* exitFailed;
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(Command.withDescription('Install or verify the packaged skill-authoring skills.'));
@@ -93,6 +102,7 @@ export const makeCommand = () => {
       reportCommandResult(
         Effect.gen(function* () {
           const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
+
           return yield* Engines.list(scope(config.dir), { status });
         }),
         (skills) =>
@@ -121,7 +131,9 @@ export const makeCommand = () => {
       Effect.gen(function* () {
         const result = yield* Engines.verify(scope(config.dir), Option.getOrUndefined(config.name));
         yield* Console.log(Renderers.verify(result, { verbose: config.verbose }));
+
         if (!result.valid) yield* exitFailed;
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(Command.withDescription('Mechanically verify skill files. Non-zero when any fails.'));
@@ -206,11 +218,14 @@ export const makeCommand = () => {
           cwd: process.cwd(),
           invocation: 'mf skills sync',
         });
+
         yield* Console.log(Renderers.sync(result, { verbose: config.verbose }));
+
         if (result.check && result.drifted) {
           yield* Console.log(Renderers.syncRefusal(result));
           yield* exitFailed;
         }
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(

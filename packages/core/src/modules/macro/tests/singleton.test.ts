@@ -2,6 +2,22 @@ import * as Vitest from 'vitest';
 
 import * as Macro from '../index.js';
 
+type State = { count: number };
+
+const makeState = (): State => ({ count: 0 });
+
+type Connection = { host: string; port: number; connected: boolean };
+
+const makeConnection = (host: string, port: number): Connection => ({
+  host,
+  port,
+  connected: true,
+});
+
+type MakerConfig = { value: number };
+
+const makeConfig = (): MakerConfig => ({ value: 42 });
+
 Vitest.describe('[runtime] Macro.singleton', () => {
   Vitest.it('should be defined', () => {
     Vitest.expect(Macro.singleton).toBeDefined();
@@ -53,8 +69,9 @@ Vitest.describe('[runtime] Macro.singleton', () => {
     Vitest.it('should only instantiate once', () => {
       let instantiationCount = 0;
 
-      class Tracker {
+      class Tracker extends Object {
         constructor() {
+          super();
           instantiationCount++;
         }
       }
@@ -76,10 +93,6 @@ Vitest.describe('[runtime] Macro.singleton', () => {
 
   Vitest.describe('with maker function', () => {
     Vitest.it('should create a singleton from a maker function with no arguments', () => {
-      type State = { count: number };
-
-      const makeState = (): State => ({ count: 0 });
-
       const getState = Macro.singleton('state-no-args', makeState);
 
       const instance1 = getState();
@@ -95,14 +108,6 @@ Vitest.describe('[runtime] Macro.singleton', () => {
     });
 
     Vitest.it('should create a singleton from a maker function with arguments', () => {
-      type Connection = { host: string; port: number; connected: boolean };
-
-      const makeConnection = (host: string, port: number): Connection => ({
-        host,
-        port,
-        connected: true,
-      });
-
       const getConnection = Macro.singleton(
         'connection-with-args',
         makeConnection,
@@ -124,6 +129,7 @@ Vitest.describe('[runtime] Macro.singleton', () => {
 
       const makeThing = () => {
         callCount++;
+
         return { id: callCount };
       };
 
@@ -146,7 +152,7 @@ Vitest.describe('[runtime] Macro.singleton', () => {
 
   Vitest.describe('error handling', () => {
     Vitest.it('should throw SingletonAlreadyExistsError when registering duplicate id', () => {
-      class Service {}
+      class Service extends Object {}
 
       Macro.singleton('duplicate-id-test', Service);
 
@@ -156,18 +162,13 @@ Vitest.describe('[runtime] Macro.singleton', () => {
     });
 
     Vitest.it('should throw with correct error message', () => {
-      class Service {}
+      class Service extends Object {}
 
       Macro.singleton('duplicate-msg-test', Service);
 
-      try {
-        Macro.singleton('duplicate-msg-test', Service);
-        Vitest.expect.fail('Should have thrown');
-      } catch (error) {
-        Vitest.expect(error).toBeInstanceOf(Macro.SingletonAlreadyExistsError);
-        // SAFETY: the caught error was asserted to be a SingletonAlreadyExistsError above.
-        Vitest.expect((error as Error).message).toContain('duplicate-msg-test');
-      }
+      const duplicate = Vitest.expect(() => Macro.singleton('duplicate-msg-test', Service));
+      duplicate.toThrow(Macro.SingletonAlreadyExistsError);
+      duplicate.toThrow('duplicate-msg-test');
     });
   });
 
@@ -175,8 +176,9 @@ Vitest.describe('[runtime] Macro.singleton', () => {
     Vitest.it('should not instantiate until getter is called', () => {
       let instantiated = false;
 
-      class LazyService {
+      class LazyService extends Object {
         constructor() {
+          super();
           instantiated = true;
         }
       }
@@ -189,8 +191,9 @@ Vitest.describe('[runtime] Macro.singleton', () => {
     Vitest.it('should instantiate on first getter call', () => {
       let instantiated = false;
 
-      class LazyService {
+      class LazyService extends Object {
         constructor() {
+          super();
           instantiated = true;
         }
       }
@@ -209,6 +212,7 @@ Vitest.describe('[runtime] Macro.singleton', () => {
 Vitest.describe('[types] Macro.singleton', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.singleton;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 
@@ -217,9 +221,10 @@ Vitest.describe('[types] Macro.singleton', () => {
       value = 42;
     }
 
-    const _getMyClass = Macro.singleton('type-test-constructor', MyClass);
+    const getMyClass = Macro.singleton('type-test-constructor', MyClass);
 
     type GetterType = typeof getMyClass;
+
     type InstanceType = ReturnType<GetterType>;
 
     Vitest.expectTypeOf<GetterType>().toEqualTypeOf<() => MyClass>();
@@ -227,16 +232,13 @@ Vitest.describe('[types] Macro.singleton', () => {
   });
 
   Vitest.it('should correctly type maker-based singleton', () => {
-    type Config = { value: number };
-
-    const makeConfig = (): Config => ({ value: 42 });
-
-    const _getConfig = Macro.singleton('type-test-maker', makeConfig);
+    const getConfig = Macro.singleton('type-test-maker', makeConfig);
 
     type GetterType = typeof getConfig;
+
     type InstanceType = ReturnType<GetterType>;
 
-    Vitest.expectTypeOf<GetterType>().toEqualTypeOf<() => Config>();
-    Vitest.expectTypeOf<InstanceType>().toEqualTypeOf<Config>();
+    Vitest.expectTypeOf<GetterType>().toEqualTypeOf<() => MakerConfig>();
+    Vitest.expectTypeOf<InstanceType>().toEqualTypeOf<MakerConfig>();
   });
 });

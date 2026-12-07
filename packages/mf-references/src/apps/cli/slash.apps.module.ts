@@ -1,8 +1,8 @@
+import { NodeStdio } from '@effect/platform-node';
 import type { ServerPorts } from '@montflow/opencode';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import type { Scope } from 'effect';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- the slash command is the update-wizard composition seam; only it touches stdin.
-import { createInterface } from 'node:readline';
+import { Stdio } from 'effect/Stdio';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
 import * as UpdateWizard from './update-wizard/index.js';
@@ -58,79 +58,86 @@ const withFlags = (
 });
 
 /** Parsed `/mf-references` invocation. Malformed input is `Help` or `Usage`. */
-export type CliAction =
-  | { readonly kind: 'Help' }
-  | { readonly kind: 'Usage'; readonly message: string }
-  | {
-      readonly kind: 'Doctor';
-      readonly check: boolean;
-      readonly human: boolean;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'List';
-      readonly status: string | undefined;
-      readonly human: boolean;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | { readonly kind: 'Show'; readonly name: string; readonly dir: string | undefined }
-  | {
-      readonly kind: 'Verify';
-      readonly name: string | undefined;
-      readonly all: boolean;
-      readonly clones: boolean;
-      readonly human: boolean;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'Add';
-      readonly url: string;
-      readonly name: string | undefined;
-      readonly ref: string | undefined;
-      readonly purpose: string | undefined;
-      readonly human: boolean;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'Update';
-      readonly target: string | undefined;
-      readonly all: boolean;
-      readonly force: boolean;
-      readonly ref: string | undefined;
-      readonly latest: boolean;
-      readonly wizard: boolean;
-      readonly human: boolean;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'Sync';
-      readonly name: string | undefined;
-      readonly all: boolean;
-      readonly human: boolean;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'Status';
-      readonly name: string | undefined;
-      readonly fetch: boolean;
-      readonly human: boolean;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    }
-  | {
-      readonly kind: 'Remove';
-      readonly name: string;
-      readonly keepClone: boolean;
-      readonly human: boolean;
-      readonly verbose: boolean;
-      readonly dir: string | undefined;
-    };
+const CliActionSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('Help') }),
+  Schema.Struct({ kind: Schema.Literal('Usage'), message: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal('Doctor'),
+    check: Schema.Boolean,
+    human: Schema.Boolean,
+    verbose: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('List'),
+    status: Schema.UndefinedOr(Schema.String),
+    human: Schema.Boolean,
+    verbose: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Show'),
+    name: Schema.String,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Verify'),
+    name: Schema.UndefinedOr(Schema.String),
+    all: Schema.Boolean,
+    clones: Schema.Boolean,
+    human: Schema.Boolean,
+    verbose: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Add'),
+    url: Schema.String,
+    name: Schema.UndefinedOr(Schema.String),
+    ref: Schema.UndefinedOr(Schema.String),
+    purpose: Schema.UndefinedOr(Schema.String),
+    human: Schema.Boolean,
+    verbose: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Update'),
+    target: Schema.UndefinedOr(Schema.String),
+    all: Schema.Boolean,
+    force: Schema.Boolean,
+    ref: Schema.UndefinedOr(Schema.String),
+    latest: Schema.Boolean,
+    wizard: Schema.Boolean,
+    human: Schema.Boolean,
+    verbose: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Sync'),
+    name: Schema.UndefinedOr(Schema.String),
+    all: Schema.Boolean,
+    human: Schema.Boolean,
+    verbose: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Status'),
+    name: Schema.UndefinedOr(Schema.String),
+    fetch: Schema.Boolean,
+    human: Schema.Boolean,
+    verbose: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Remove'),
+    name: Schema.String,
+    keepClone: Schema.Boolean,
+    human: Schema.Boolean,
+    verbose: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type CliAction = typeof CliActionSchema.Type;
 
 interface SplitTokens {
   readonly positionals: readonly string[];
@@ -145,12 +152,15 @@ interface SplitTokens {
 
 /** The boolean spellings the binary's `Flag.boolean` accepts, case-sensitive. */
 const TRUE_VALUES = new Set(['true', '1', 'yes', 'on', 'y']);
+
 const FALSE_VALUES = new Set(['false', '0', 'no', 'off', 'n']);
 
 /** A boolean literal, or undefined when the token is not one. */
 const booleanOf = (value: string): boolean | undefined => {
   if (TRUE_VALUES.has(value)) return true;
+
   if (FALSE_VALUES.has(value)) return false;
+
   return undefined;
 };
 
@@ -176,60 +186,77 @@ const splitTokens = (tokens: readonly string[], spec: FlagSpec): SplitTokens => 
   const unknown: Array<string> = [];
   const missingValues: Array<string> = [];
   const invalidValues: Array<{ name: string; value: string }> = [];
+
   const recordString = (name: string, value: string): void => {
     if (seen.has(name)) return;
     seen.add(name);
     pairs.push([name, value]);
   };
+
   const recordToggle = (name: string, value: boolean): void => {
     if (seen.has(name)) return;
     seen.add(name);
     toggles[name] = value;
   };
+
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index] ?? '';
+
     if (!token.startsWith('--')) {
       positionals.push(token);
       continue;
     }
+
     const body = token.slice(2);
     const equals = body.indexOf('=');
+
     if (equals > 0) {
       const name = body.slice(0, equals);
       const value = body.slice(equals + 1);
+
       if (booleans.has(name)) {
         const parsed = booleanOf(value);
+
         if (parsed === undefined) invalidValues.push({ name: `--${name}`, value });
         else recordToggle(name, parsed);
         continue;
       }
+
       if (!strings.has(name)) unknown.push(`--${name}`);
       else recordString(name, value);
       continue;
     }
+
     if (body.startsWith('no-') && booleans.has(body.slice(3))) {
       recordToggle(body.slice(3), false);
       continue;
     }
+
     if (booleans.has(body)) {
       const next = tokens[index + 1];
       const parsed = next === undefined ? undefined : booleanOf(next);
+
       if (parsed !== undefined) index++;
       recordToggle(body, parsed ?? true);
       continue;
     }
+
     if (strings.has(body)) {
       const next = tokens[index + 1];
+
       if (next === undefined || next.startsWith('--')) {
         missingValues.push(`--${body}`);
         continue;
       }
+
       recordString(body, next);
       index++;
       continue;
     }
+
     unknown.push(`--${body}`);
   }
+
   return {
     positionals,
     flags: Object.fromEntries(pairs),
@@ -251,10 +278,12 @@ const one = (value: string | undefined): string | undefined => value;
  */
 export const tokenize = (args: string): readonly string[] => {
   const tokens: Array<string> = [];
+
   for (const match of args.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/gu)) {
     const quoted = match[1] ?? match[2];
     tokens.push(quoted ?? match[3] ?? '');
   }
+
   return tokens;
 };
 
@@ -266,9 +295,12 @@ const flagProblem = (verb: string, split: SplitTokens): CliAction | undefined =>
       `usage: unknown flag '${split.unknown[0] ?? ''}' for ${verb}; run '/mf-references help'`,
     );
   }
+
   const missing = split.missingValues[0];
+
   if (missing !== undefined) return usage(`usage: missing value for flag '${missing}'`);
   const invalid = split.invalidValues[0];
+
   return invalid === undefined
     ? undefined
     : usage(`usage: invalid value '${invalid.value}' for flag '${invalid.name}'`);
@@ -282,14 +314,19 @@ const flagProblem = (verb: string, split: SplitTokens): CliAction | undefined =>
 export const parseCliArgs = (args: string): CliAction => {
   const tokens = tokenize(args);
   const head = tokens[0];
+
   if (head === undefined) return { kind: 'Help' };
+
   switch (head) {
     case 'doctor': {
       const split = splitTokens(tokens.slice(1), withFlags(OUTPUT_FLAGS, [], ['check']));
       const bad = flagProblem('doctor', split);
+
       if (bad !== undefined) return bad;
+
       if (split.positionals.length > 0)
         return usage('usage: /mf-references doctor [--check] [--dir path]');
+
       return {
         kind: 'Doctor',
         check: split.toggles['check'] === true,
@@ -298,12 +335,16 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'list': {
       const split = splitTokens(tokens.slice(1), withFlags(OUTPUT_FLAGS, ['status'], []));
       const bad = flagProblem('list', split);
+
       if (bad !== undefined) return bad;
+
       if (split.positionals.length > 0)
         return usage('usage: /mf-references list [--status installed|missing]');
+
       return {
         kind: 'List',
         status: one(split.flags['status']),
@@ -312,27 +353,36 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'show': {
       const split = splitTokens(tokens.slice(1), { strings: ['dir'], booleans: [] });
       const bad = flagProblem('show', split);
+
       if (bad !== undefined) return bad;
+
       if (split.positionals.length !== 1) {
         return usage('usage: /mf-references show <name> [--dir path]');
       }
+
       return {
         kind: 'Show',
         name: split.positionals[0] ?? '',
         dir: one(split.flags['dir']),
       };
     }
+
     case 'verify': {
       const split = splitTokens(tokens.slice(1), withFlags(OUTPUT_FLAGS, [], ['all', 'clones']));
       const bad = flagProblem('verify', split);
+
       if (bad !== undefined) return bad;
+
       if (split.positionals.length > 1) return usage('usage: /mf-references verify [<name>|--all]');
       const name = split.positionals[0];
       const all = split.toggles['all'] === true;
+
       if (name !== undefined && all) return usage('usage: pass either <name> or --all, not both');
+
       return {
         kind: 'Verify',
         name,
@@ -343,18 +393,24 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'add': {
       const split = splitTokens(
         tokens.slice(1),
         withFlags(OUTPUT_FLAGS, ['name', 'ref', 'purpose'], []),
       );
+
       const bad = flagProblem('add', split);
+
       if (bad !== undefined) return bad;
       const url = split.positionals[0];
+
       if (url === undefined) {
         return usage('usage: /mf-references add <url> [--name slug] [--purpose text]');
       }
+
       if (split.positionals.length > 1) return usage('usage: /mf-references add <url>');
+
       return {
         kind: 'Add',
         url,
@@ -366,13 +422,17 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'update': {
       const split = splitTokens(
         tokens.slice(1),
         withFlags(OUTPUT_FLAGS, ['ref'], ['all', 'force', 'latest', 'wizard']),
       );
+
       const bad = flagProblem('update', split);
+
       if (bad !== undefined) return bad;
+
       if (split.positionals.length > 1)
         return usage('usage: /mf-references update <name|url>|--all');
       const target = split.positionals[0];
@@ -381,15 +441,20 @@ export const parseCliArgs = (args: string): CliAction => {
       const latest = split.toggles['latest'] === true;
       const wizard = split.toggles['wizard'] === true;
       const targetFlags = [ref, latest, wizard].filter(Boolean).length;
+
       if (targetFlags > 1)
         return usage('usage: --ref, --latest, and --wizard are mutually exclusive');
+
       if (wizard && all)
         return usage('usage: --wizard prompts for one entry; pass <name>, not --all');
+
       if (target !== undefined && all)
         return usage('usage: pass either <name|url> or --all, not both');
+
       if (target === undefined && !all) {
         return usage('usage: /mf-references update <name|url> (or /mf-references update --all)');
       }
+
       return {
         kind: 'Update',
         target,
@@ -403,17 +468,23 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'sync': {
       const split = splitTokens(tokens.slice(1), withFlags(OUTPUT_FLAGS, [], ['all']));
       const bad = flagProblem('sync', split);
+
       if (bad !== undefined) return bad;
+
       if (split.positionals.length > 1) return usage('usage: /mf-references sync <name>|--all');
       const name = split.positionals[0];
       const all = split.toggles['all'] === true;
+
       if (name !== undefined && all) return usage('usage: pass either <name> or --all, not both');
+
       if (name === undefined && !all) {
         return usage('usage: /mf-references sync <name> (or /mf-references sync --all)');
       }
+
       return {
         kind: 'Sync',
         name,
@@ -423,11 +494,15 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'status': {
       const split = splitTokens(tokens.slice(1), withFlags(OUTPUT_FLAGS, [], ['fetch']));
       const bad = flagProblem('status', split);
+
       if (bad !== undefined) return bad;
+
       if (split.positionals.length > 1) return usage('usage: /mf-references status [<name>]');
+
       return {
         kind: 'Status',
         name: split.positionals[0],
@@ -437,13 +512,17 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'remove': {
       const split = splitTokens(tokens.slice(1), withFlags(OUTPUT_FLAGS, [], ['keep-clone']));
       const bad = flagProblem('remove', split);
+
       if (bad !== undefined) return bad;
+
       if (split.positionals.length !== 1) {
         return usage('usage: /mf-references remove <name> [--keep-clone]');
       }
+
       return {
         kind: 'Remove',
         name: split.positionals[0] ?? '',
@@ -453,6 +532,7 @@ export const parseCliArgs = (args: string): CliAction => {
         dir: one(split.flags['dir']),
       };
     }
+
     case 'help':
     case '--help':
     case '-h':
@@ -479,21 +559,6 @@ const renderMode = (action: {
 /** True when stdin is a real terminal, so a bare `update <name>` can auto-wizard. */
 const isTtyNow = (): boolean => process.stdin.isTTY ?? false;
 
-/** Read one line from stdin; the slash command's sole interactive input seam. */
-const readLineReader: UpdateWizard.WizardInput['readLine'] = (prompt) =>
-  Effect.callback<string, UpdateWizard.WizardCancel>((resume) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    rl.question(prompt, (line: string) => {
-      rl.close();
-      resume(Effect.succeed(line));
-    });
-    rl.on('SIGINT', () => {
-      rl.close();
-      resume(Effect.fail(new UpdateWizard.WizardCancel('cancel')));
-    });
-    return Effect.void;
-  });
-
 /**
  * Run one parsed args string end to end: parse, execute, render, notify.
  * @param args - raw slash-command args
@@ -505,27 +570,35 @@ export const run = (
   args: string,
   ui: CliUi,
   cwd: string,
-): Effect.Effect<void, string, Engines.EngineDeps> => {
+): Effect.Effect<void, string, Engines.EngineDeps | Stdio> => {
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
+
   return Effect.gen(function* () {
     switch (action.kind) {
       case 'Help':
         return yield* say(USAGE);
       case 'Usage': {
         yield* say(action.message);
+
         return yield* Effect.fail(action.message);
       }
+
       case 'Doctor': {
         const root = yield* Engines.rootOf({ cwd, dir: action.dir });
+
         const result = yield* Engines.doctor(root, {
           check: action.check,
           invocation: INVOCATION,
         });
+
         yield* say(Renderers.doctor(result, renderMode(action)));
+
         if (!result.healthy) return yield* Effect.fail(Renderers.gate(result, INVOCATION));
+
         return;
       }
+
       case 'List': {
         const rows = yield* Engines.list(
           { cwd, dir: action.dir },
@@ -534,8 +607,10 @@ export const run = (
             invocation: INVOCATION,
           },
         );
+
         return yield* say(Renderers.list(rows, renderMode(action)));
       }
+
       case 'Show':
         return yield* say(yield* Engines.show({ cwd, dir: action.dir }, action.name, INVOCATION));
       case 'Verify': {
@@ -548,12 +623,16 @@ export const run = (
             invocation: INVOCATION,
           },
         );
+
         yield* say(Renderers.verify(report, renderMode(action)));
+
         if (report.issueCount > 0) {
           return yield* Effect.fail(`verify failed: ${report.issueCount} issue(s)`);
         }
+
         return;
       }
+
       case 'Add': {
         const result = yield* Engines.add({ cwd, dir: action.dir }, action.url, {
           name: action.name,
@@ -561,15 +640,20 @@ export const run = (
           purpose: action.purpose,
           invocation: INVOCATION,
         });
+
         yield* say(Renderers.added(result, renderMode(action)));
+
         if (result.kind === 'refused' || result.kind === 'failed') {
           return yield* Effect.fail(result.message);
         }
+
         if (result.kind === 'routed' && Renderers.updateFailed(result.update)) {
           return yield* Effect.fail(result.update.message);
         }
+
         return;
       }
+
       case 'Update': {
         if (action.all) {
           const report = yield* Engines.updateAll(
@@ -581,18 +665,25 @@ export const run = (
               invocation: INVOCATION,
             },
           );
+
           yield* say(Renderers.updatedAll(report, renderMode(action)));
+
           if (report.failed) return yield* Effect.fail(report.summary);
+
           return;
         }
+
         if (action.target === undefined)
           return yield* Effect.fail('usage: update requires a target');
+
+        const stdio = yield* Stdio;
+
         const result =
           action.wizard || (action.ref === undefined && !action.latest && isTtyNow())
             ? yield* Engines.updateWizard({ cwd, dir: action.dir }, action.target, {
                 force: action.force,
                 invocation: INVOCATION,
-                readLine: readLineReader,
+                readLine: (prompt) => UpdateWizard.readStdinLine(stdio, prompt),
               })
             : yield* Engines.update({ cwd, dir: action.dir }, action.target, {
                 force: action.force,
@@ -600,10 +691,14 @@ export const run = (
                 latest: action.latest,
                 invocation: INVOCATION,
               });
+
         yield* say(Renderers.updated(result, renderMode(action)));
+
         if (Renderers.updateFailed(result)) return yield* Effect.fail(result.message);
+
         return;
       }
+
       case 'Sync': {
         const result = yield* Engines.sync(
           { cwd, dir: action.dir },
@@ -613,14 +708,20 @@ export const run = (
             invocation: INVOCATION,
           },
         );
+
         if ('kind' in result) {
           yield* say(result.message);
+
           return yield* Effect.fail(result.message);
         }
+
         yield* say(Renderers.synced(result, renderMode(action)));
+
         if (result.failed) return yield* Effect.fail('sync failed');
+
         return;
       }
+
       case 'Status': {
         const result = yield* Engines.status(
           { cwd, dir: action.dir },
@@ -630,28 +731,37 @@ export const run = (
             invocation: INVOCATION,
           },
         );
+
         if ('kind' in result) {
           yield* say(result.message);
+
           return yield* Effect.fail(result.message);
         }
+
         yield* say(Renderers.status(result, renderMode(action)));
+
         if (result.refused) {
           const failures = result.rows.flatMap((row) =>
             row.failure === undefined ? [] : [row.failure.message],
           );
+
           return yield* Effect.fail(
             failures.length === 0 ? result.summary : [...failures, result.summary].join('\n'),
           );
         }
+
         return;
       }
+
       case 'Remove': {
         const result = yield* Engines.remove({ cwd, dir: action.dir }, action.name, {
           keepClone: action.keepClone,
           invocation: INVOCATION,
         });
+
         return yield* say(Renderers.removed(result, renderMode(action)));
       }
+
       default:
         return assertNever(action);
     }
@@ -678,6 +788,7 @@ export const register = (ports: ServerPorts): Effect.Effect<void, never, Scope.S
     execute: (invocation) =>
       run(invocation.prompt.text, { notify }, ports.cwd).pipe(
         Effect.provide(Engines.Live),
+        Effect.provide(NodeStdio.layer),
         Effect.catch((message) => Effect.sync(() => notify(message))),
       ),
   });

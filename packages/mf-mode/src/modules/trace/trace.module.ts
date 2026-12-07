@@ -1,4 +1,4 @@
-import { Result, Schema } from 'effect';
+import { DateTime, Option, Result, Schema } from 'effect';
 
 /**
  * The mf-mode-observe trace: one JSON event per line, appended while a run
@@ -23,9 +23,11 @@ export const KINDS = [
   'todo',
   'note',
 ] as const;
+
 export type Kind = (typeof KINDS)[number];
 
 export const STATUSES = ['ok', 'fail', 'skip'] as const;
+
 export type Status = (typeof STATUSES)[number];
 
 /** One line as written, before the kind and the time are checked. */
@@ -83,20 +85,25 @@ const firstLine = (message: string): string => message.split('\n')[0] ?? message
 type Parsed = { readonly event: TraceEvent } | { readonly problem: string };
 
 const parseLine = (raw: string, line: number): Parsed => {
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    return { problem: 'not valid JSON' };
-  }
-  const result = Schema.decodeUnknownResult(TraceLine)(json);
+  const json = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Json))(raw);
+
+  if (Result.isFailure(json)) return { problem: 'not valid JSON' };
+
+  const result = Schema.decodeUnknownResult(TraceLine)(json.success);
+
   if (Result.isFailure(result)) {
     return { problem: 'not a trace event: ' + firstLine(result.failure.message) };
   }
+
   const value = result.success;
-  const at = Date.parse(value.ts);
-  if (Number.isNaN(at)) return { problem: "unreadable ts '" + value.ts + "'" };
+  const parsedTs = DateTime.make(value.ts);
+
+  if (Option.isNone(parsedTs)) return { problem: "unreadable ts '" + value.ts + "'" };
+
+  const at = DateTime.toEpochMillis(parsedTs.value);
+
   if (!isKind(value.kind)) return { problem: "unknown kind '" + value.kind + "'" };
+
   const event: TraceEvent = {
     line,
     ts: value.ts,
@@ -114,6 +121,7 @@ const parseLine = (raw: string, line: number): Parsed => {
       Object.entries(value.attrs ?? {}).map(([key, attr]) => [key, String(attr)]),
     ),
   };
+
   return { event };
 };
 
@@ -124,9 +132,11 @@ export const parseTrace = (source: string): Trace => {
   source.split(/\r?\n/).forEach((raw, index) => {
     if (raw.trim() === '') return;
     const parsed = parseLine(raw, index + 1);
+
     if ('event' in parsed) events.push(parsed.event);
     else problems.push({ line: index + 1, message: parsed.problem });
   });
+
   return { events: events.toSorted((a, b) => a.at - b.at || a.line - b.line), problems };
 };
 
@@ -134,9 +144,14 @@ const pad = (value: number): string => String(value).padStart(2, '0');
 
 /** HH:MM:SS in UTC. */
 export const formatClock = (at: number): string => {
-  const date = new Date(at);
+  const date = DateTime.makeUnsafe(at);
+
   return (
-    pad(date.getUTCHours()) + ':' + pad(date.getUTCMinutes()) + ':' + pad(date.getUTCSeconds())
+    pad(DateTime.getPartUtc(date, 'hour')) +
+    ':' +
+    pad(DateTime.getPartUtc(date, 'minute')) +
+    ':' +
+    pad(DateTime.getPartUtc(date, 'second'))
   );
 };
 
@@ -146,8 +161,11 @@ export const formatDuration = (ms: number): string => {
   const hours = Math.floor(total / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
+
   if (hours > 0) return hours + 'h ' + pad(minutes) + 'm';
+
   if (minutes > 0) return minutes + 'm ' + pad(seconds) + 's';
+
   return seconds + 's';
 };
 
@@ -288,20 +306,26 @@ const FAMILIES = ['phase', 'worker', 'ci'] as const;
 /** The span family and edge of a `*.start` or `*.end` kind; undefined for a point event. */
 const roleOf = (kind: Kind) => {
   const family = FAMILIES.find((name) => kind === name + '.start' || kind === name + '.end');
+
   if (family === undefined) return undefined;
   const edge: 'start' | 'end' = kind.endsWith('.start') ? 'start' : 'end';
+
   return { family, edge };
 };
 
 /** The lane CI spans and the ${BT}ci${BT} actor draw in. */
 export const CI_LANE = 'ci';
+
 const SEP = '\u{0}';
 
 /** Which lane a span event belongs to, and the key its start and end share. */
 const spanKey = (family: Family, event: TraceEvent) => {
   const name = event.span ?? event.summary;
+
   if (family === 'worker') return { lane: name, key: 'worker' + SEP + name };
+
   if (family === 'ci') return { lane: CI_LANE, key: 'ci' + SEP + name };
+
   return { lane: event.actor, key: 'phase' + SEP + event.actor + SEP + name };
 };
 
@@ -312,6 +336,7 @@ const pairIntervals = (
 ): Array<Omit<Interval, 'depth'>> => {
   const open = new Map<string, Array<TraceEvent>>();
   const done: Array<Omit<Interval, 'depth'>> = [];
+
   const close = (start: TraceEvent, family: Family, end: TraceEvent | undefined) => {
     const { lane } = spanKey(family, start);
     done.push({
@@ -327,18 +352,23 @@ const pairIntervals = (
       end,
     });
   };
+
   for (const event of events) {
     const role = roleOf(event.kind);
+
     if (role === undefined) continue;
     const { family, edge } = role;
     const { key } = spanKey(family, event);
     const stack = open.get(key) ?? [];
+
     if (edge === 'start') {
       stack.push(event);
       open.set(key, stack);
       continue;
     }
+
     const start = stack.pop();
+
     if (start === undefined) {
       problems.push({
         line: event.line,
@@ -346,11 +376,14 @@ const pairIntervals = (
       });
       continue;
     }
+
     close(start, family, event);
   }
+
   for (const stack of open.values()) {
     for (const start of stack) {
       const role = roleOf(start.kind);
+
       if (role === undefined) continue;
       problems.push({
         line: start.line,
@@ -363,17 +396,20 @@ const pairIntervals = (
       close(start, role.family, undefined);
     }
   }
+
   return done.toSorted((a, b) => a.from - b.from || a.start.line - b.start.line);
 };
 
 /** Nesting depth of each interval inside its lane, so nested phases draw inset. */
 const withDepth = (intervals: ReadonlyArray<Omit<Interval, 'depth'>>): Array<Interval> => {
   const active = new Map<string, Array<number>>();
+
   return intervals.map((interval) => {
     const ends = (active.get(interval.lane) ?? []).filter((to) => to > interval.from);
     const depth = ends.length;
     ends.push(interval.to);
     active.set(interval.lane, ends);
+
     return { ...interval, depth };
   });
 };
@@ -382,11 +418,14 @@ const unionLength = (ranges: ReadonlyArray<readonly [number, number]>): number =
   const sorted = ranges.toSorted((a, b) => a[0] - b[0]);
   let total = 0;
   let cursor = Number.NEGATIVE_INFINITY;
+
   for (const [from, to] of sorted) {
     const start = Math.max(from, cursor);
+
     if (to > start) total += to - start;
     cursor = Math.max(cursor, to);
   }
+
   return total;
 };
 
@@ -395,18 +434,22 @@ const peakOverlap = (ranges: ReadonlyArray<readonly [number, number]>): number =
     [from, 1],
     [to, -1],
   ]);
+
   let level = 0;
   let peak = 0;
+
   for (const [, delta] of points.toSorted((a, b) => a[0] - b[0] || a[1] - b[1])) {
     level += delta;
     peak = Math.max(peak, level);
   }
+
   return peak;
 };
 
 /** The type of a `type:id` ref: `pr`, `issue`, `branch`; `ref` without one. */
 export const refType = (ref: string): string => {
   const colon = ref.indexOf(':');
+
   return colon > 0 ? ref.slice(0, colon) : 'ref';
 };
 
@@ -414,13 +457,19 @@ export const refType = (ref: string): string => {
 export const refLabel = (ref: string): string => {
   const type = refType(ref);
   const id = ref.slice(type.length + 1) || ref;
+
   if (type === 'pr') return 'PR ' + id;
+
   if (type === 'issue') return 'issue ' + id;
+
   if (type === 'commit') return 'commit ' + id;
+
   if (type === 'url' && URL.canParse(id)) {
     const url = new URL(id);
+
     return url.host + url.pathname.replace(/\/$/, '');
   }
+
   return id;
 };
 
@@ -441,8 +490,11 @@ const ciNote = (ref: string, intervals: ReadonlyArray<Interval>): string | undef
       interval.family === 'ci' &&
       (interval.start.refs.includes(ref) || (interval.end?.refs.includes(ref) ?? false)),
   );
+
   if (last === undefined) return undefined;
+
   if (last.open) return 'CI running';
+
   return last.status === undefined ? 'CI ended' : CI_WORDS[last.status];
 };
 
@@ -461,13 +513,14 @@ const buildStory = (
 ): Story => {
   const inputs = (runStart?.refs ?? []).filter(isIssue);
   const loose = { workers: new Array<StoryWorker>(), outputs: new Array<StoryOutput>() };
-  const steps = intervals
-    .filter(
-      (interval) => interval.family === 'phase' && interval.lane === 'lead' && interval.depth === 0,
-    )
-    .map((phase) => {
-      const attrs = { ...phase.end?.attrs, ...phase.start.attrs };
-      return {
+
+  const steps = intervals.flatMap((phase) => {
+    if (!(phase.family === 'phase' && phase.lane === 'lead' && phase.depth === 0)) return [];
+
+    const attrs = { ...phase.end?.attrs, ...phase.start.attrs };
+
+    return [
+      {
         id: phase.id,
         label: phase.label,
         via: nonEmpty(attrs['skill']) ?? nonEmpty(attrs['playbook']),
@@ -477,56 +530,72 @@ const buildStory = (
         status: phase.status,
         workers: new Array<StoryWorker>(),
         outputs: new Array<StoryOutput>(),
-      };
-    });
+      },
+    ];
+  });
+
   const laneAt = (at: number) => steps.find((step) => contains(step, at)) ?? loose;
 
   const byEvent = new Map<TraceEvent, StoryWorker & { outputs: Array<StoryOutput> }>();
-  const workers = intervals
-    .filter((interval) => interval.family === 'worker')
-    .map((interval) => {
-      const attrs = { ...interval.start.attrs, ...interval.end?.attrs };
-      const worker = {
-        id: interval.id,
-        task: interval.label,
-        playbook: nonEmpty(attrs['playbook']),
-        via: nonEmpty(attrs['skill']),
-        model: modelOf(attrs),
-        from: interval.from,
-        to: interval.to,
-        open: interval.open,
-        status: interval.status,
-        inputs: interval.start.refs.filter(isIssue),
-        outputs: new Array<StoryOutput>(),
-      };
-      byEvent.set(interval.start, worker);
-      if (interval.end !== undefined) byEvent.set(interval.end, worker);
-      const named = steps.filter((step) => step.id === interval.start.attrs['phase']);
-      const lane =
-        named.find((step) => contains(step, interval.from)) ?? named[0] ?? laneAt(interval.from);
-      lane.workers.push(worker);
-      return worker;
-    });
+
+  const workers = intervals.flatMap((interval) => {
+    if (interval.family !== 'worker') return [];
+
+    const attrs = { ...interval.start.attrs, ...interval.end?.attrs };
+
+    const worker = {
+      id: interval.id,
+      task: interval.label,
+      playbook: nonEmpty(attrs['playbook']),
+      via: nonEmpty(attrs['skill']),
+      model: modelOf(attrs),
+      from: interval.from,
+      to: interval.to,
+      open: interval.open,
+      status: interval.status,
+      inputs: interval.start.refs.filter(isIssue),
+      outputs: new Array<StoryOutput>(),
+    };
+
+    byEvent.set(interval.start, worker);
+
+    if (interval.end !== undefined) byEvent.set(interval.end, worker);
+    const named = steps.filter((step) => step.id === interval.start.attrs['phase']);
+
+    const lane =
+      named.find((step) => contains(step, interval.from)) ?? named[0] ?? laneAt(interval.from);
+
+    lane.workers.push(worker);
+
+    return [worker];
+  });
+
   const workerOf = (actor: string, at: number) => {
     const same = workers.filter((worker) => worker.id === actor);
+
     return same.findLast((worker) => worker.from <= at) ?? same[0];
   };
 
   const owned = new Set<string>();
   const links: Array<StoryLink> = [];
+
   for (const event of events) {
     const owner = byEvent.get(event) ?? workerOf(event.actor, event.at) ?? laneAt(event.at);
     const skip = new Set([...inputs, ...('inputs' in owner ? owner.inputs : [])]);
     const fail = event.status === 'fail';
+
     const take = (ref: string, note: string) => {
       if (owned.has(ref) || skip.has(ref)) return;
       owned.add(ref);
       const ci = refType(ref) === 'pr' ? ciNote(ref, intervals) : undefined;
       owner.outputs.push({ ref, note: ci ?? note, fail });
     };
+
     if (event.kind === 'link') {
       const [head, ...tail] = event.refs;
+
       if (head === undefined) continue;
+
       for (const ref of tail) {
         if (!owned.has(ref)) take(ref, event.summary);
         else if (
@@ -562,6 +631,7 @@ const sum = (values: ReadonlyArray<number>): number => values.reduce((a, b) => a
 
 const reported = (events: ReadonlyArray<TraceEvent>): number | undefined => {
   const calls = events.flatMap((event) => (event.calls === undefined ? [] : [event.calls]));
+
   return calls.length > 0 ? sum(calls) : undefined;
 };
 
@@ -576,17 +646,22 @@ export const buildModel = (trace: Trace, title?: string): RunModel => {
 
   const workerIntervals = intervals.filter((interval) => interval.family === 'worker');
   const lanes: Array<Lane> = [];
+
   if (events.some((event) => event.actor === 'lead')) {
     lanes.push({ id: 'lead', label: 'lead', role: 'lead' });
   }
+
   for (const id of new Set(workerIntervals.map((interval) => interval.lane))) {
     if (!lanes.some((lane) => lane.id === id)) lanes.push({ id, label: id, role: 'worker' });
   }
+
   for (const event of events) {
     const id = event.actor;
+
     if (id === CI_LANE || lanes.some((lane) => lane.id === id)) continue;
     lanes.push({ id, label: id, role: 'actor' });
   }
+
   if (
     intervals.some((interval) => interval.family === 'ci') ||
     events.some((event) => event.actor === CI_LANE)
@@ -596,6 +671,7 @@ export const buildModel = (trace: Trace, title?: string): RunModel => {
 
   const milestones: Array<{ at: number; label: string }> = [];
   const seenPrs = new Set<string>();
+
   for (const event of events) {
     for (const ref of event.refs) {
       if (refType(ref) !== 'pr' || seenPrs.has(ref)) continue;
@@ -606,10 +682,12 @@ export const buildModel = (trace: Trace, title?: string): RunModel => {
 
   const byActor = (actor: string, kind: Kind) =>
     events.filter((event) => event.actor === actor && event.kind === kind);
+
   const workers: Array<WorkerStat> = workerIntervals.map((interval) => {
     const checks = byActor(interval.lane, 'check');
     const friction = byActor(interval.lane, 'friction');
     const attrs = { ...interval.start.attrs, ...interval.end?.attrs };
+
     return {
       id: interval.lane,
       task: interval.label,
@@ -632,6 +710,7 @@ export const buildModel = (trace: Trace, title?: string): RunModel => {
     interval.from,
     interval.to,
   ]);
+
   const busy = unionLength(ranges);
   const serial = sum(ranges.map(([from, to]) => to - from));
   const peak = peakOverlap(ranges);

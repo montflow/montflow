@@ -1,14 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Effect, FileSystem, Layer, Path } from 'effect';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, FileSystem, Path } from 'effect';
 import { EMBEDDED_PAYLOAD } from '../embedded-payload.generated.js';
 
 /** Skills embedded in this package. */
 const EMBEDDED_SKILL_PAYLOAD = EMBEDDED_PAYLOAD.skill ?? {};
+
 import * as Doctor from '../index.js';
 
 /**
@@ -19,36 +16,40 @@ import * as Doctor from '../index.js';
  * the fallback works rather than merely existing.
  */
 
-const SKILLS_DIR = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  '..',
-  '..',
-  'skills',
-);
+/** Absolute `skills/` directory shipped in this package. */
+const packageSkillsDir = Effect.gen(function* () {
+  const path = yield* Path.Path;
 
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+  return path.resolve(import.meta.dirname, '..', '..', '..', '..', 'skills');
+});
 
 /** Read a skill's real files off disk. Inferred: a name→contents map is an open dictionary. */
-const readFromDisk = (name: string) => {
-  const dir = join(SKILLS_DIR, name);
-  const files: Record<string, string> = {};
-  for (const entry of readdirSync(dir)
-    .filter((file) => !file.startsWith('.'))
-    .toSorted()) {
-    files[entry] = readFileSync(join(dir, entry), 'utf8');
-  }
-  return files;
-};
+const readFromDisk = (name: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = path.join(yield* packageSkillsDir, name);
+    const files: Record<string, string> = {};
+
+    const entries = (yield* fs.readDirectory(dir))
+      .filter((file) => !file.startsWith('.'))
+      .toSorted();
+
+    for (const entry of entries) {
+      files[entry] = yield* fs.readFileString(path.join(dir, entry));
+    }
+
+    return files;
+  });
 
 /** A throwaway root whose `skills/` does not exist — what a bundle looks like. */
-const bareRoot = () => {
-  const root = mkdtempSync(join(tmpdir(), 'mf-skills-bundle-'));
-  return { root, skills: join(root, 'skills') };
-};
+const bareRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-skills-bundle-' });
 
-const drop = (dir: string): void => rmSync(dir, { recursive: true, force: true });
+  return { root, skills: path.join(root, 'skills') };
+});
 
 Vitest.describe('embedded skill payload', () => {
   Vitest.it('embeds exactly the skills doctor installs', () => {
@@ -57,9 +58,11 @@ Vitest.describe('embedded skill payload', () => {
     );
   });
 
-  Vitest.it.each(Doctor.SKILL_NAMES)('%s: the embed matches skills/ byte for byte', (name) => {
-    Vitest.expect(EMBEDDED_SKILL_PAYLOAD[name]).toStrictEqual(readFromDisk(name));
-  });
+  Vitest.it.effect.each(Doctor.SKILL_NAMES)('%s: the embed matches skills/ byte for byte', (name) =>
+    Effect.gen(function* () {
+      Vitest.expect(EMBEDDED_SKILL_PAYLOAD[name]).toStrictEqual(yield* readFromDisk(name));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   Vitest.it.each(Doctor.SKILL_NAMES)('%s: the embed carries a SKILL.md', (name) => {
     Vitest.expect(EMBEDDED_SKILL_PAYLOAD[name]?.['SKILL.md']).toBeDefined();
@@ -72,57 +75,58 @@ Vitest.describe('Doctor.readPayload', () => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const name = Doctor.SKILL_NAMES[0];
-      const resolved = yield* Doctor.readPayload(fs, path, name, SKILLS_DIR);
+      const resolved = yield* Doctor.readPayload(fs, path, name, yield* packageSkillsDir);
       Vitest.expect(resolved?.origin).toBe('package');
-      Vitest.expect(resolved?.files).toStrictEqual(readFromDisk(name));
-    }).pipe(Effect.provide(NodeLive)),
+      Vitest.expect(resolved?.files).toStrictEqual(yield* readFromDisk(name));
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('falls back to the embed when the package directory is absent', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const { root, skills } = bareRoot();
+      const { skills } = yield* bareRoot;
       const name = Doctor.SKILL_NAMES[0];
       const resolved = yield* Doctor.readPayload(fs, path, name, skills);
       Vitest.expect(resolved?.origin).toBe('embedded');
       Vitest.expect(resolved?.source).toBe('embedded in this build');
       Vitest.expect(resolved?.files).toStrictEqual(EMBEDDED_SKILL_PAYLOAD[name]);
-      drop(root);
-    }).pipe(Effect.provide(NodeLive)),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('returns undefined for a skill neither source knows', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const { root, skills } = bareRoot();
+      const { skills } = yield* bareRoot;
       Vitest.expect(yield* Doctor.readPayload(fs, path, 'nope', skills)).toBeUndefined();
-      drop(root);
-    }).pipe(Effect.provide(NodeLive)),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 
 Vitest.describe('a skills tree installed from the embed', () => {
   Vitest.it.effect('repairs a file edited by hand', () =>
     Effect.gen(function* () {
-      const { root } = bareRoot();
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root } = yield* bareRoot;
       const name = Doctor.SKILL_NAMES[0];
-      const dir = join(root, '.agents', 'skills', name);
-      mkdirSync(dir, { recursive: true });
+      const dir = path.join(root, '.agents', 'skills', name);
+      yield* fs.makeDirectory(dir, { recursive: true });
+
       for (const [file, text] of Object.entries(EMBEDDED_SKILL_PAYLOAD[name] ?? {})) {
-        writeFileSync(join(dir, file), text, 'utf8');
+        yield* fs.writeFileString(path.join(dir, file), text);
       }
-      writeFileSync(join(dir, 'SKILL.md'), 'edited by hand\n', 'utf8');
+
+      yield* fs.writeFileString(path.join(dir, 'SKILL.md'), 'edited by hand\n');
 
       const check = yield* Doctor.runDoctor(root, { check: true });
       Vitest.expect(check.healthy).toBe(false);
       const repaired = yield* Doctor.runDoctor(root);
       Vitest.expect(repaired.healthy).toBe(true);
-      Vitest.expect(readFileSync(join(dir, 'SKILL.md'), 'utf8')).toBe(
+      Vitest.expect(yield* fs.readFileString(path.join(dir, 'SKILL.md'))).toBe(
         EMBEDDED_SKILL_PAYLOAD[name]?.['SKILL.md'],
       );
-      drop(root);
-    }).pipe(Effect.provide(NodeLive)),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

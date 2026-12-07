@@ -1,16 +1,23 @@
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Cause, Effect, Exit, Layer } from 'effect';
+import { Cause, Effect, Exit, Layer, Path, Schema } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
 import type * as Dispatch from '../../../modules/dispatch/index.js';
 import { Host } from '../../../services/index.js';
 import { Engines, Renderers } from '../index.js';
 
-const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-cli-'));
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
+
+const freshRoot = Effect.fnUntraced(function* () {
+  const fs = yield* FileSystem;
+
+  return yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-cli-' });
+});
 
 const layer = (options: Parameters<typeof Host.fake>[0]) =>
-  Layer.mergeAll(Engines.StoreLive, Host.fake(options));
+  Layer.mergeAll(Engines.StoreLive, Host.fake(options)).pipe(
+    Layer.provideMerge(NodeServices.layer),
+  );
 
 /** The refusal text of a failed engine call. */
 const failure = <A>(exit: Exit.Exit<A, string>): string =>
@@ -19,7 +26,9 @@ const failure = <A>(exit: Exit.Exit<A, string>): string =>
 Vitest.describe('roles engines', () => {
   Vitest.it.effect('show lists every role as default until one is set', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
       const before = yield* Engines.show(root);
       Vitest.expect(Renderers.show(before).split('\n')).toContain('bug-fix: default');
 
@@ -29,7 +38,7 @@ Vitest.describe('roles engines', () => {
         'bug-fix: claude-code:opus:xhigh,codex:gpt-5.5:high',
       );
       Vitest.expect(
-        Fs.readFileSync(NodePath.join(root, '.agents/@montflow/mode/.gitignore'), 'utf8'),
+        yield* fs.readFileString(path.join(root, '.agents/@montflow/mode/.gitignore')),
       ).toBe('roles.json\n');
 
       yield* Engines.unset(root, 'bug-fix');
@@ -41,10 +50,12 @@ Vitest.describe('roles engines', () => {
 
   Vitest.it.effect('set refuses a combination its harness rejects and writes nothing', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
       const exit = yield* Effect.exit(Engines.set(root, 'feature', ['codex:fable']));
       Vitest.expect(failure(exit)).toContain('codex runs OpenAI models only');
-      Vitest.expect(Fs.existsSync(NodePath.join(root, '.agents/@montflow/mode/roles.json'))).toBe(
+      Vitest.expect(yield* fs.exists(path.join(root, '.agents/@montflow/mode/roles.json'))).toBe(
         false,
       );
       Vitest.expect(
@@ -60,17 +71,19 @@ Vitest.describe('roles engines', () => {
 
   Vitest.it.effect('verify reports a hand-edited file, and nothing resolves from it', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
       const empty = yield* Engines.verify(root);
       Vitest.expect(Renderers.verify(empty)).toMatch(
         /^no-file path=.*\nsummary issues=0 warnings=0$/,
       );
 
-      const dir = NodePath.join(root, '.agents/@montflow/mode');
-      Fs.mkdirSync(dir, { recursive: true });
-      Fs.writeFileSync(
-        NodePath.join(dir, 'roles.json'),
-        JSON.stringify({
+      const dir = path.join(root, '.agents/@montflow/mode');
+      yield* fs.makeDirectory(dir, { recursive: true });
+      yield* fs.writeFileString(
+        path.join(dir, 'roles.json'),
+        toJson({
           version: 1,
           roles: { feature: [[{ harness: 'codex', model: 'fable' }]] },
         }),
@@ -86,7 +99,7 @@ Vitest.describe('roles engines', () => {
 
   Vitest.it.effect('resolve renders one actionable line per seat', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const root = yield* freshRoot();
       yield* Engines.set(root, 'interrogate-reviewers', [
         'claude-code:fable:high',
         'pi:openai/gpt-5.5,codex:gpt-5.5:high',
@@ -111,9 +124,9 @@ Vitest.describe('roles engines', () => {
 
   Vitest.it.effect('resolve refuses to guess the harness', () =>
     Effect.gen(function* () {
-      const exit = yield* Effect.exit(Engines.resolve(freshRoot(), 'feature', undefined));
+      const exit = yield* Effect.exit(Engines.resolve(yield* freshRoot(), 'feature', undefined));
       Vitest.expect(failure(exit)).toContain('Pass --harness');
-      const bad = yield* Effect.exit(Engines.resolve(freshRoot(), 'feature', 'cursor'));
+      const bad = yield* Effect.exit(Engines.resolve(yield* freshRoot(), 'feature', 'cursor'));
       Vitest.expect(failure(bad)).toContain("'cursor' is not a harness");
     }).pipe(Effect.provide(layer({}))),
   );
@@ -121,20 +134,22 @@ Vitest.describe('roles engines', () => {
 
 const setup = (root: string) =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = yield* Path.Path;
     yield* Engines.set(root, 'arena-runners', ['claude-code:opus', 'codex:gpt-5.5:high']);
-    Fs.writeFileSync(NodePath.join(root, 'brief.md'), 'Fix the bug.\n');
-    const profile = NodePath.join(root, '.agents/@montflow/profiles/mf-mode-generic-worker');
-    Fs.mkdirSync(profile, { recursive: true });
-    Fs.writeFileSync(
-      NodePath.join(profile, 'PROFILE.md'),
+    yield* fs.writeFileString(path.join(root, 'brief.md'), 'Fix the bug.\n');
+    const profile = path.join(root, '.agents/@montflow/profiles/mf-mode-generic-worker');
+    yield* fs.makeDirectory(profile, { recursive: true });
+    yield* fs.writeFileString(
+      path.join(profile, 'PROFILE.md'),
       '---\nname: w\n---\n# Worker\n\nRead mf-mode.\n',
     );
   });
 
-const options = (root: string, seat: number): Engines.DispatchOptions => ({
+const options = (brief: string, seat: number): Engines.DispatchOptions => ({
   role: 'arena-runners',
   seat,
-  brief: NodePath.join(root, 'brief.md'),
+  brief,
   profile: Engines.DEFAULT_PROFILE,
   access: 'write',
   harness: undefined,
@@ -146,9 +161,11 @@ Vitest.describe('dispatch engine', () => {
 
   Vitest.it.effect('runs a dispatch seat as the profile, in the workspace', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
+      const brief = path.join(root, 'brief.md');
       yield* setup(root);
-      const result = yield* Engines.dispatch(root, options(root, 2));
+      const result = yield* Engines.dispatch(root, options(brief, 2));
       Vitest.expect(result.exitCode).toBe(3);
       Vitest.expect(runs).toHaveLength(1);
       const [plan] = runs;
@@ -158,7 +175,7 @@ Vitest.describe('dispatch engine', () => {
       );
       Vitest.expect(result.command).toContain('codex exec --model gpt-5.5');
 
-      const dry = yield* Engines.dispatch(root, { ...options(root, 2), dryRun: true });
+      const dry = yield* Engines.dispatch(root, { ...options(brief, 2), dryRun: true });
       Vitest.expect(dry.exitCode).toBeUndefined();
       Vitest.expect(runs).toHaveLength(1);
     }).pipe(
@@ -168,17 +185,19 @@ Vitest.describe('dispatch engine', () => {
 
   Vitest.it.effect('refuses a native seat, a missing seat, and a missing profile', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
+      const brief = path.join(root, 'brief.md');
       yield* setup(root);
       Vitest.expect(
-        failure(yield* Effect.exit(Engines.dispatch(root, options(root, 1)))),
+        failure(yield* Effect.exit(Engines.dispatch(root, options(brief, 1)))),
       ).toContain('runs natively on claude-code');
       Vitest.expect(
-        failure(yield* Effect.exit(Engines.dispatch(root, options(root, 9)))),
+        failure(yield* Effect.exit(Engines.dispatch(root, options(brief, 9)))),
       ).toContain('has 2 seats, not 9');
       Vitest.expect(
         failure(
-          yield* Effect.exit(Engines.dispatch(root, { ...options(root, 2), profile: 'ghost' })),
+          yield* Effect.exit(Engines.dispatch(root, { ...options(brief, 2), profile: 'ghost' })),
         ),
       ).toContain('mf profiles doctor');
     }).pipe(Effect.provide(layer({ env: { CLAUDECODE: '1' }, installed: ['codex'] }))),

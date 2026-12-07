@@ -218,13 +218,18 @@ export type Anyary<TInstance> = new (...args: any[]) => TInstance;
  * isConstructor(123);         // false
  * ```
  */
-export const isConstructor: {
-  <TInstance extends unknown, TArgs extends readonly unknown[]>(
+/** Overloads of {@link isConstructor}. */
+export interface IsConstructor {
+  <TInstance, TArgs extends readonly unknown[]>(
     thing: unknown,
   ): thing is Constructor<TInstance, TArgs>;
 
   <TConstructor extends Any>(ctor: TConstructor): ctor is TConstructor;
-} = (thing: unknown): thing is Constructor<unknown, readonly unknown[]> => {
+}
+
+export const isConstructor: IsConstructor = (
+  thing: unknown,
+): thing is Constructor<unknown, readonly unknown[]> => {
   if (!Function.isCallable(thing)) return false;
 
   if (thing.prototype?.constructor === thing) {

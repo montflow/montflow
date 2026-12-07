@@ -61,6 +61,7 @@ export const formatHelp = (): string => {
     'Global flags:',
     '  --no-update-check   Skip the background update check.',
   ];
+
   return lines.join('\n');
 };
 
@@ -88,6 +89,7 @@ const narrowImporter = <P>(
   importer: ((specifier: string) => Promise<DomainPackage>) | undefined,
 ): ((specifier: string) => Promise<P>) | undefined => {
   if (importer === undefined) return undefined;
+
   // SAFETY: caller's test importer resolves the requested @montflow/<domain> specifier to its module namespace.
   return importer as (specifier: string) => Promise<P>;
 };
@@ -156,6 +158,7 @@ export const dispatch = (
 
     if (first === undefined || first === '--help' || first === '-h' || first === 'help') {
       yield* Console.log(formatHelp());
+
       return;
     }
 
@@ -172,11 +175,13 @@ export const dispatch = (
           Console.error(err.message).pipe(Effect.andThen(exitFailed)),
         ),
       );
+
       return;
     }
 
     if (first === 'packages') {
       yield* runCommandWithArgs(packagesCommand, args.slice(1));
+
       return;
     }
 
@@ -190,6 +195,7 @@ export const dispatch = (
           'BuildInfo.Error': (err) => Console.error(err.message).pipe(Effect.andThen(exitFailed)),
         }),
       );
+
       return;
     }
 

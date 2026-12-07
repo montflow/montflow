@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import * as Doctor from '../doctor/index.js';
 import * as Profiles from '../../modules/profiles/index.js';
 import * as SkillCheck from '../../modules/skill-check/index.js';
@@ -87,30 +87,41 @@ export const verifyAll = (
   cwd: string,
   names?: ReadonlyArray<string>,
   options: VerifyOptions = {},
-): Effect.Effect<ProfileVerifyReport, string, ProfileStore.ProfileStore> =>
+): Effect.Effect<
+  ProfileVerifyReport,
+  string,
+  ProfileStore.ProfileStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const store = yield* ProfileStore.ProfileStore;
+
     const raws = yield* store
       .readAllRaw(cwd)
       .pipe(Effect.mapError((error: ProfileStore.StoreError) => error.message));
+
     const byName = new Map(raws.map(({ name, raw }) => [name, raw] as const));
+
     const selected: ReadonlyArray<{ readonly name: string; readonly raw: string | undefined }> =
       names === undefined
         ? raws.map(({ name, raw }) => ({ name, raw }))
         : names.map((name) => ({ name, raw: byName.get(name) }));
+
     const present = selected.filter(
       (profile): profile is { readonly name: string; readonly raw: string } =>
         profile.raw !== undefined,
     );
+
     const resolution = yield* SkillCheck.resolveSkills(cwd);
     const installed = resolution?.names ?? new Set<string>();
     const declared = present.flatMap((profile) => Profiles.declaredSkills(profile.raw));
+
     // Only skills that exist reach the standard check: an unresolved name is
     // the pure verifier's warning, and would be a duplicate error here.
     const check = yield* SkillCheck.checkSkills(
       cwd,
       declared.filter((name) => installed.has(name)),
     );
+
     // `resolveSkills` collapses "no store to resolve" (a silent skip) and
     // "engine unavailable" into undefined; only the latter skipped a check the
     // reader asked for, so surface its warning — but only when a declared
@@ -120,23 +131,31 @@ export const verifyAll = (
       declared.length,
       yield* SkillCheck.engineAvailable(),
     );
+
     const issueByName = new Map<string, Profiles.VerifyIssue>();
+
     for (const verdict of check.verdicts) {
       if (verdict.issue !== undefined) issueByName.set(verdict.name, verdict.issue);
     }
+
     const entries = selected.map(({ name, raw }): ProfileVerifyEntry => {
       if (raw === undefined) return { name, result: profileNotFound };
+
       const base = Profiles.verifyProfileFile(name, raw, {
         skills: resolution,
         strict: options.strict,
       });
+
       const skillIssues = Profiles.declaredSkills(raw)
         .map((skill) => issueByName.get(skill))
         .filter((issue): issue is Profiles.VerifyIssue => issue !== undefined);
+
       return { name, result: Profiles.withIssues(base, skillIssues) };
     });
+
     const allIssues = entries.flatMap((entry) => entry.result.issues);
     const issueCount = allIssues.filter((issue) => (issue.severity ?? 'error') === 'error').length;
+
     return {
       entries,
       issueCount,
@@ -176,6 +195,7 @@ export const resolveListStatus = (
   value: string | undefined,
 ): Effect.Effect<ListStatus | undefined, string> => {
   if (value === undefined || value === '') return Effect.succeed(undefined);
+
   return isListStatus(value)
     ? Effect.succeed(value)
     : Effect.fail(`Unknown status '${value}'. Use one of: ${LIST_STATUSES.join(', ')}.`);
@@ -196,6 +216,7 @@ const findOrFail = (
   name: string,
 ): Effect.Effect<Profiles.Profile, string> => {
   const profile = profiles.find((candidate) => candidate.name === name);
+
   return profile === undefined
     ? Effect.fail(`Unknown profile '${name}'.`)
     : Effect.succeed(profile);
@@ -207,6 +228,7 @@ export const list = (
 ): Effect.Effect<ReadonlyArray<Profiles.Profile>, never, ProfileStore.ProfileStore> =>
   Effect.gen(function* () {
     const store = yield* ProfileStore.ProfileStore;
+
     return yield* store.list(cwd);
   });
 
@@ -236,14 +258,17 @@ export const create = (
 ): Effect.Effect<Profiles.Profile, string, ProfileStore.ProfileStore> =>
   Effect.gen(function* () {
     const store = yield* ProfileStore.ProfileStore;
+
     if (fields.description === undefined) {
       return yield* Effect.fail('create requires --description "text".');
     }
+
     if (!Profiles.isValidName(name)) {
       return yield* Effect.fail(
         `Invalid profile name '${name}' — use kebab-case (lowercase, hyphen-separated).`,
       );
     }
+
     const profile = yield* Profiles.decodeUnknown({
       name,
       description: fields.description,
@@ -252,7 +277,9 @@ export const create = (
       instructions: fields.instructions ?? '',
       checklist: fields.checklist ?? [],
     }).pipe(Effect.mapError(() => `Invalid profile fields for '${name}'.`));
+
     yield* store.save(cwd, profile).pipe(Effect.mapError((error) => error.message));
+
     return profile;
   });
 
@@ -273,6 +300,7 @@ export const modify = (
     const profiles = yield* store.list(cwd);
     const profile = yield* findOrFail(profiles, name);
     const encoded = Profiles.encode(profile);
+
     const updated = yield* Profiles.decodeUnknown({
       ...encoded,
       description: fields.description ?? encoded.description,
@@ -281,7 +309,9 @@ export const modify = (
       instructions: fields.instructions ?? encoded.instructions,
       checklist: fields.checklist ?? encoded.checklist,
     }).pipe(Effect.mapError(() => `Invalid profile fields for '${name}'.`));
+
     yield* store.save(cwd, updated).pipe(Effect.mapError((error) => error.message));
+
     return updated;
   });
 
@@ -300,6 +330,7 @@ export const remove = (
     const profiles = yield* store.list(cwd);
     const profile = yield* findOrFail(profiles, name);
     yield* store.remove(cwd, profile.name).pipe(Effect.mapError((error) => error.message));
+
     return profile;
   });
 
@@ -318,15 +349,21 @@ export const filterByStatus = (
   cwd: string,
   profiles: ReadonlyArray<Profiles.Profile>,
   status: ListStatus,
-): Effect.Effect<ReadonlyArray<ProfileListEntry>, never, ProfileStore.ProfileStore> =>
+): Effect.Effect<
+  ReadonlyArray<ProfileListEntry>,
+  never,
+  ProfileStore.ProfileStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const store = yield* ProfileStore.ProfileStore;
     const wanted = status === 'valid';
     const resolution = yield* SkillCheck.resolveSkills(cwd);
+
     const verdicts = yield* Effect.forEach(profiles, (profile) =>
       store.readRaw(cwd, profile.name).pipe(
         Effect.map((raw) => {
           const result = Profiles.verifyProfileFile(profile.name, raw, { skills: resolution });
+
           return {
             profile,
             valid: result.valid,
@@ -336,6 +373,7 @@ export const filterByStatus = (
         Effect.orElseSucceed(() => ({ profile, valid: false, warningCount: 0 })),
       ),
     );
+
     return verdicts
       .filter((entry) => entry.valid === wanted)
       .map((entry) => ({ profile: entry.profile, warningCount: entry.warningCount }));

@@ -1,5 +1,8 @@
 import * as Vitest from '@effect/vitest';
 import * as Roles from '../index.js';
+import { Schema } from 'effect';
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
 /** Plain JSON, for hand-built (and deliberately invalid) files. */
 type Json =
@@ -10,8 +13,7 @@ type Json =
   | ReadonlyArray<Json>
   | { readonly [key: string]: Json };
 
-const FILE = (roles: { readonly [role: string]: Json }): string =>
-  JSON.stringify({ version: 1, roles });
+const FILE = (roles: { readonly [role: string]: Json }): string => toJson({ version: 1, roles });
 
 const paths = (raw: string): ReadonlyArray<string> =>
   Roles.decode(raw)
@@ -35,6 +37,7 @@ Vitest.describe('decode', () => {
         ],
       }),
     );
+
     Vitest.expect(decoded.issues).toEqual([]);
     Vitest.expect(decoded.file?.roles['bug-fix']?.[0]?.[1]?.model).toBe('gpt-5.5');
   });
@@ -44,7 +47,7 @@ Vitest.describe('decode', () => {
       ['roles.feature[1][1].extra', 'roles.feature[1][1].harness', 'roles.feature[1][1].model'],
     );
     Vitest.expect(paths('{')).toEqual(['$']);
-    Vitest.expect(paths(JSON.stringify({ version: 2, roles: {} }))).toEqual(['version']);
+    Vitest.expect(paths(toJson({ version: 2, roles: {} }))).toEqual(['version']);
   });
 
   Vitest.it('rejects a model its harness does not run', () => {
@@ -122,6 +125,7 @@ Vitest.describe('decode', () => {
         ],
       }),
     );
+
     Vitest.expect(decoded.file).toBeDefined();
     Vitest.expect(decoded.issues.map((issue) => issue.severity)).toEqual(['warning']);
   });
@@ -176,6 +180,7 @@ Vitest.describe('resolve', () => {
       'claude-code',
       (harness) => harness === 'codex',
     );
+
     Vitest.expect(resolution.source).toBe('set');
     Vitest.expect(resolution.seats.map((seat) => seat.run)).toEqual([
       'native',
@@ -209,6 +214,7 @@ Vitest.describe('resolve', () => {
     const agyFile = Roles.setRole(Roles.EMPTY, 'feature', [
       [{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' }],
     ]);
+
     Vitest.expect(Roles.resolve(agyFile, 'feature', 'antigravity', () => false).seats[0]?.run).toBe(
       'native',
     );

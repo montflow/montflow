@@ -1,6 +1,5 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { Effect } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, Path } from 'effect';
 import * as Vitest from '@effect/vitest';
 import { Reference } from '../../../index.js';
 import * as Slash from '../slash.apps.module.js';
@@ -11,19 +10,21 @@ import {
   makeClone,
   makeOrigin,
   makeWorkspace,
+  mkdirp,
   realLive,
+  removeTree,
   seedEntry,
   seedStoreRoot,
+  writeText,
 } from './fixtures.js';
+
+const nodeLive = NodeServices.layer;
 
 const recordingUi = (messages: Array<string>): Slash.CliUi => ({
   notify: (message) => messages.push(message),
 });
 
-const cleanup = (root: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    await rm(root, { recursive: true, force: true });
-  });
+const cleanup = (root: string) => removeTree(root);
 
 const flip = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<E, A, R> =>
   effect.pipe(Effect.flip);
@@ -175,6 +176,7 @@ Vitest.describe('/mf-references parser', () => {
         message: `usage: missing value for flag '${args.slice(args.lastIndexOf('--'))}'`,
       });
     }
+
     Vitest.expect(Slash.parseCliArgs('list --status=missing')).toMatchObject({ kind: 'List' });
     Vitest.expect(Slash.parseCliArgs('verify --clones alpha')).toMatchObject({
       kind: 'Verify',
@@ -281,13 +283,15 @@ Vitest.describe('/mf-references parser', () => {
 Vitest.describe('/mf-references run', () => {
   Vitest.it.effect('runs doctor --check as a report that fails on drift and writes nothing', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const root = yield* freshRoot;
       const messages: Array<string> = [];
+
       const failure = yield* flip(
         Slash.run(`doctor --check --dir ${root}`, recordingUi(messages), root).pipe(
           Effect.provide(realLive),
         ),
       );
+
       Vitest.expect(failure).toContain('Reference workspace is not ready');
       const output = messages.join('\n');
       Vitest.expect(output).toContain('failed store-root: missing .agents/@montflow/references');
@@ -296,19 +300,20 @@ Vitest.describe('/mf-references run', () => {
       const repaired = yield* Slash.run(`doctor --dir ${root}`, recordingUi(messages), root).pipe(
         Effect.provide(realLive),
       );
+
       Vitest.expect(repaired).toBeUndefined();
       Vitest.expect(messages.join('\n')).toContain('summary checks=6 failed=0');
 
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('threads --human and --verbose into the renderer', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedStoreRoot(root));
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
-      yield* Effect.promise(() => mkdir(Reference.clonePath(root, 'alpha'), { recursive: true }));
+      const root = yield* freshRoot;
+      yield* seedStoreRoot(root);
+      yield* seedEntry(root, { name: 'alpha' });
+      yield* mkdirp(Reference.clonePath(root, 'alpha'));
       const messages: Array<string> = [];
 
       yield* Slash.run(`list --human --verbose --dir ${root}`, recordingUi(messages), root).pipe(
@@ -321,15 +326,16 @@ Vitest.describe('/mf-references run', () => {
       Vitest.expect(output).toContain(URL);
 
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('resolves a relative --dir against the project cwd, not the server cwd', () =>
     Effect.gen(function* () {
-      const parent = yield* Effect.promise(freshRoot);
-      const root = join(parent, 'ws2');
-      yield* Effect.promise(() => seedStoreRoot(root));
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
+      const paths = yield* Path.Path;
+      const parent = yield* freshRoot;
+      const root = paths.join(parent, 'ws2');
+      yield* seedStoreRoot(root);
+      yield* seedEntry(root, { name: 'alpha' });
       const messages: Array<string> = [];
 
       yield* Slash.run(`list --dir ws2`, recordingUi(messages), parent).pipe(
@@ -340,14 +346,14 @@ Vitest.describe('/mf-references run', () => {
       Vitest.expect(output).toContain('summary total=1 installed=0 missing=1');
 
       yield* cleanup(parent);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('runs status with no name as an all-entry summary', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedStoreRoot(root));
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
+      const root = yield* freshRoot;
+      yield* seedStoreRoot(root);
+      yield* seedEntry(root, { name: 'alpha' });
       const messages: Array<string> = [];
 
       yield* Slash.run(`status --dir ${root}`, recordingUi(messages), root).pipe(
@@ -358,13 +364,13 @@ Vitest.describe('/mf-references run', () => {
       Vitest.expect(output).toContain('summary total=1 missing=1 present=0');
 
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('fails with a displayable message for a refusal and a usage error', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedStoreRoot(root));
+      const root = yield* freshRoot;
+      yield* seedStoreRoot(root);
       const messages: Array<string> = [];
 
       const refusal = yield* flip(
@@ -372,21 +378,23 @@ Vitest.describe('/mf-references run', () => {
           Effect.provide(realLive),
         ),
       );
+
       Vitest.expect(refusal).toBe("refused: unknown reference 'absent'; run '/mf-references list'");
 
       const usage = yield* flip(
         Slash.run(`sync --dir ${root}`, recordingUi(messages), root).pipe(Effect.provide(realLive)),
       );
+
       Vitest.expect(usage).toBe('usage: /mf-references sync <name> (or /mf-references sync --all)');
 
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('renders a refusal as a displayable string and never claims success', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
-      yield* Effect.promise(() => seedStoreRoot(root));
+      const root = yield* makeWorkspace;
+      yield* seedStoreRoot(root);
       const messages: Array<string> = [];
 
       const refused = yield* flip(
@@ -396,6 +404,7 @@ Vitest.describe('/mf-references run', () => {
           root,
         ).pipe(Effect.provide(realLive)),
       );
+
       Vitest.expect(refused).toContain(
         "refused: invalid url 'ssh://git@example.test/owner/alpha.git'",
       );
@@ -403,15 +412,17 @@ Vitest.describe('/mf-references run', () => {
       Vitest.expect(messages.join('\n')).toContain('refused: invalid url');
 
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 });
 
 Vitest.describe('/mf-references byte and failure parity', () => {
   Vitest.it.effect('show notifies the exact bytes, with no appended newline', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const dir = join(root, Reference.STORE_DIR, 'alpha');
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const dir = paths.join(root, Reference.STORE_DIR, 'alpha');
+
       const exact = Reference.encodeReferenceFile({
         reference: Reference.Reference.make({
           name: 'alpha',
@@ -421,8 +432,9 @@ Vitest.describe('/mf-references byte and failure parity', () => {
         }),
         body: '\n# Notes',
       });
-      yield* Effect.promise(() => mkdir(dir, { recursive: true }));
-      yield* Effect.promise(() => writeFile(join(dir, Reference.ENTRY_FILE), exact));
+
+      yield* mkdirp(dir);
+      yield* writeText(paths.join(dir, Reference.ENTRY_FILE), exact);
       const messages: Array<string> = [];
 
       yield* Slash.run(`show alpha --dir ${root}`, recordingUi(messages), root).pipe(
@@ -432,16 +444,16 @@ Vitest.describe('/mf-references byte and failure parity', () => {
       Vitest.expect((messages[0] ?? '').endsWith('\n')).toBe(false);
 
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('status --fetch fails with the failure line, not only the summary', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => makeClone(root, 'alpha', origin.dir, URL));
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
-      yield* Effect.promise(() => rm(origin.dir, { recursive: true, force: true }));
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* makeClone(root, 'alpha', origin.dir, URL);
+      yield* seedEntry(root, { name: 'alpha' });
+      yield* removeTree(origin.dir);
       const messages: Array<string> = [];
 
       const failure = yield* flip(
@@ -449,11 +461,12 @@ Vitest.describe('/mf-references byte and failure parity', () => {
           Effect.provide(realLive),
         ),
       );
+
       Vitest.expect(failure).toContain('failed alpha fetch:');
       Vitest.expect(messages.join('\n')).toContain('present alpha');
       Vitest.expect(messages.join('\n')).toContain('failed alpha fetch:');
 
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 });

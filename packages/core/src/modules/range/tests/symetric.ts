@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Range.symetric', () => {
 Vitest.describe('[types] Range.symetric', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Range.symetric;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

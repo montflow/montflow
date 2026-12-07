@@ -1,8 +1,5 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Effect, Layer } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, Exit, FileSystem, Layer, Path, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Engines from '../engines.apps.module.js';
 import * as Renderers from '../renderers.apps.module.js';
@@ -17,24 +14,24 @@ import * as Prompts from '../../../modules/prompts/index.js';
  * contract.
  */
 
-/** The node services the store layer needs. */
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
-
-/** The file-backed store, so engine tests exercise the real filesystem path. */
-const Live = Layer.provide(PromptStore.Default, NodeLive);
+/** The file-backed store on the Node platform, so engine tests exercise the real filesystem path. */
+const Live = Layer.provideMerge(PromptStore.Default, NodeServices.layer);
 
 /** A throwaway repo root with the shipped skills installed, so gates pass. */
 const readyRoot = Effect.gen(function* () {
-  const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-prompts-eng-')));
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-prompts-eng-' });
   yield* Doctor.runDoctor(root);
+
   return root;
 });
 
 /** A repo root with no installed skills, for gate cases. */
-const bareRoot = Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-prompts-eng-bare-')));
+const bareRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
 
-const cleanup = (root: string): Effect.Effect<void> =>
-  Effect.promise(() => rm(root, { recursive: true, force: true }));
+  return yield* fs.makeTempDirectoryScoped({ prefix: 'mf-prompts-eng-bare-' });
+});
 
 /** The on-disk shape of a prompt file, as a test writes it. */
 interface PromptFileFields {
@@ -57,14 +54,29 @@ interface PromptFileFields {
 }
 
 /** Write one prompt file into a repo root. */
-const writePrompt = (root: string, file: string, prompt: PromptFileFields): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    const dir = join(root, '.agents', '@montflow', 'prompts');
-    yield* Effect.promise(() => mkdir(dir, { recursive: true }));
-    yield* Effect.promise(() =>
-      writeFile(join(dir, file), `${JSON.stringify(prompt, null, 2)}\n`, 'utf8'),
-    );
-  });
+const writePrompt = Effect.fnUntraced(function* (
+  root: string,
+  file: string,
+  prompt: PromptFileFields,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dir = path.join(root, '.agents', '@montflow', 'prompts');
+  yield* fs.makeDirectory(dir, { recursive: true });
+  yield* fs.writeFileString(
+    path.join(dir, file),
+    `${Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))(prompt)}\n`,
+  );
+});
+
+/** Install one skill's SKILL.md, so the skills store exists with that skill. */
+const installSkill = Effect.fnUntraced(function* (root: string, name: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const dir = path.join(root, '.agents', 'skills', name);
+  yield* fs.makeDirectory(dir, { recursive: true });
+  yield* fs.writeFileString(path.join(dir, 'SKILL.md'), `# ${name}\n`);
+});
 
 /** A prompt with one required and one optional variable, declared explicitly. */
 const auditPrompt = (): Prompts.Prompt =>
@@ -139,9 +151,9 @@ Vitest.describe('Engines.parseVariableSpec', () => {
   });
 
   Vitest.it('rejects a name that is not a legal flat segment', () => {
-    Vitest.expect(Engines.parseVariableSpec('my-var').pipe(Effect.runSyncExit)).toMatchObject({
-      _tag: 'Failure',
-    });
+    Vitest.expect(
+      Engines.parseVariableSpec('my-var').pipe(Effect.runSyncExit, Exit.isFailure),
+    ).toBe(true);
   });
 });
 
@@ -172,8 +184,10 @@ Vitest.describe('Renderers.list', () => {
       { prompt, warningCount: 0 },
       { prompt: Prompts.make('other', 'Other.', 'Another.'), warningCount: 1 },
     ];
+
     const lean = Renderers.list(entries).split('\n');
     const verbose = Renderers.list(entries, { verbose: true });
+
     for (const line of lean) Vitest.expect(verbose).toContain(line);
   });
 });
@@ -192,6 +206,7 @@ Vitest.describe('Renderers.verify', () => {
 
   Vitest.it('never withholds an issue, in either mode', () => {
     const bad = { valid: false, issues: [{ field: 'template' as const, message: 'Bad.' }] };
+
     for (const verbose of [false, true]) {
       Vitest.expect(Renderers.verify('audit', bad, { verbose })).toContain('Bad.');
     }
@@ -212,13 +227,14 @@ Vitest.describe('Renderers', () => {
       message: '',
       skills: [{ name: 'a', status: 'missing', source: '', target: '', detail: 'not installed' }],
     };
+
     Vitest.expect(Renderers.gate(result)).toContain('/mf-prompts doctor');
     Vitest.expect(Renderers.gate(result, 'mf prompts doctor')).toContain('mf prompts doctor');
   });
 });
 
 Vitest.describe('Engines over the store', () => {
-  const seed = (root: string): Effect.Effect<void> =>
+  const seed = (root: string) =>
     writePrompt(root, 'audit.json', {
       name: 'audit',
       description: 'Audits.',
@@ -241,8 +257,7 @@ Vitest.describe('Engines over the store', () => {
       Vitest.expect(yield* Engines.render(scope, 'audit', { files: 'src/' })).toContain(
         'everywhere',
       );
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('resolves declared skills, warning on a miss and erroring under strict', () =>
@@ -263,11 +278,7 @@ Vitest.describe('Engines over the store', () => {
       Vitest.expect(bare.issues).toStrictEqual([]);
 
       // Store exists with `effect` only: `missing-skill` is a named warning.
-      yield* Effect.promise(async () => {
-        const dir = join(root, '.agents', 'skills', 'effect');
-        await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, 'SKILL.md'), '# effect\n', 'utf8');
-      });
+      yield* installSkill(root, 'effect');
       const warned = yield* Engines.verify({ cwd: root }, 'audit');
       Vitest.expect(warned.valid).toBe(true);
       const miss = warned.issues.find((issue) => issue.field === 'skills');
@@ -278,8 +289,7 @@ Vitest.describe('Engines over the store', () => {
       const strict = yield* Engines.verify({ cwd: root }, 'audit', { strict: true });
       Vitest.expect(strict.valid).toBe(false);
       Vitest.expect(strict.issues[0]?.severity).toBe('error');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('counts warnings apart from issues in the whole-store summary', () =>
@@ -293,11 +303,7 @@ Vitest.describe('Engines over the store', () => {
         skills: ['effect', 'missing-skill'],
         model: '',
       });
-      yield* Effect.promise(async () => {
-        const dir = join(root, '.agents', 'skills', 'effect');
-        await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, 'SKILL.md'), '# effect\n', 'utf8');
-      });
+      yield* installSkill(root, 'effect');
 
       const report = yield* Engines.verifyAll({ cwd: root });
       Vitest.expect(report.issueCount).toBe(0);
@@ -305,8 +311,7 @@ Vitest.describe('Engines over the store', () => {
       Vitest.expect(Renderers.verifyAll(report)).toContain(
         '1 prompt \u00b7 0 issues \u00b7 1 warning',
       );
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('marks a valid prompt that only warns, so list --status valid shows it', () =>
@@ -320,18 +325,13 @@ Vitest.describe('Engines over the store', () => {
         skills: ['effect', 'missing-skill'],
         model: '',
       });
-      yield* Effect.promise(async () => {
-        const dir = join(root, '.agents', 'skills', 'effect');
-        await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, 'SKILL.md'), '# effect\n', 'utf8');
-      });
+      yield* installSkill(root, 'effect');
 
       const entries = yield* Engines.list({ cwd: root }, { status: 'valid' });
       Vitest.expect(entries.map((entry) => entry.prompt.name)).toStrictEqual(['audit']);
       Vitest.expect(entries[0]?.warningCount).toBe(1);
       Vitest.expect(Renderers.list(entries)).toBe('audit (1 warning)');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('renders the then branch when the optional value is supplied', () =>
@@ -340,8 +340,7 @@ Vitest.describe('Engines over the store', () => {
       yield* seed(root);
       const text = yield* Engines.render({ cwd: root }, 'audit', { files: 'src/', scope: 'core' });
       Vitest.expect(text).toContain('in core');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('refuses to render with a required value missing', () =>
@@ -350,8 +349,7 @@ Vitest.describe('Engines over the store', () => {
       yield* seed(root);
       const error = yield* Engines.render({ cwd: root }, 'audit', {}).pipe(Effect.flip);
       Vitest.expect(error).toContain('files');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('refuses to render the same malformed prompt execute refuses', () =>
@@ -375,11 +373,11 @@ Vitest.describe('Engines over the store', () => {
 
       const plan = yield* Engines.plan({ cwd: root, model: 'p/m', values }, 'audit');
       Vitest.expect(plan.ok).toBe(false);
+
       if (plan.ok) return;
       Vitest.expect(plan.problem).toBe('invalid-prompt');
       Vitest.expect(plan.message).toContain('must carry exactly one');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('fails with a slug hint for an invalid name', () =>
@@ -387,8 +385,7 @@ Vitest.describe('Engines over the store', () => {
       const root = yield* readyRoot;
       const error = yield* Engines.load({ cwd: root }, 'Bad Name').pipe(Effect.flip);
       Vitest.expect(error).toContain('kebab-case slug');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('fails with a list hint for an unknown name', () =>
@@ -397,13 +394,13 @@ Vitest.describe('Engines over the store', () => {
       const error = yield* Engines.load({ cwd: root }, 'nope').pipe(Effect.flip);
       Vitest.expect(error).toContain('Unknown prompt');
       Vitest.expect(error).toContain('list');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('round-trips create then modify, keeping absent fields', () =>
     Effect.gen(function* () {
       const root = yield* readyRoot;
+
       const created = yield* Engines.create({
         cwd: root,
         name: 'note',
@@ -411,63 +408,71 @@ Vitest.describe('Engines over the store', () => {
         description: 'A note.',
         variables: ['topic'],
       });
+
       Vitest.expect(created.variables.map((entry) => entry.name)).toStrictEqual(['topic']);
+
       const updated = yield* Engines.modify({
         cwd: root,
         name: 'note',
         template: 'Note: {{topic}}',
       });
+
       // `description` was not passed, so the stored value must survive.
       Vitest.expect(updated.description).toBe('A note.');
       Vitest.expect(updated.template).toBe('Note: {{topic}}');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('rejects a create with an invalid name or empty template', () =>
     Effect.gen(function* () {
       const root = yield* readyRoot;
+
       const badName = yield* Engines.create({
         cwd: root,
         name: 'Bad Name',
         template: 'x',
       }).pipe(Effect.flip);
+
       Vitest.expect(badName).toContain('kebab-case');
+
       const blank = yield* Engines.create({ cwd: root, name: 'ok', template: '  ' }).pipe(
         Effect.flip,
       );
+
       Vitest.expect(blank).toContain('non-empty');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('blocks execution when the skills are absent, naming the repair', () =>
     Effect.gen(function* () {
       const root = yield* bareRoot;
       yield* seed(root);
+
       const error = yield* Engines.plan(
         { cwd: root, model: 'p/m', values: { files: 'src/' } },
         'audit',
       ).pipe(Effect.flip);
+
       Vitest.expect(error).toContain('Prompts skills are not ready');
       Vitest.expect(error).toContain('/mf-prompts doctor');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 
   Vitest.it.effect('threads the caller invocation into a refusal', () =>
     Effect.gen(function* () {
       const root = yield* readyRoot;
       yield* seed(root);
+
       const blocked = yield* Engines.plan(
         { cwd: root, model: 'p/m', invocation: 'mf prompts execute' },
         'audit',
       );
+
       Vitest.expect(blocked.ok).toBe(false);
-      if (blocked.ok) return yield* cleanup(root);
+
+      if (blocked.ok) return;
       Vitest.expect(blocked.message).toContain("mf prompts execute 'audit'");
       Vitest.expect(blocked.message).not.toContain('/mf-prompts');
-      yield* cleanup(root);
-    }).pipe(Effect.provide(Live)),
+    }).pipe(Effect.scoped, Effect.provide(Live)),
   );
 });

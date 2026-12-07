@@ -11,6 +11,7 @@ Vitest.describe.concurrent('[runtime] Async.tick', () => {
 Vitest.describe('[types] Async.tick', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Async.tick;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.void', () => {
 Vitest.describe('[types] Macro.void', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.void;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

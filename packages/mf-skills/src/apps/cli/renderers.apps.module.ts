@@ -19,6 +19,7 @@ export const list = (
       ? 'No skills.'
       : `No skills with status '${options.status}'.`;
   }
+
   const lines = skills.map((skill) => {
     const extra =
       options.verbose === true
@@ -29,9 +30,12 @@ export const list = (
             .filter((part) => part !== '')
             .join(' · ')
         : '';
+
     const suffix = extra === '' ? '' : ` (${extra})`;
+
     return `\u2022 ${skill.id} \u2014 ${skill.description}${suffix}`;
   });
+
   return lines.join('\n');
 };
 
@@ -41,8 +45,10 @@ export const show = (raw: string): string => raw;
 /** The one-line verdict for a single verification result. */
 export const verifyLine = (result: Skill.VerifyResult): string => {
   if (result.diverged === true) return '\u2713 diverged';
+
   if (result.valid) return '\u2713 verified';
   const count = result.issues.length;
+
   return `\u2717 not verified \u2014 ${count} issue${count === 1 ? '' : 's'}`;
 };
 
@@ -58,16 +64,20 @@ export const verify = (
   options: { readonly verbose?: boolean } = {},
 ): string => {
   const lines: Array<string> = [];
+
   for (const entry of report.entries) {
     if (entry.result.valid && options.verbose !== true) continue;
     lines.push(`${entry.name}: ${verifyLine(entry.result)}`);
+
     for (const found of entry.result.issues) lines.push(`  ${found.field}: ${found.message}`);
   }
+
   if (report.entries.length === 0) lines.push('No skills.');
   const count = report.entries.length;
   lines.push(
     `${count} skill${count === 1 ? '' : 's'} \u00b7 ${report.issueCount} issue${report.issueCount === 1 ? '' : 's'}`,
   );
+
   return lines.join('\n');
 };
 
@@ -94,14 +104,14 @@ const SYNC_GROUPS = [
  * @returns the summary and verdict, newline-joined
  */
 const syncFooter = (result: Sync.SyncResult): string => {
-  const totals = SYNC_GROUPS.map((group) => ({
-    total: group.total,
-    count: result.skills.filter((skill) => skill.outcome === group.outcome).length,
-  }))
-    .filter((entry) => entry.count > 0)
-    .map((entry) => `${entry.count} ${entry.total}`)
-    .join(' \u00b7 ');
+  const totals = SYNC_GROUPS.flatMap((group) => {
+    const count = result.skills.filter((skill) => skill.outcome === group.outcome).length;
+
+    return count > 0 ? [`${count} ${group.total}`] : [];
+  }).join(' \u00b7 ');
+
   if (!result.check) return totals;
+
   return result.drifted
     ? `${totals}\n\u2717 drift \u2014 ${counted(result.changed.length, 'skill')} would change.`
     : `${totals}\n\u2713 current.`;
@@ -123,23 +133,29 @@ export const sync = (
   const lines = [
     `${result.check ? 'Checked' : 'Synced'} ${result.sourceRoot} \u2192 ${result.targetRoot}`,
   ];
+
   for (const group of SYNC_GROUPS) {
     const skills = result.skills.filter((skill) => skill.outcome === group.outcome);
+
     if (skills.length === 0) continue;
     lines.push(`${group.heading} (${skills.length})`);
+
     for (const skill of skills) {
       lines.push(
         skill.outcome === 'skipped'
           ? `  ${skill.name} \u2014 ${skill.reason ?? 'internal'}`
           : `  ${skill.name}`,
       );
+
       if (options.verbose === true) {
         for (const file of skill.files) lines.push(`    ${file.file}: ${file.outcome}`);
       }
     }
   }
+
   if (result.skills.length === 0) lines.push('No skills in the source store.');
   lines.push('', syncFooter(result));
+
   return lines.join('\n');
 };
 

@@ -61,5 +61,6 @@ export const changesFrom = <A, R>(
   debounceMillis = 100,
 ): Stream.Stream<Change<A>, never, R> => {
   const mapped = events.pipe(Stream.mapEffect(resolve), Stream.flattenIterable);
+
   return debounceMillis > 0 ? mapped.pipe(Stream.debounce(debounceMillis)) : mapped;
 };

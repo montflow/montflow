@@ -1,7 +1,9 @@
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
 import * as Prompts from '../../../modules/prompts/index.js';
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
 /** A variable with every field resolved. */
 const variable = (
@@ -23,8 +25,10 @@ const variable = (
     required: rest.required ?? true,
     default: rest.default ?? '',
   };
+
   const withOptions = rest.options === undefined ? base : { ...base, options: [...rest.options] };
   const withWhen = rest.when === undefined ? withOptions : { ...withOptions, when: rest.when };
+
   return new Prompts.Variable(withWhen);
 };
 
@@ -52,6 +56,7 @@ const scriptedUi = (script: Script = {}): ScriptedUi => {
   const inputs = [...(script.inputs ?? [])];
   const selects = [...(script.selects ?? [])];
   const confirms = [...(script.confirms ?? [])];
+
   return {
     asked,
     offered,
@@ -59,15 +64,18 @@ const scriptedUi = (script: Script = {}): ScriptedUi => {
       select: (title: string, options: string[]) => {
         asked.push(title);
         offered.push([...options]);
+
         return Promise.resolve(selects.shift());
       },
       confirm: (title: string) => {
         if (confirms.length === 0) return Promise.reject(new Error('confirm must not be called'));
         asked.push(title);
+
         return Promise.resolve(confirms.shift() ?? false);
       },
       input: (title: string) => {
         asked.push(title);
+
         return Promise.resolve(inputs.shift());
       },
       notify: () => undefined,
@@ -108,9 +116,11 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('asks for a required variable and fails when the answer is blank', () =>
     Effect.gen(function* () {
       const { ui, asked } = scriptedUi({ inputs: [''] });
+
       const error = yield* Interactive.fillInputs(ui, promptOf([variable('files')]), {}).pipe(
         Effect.flip,
       );
+
       Vitest.expect(asked).toHaveLength(1);
       Vitest.expect(error).toBe("Value for 'files' must not be empty.");
     }),
@@ -119,11 +129,13 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('accepts a blank answer for an optional variable', () =>
     Effect.gen(function* () {
       const { ui, asked } = scriptedUi({ inputs: [''] });
+
       const collected = yield* Interactive.fillInputs(
         ui,
         promptOf([variable('files'), variable('scope', { required: false })]),
         { files: 'src/' },
       );
+
       Vitest.expect(asked).toHaveLength(1);
       Vitest.expect(collected).toStrictEqual({ files: 'src/', scope: '' });
     }),
@@ -146,6 +158,7 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('lets a defaulted controller answer on the first fill', () =>
     Effect.gen(function* () {
       const { ui, asked } = scriptedUi();
+
       const collected = yield* Interactive.fillInputs(
         ui,
         promptOf([
@@ -159,6 +172,7 @@ Vitest.describe('Interactive.fillInputs', () => {
         ]),
         {},
       );
+
       Vitest.expect(asked).toStrictEqual([]);
       Vitest.expect(collected).toStrictEqual({});
     }),
@@ -175,15 +189,18 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('marks an optional field as skippable in its placeholder', () =>
     Effect.gen(function* () {
       const placeholders: Array<string | undefined> = [];
+
       const ui: Interactive.InteractiveUi = {
         select: () => Promise.reject(new Error('unused')),
         confirm: () => Promise.reject(new Error('unused')),
         input: (_title, placeholder) => {
           placeholders.push(placeholder);
+
           return Promise.resolve('x');
         },
         notify: () => undefined,
       };
+
       yield* Interactive.fillInputs(ui, promptOf([variable('scope', { required: false })]), {});
       Vitest.expect(placeholders).toStrictEqual(['optional — leave blank to skip']);
     }),
@@ -204,11 +221,13 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('skips every answered variable on a re-fill', () =>
     Effect.gen(function* () {
       const { ui, asked } = scriptedUi();
+
       const collected = yield* Interactive.fillInputs(
         ui,
         promptOf([variable('files'), variable('scope', { required: false })]),
         { files: 'src/', scope: 'lib/' },
       );
+
       Vitest.expect(asked).toStrictEqual([]);
       Vitest.expect(collected).toStrictEqual({ files: 'src/', scope: 'lib/' });
     }),
@@ -222,9 +241,11 @@ Vitest.describe('Interactive.fillInputs', () => {
         input: () => Promise.resolve(undefined),
         notify: () => undefined,
       };
+
       const error = yield* Interactive.fillInputs(ui, promptOf([variable('files')]), {}).pipe(
         Effect.flip,
       );
+
       Vitest.expect(error).toBe(Interactive.CANCELLED);
     }),
   );
@@ -232,11 +253,13 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('offers a select as its options, not a free-text line', () =>
     Effect.gen(function* () {
       const { ui, asked, offered } = scriptedUi({ selects: ['yes'] });
+
       const collected = yield* Interactive.fillInputs(
         ui,
         promptOf([variable('isolated', { type: 'select', options: ['yes', 'no'] })]),
         {},
       );
+
       Vitest.expect(asked).toStrictEqual(['isolated (1 of 1)']);
       Vitest.expect(offered).toStrictEqual([['yes', 'no']]);
       Vitest.expect(collected).toStrictEqual({ isolated: 'yes' });
@@ -246,6 +269,7 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('uses a select default without asking', () =>
     Effect.gen(function* () {
       const { ui, asked } = scriptedUi();
+
       const collected = yield* Interactive.fillInputs(
         ui,
         promptOf([
@@ -258,13 +282,14 @@ Vitest.describe('Interactive.fillInputs', () => {
         ]),
         {},
       );
+
       Vitest.expect(asked).toStrictEqual([]);
       Vitest.expect(collected).toStrictEqual({});
     }),
   );
 
   Vitest.it('verifies its branch fixture through the real file verifier', () => {
-    const raw = JSON.stringify(Prompts.encode(branchPrompt()));
+    const raw = toJson(Prompts.encode(branchPrompt()));
     Vitest.expect(Prompts.verifyPromptFile('audit', raw)).toStrictEqual({
       valid: true,
       issues: [],
@@ -277,6 +302,7 @@ Vitest.describe('Interactive.fillInputs', () => {
         selects: ['yes', 'main'],
         inputs: ['wt'],
       });
+
       const collected = yield* Interactive.fillInputs(ui, branchPrompt(), {});
       Vitest.expect(asked).toStrictEqual([
         'isolated (1 of 1)',
@@ -295,11 +321,13 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('counts only the questions a fully answered re-fill will ask', () =>
     Effect.gen(function* () {
       const { ui, asked } = scriptedUi({ selects: ['yes'] });
+
       const collected = yield* Interactive.fillInputs(ui, branchPrompt(), {
         isolated: 'yes',
         origin: 'main',
         worktree_name: 'wt',
       });
+
       Vitest.expect(asked).toStrictEqual(['isolated (1 of 1)']);
       Vitest.expect(collected).toStrictEqual({
         isolated: 'yes',
@@ -352,11 +380,13 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('keeps only re-fill answers that are still visible', () =>
     Effect.gen(function* () {
       const { ui, asked } = scriptedUi({ selects: ['no'] });
+
       const collected = yield* Interactive.fillInputs(ui, branchPrompt(), {
         isolated: 'no',
         origin: 'main',
         worktree_name: 'stale',
       });
+
       Vitest.expect(asked).toStrictEqual(['isolated (1 of 1)']);
       Vitest.expect(collected).toStrictEqual({ isolated: 'no' });
     }),
@@ -365,12 +395,14 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('never asks a controller that a caller supplied', () =>
     Effect.gen(function* () {
       const { ui, asked } = scriptedUi({ selects: ['main'], inputs: ['wt'] });
+
       const collected = yield* Interactive.fillInputs(
         ui,
         branchPrompt(),
         { isolated: 'yes' },
         { provided: new Set(['isolated']) },
       );
+
       Vitest.expect(asked).toStrictEqual(['origin (1 of 2)', 'worktree_name (2 of 2)']);
       Vitest.expect(collected).toStrictEqual({
         isolated: 'yes',
@@ -383,11 +415,13 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('asks a confirm through the confirm dialog, never as free text', () =>
     Effect.gen(function* () {
       const { ui, asked, offered } = scriptedUi({ confirms: [true] });
+
       const collected = yield* Interactive.fillInputs(
         ui,
         promptOf([variable('flag', { type: 'confirm', required: false })]),
         {},
       );
+
       Vitest.expect(asked).toStrictEqual(['flag (1 of 1)']);
       Vitest.expect(offered).toStrictEqual([]);
       Vitest.expect(collected).toStrictEqual({ flag: 'yes' });
@@ -397,11 +431,13 @@ Vitest.describe('Interactive.fillInputs', () => {
   Vitest.it.effect('stores an unchecked confirm as the canonical empty answer', () =>
     Effect.gen(function* () {
       const { ui } = scriptedUi({ confirms: [false] });
+
       const collected = yield* Interactive.fillInputs(
         ui,
         promptOf([variable('flag', { type: 'confirm', required: false })]),
         {},
       );
+
       Vitest.expect(collected).toStrictEqual({ flag: '' });
     }),
   );
@@ -415,6 +451,7 @@ Vitest.describe('Interactive.fillInputs', () => {
           when: { controller: 'flag', truthy: true },
         }),
       ]);
+
       const firstUi = scriptedUi({ confirms: [true], inputs: ['x'] });
       const first = yield* Interactive.fillInputs(firstUi.ui, prompt, {});
       Vitest.expect(firstUi.asked).toStrictEqual(['flag (1 of 1)', 'child (1 of 1)']);

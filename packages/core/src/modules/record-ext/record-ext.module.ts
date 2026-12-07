@@ -1,5 +1,7 @@
 import { isArray, sort } from 'effect/Array';
 import { cast, dual } from 'effect/Function';
+import { isFailure } from 'effect/Result';
+import { encodeUnknownResult, fromJsonString, Unknown } from 'effect/Schema';
 import { String as StringOrder } from 'effect/Order';
 import { isBigInt, isDate, isFunction, isObjectKeyword, isSymbol } from 'effect/Predicate';
 import { fromEntries, toEntries } from 'effect/Record';
@@ -58,6 +60,9 @@ type ValidKeys<T> = T extends readonly unknown[]
     ? never
     : keyof T & (string | number);
 
+// oxlint-disable-next-line montflow/no-native-date -- Date is an input leaf: flatten keeps it whole and keyefy serializes it to ISO, so the type must name it.
+type NativeDate = Date;
+
 /**
  * Flattens a nested object type into a single level keyed by dot notation.
  *
@@ -73,7 +78,7 @@ export type Flatten<T, TPrefix extends string = ''> = T extends
   | symbol
   | bigint
   | Function
-  | Date
+  | NativeDate
   ? {}
   : Simplify<
       {
@@ -87,7 +92,7 @@ export type Flatten<T, TPrefix extends string = ''> = T extends
             | symbol
             | bigint
             | Function
-            | Date
+            | NativeDate
             ? TPrefix extends ''
               ? `${K}`
               : `${TPrefix}.${K}`
@@ -103,7 +108,7 @@ export type Flatten<T, TPrefix extends string = ''> = T extends
           | symbol
           | bigint
           | Function
-          | Date
+          | NativeDate
           ? {}
           : Flatten<T[K], TPrefix extends '' ? `${K}` : `${TPrefix}.${K}`>;
       }[ValidKeys<T>] extends infer U
@@ -115,18 +120,21 @@ export type Flatten<T, TPrefix extends string = ''> = T extends
 
 type Entry = readonly [string, unknown];
 
+/** Leaf values kept whole by flatten: everything that is not a nested struct. */
+type Leaf = string | number | boolean | null | undefined | symbol | bigint | Function | NativeDate;
+
 const isNumericKey = (key: string): boolean => /^\d+$/.test(key);
 
-const isPrimitive = (value: unknown): boolean =>
+const isPrimitive = (value: unknown): value is Leaf =>
   !isObjectKeyword(value) || isDate(value) || isFunction(value);
 
-const entriesOf = (self: object): Array<Entry> =>
-  toEntries(cast<object, ReadonlyRecord<string, unknown>>(self));
+const entriesOf = <T extends object>(self: T): Array<Entry> =>
+  toEntries(cast<T, ReadonlyRecord<string, unknown>>(self));
 
-const flattenToRecord = (self: object): Record<string, unknown> => {
-  const result: Record<string, unknown> = {};
+const flattenToRecord = <T extends object>(self: T) => {
+  const result: Record<string, Leaf> = {};
 
-  const recurse = (current: object, prefix: string): void => {
+  const recurse = <U extends object>(current: U, prefix: string): void => {
     const arrayLike = isArray(current);
 
     for (const [key, value] of entriesOf(current)) {
@@ -140,6 +148,7 @@ const flattenToRecord = (self: object): Record<string, unknown> => {
   };
 
   recurse(self, '');
+
   return result;
 };
 
@@ -238,8 +247,11 @@ export const hasKeys: {
     self: S,
     keys: Ks,
   ): self is HasKeysRefinement<S, Ks[number]> => {
-    const record = cast<S, Record<PropertyKey, unknown>>(self);
-    return keys.every((key) => key in record && record[key] !== undefined);
+    return keys.every(
+      (key) =>
+        // SAFETY: `key in self` is checked first, so `key` names a property of `self`.
+        key in self && self[key as keyof S] !== undefined,
+    );
   },
 );
 
@@ -252,7 +264,10 @@ export const hasKeys: {
  * @param struct The object to flatten
  */
 export const flatten = <const T extends object>(struct: T): Flatten<T> =>
-  cast<Record<string, unknown>, Flatten<T>>(flattenToRecord(struct));
+  cast<Record<string, Leaf>, Flatten<T>>(flattenToRecord(struct));
+
+/** JSON codec for keyefy output. `Unknown` keeps leaf validation to JSON.stringify. */
+const KeyefyJson = fromJsonString(Unknown);
 
 /**
  * Generates a deterministic string key from a nested struct. The struct is
@@ -262,7 +277,7 @@ export const flatten = <const T extends object>(struct: T): Flatten<T> =>
  * @param struct The struct to generate a key for
  * @throws {TypeError} When a leaf cannot be serialized
  */
-export const keyefy = (struct: object): string => {
+export const keyefy = <T extends object>(struct: T): string => {
   const flattened = flattenToRecord(struct);
   const sortedKeys = sort(StringOrder)(Object.keys(flattened));
 
@@ -288,16 +303,13 @@ export const keyefy = (struct: object): string => {
     return [key, value] as const;
   });
 
-  try {
-    return JSON.stringify(fromEntries(serializedEntries));
-  } catch (error) {
-    if (error instanceof TypeError) {
-      throw error;
-    }
+  const encoded = encodeUnknownResult(KeyefyJson)(fromEntries(serializedEntries));
 
-    throw new TypeError(
-      `Failed to serialize struct: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
+  if (isFailure(encoded)) {
+    throw new TypeError(`Failed to serialize struct: ${String(encoded.failure)}`, {
+      cause: encoded.failure,
+    });
   }
+
+  return encoded.success;
 };

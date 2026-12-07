@@ -15,6 +15,7 @@ Vitest.describe('[types] Constructor.Octonary', () => {
       undefined,
       void
     >;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

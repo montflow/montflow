@@ -1,7 +1,12 @@
+import { isNumber } from 'effect/Predicate';
 import { describe, expect, it } from 'vitest';
 
-import * as Macro from '..';
-import { Mapper } from '../../function';
+import * as Macro from '../index.js';
+import type { Mapper } from '../../function/index.js';
+
+const doubler: Mapper<number, number> = (x) => x * 2;
+
+const addFive: Mapper<number, number> = (x) => x + 5;
 
 describe('Macro.dualify [runtime]', () => {
   describe('with no tail', () => {
@@ -15,14 +20,14 @@ describe('Macro.dualify [runtime]', () => {
       const expected = 12;
 
       const output = operator(input);
-      expect(typeof output).toBe('number');
+      expect(output).toBeTypeOf('number');
       expect(output).toBe(expected);
 
       const resolver = operator();
-      expect(typeof resolver).toBe('function');
+      expect(resolver).toBeTypeOf('function');
 
       const output2 = resolver(input);
-      expect(typeof output2).toBe('number');
+      expect(output2).toBeTypeOf('number');
       expect(output2).toBe(expected);
     });
 
@@ -32,19 +37,19 @@ describe('Macro.dualify [runtime]', () => {
         (fn: Mapper<number, number>): (self: number) => number;
       } = Macro.dualify(1, (self: number, fn: Mapper<number, number>) => fn(self));
 
-      const mapper: Mapper<number, number> = (x) => x * 2;
+      const mapper = doubler;
       const input = 10;
       const expected = mapper(input);
 
       const output = operator(input, mapper);
-      expect(typeof output).toBe('number');
+      expect(output).toBeTypeOf('number');
       expect(output).toBe(expected);
 
       const resolver = operator(mapper);
-      expect(typeof resolver).toBe('function');
+      expect(resolver).toBeTypeOf('function');
 
       const output2 = resolver(input);
-      expect(typeof output2).toBe('number');
+      expect(output2).toBeTypeOf('number');
       expect(output2).toBe(expected);
     });
 
@@ -56,27 +61,27 @@ describe('Macro.dualify [runtime]', () => {
         g(f(self)),
       );
 
-      const f: Mapper<number, number> = (x) => x + 5;
-      const g: Mapper<number, number> = (y) => y * 2;
+      const f = addFive;
+      const g = doubler;
 
       const input = 4;
       const expected = g(f(input));
 
       const output = operator(input, f, g);
-      expect(typeof output).toBe('number');
+      expect(output).toBeTypeOf('number');
       expect(output).toBe(expected);
 
       const resolver = operator(f, g);
-      expect(typeof resolver).toBe('function');
+      expect(resolver).toBeTypeOf('function');
 
       const output2 = resolver(input);
-      expect(typeof output2).toBe('number');
+      expect(output2).toBeTypeOf('number');
       expect(output2).toBe(expected);
     });
   });
 
   describe('with tail', () => {
-    const isSelf = (x: unknown): x is number => typeof x === 'number';
+    const isSelf = isNumber;
 
     it('should correctly handle 0 arity (with tail)', () => {
       const operator: {
@@ -86,6 +91,7 @@ describe('Macro.dualify [runtime]', () => {
         0,
         (self: number, tail: string) => {
           if (tail === 'increment') return self + 1;
+
           return self;
         },
         { withTail: true, isSelf },
@@ -96,14 +102,14 @@ describe('Macro.dualify [runtime]', () => {
       const expected = 11;
 
       const output = operator(input, tail);
-      expect(typeof output).toBe('number');
+      expect(output).toBeTypeOf('number');
       expect(output).toBe(expected);
 
       const resolver = operator(tail);
-      expect(typeof resolver).toBe('function');
+      expect(resolver).toBeTypeOf('function');
 
       const output2 = resolver(input);
-      expect(typeof output2).toBe('number');
+      expect(output2).toBeTypeOf('number');
       expect(output2).toBe(expected);
     });
 
@@ -115,25 +121,26 @@ describe('Macro.dualify [runtime]', () => {
         1,
         (self: number, fn: Mapper<number, number>, tail: string) => {
           if (tail === 'apply') return fn(self);
+
           return self;
         },
         { withTail: true, isSelf },
       );
 
-      const mapper: Mapper<number, number> = (x) => x * 2;
+      const mapper = doubler;
       const input = 10;
       const tail = 'apply';
       const expected = mapper(input);
 
       const output = operator(input, mapper, tail);
-      expect(typeof output).toBe('number');
+      expect(output).toBeTypeOf('number');
       expect(output).toBe(expected);
 
       const resolver = operator(mapper, tail);
-      expect(typeof resolver).toBe('function');
+      expect(resolver).toBeTypeOf('function');
 
       const output2 = resolver(input);
-      expect(typeof output2).toBe('number');
+      expect(output2).toBeTypeOf('number');
       expect(output2).toBe(expected);
     });
 
@@ -149,26 +156,27 @@ describe('Macro.dualify [runtime]', () => {
         2,
         (self: number, f: Mapper<number, number>, g: Mapper<number, number>, tail: string) => {
           if (tail === 'compose') return g(f(self));
+
           return self;
         },
         { withTail: true, isSelf },
       );
 
-      const f: Mapper<number, number> = (x) => x + 5;
-      const g: Mapper<number, number> = (y) => y * 2;
+      const f = addFive;
+      const g = doubler;
       const input = 4;
       const tail = 'compose';
       const expected = g(f(input));
 
       const output = operator(input, f, g, tail);
-      expect(typeof output).toBe('number');
+      expect(output).toBeTypeOf('number');
       expect(output).toBe(expected);
 
       const resolver = operator(f, g, tail);
-      expect(typeof resolver).toBe('function');
+      expect(resolver).toBeTypeOf('function');
 
       const output2 = resolver(input);
-      expect(typeof output2).toBe('number');
+      expect(output2).toBeTypeOf('number');
       expect(output2).toBe(expected);
     });
   });

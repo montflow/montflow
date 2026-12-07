@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.never', () => {
 Vitest.describe('[types] Macro.never', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.never;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

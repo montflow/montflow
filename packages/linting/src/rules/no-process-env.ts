@@ -8,6 +8,7 @@ function isEnvProperty(node: { computed: boolean; property: { type: string } }):
       node.property.type === 'Literal' && 'value' in node.property && node.property.value === 'env'
     );
   }
+
   return (
     node.property.type === 'Identifier' && 'name' in node.property && node.property.name === 'env'
   );
@@ -29,13 +30,17 @@ export const noProcessEnvRule = defineRule({
     return {
       MemberExpression(node) {
         if (!isGlobalIdentifier(context.sourceCode, node.object, 'process')) return;
+
         if (!isEnvProperty(node)) return;
         context.report({ node, messageId: 'processEnv' });
       },
       VariableDeclarator(node) {
         if (node.init === null || node.init === undefined) return;
+
         if (!isGlobalIdentifier(context.sourceCode, node.init, 'process')) return;
+
         if (node.id.type !== 'ObjectPattern') return;
+
         const destructuresEnv = node.id.properties.some(
           (property) =>
             property.type === 'Property' &&
@@ -43,6 +48,7 @@ export const noProcessEnvRule = defineRule({
             property.key.type === 'Identifier' &&
             property.key.name === 'env',
         );
+
         if (destructuresEnv) {
           context.report({ node: node.id, messageId: 'processEnv' });
         }

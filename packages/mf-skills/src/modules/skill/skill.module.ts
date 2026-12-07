@@ -106,6 +106,7 @@ export const DEFAULT_LICENSE = 'MIT';
 export const generateSkillId = (): string => {
   const bytes = new Uint8Array(8);
   globalThis.crypto.getRandomValues(bytes);
+
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 };
 
@@ -130,7 +131,9 @@ export const fieldString = (
   key: string,
 ): string | undefined => {
   const value = fields[key];
+
   if (value === undefined || Array.isArray(value)) return undefined;
+
   return value;
 };
 
@@ -145,7 +148,9 @@ export const fieldStrings = (
   key: string,
 ): ReadonlyArray<string> => {
   const value = fields[key];
+
   if (!Array.isArray(value)) return [];
+
   return value.filter((item) => item.trim() !== '');
 };
 
@@ -158,39 +163,50 @@ export const fieldStrings = (
  */
 export const parseSkillFile = (markdown: string): ParsedSkillFile | null => {
   const lines = markdown.split(/\r?\n/);
+
   if ((lines[0] ?? '').trim() !== '---') return null;
   let endIndex = -1;
+
   for (let index = 1; index < lines.length; index++) {
     if ((lines[index] ?? '').trim() === '---') {
       endIndex = index;
       break;
     }
   }
+
   if (endIndex === -1) return null;
   const fields: Record<string, FieldValue> = {};
   const fmLines = lines.slice(1, endIndex);
   let index = 0;
+
   while (index < fmLines.length) {
     const trimmed = (fmLines[index] ?? '').trim();
     index++;
+
     if (trimmed === '' || trimmed.startsWith('#')) continue;
     const match = /^([\w-]+):\s*(.*)$/.exec(trimmed);
+
     if (match === null) continue;
     const key = match[1] ?? '';
     const rawValue = (match[2] ?? '').trim();
+
     if (rawValue === '') {
       const items: Array<string> = [];
+
       while (index < fmLines.length) {
         const listMatch = /^[ \t]+-\s+(.+)$/.exec(fmLines[index] ?? '');
+
         if (listMatch === null) break;
         items.push((listMatch[1] ?? '').trim());
         index++;
       }
+
       fields[key] = items;
     } else {
       fields[key] = rawValue;
     }
   }
+
   return {
     fields,
     body: lines
@@ -203,8 +219,10 @@ export const parseSkillFile = (markdown: string): ParsedSkillFile | null => {
 /** Frontmatter lines between the opening and closing `---`, or undefined. */
 const frontmatterLines = (markdown: string): ReadonlyArray<string> | undefined => {
   const lines = markdown.split(/\r?\n/);
+
   if ((lines[0] ?? '').trim() !== '---') return undefined;
   const end = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
+
   return end === -1 ? undefined : lines.slice(1, end);
 };
 
@@ -226,8 +244,10 @@ const indentOf = (line: string): number => line.length - line.trimStart().length
 const flowValue = (body: string, key: string): string | undefined => {
   for (const part of body.replace(/^\{|\}$/g, '').split(',')) {
     const match = /^\s*([\w-]+)\s*:\s*(.*?)\s*$/.exec(part);
+
     if (match !== null && (match[1] ?? '').toLowerCase() === key) return match[2] ?? '';
   }
+
   return undefined;
 };
 
@@ -244,36 +264,48 @@ const flowValue = (body: string, key: string): string | undefined => {
  */
 export const hasMetadataFlag = (markdown: string, flag: string): boolean => {
   const lines = frontmatterLines(markdown);
+
   if (lines === undefined) return false;
+
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? '';
     const topLevel = /^([\w-]+):(.*)$/.exec(line);
+
     if (topLevel === null || (topLevel[1] ?? '').toLowerCase() !== 'metadata') continue;
 
     const value = (topLevel[2] ?? '').trim();
+
     if (value.startsWith('{')) {
       const nested = flowValue(value, flag);
+
       if (nested !== undefined && isTrue(nested)) return true;
       continue;
     }
+
     if (value !== '') continue;
 
     // Block mapping: only the first child indentation is `metadata`'s own
     // level, so a deeper `<flag>` belongs to some nested mapping.
     let childIndent: number | undefined;
+
     for (let child = index + 1; child < lines.length; child++) {
       const nestedLine = lines[child] ?? '';
       const trimmed = nestedLine.trim();
+
       if (trimmed === '' || trimmed.startsWith('#')) continue;
+
       if (indentOf(nestedLine) === 0) break;
       childIndent ??= indentOf(nestedLine);
+
       if (indentOf(nestedLine) !== childIndent) continue;
       const nested = /^([\w-]+):(.*)$/.exec(trimmed);
+
       if (nested !== null && (nested[1] ?? '').toLowerCase() === flag) {
         if (isTrue(nested[2] ?? '')) return true;
       }
     }
   }
+
   return false;
 };
 
@@ -289,10 +321,12 @@ export const decodeSkillFile = (
   markdown: string,
 ): Effect.Effect<Skill, string> => {
   const parsed = parseSkillFile(markdown);
+
   if (parsed === null) return Effect.fail(`Malformed SKILL.md in '${dirName}'.`);
   const { fields, body } = parsed;
   const rawName = fieldString(fields, 'name');
   const name = rawName === undefined || rawName === '' ? dirName : rawName;
+
   return decodeUnknown({
     id: dirName,
     name,
@@ -316,23 +350,35 @@ export const decodeSkillFile = (
  */
 export const encodeSkillFile = (skill: Skill): string => {
   const lines = ['---', `name: ${skill.name}`, `description: ${skill.description}`];
+
   if (skill.skillId !== undefined && skill.skillId !== '') lines.push(`id: ${skill.skillId}`);
+
   if (skill.author !== undefined && skill.author !== '') lines.push(`author: ${skill.author}`);
+
   if (skill.version !== undefined && skill.version !== '') lines.push(`version: ${skill.version}`);
+
   if (skill.license !== undefined && skill.license !== '') lines.push(`license: ${skill.license}`);
+
   if (skill.groups.length > 0) {
     lines.push('groups:');
+
     for (const group of skill.groups) lines.push(`  - ${group}`);
   }
+
   if (skill.dependencies.length > 0) {
     lines.push('dependencies:');
+
     for (const dependency of skill.dependencies) lines.push(`  - ${dependency}`);
   }
+
   if (skill.diverged === true) {
     lines.push('metadata:', '  diverged: true');
   }
+
   lines.push('---', '');
+
   if (skill.body !== '') lines.push(skill.body, '');
+
   return lines.join('\n');
 };
 
@@ -402,50 +448,67 @@ const issue = (field: string, message: string): VerifyIssue => ({ field, message
 export const verifyStandardSkillFile = (dirName: string, markdown: string): VerifyResult => {
   const issues: Array<VerifyIssue> = [];
   const parsed = parseSkillFile(markdown);
+
   if (parsed === null) {
     return { valid: false, issues: [issue('frontmatter', 'Missing frontmatter block.')] };
   }
+
   const { fields, body } = parsed;
   const name = fieldString(fields, 'name');
+
   if (name === undefined || name.trim() === '') {
     issues.push(issue('name', 'Required frontmatter field is missing or empty.'));
   } else {
     if (name.length > 64) issues.push(issue('name', 'Must be 1-64 chars.'));
+
     if (!NAME_PATTERN.test(name))
       issues.push(issue('name', 'Must be lowercase alphanumeric groups joined by single hyphens.'));
+
     if (name !== dirName) issues.push(issue('name', `Must match the directory name '${dirName}'.`));
   }
+
   const description = fieldString(fields, 'description');
+
   if (description === undefined || description.trim() === '') {
     issues.push(issue('description', 'Required frontmatter field is missing or empty.'));
   } else if (description.length > 1024) {
     issues.push(issue('description', 'Must be 1-1024 chars.'));
   }
+
   const id = fieldString(fields, 'id');
+
   if (id === undefined || id.trim() === '') {
     issues.push(issue('id', 'Required frontmatter field is missing or empty.'));
   } else if (!SKILL_ID_PATTERN.test(id)) {
     issues.push(issue('id', 'Must be exactly 16 lowercase hex chars.'));
   }
+
   const author = fieldString(fields, 'author');
+
   if (author === undefined || author.trim() === '') {
     issues.push(issue('author', 'Required frontmatter field is missing or empty.'));
   }
+
   const version = fieldString(fields, 'version');
+
   if (version === undefined || version.trim() === '') {
     issues.push(issue('version', 'Required frontmatter field is missing or empty.'));
   } else if (!VERSION_PATTERN.test(version)) {
     issues.push(issue('version', 'Must be a SemVer string starting at 1.0.0.'));
   }
+
   for (const key of ['groups', 'dependencies'] as const) {
     const raw = fields[key];
+
     if (raw !== undefined && !Array.isArray(raw)) {
       issues.push(issue(key, 'Must be a YAML list.'));
     }
   }
+
   if (body === '') {
     issues.push(issue('body', 'Body instructions are missing or empty.'));
   }
+
   return { valid: issues.length === 0, issues };
 };
 
@@ -460,9 +523,11 @@ export const verifyStandardSkillFile = (dirName: string, markdown: string): Veri
  */
 export const verifySkillFile = (dirName: string, markdown: string): VerifyResult => {
   if (!isMontflow(dirName)) return { valid: true, issues: [] };
+
   if (hasMetadataFlag(markdown, 'diverged')) {
     return { valid: true, issues: [], diverged: true };
   }
+
   return verifyStandardSkillFile(dirName, markdown);
 };
 
@@ -475,8 +540,10 @@ export const verifySkillFile = (dirName: string, markdown: string): VerifyResult
  */
 export const verifyInfoLine = (result: VerifyResult): string => {
   if (result.diverged === true) return '\u2713 diverged';
+
   if (result.valid) return '\u2713 verified';
   const count = result.issues.length;
+
   return `\u2717 not verified \u2014 ${count} issue${count === 1 ? '' : 's'}`;
 };
 
@@ -515,8 +582,7 @@ export const checkRequirements = (
  */
 export const missingRequirements = (
   statuses: readonly RequirementStatus[],
-): ReadonlyArray<string> =>
-  statuses.filter((status) => !status.present).map((status) => status.name);
+): ReadonlyArray<string> => statuses.flatMap((status) => (status.present ? [] : [status.name]));
 
 /**
  * Resolve names to installed skills for agent injection: dependencies
@@ -531,14 +597,19 @@ export const resolveInjection = (
 ): ReadonlyArray<Skill> => {
   const ordered: Array<Skill> = [];
   const seen = new Set<string>();
+
   const visit = (name: string): void => {
     const found = findInstalled(skills, name);
+
     if (found === undefined || seen.has(found.id)) return;
     seen.add(found.id);
+
     for (const dependency of found.dependencies) visit(dependency);
     ordered.push(found);
   };
+
   for (const name of names) visit(name);
+
   return ordered;
 };
 
@@ -550,5 +621,6 @@ export const resolveInjection = (
 export const formatInjectedSkills = (skills: readonly Skill[]): string => {
   if (skills.length === 0) return '';
   const sections = skills.map((skill) => `### ${skill.id} — ${skill.description}\n\n${skill.body}`);
+
   return `\n\n## Injected skill context\n\nFollow these loaded skills while you work.\n\n${sections.join('\n\n')}`;
 };

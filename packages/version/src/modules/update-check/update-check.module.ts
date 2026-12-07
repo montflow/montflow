@@ -25,18 +25,22 @@ export const FAILURE_TTL_MS = 60 * 60 * 1000;
 export const PROBE_TIMEOUT_MS = 2000;
 
 /** What the check concluded. */
-export type Verdict =
-  | {
-      readonly state: 'behind';
-      readonly available: string;
-      readonly basis: 'tag' | 'commit';
-      readonly commit?: string | undefined;
-    }
-  | { readonly state: 'current' }
-  | { readonly state: 'ahead'; readonly available: string }
-  | { readonly state: 'diverged'; readonly available: string }
-  | { readonly state: 'unknown'; readonly reason: string }
-  | { readonly state: 'skipped'; readonly reason: 'env' | 'flag' | 'ci' };
+const VerdictSchema = Schema.Union([
+  Schema.Struct({
+    state: Schema.tag('behind'),
+    available: Schema.String,
+    basis: Schema.Literals(['tag', 'commit']),
+    commit: Schema.optional(Schema.String),
+  }),
+  Schema.Struct({ state: Schema.tag('current') }),
+  Schema.Struct({ state: Schema.tag('ahead'), available: Schema.String }),
+  Schema.Struct({ state: Schema.tag('diverged'), available: Schema.String }),
+  Schema.Struct({ state: Schema.tag('unknown'), reason: Schema.String }),
+  Schema.Struct({ state: Schema.tag('skipped'), reason: Schema.Literals(['env', 'flag', 'ci']) }),
+]).pipe(Schema.toTaggedUnion('state'));
+
+/** What the check concluded. */
+export type Verdict = typeof VerdictSchema.Type;
 
 /** One ref returned by the probe. */
 export interface RemoteRef {
@@ -102,23 +106,6 @@ interface CacheFile {
   readonly notices: Readonly<Record<string, number>>;
 }
 
-const VerdictSchema = Schema.Union([
-  Schema.Struct({
-    state: Schema.Literal('behind'),
-    available: Schema.String,
-    basis: Schema.Literals(['tag', 'commit']),
-    commit: Schema.optional(Schema.String),
-  }),
-  Schema.Struct({ state: Schema.Literal('current') }),
-  Schema.Struct({ state: Schema.Literal('ahead'), available: Schema.String }),
-  Schema.Struct({ state: Schema.Literal('diverged'), available: Schema.String }),
-  Schema.Struct({ state: Schema.Literal('unknown'), reason: Schema.String }),
-  Schema.Struct({
-    state: Schema.Literal('skipped'),
-    reason: Schema.Literals(['env', 'flag', 'ci']),
-  }),
-]);
-
 const CacheEntrySchema = Schema.Struct({
   checkedAt: Schema.Number,
   expiresAt: Schema.Number,
@@ -146,7 +133,9 @@ const SEMVER_PATTERN =
 /** Parse `1.2.3` / `1.2.3-rc.1`; `undefined` when it is not SemVer. */
 export const parseSemVer = (value: string): SemVer | undefined => {
   const match = SEMVER_PATTERN.exec(value);
+
   if (match?.groups === undefined) return undefined;
+
   return {
     major: Number(match.groups.major),
     minor: Number(match.groups.minor),
@@ -158,9 +147,13 @@ export const parseSemVer = (value: string): SemVer | undefined => {
 const compareIdentifier = (a: string, b: string) => {
   const an = /^\d+$/u.test(a);
   const bn = /^\d+$/u.test(b);
+
   if (an && bn) return Number(a) - Number(b);
+
   if (an) return -1;
+
   if (bn) return 1;
+
   return a < b ? -1 : a > b ? 1 : 0;
 };
 
@@ -171,27 +164,38 @@ const compareIdentifier = (a: string, b: string) => {
 export const compareSemVer = (a: string, b: string): number => {
   const left = parseSemVer(a);
   const right = parseSemVer(b);
+
   if (left === undefined || right === undefined) return 0;
   const core = left.major - right.major || left.minor - right.minor || left.patch - right.patch;
+
   if (core !== 0) return core;
+
   if (left.prerelease.length === 0 && right.prerelease.length === 0) return 0;
+
   if (left.prerelease.length === 0) return 1;
+
   if (right.prerelease.length === 0) return -1;
   const length = Math.max(left.prerelease.length, right.prerelease.length);
+
   for (let index = 0; index < length; index++) {
     const l = left.prerelease[index];
     const r = right.prerelease[index];
+
     if (l === undefined) return -1;
+
     if (r === undefined) return 1;
     const order = compareIdentifier(l, r);
+
     if (order !== 0) return order;
   }
+
   return 0;
 };
 
 /** The version in `@montflow/skills@1.2.3`, or `undefined` for another ref. */
 export const versionOfTag = (packageName: string, ref: string) => {
   const prefix = `refs/tags/${packageName}@`;
+
   return ref.startsWith(prefix) ? ref.slice(prefix.length) : undefined;
 };
 
@@ -203,6 +207,7 @@ export const parseRefs = (stdout: string) =>
     .filter((line) => line !== '')
     .map((line) => {
       const [commit = '', name = ''] = line.split('\t');
+
       return { commit, name };
     })
     .filter((ref) => ref.commit !== '' && ref.name !== '');
@@ -215,11 +220,14 @@ export const readRefs = (request: ProbeRequest) =>
       ['ls-remote', '--refs', request.remote, `${request.packageName}@*`, 'refs/heads/main'],
       { stderr: 'ignore', env: probeEnv(request.env), extendEnv: true },
     );
+
     const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
     const code = yield* handle.exitCode;
+
     if (code !== 0) {
       return yield* Effect.fail(`git ls-remote exited ${code} for ${request.remote}`);
     }
+
     return parseRefs(stdout);
   }).pipe(
     Effect.scoped,
@@ -239,8 +247,11 @@ export const skipReason = (
   args: ReadonlyArray<string> | undefined,
 ): 'env' | 'flag' | 'ci' | undefined => {
   if (args?.includes('--no-update-check') === true) return 'flag';
+
   if (env?.MONTFLOW_NO_UPDATE_CHECK === '1') return 'env';
+
   if (env?.CI === 'true') return 'ci';
+
   return undefined;
 };
 
@@ -251,23 +262,24 @@ export const cacheFileFor = (
 ): string | undefined => {
   const base =
     env?.XDG_CACHE_HOME ?? (env?.HOME === undefined ? undefined : path.join(env.HOME, '.cache'));
+
   return base === undefined ? undefined : path.join(base, 'montflow', 'version-check.json');
 };
 
 const emptyCache = (): CacheFile => ({ schemaVersion: 1, entries: {}, notices: {} });
 
+const CacheFileJson = Schema.fromJsonString(CacheFileSchema);
+
 const readCache = (file: string): Effect.Effect<CacheFile, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const text = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined));
+
     if (text === undefined) return emptyCache();
-    try {
-      const parsed: unknown = JSON.parse(text);
-      const decoded = Option.getOrUndefined(Schema.decodeUnknownOption(CacheFileSchema)(parsed));
-      return decoded === undefined ? emptyCache() : { ...decoded, notices: decoded.notices ?? {} };
-    } catch {
-      return emptyCache();
-    }
+
+    const decoded = Option.getOrUndefined(Schema.decodeUnknownOption(CacheFileJson)(text));
+
+    return decoded === undefined ? emptyCache() : { ...decoded, notices: decoded.notices ?? {} };
   });
 
 /** Drop expired entries and keep the surviving ones. */
@@ -282,16 +294,20 @@ const writeCache = (
 ): Effect.Effect<void, never, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    yield* fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.ignore);
+    yield* fs
+      .makeDirectory(path.dirname(file), { recursive: true })
+      .pipe(Effect.ignore({ log: 'Warn', message: 'update-check: cannot create cache directory' }));
     const temporary = `${file}.${process.pid}.tmp`;
     yield* fs
       .writeFileString(
         temporary,
-        `${JSON.stringify({ ...cache, entries: liveEntries(cache, now) })}\n`,
+        `${Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({ ...cache, entries: liveEntries(cache, now) })}\n`,
       )
-      .pipe(Effect.ignore);
+      .pipe(Effect.ignore({ log: 'Warn', message: 'update-check: cannot write cache file' }));
     // Rename keeps concurrent writers from observing a half-written file.
-    yield* fs.rename(temporary, file).pipe(Effect.ignore);
+    yield* fs
+      .rename(temporary, file)
+      .pipe(Effect.ignore({ log: 'Warn', message: 'update-check: cannot replace cache file' }));
   });
 
 /** Cache key: a package version in a checkout, never a package alone. */
@@ -318,27 +334,38 @@ export const decide = (
       reason: `running version '${options.currentVersion}' is not SemVer`,
     };
   }
+
   const tags = refs
-    .map((ref) => versionOfTag(options.packageName, ref.name))
-    .filter((version): version is string => version !== undefined)
-    .filter((version) => parseSemVer(version) !== undefined)
+    .flatMap((ref) => {
+      const version = versionOfTag(options.packageName, ref.name);
+
+      return version !== undefined && parseSemVer(version) !== undefined ? [version] : [];
+    })
     .toSorted(compareSemVer);
+
   const newest = tags.at(-1);
+
   if (newest !== undefined) {
     const order = compareSemVer(options.currentVersion, newest);
+
     if (order === 0) return { state: 'current' };
+
     if (order > 0) return { state: 'ahead', available: newest };
+
     return { state: 'behind', available: newest, basis: 'tag' };
   }
 
   const main = refs.find((ref) => ref.name === 'refs/heads/main');
+
   if (main === undefined || options.currentCommit === undefined) {
     return {
       state: 'unknown',
       reason: 'no matching tag and no commit to compare',
     };
   }
+
   if (main.commit === options.currentCommit) return { state: 'current' };
+
   return {
     state: 'behind',
     available: main.commit.slice(0, 7),
@@ -360,10 +387,14 @@ export const isAncestor = (
       ['--no-optional-locks', 'merge-base', '--is-ancestor', current, main],
       { cwd: checkout, stderr: 'ignore', env: probeEnv(env), extendEnv: true },
     );
+
     yield* handle.stdout.pipe(Stream.decodeText(), Stream.runDrain);
     const code = yield* handle.exitCode;
+
     if (code === 0) return true;
+
     if (code === 1) return false;
+
     return undefined;
   }).pipe(
     Effect.scoped,
@@ -384,8 +415,10 @@ const revParse = (
       ['--no-optional-locks', 'rev-parse', '--verify', ref],
       { cwd: checkout, stderr: 'ignore', env: probeEnv(env), extendEnv: true },
     );
+
     const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
     const code = yield* handle.exitCode;
+
     return code === 0 ? stdout.trim() : undefined;
   }).pipe(
     Effect.scoped,
@@ -408,16 +441,20 @@ const classifyAgainstKnownMain = (
 ): Effect.Effect<Verdict, never, ChildProcessSpawner.ChildProcessSpawner> =>
   Effect.gen(function* () {
     const knownMain = yield* revParse(options.checkout, 'origin/main', options.env);
+
     if (knownMain === undefined) {
       return {
         state: 'unknown',
         reason: 'cannot compare the local commit with refs/heads/main',
       };
     }
+
     if (knownMain === current) return verdict;
     const currentOnKnown = yield* isAncestor(options.checkout, current, knownMain, options.env);
+
     if (currentOnKnown === true) return verdict;
     const knownOnCurrent = yield* isAncestor(options.checkout, knownMain, current, options.env);
+
     return knownOnCurrent === true
       ? divergedFrom(verdict)
       : {
@@ -435,6 +472,7 @@ const classifyNonAncestor = (
 ): Effect.Effect<Verdict, never, ChildProcessSpawner.ChildProcessSpawner> =>
   Effect.gen(function* () {
     const remoteIsAncestor = yield* isAncestor(options.checkout, remote, current, options.env);
+
     return yield* Match.value(remoteIsAncestor).pipe(
       Match.when(true, () =>
         Effect.succeed({ state: 'ahead' as const, available: remote.slice(0, 7) }),
@@ -452,6 +490,7 @@ const classifyCommit = (
 ): Effect.Effect<Verdict, never, ChildProcessSpawner.ChildProcessSpawner> =>
   Effect.gen(function* () {
     if (verdict.state !== 'behind' || verdict.basis !== 'commit') return verdict;
+
     if (options.currentCommit === undefined || verdict.commit === undefined) return verdict;
     const remote = verdict.commit;
     const current = options.currentCommit;
@@ -462,6 +501,7 @@ const classifyCommit = (
       remote,
       options.env,
     );
+
     return yield* Match.value(localIsAncestor).pipe(
       Match.when(true, () => Effect.succeed(verdict)),
       Match.when(false, () => classifyNonAncestor(options, verdict, remote, current)),
@@ -476,6 +516,7 @@ const probeVerdict = (
 ): Effect.Effect<Verdict, never, ChildProcessSpawner.ChildProcessSpawner> =>
   Effect.gen(function* () {
     const probe = options.probe ?? defaultProbe;
+
     const result = yield* probe
       .refs({
         remote: options.remote ?? DEFAULT_REMOTE,
@@ -492,6 +533,7 @@ const probeVerdict = (
               : { kind: 'refs' as const, refs: refs.value },
         }),
       );
+
     const verdict: Verdict = Match.value(result).pipe(
       Match.when({ kind: 'timeout' }, () => ({
         state: 'unknown' as const,
@@ -504,6 +546,7 @@ const probeVerdict = (
       Match.when({ kind: 'refs' }, (probed) => decide(options, probed.refs)),
       Match.exhaustive,
     );
+
     return yield* classifyCommit(options, verdict);
   });
 
@@ -520,6 +563,7 @@ const probeVerdict = (
 export const check = Effect.fn('UpdateCheck.check')(function* (options: CheckOptions) {
   const path = yield* Path.Path;
   const skipped = skipReason(options.env, options.args);
+
   if (skipped !== undefined) {
     return {
       verdict: { state: 'skipped', reason: skipped },
@@ -531,6 +575,7 @@ export const check = Effect.fn('UpdateCheck.check')(function* (options: CheckOpt
   const file = options.cacheFile ?? cacheFileFor(path, options.env);
   const checkout = path.resolve(options.checkout);
   const remote = options.remote ?? DEFAULT_REMOTE;
+
   const key = cacheKey(
     options.packageName,
     checkout,
@@ -542,20 +587,24 @@ export const check = Effect.fn('UpdateCheck.check')(function* (options: CheckOpt
   if (!options.force && file !== undefined) {
     const cache = yield* readCache(file);
     const entry = cache.entries[key];
+
     if (entry !== undefined && now < entry.expiresAt) {
       return { verdict: entry.verdict, cached: true } satisfies CheckResult;
     }
   }
 
   const verdict = yield* probeVerdict(options);
+
   if (file !== undefined) {
     const cache = yield* readCache(file);
     const ttl = verdict.state === 'unknown' ? FAILURE_TTL_MS : SUCCESS_TTL_MS;
     const previous = cache.entries[key];
     const base = { checkedAt: now, expiresAt: now + ttl, verdict };
+
     // A refresh must not reopen the once-per-day notice window.
     const entry =
       previous?.notifiedAt === undefined ? base : { ...base, notifiedAt: previous.notifiedAt };
+
     yield* writeCache(
       path,
       file,
@@ -563,12 +612,14 @@ export const check = Effect.fn('UpdateCheck.check')(function* (options: CheckOpt
       now,
     );
   }
+
   return { verdict, cached: false } satisfies CheckResult;
 });
 
 /** Args that never get an update notice: identity/help/completion output. */
 export const shouldAnnounce = (args: ReadonlyArray<string>): boolean => {
   if (args.includes('--no-update-check')) return false;
+
   if (
     args.includes('--version') ||
     args.includes('-v') ||
@@ -578,17 +629,22 @@ export const shouldAnnounce = (args: ReadonlyArray<string>): boolean => {
   ) {
     return false;
   }
+
   // Global flags may take a separate value (`--log-level debug`); skip it so
   // the first real token is the subcommand.
   const valueFlags = new Set(['--log-level']);
+
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? '';
+
     if (arg.startsWith('-')) {
       if (valueFlags.has(arg)) index += 1;
       continue;
     }
+
     return arg !== 'version';
   }
+
   return true;
 };
 
@@ -612,15 +668,19 @@ export const claimNotice = Effect.fn('UpdateCheck.claimNotice')(function* (optio
   const path = yield* Path.Path;
   const now = yield* Clock.currentTimeMillis;
   const file = options.cacheFile ?? cacheFileFor(path, options.env);
+
   if (file === undefined) return true;
 
   const cache = yield* readCache(file);
+
   const key = noticeKey(
     options.packageName,
     path.resolve(options.checkout),
     options.currentVersion,
   );
+
   const stamp = cache.notices[key];
+
   if (stamp !== undefined && now - stamp < SUCCESS_TTL_MS) return false;
   yield* writeCache(
     path,
@@ -632,5 +692,6 @@ export const claimNotice = Effect.fn('UpdateCheck.claimNotice')(function* (optio
     },
     now,
   );
+
   return true;
 });

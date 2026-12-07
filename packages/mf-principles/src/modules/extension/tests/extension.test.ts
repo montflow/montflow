@@ -4,6 +4,7 @@ import * as Extension from '../index.js';
 const PRINCIPLE: Extension.Kind = { noun: 'principle', lists: [] };
 
 const ALPHA = '---\nname: alpha\ndescription: "Apply when alpha."\n---\n\n# Alpha\n\nBody A.\n';
+
 const BETA = '---\nname: beta\ndescription: "Apply when beta."\n---\n\n# Beta\n\nBody B.\n';
 
 const shipped: ReadonlyArray<Extension.RawEntry> = [
@@ -40,6 +41,7 @@ Vitest.describe('Extension.resolve', () => {
   Vitest.it('replaces a shipped entry of the same name and adds a new one, bytes unchanged', () => {
     const mine = '---\nname: beta\ndescription: "Apply when ours."\n---\n\n# Ours\n\nDo.\n';
     const added = '---\nname: zeta\ndescription: "Apply when new."\n---\n\n# Zeta\n\nDo.\n';
+
     const { entries, issues } = Extension.resolve(
       shipped,
       [
@@ -48,6 +50,7 @@ Vitest.describe('Extension.resolve', () => {
       ],
       PRINCIPLE,
     );
+
     Vitest.expect(issues).toStrictEqual([]);
     Vitest.expect(entries).toStrictEqual([
       { name: 'alpha', source: { kind: 'shipped' }, text: ALPHA },
@@ -83,6 +86,7 @@ Vitest.describe('Extension.resolve', () => {
       ],
       PRINCIPLE,
     );
+
     Vitest.expect(entries.map((entry) => [entry.name, entry.source.kind])).toStrictEqual([
       ['alpha', 'shipped'],
       ['beta', 'shipped'],
@@ -103,6 +107,7 @@ Vitest.describe('Extension.resolve', () => {
       [{ name: 'alpha', raw: '# no frontmatter\n' }],
       PRINCIPLE,
     );
+
     Vitest.expect(entries[0]).toStrictEqual({
       name: 'alpha',
       source: { kind: 'extension', mode: 'replaces' },

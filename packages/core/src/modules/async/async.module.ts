@@ -1,3 +1,5 @@
+import { isObjectKeyword } from 'effect/Predicate';
+
 import * as Function from '../function/index.js';
 import * as Macro from '../macro/index.js';
 import { Evaluable } from '../global/index.js';
@@ -91,8 +93,8 @@ export const withMinimumDuration: {
  */
 export const isPromise = (thing: unknown): thing is Promise<unknown> =>
   thing instanceof Promise ||
-  (thing !== null &&
-    typeof thing === 'object' &&
+  (isObjectKeyword(thing) &&
+    !Function.isCallable(thing) &&
     'then' in thing &&
     Function.isCallable(thing.then) &&
     'catch' in thing &&

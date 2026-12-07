@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, Path } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
 
 /**
  * The two profile-authoring skills are workspace-only — no package payload
@@ -11,36 +11,48 @@ import * as Vitest from '@effect/vitest';
  * verifier cannot.
  */
 
-const SKILLS_DIR = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  '..',
-  '..',
-  '..',
-  '..',
-  '.agents',
-  'skills',
-);
+/** The workspace `.agents/skills` folder, resolved from this test file. */
+const skillsDir = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  const here = yield* path.fromFileUrl(new URL(import.meta.url));
 
-const read = (name: string): string => readFileSync(resolve(SKILLS_DIR, name, 'SKILL.md'), 'utf8');
+  return path.resolve(path.dirname(here), '..', '..', '..', '..', '..', '..', '.agents', 'skills');
+});
+
+/** Reads one skill's `SKILL.md` from the workspace skills folder. */
+const read = Effect.fnUntraced(function* (name: string) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+  const dir = yield* skillsDir;
+
+  return yield* fs.readFileString(path.join(dir, name, 'SKILL.md'), 'utf8');
+});
 
 const SKILL_NAMES = ['mf-profiles-create', 'mf-profiles-modify'] as const;
 
 Vitest.describe('profile authoring skills', () => {
-  Vitest.it.each(SKILL_NAMES)('%s: discovers skills with mf skills list', (name) => {
-    Vitest.expect(read(name)).toContain('mf skills list');
-  });
+  Vitest.it.effect.each(SKILL_NAMES)('%s: discovers skills with mf skills list', (name) =>
+    Effect.gen(function* () {
+      Vitest.expect(yield* read(name)).toContain('mf skills list');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  Vitest.it.each(SKILL_NAMES)('%s: runs mf profiles verify as the mechanical check', (name) => {
-    Vitest.expect(read(name)).toContain('mf profiles verify <name>');
-    Vitest.expect(read(name)).toContain('bun run --cwd apps/cli cli profiles verify');
-  });
+  Vitest.it.effect.each(SKILL_NAMES)(
+    '%s: runs mf profiles verify as the mechanical check',
+    (name) =>
+      Effect.gen(function* () {
+        const text = yield* read(name);
+        Vitest.expect(text).toContain('mf profiles verify <name>');
+        Vitest.expect(text).toContain('bun run --cwd apps/cli cli profiles verify');
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
-  Vitest.it('keeps the subjective checklist beside the mechanical check', () => {
-    // The verifier cannot judge the instructions or the checklist quality, so
-    // each skill keeps its own judgement step after the CLI gate.
-    Vitest.expect(read('mf-profiles-create')).toContain('## Review Checklist');
-    Vitest.expect(read('mf-profiles-modify')).toContain('GATES.md');
-  });
+  Vitest.it.effect('keeps the subjective checklist beside the mechanical check', () =>
+    Effect.gen(function* () {
+      // The verifier cannot judge the instructions or the checklist quality, so
+      // each skill keeps its own judgement step after the CLI gate.
+      Vitest.expect(yield* read('mf-profiles-create')).toContain('## Review Checklist');
+      Vitest.expect(yield* read('mf-profiles-modify')).toContain('GATES.md');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

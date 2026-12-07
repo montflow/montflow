@@ -4,7 +4,7 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
 import * as NodePath from '@effect/platform-node/NodePath';
 import { defineTool, entry, type ServerPorts } from '@montflow/opencode';
-import { Effect, Layer, Schema } from 'effect';
+import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
 // The slash module, not the `apps/cli` barrel: the barrel also exports the
 // binary, whose `effect/unstable/cli` import reaches `effect/dist/...`, which
 // the OpenCode plugin loader refuses.
@@ -24,11 +24,12 @@ export const COMMAND_NAME = Cli.COMMAND_NAME;
 /** Help text shown for the slash command. */
 export const COMMAND_DESCRIPTION = Cli.COMMAND_DESCRIPTION;
 
-/** File-backed store with its platform dependencies hidden. */
-const Live: Layer.Layer<PromptStore.PromptStore> = Layer.provide(
-  PromptStore.Default,
-  Layer.merge(NodeFileSystem.layer, NodePath.layer),
-);
+/** Node platform services, provided at this entry for the file-backed store. */
+const Platform = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+
+/** File-backed store; the platform services stay available to the engines it runs. */
+const Live: Layer.Layer<PromptStore.PromptStore | FileSystem.FileSystem | Path.Path> =
+  Layer.provideMerge(PromptStore.Default, Platform);
 
 /** Log a command result where the server host can see it. */
 const notify = (message: string): void => {
@@ -41,6 +42,7 @@ const loadPrompt = (cwd: string, name: string): Effect.Effect<Prompts.Prompt, st
     const store = yield* PromptStore.PromptStore;
     const prompts = yield* store.list(cwd).pipe(Effect.mapError((error) => error.message));
     const found = prompts.find((candidate) => candidate.name === name);
+
     return found === undefined
       ? yield* Effect.fail(
           `Unknown prompt '${name}'. Run \`/mf-prompts list\` to see the available names.`,
@@ -62,6 +64,7 @@ const inspectTool = (cwd: string) =>
       Effect.gen(function* () {
         const prompt = yield* loadPrompt(cwd, input.name);
         const summary = PromptExecute.inspect({ prompt, values: input.values });
+
         return PromptExecute.table(summary);
       }),
   });
@@ -80,13 +83,16 @@ const executeTool = (cwd: string, ports: ServerPorts) =>
     execute: (input) =>
       Effect.gen(function* () {
         const prompt = yield* loadPrompt(cwd, input.name);
+
         const plan = PromptExecute.execute({
           prompt,
           model: input.model,
           values: input.values,
           invocation: '/mf-prompts execute',
         });
+
         if (!plan.ok) return yield* Effect.fail(plan.message);
+
         return yield* makePromptExecutor(ports)({
           cwd,
           name: prompt.name,

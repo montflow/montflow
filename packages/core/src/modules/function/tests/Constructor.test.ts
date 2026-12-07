@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Function.Constructor', () => {
 Vitest.describe('[types] Function.Constructor', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Function.Constructor;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

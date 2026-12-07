@@ -175,7 +175,7 @@ Read [AGENTS.md](AGENTS.md) first. The main commands:
 ```bash
 bun install
 bun run mf-gate:fast   # lint, format, typecheck, every mf check
-bun run mf-gate        # the above plus tests, the TUI suite and the smoke
+bun run mf-gate        # the above plus tests and the TUI suite
 bun run mf-check       # every store
 bun run mf-doctor      # repair every payload package
 ```

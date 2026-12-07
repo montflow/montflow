@@ -81,7 +81,9 @@ const GIT_LOCATION_KEYS = [
 /** Apply the caller's explicit test env, then wipe repo-location overrides. */
 export const probeEnv = (env: Readonly<Record<string, string | undefined>> | undefined) => {
   const overrides = { ...env };
+
   for (const key of GIT_LOCATION_KEYS) overrides[key] = undefined;
+
   return overrides;
 };
 
@@ -98,8 +100,10 @@ const runGit = (
       env: probeEnv(env),
       extendEnv: true,
     });
+
     const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
     const code = yield* handle.exitCode;
+
     return { stdout: code === 0 ? stdout.trim() : undefined } satisfies GitAnswer;
   }).pipe(
     Effect.scoped,
@@ -136,6 +140,7 @@ const gitFacts = Effect.fnUntraced(function* (
   env: Readonly<Record<string, string | undefined>> | undefined,
 ) {
   const root = yield* git(cwd, ['rev-parse', '--show-toplevel'], env);
+
   if (root.stdout === undefined) {
     return {
       checkout: undefined,
@@ -145,8 +150,10 @@ const gitFacts = Effect.fnUntraced(function* (
       remote: undefined,
     } satisfies GitFacts;
   }
+
   const commit = yield* git(cwd, ['rev-parse', 'HEAD'], env);
   const ref = yield* git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'], env);
+
   // `--no-optional-locks` keeps this status read from refreshing the index.
   // `--untracked-files=normal` overrides `status.showUntrackedFiles=no`: a
   // checkout with unshipped files is not the commit it claims to be, whatever
@@ -163,7 +170,9 @@ const gitFacts = Effect.fnUntraced(function* (
     ],
     env,
   );
+
   const remote = yield* git(cwd, ['remote', 'get-url', 'origin'], env);
+
   return {
     checkout: root.stdout,
     commit: commit.stdout,
@@ -182,22 +191,18 @@ export const checkoutFacts = Effect.fnUntraced(function* (
 });
 
 /** Decode one `package.json` text, or `undefined` when it is not a manifest. */
-const parseManifest = (text: string): { name: string; version: string } | undefined => {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return Option.getOrUndefined(Schema.decodeUnknownOption(Manifest)(parsed));
-  } catch {
-    return undefined;
-  }
-};
+const parseManifest = (text: string): { name: string; version: string } | undefined =>
+  Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Manifest))(text));
 
 /** Read the owning package's manifest, or `undefined` when it cannot be read. */
 const readManifest = Effect.fnUntraced(function* (packageRoot: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+
   const text = yield* fs
     .readFileString(path.join(packageRoot, 'package.json'))
     .pipe(Effect.orElseSucceed(() => undefined));
+
   return text === undefined ? undefined : parseManifest(text);
 });
 
@@ -228,6 +233,7 @@ export const describe = Effect.fn('BuildInfo.describe')(function* (options: Desc
         }),
       );
     }
+
     return {
       name: options.generated.name,
       version: options.generated.version,
@@ -236,6 +242,7 @@ export const describe = Effect.fn('BuildInfo.describe')(function* (options: Desc
   }
 
   const facts = yield* gitFacts(packageRoot, options.env);
+
   return {
     name: manifest.name,
     version: manifest.version,

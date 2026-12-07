@@ -65,12 +65,15 @@ const addTool = (ports: ServerPorts) =>
         }).pipe(Effect.provide(Cli.Engines.Live));
 
         if (result.kind === 'created') return addSuccessText(result);
+
         if (result.kind === 'routed') {
           if (Cli.Renderers.updateFailed(result.update)) {
             return yield* Effect.fail(result.update.message);
           }
+
           return addSuccessText(result);
         }
+
         return yield* Effect.fail(result.message);
       }),
   });
@@ -89,8 +92,10 @@ const pathLine = (row: Engines.ReferenceRow): string =>
  */
 const exactBlock = (row: Engines.ReferenceRow): string => {
   const lines = [`${row.slug}  ${row.installed ? 'installed' : 'missing'}`, `url: ${row.url}`];
+
   if (row.ref !== undefined && row.ref !== '') lines.push(`ref: ${row.ref}`);
   lines.push(`purpose: ${row.purpose}`, pathLine(row));
+
   return lines.join('\n');
 };
 
@@ -135,11 +140,14 @@ const findTool = (ports: ServerPorts) =>
                   row.url !== '' &&
                   Reference.normalizeUrl(row.url) === Reference.normalizeUrl(query),
               ));
+
         if (exact !== undefined) return exactBlock(exact);
 
         const matched: Array<Engines.ReferenceRow> = [];
+
         for (const row of rows) {
           const notes = yield* notesOf(ports, row.slug);
+
           if (
             Reference.matches({ name: row.slug, url: row.url, purpose: row.purpose, notes }, query)
           ) {
@@ -150,10 +158,13 @@ const findTool = (ports: ServerPorts) =>
         if (matched.length === 0) {
           return `No reference matches '${query}'. ${rows.length} references registered; run ${INVOCATION} list to see them.`;
         }
+
         const shown = matched.slice(0, CANDIDATE_LIMIT).map(candidateLine);
+
         if (matched.length > CANDIDATE_LIMIT) {
           shown.push(`… ${matched.length - CANDIDATE_LIMIT} more`);
         }
+
         return shown.join('\n');
       }).pipe(Effect.provide(Cli.Engines.Live)),
   });

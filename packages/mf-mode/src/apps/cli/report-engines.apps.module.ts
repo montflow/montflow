@@ -73,32 +73,43 @@ export const findBrowser = (flag: string | undefined) =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const fromEnv = host.env['MF_MODE_BROWSER'];
+
     if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
+
     for (const name of PATH_BROWSERS) if (yield* host.installed(name)) return name;
     const exists = (file: string) => fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+
     const list = (dir: string) =>
       fs.readDirectory(dir).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+
     const home = host.env['HOME'];
+
     if (home !== undefined) {
       for (const cache of PLAYWRIGHT_CACHES) {
         const base = path.join(home, cache);
+
         const shells = (yield* list(base))
           .filter((entry) => entry.startsWith('chromium_headless_shell-'))
           .toSorted()
           .toReversed();
+
         for (const shell of shells) {
           for (const sub of yield* list(path.join(base, shell))) {
             const candidate = path.join(base, shell, sub, 'chrome-headless-shell');
+
             if (yield* exists(candidate)) return candidate;
           }
         }
       }
     }
+
     for (const app of APP_BROWSERS) if (yield* exists(app)) return app;
+
     return undefined;
   });
 
 const HEIGHT = /mf-mode-height:(\d+)/;
+
 const PROBE =
   "<script>document.title='mf-mode-height:'+document.documentElement.scrollHeight</script>";
 
@@ -116,6 +127,7 @@ const capture = (options: {
     const host = yield* Host.Host;
     const fs = yield* FileSystem.FileSystem;
     const profile = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-report-' });
+
     const base = [
       '--headless',
       '--disable-gpu',
@@ -124,21 +136,29 @@ const capture = (options: {
       '--no-default-browser-check',
       '--user-data-dir=' + profile,
     ];
+
     const card = '#card';
     const probe = options.html.replace(/\.html$/, '') + '.probe.html';
     const page = yield* fs.readFileString(options.html);
     yield* fs.writeFileString(probe, page.replace('</body>', PROBE + '</body>'));
+
     const dumped = yield* host.exec(options.browser, [
       ...base,
       '--window-size=1200,900',
       '--dump-dom',
       fileUrl(probe, card),
     ]);
-    yield* fs.remove(probe).pipe(Effect.ignore);
+
+    yield* fs
+      .remove(probe)
+      .pipe(Effect.ignore({ log: 'Warn', message: 'Could not remove the browser probe file' }));
+
     if (dumped.code !== 0) {
       return options.browser + ' exited ' + dumped.code + ': ' + firstLine(dumped.stderr);
     }
+
     const height = Number(HEIGHT.exec(dumped.stdout)?.[1] ?? 1400);
+
     const shot = yield* host.exec(options.browser, [
       ...base,
       '--window-size=1200,' + Math.max(400, Math.min(height, 8000)),
@@ -146,6 +166,7 @@ const capture = (options: {
       '--screenshot=' + options.png,
       fileUrl(options.html, card),
     ]);
+
     const printed = yield* host.exec(options.browser, [
       ...base,
       '--no-pdf-header-footer',
@@ -153,9 +174,13 @@ const capture = (options: {
       '--print-to-pdf=' + options.pdf,
       fileUrl(options.html, ''),
     ]);
+
     const missing = [];
+
     if (!(yield* fs.exists(options.png))) missing.push('PNG (' + firstLine(shot.stderr) + ')');
+
     if (!(yield* fs.exists(options.pdf))) missing.push('PDF (' + firstLine(printed.stderr) + ')');
+
     return missing.length === 0
       ? undefined
       : options.browser + ' wrote no ' + missing.join(' and no ');
@@ -174,10 +199,13 @@ export const report = (options: ReportOptions) =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const tracePath = path.resolve(options.root, options.trace);
+
     const source = yield* fs
       .readFileString(tracePath)
       .pipe(Effect.mapError((error) => 'Cannot read ' + tracePath + ': ' + error.message));
+
     const trace = Trace.parseTrace(source);
+
     if (trace.events.length === 0) {
       return yield* Effect.fail(
         'No valid events in ' +
@@ -187,6 +215,7 @@ export const report = (options: ReportOptions) =>
           '). Append events with the emit.sh script of the mf-mode-observe skill.',
       );
     }
+
     const model = Trace.buildModel(trace, options.title);
     const dir = path.resolve(options.root, options.out ?? path.dirname(tracePath));
     const stem = path.basename(options.trace).replace(/\.jsonl?$/i, '');
@@ -197,6 +226,7 @@ export const report = (options: ReportOptions) =>
     yield* fs
       .writeFileString(html, Report.renderReport(model, path.basename(options.trace)))
       .pipe(Effect.mapError((error) => 'Cannot write ' + html + ': ' + error.message));
+
     const result = {
       html,
       png: undefined,
@@ -206,8 +236,10 @@ export const report = (options: ReportOptions) =>
       events: trace.events.length,
       problems: model.problems,
     };
+
     if (!options.images) return { ...result, skipped: '--no-images' };
     const browser = yield* findBrowser(options.browser);
+
     if (browser === undefined) {
       return {
         ...result,
@@ -215,9 +247,11 @@ export const report = (options: ReportOptions) =>
           'no Chromium-family browser found; install one, set MF_MODE_BROWSER, or pass --browser',
       };
     }
+
     const png = path.join(dir, stem + '.report.png');
     const pdf = path.join(dir, stem + '.report.pdf');
     const failed = yield* capture({ browser, html, png, pdf });
+
     return failed === undefined
       ? { ...result, png, pdf, browser }
       : { ...result, browser, skipped: failed };

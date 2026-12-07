@@ -1,27 +1,56 @@
-// oxlint-disable-next-line montflow/no-node-platform-imports -- this TUI entry is the composition root for its plugin store.
-import { readdir } from 'node:fs/promises';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- the TUI entry resolves its store path during host setup.
-import path from 'node:path';
 import type { TuiPlugin } from '@montflow/opencode';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Option, Path } from 'effect';
 import { registerPicker } from '@montflow/opencode/tui';
 import { ID, COMMAND_NAME } from './server.js';
 
 /** Skills directory segments. */
 const SKILLS_DIR = ['.agents', 'skills'] as const;
 
-const loadSkills = async (directory: string): Promise<ReadonlyArray<string>> => {
-  const root = path.join(directory, ...SKILLS_DIR);
-  const entries = await readdir(root, { withFileTypes: true }).catch(() => []);
-  const skills: string[] = [];
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      skills.push(entry.name);
-    } else if (entry.isFile() && entry.name.endsWith('.md')) {
-      skills.push(entry.name.replace(/\.md$/, ''));
+/**
+ * Skill names under the workspace's skills directory. A missing directory lists as empty.
+ * Symbolic links are skipped, matching `Dirent.isDirectory()` / `Dirent.isFile()`, which do not follow links.
+ */
+export const listSkills = (
+  directory: string,
+): Effect.Effect<ReadonlyArray<string>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = path.join(directory, ...SKILLS_DIR);
+
+    const entries = yield* fs
+      .readDirectory(root)
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+
+    const skills: string[] = [];
+
+    for (const entry of entries) {
+      const entryPath = path.join(root, entry);
+
+      const isLink = yield* fs.readLink(entryPath).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
+
+      if (isLink) continue;
+
+      const info = yield* fs.stat(entryPath).pipe(Effect.option);
+
+      if (Option.isNone(info)) continue;
+
+      if (info.value.type === 'Directory') {
+        skills.push(entry);
+      } else if (info.value.type === 'File' && entry.endsWith('.md')) {
+        skills.push(entry.replace(/\.md$/, ''));
+      }
     }
-  }
-  return skills.toSorted();
-};
+
+    return skills.toSorted();
+  });
+
+const loadSkills = (directory: string): Promise<ReadonlyArray<string>> =>
+  listSkills(directory).pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
 
 export default {
   id: ID,
@@ -39,6 +68,7 @@ export default {
       getInsertText: (skill: string) => skill,
       forwardNonListToServer: true,
     });
+
     return () => {};
   },
 } satisfies TuiPlugin;

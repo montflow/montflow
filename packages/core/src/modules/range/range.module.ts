@@ -1,6 +1,6 @@
 import { Array } from 'effect';
-import * as Number from 'effect/Number';
-import * as Predicate from 'effect/Predicate';
+import { isNumber } from 'effect/Number';
+import { isObject as isEffectObject } from 'effect/Predicate';
 
 import * as Macro from '../macro/index.js';
 import * as NumberExt from '../number-ext/index.js';
@@ -29,12 +29,12 @@ export type Range = Object | Tuple;
  *
  * @todo testing
  */
-export const isObject = (thing: unknown): thing is Object =>
-  Predicate.isObject(thing) &&
+export const isObject = <T>(thing: T): thing is T & Object =>
+  isEffectObject(thing) &&
   RecordExt.hasKeys(thing, ['min', 'max']) &&
   Object.keys(thing).length === 2 &&
-  Number.isNumber(thing.min) &&
-  Number.isNumber(thing.max) &&
+  isNumber(thing.min) &&
+  isNumber(thing.max) &&
   thing.min <= thing.max;
 
 /**
@@ -45,11 +45,11 @@ export const isObject = (thing: unknown): thing is Object =>
  *
  * @todo testing
  */
-export const isTuple = (thing: unknown): thing is Tuple =>
+export const isTuple = <T>(thing: T): thing is T & Tuple =>
   Array.isArray(thing) &&
   Array.length(thing) === 2 &&
-  Number.isNumber(thing[0]) &&
-  Number.isNumber(thing[1]) &&
+  isNumber(thing[0]) &&
+  isNumber(thing[1]) &&
   thing[0] <= thing[1];
 
 /**
@@ -118,8 +118,11 @@ export class InvalidRangeError extends Error {
  */
 export const make = (min: number, max: number): Range => {
   if (min > max) throw new InvalidRangeError('min_greater_than_max');
-  if (!Number.isNumber(min)) throw new InvalidRangeError('min_not_a_number');
-  if (!Number.isNumber(max)) throw new InvalidRangeError('max_not_a_number');
+
+  if (!isNumber(min)) throw new InvalidRangeError('min_not_a_number');
+
+  if (!isNumber(max)) throw new InvalidRangeError('max_not_a_number');
+
   return { min, max };
 };
 
@@ -159,11 +162,13 @@ export const max = (self: Range): number => (isObject(self) ? self.max : self[1]
  * @todo testing
  */
 export const isValid = (self: Range): boolean => {
-  const { min, max } = toObject(self);
+  const { min: lower, max: upper } = toObject(self);
 
-  if (min > max) return false;
-  if (!Number.isNumber(min)) return false;
-  if (!Number.isNumber(max)) return false;
+  if (lower > upper) return false;
+
+  if (!isNumber(lower)) return false;
+
+  if (!isNumber(upper)) return false;
 
   return true;
 };
@@ -184,5 +189,6 @@ export const isValid = (self: Range): boolean => {
  */
 export const symetric = (midpoint: number, margin: number): Range => {
   if (NumberExt.isNegative(margin)) throw new Error('Marging is negative');
+
   return make(midpoint - margin, midpoint + margin);
 };

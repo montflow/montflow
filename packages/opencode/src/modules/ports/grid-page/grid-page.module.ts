@@ -1,3 +1,5 @@
+import { Schema } from 'effect';
+
 /**
  * An element handed to the host for rendering. The adapter never inspects
  * its shape; `null`/`undefined` are the portable "renders nothing" values.
@@ -12,15 +14,18 @@ export type PageData = Readonly<Record<string, string>>;
  * page name; `id` is host-owned and only present when reading the current
  * route back, so navigation never needs it.
  */
-export type Route =
-  | { readonly type: 'home' }
-  | { readonly type: 'session'; readonly sessionID: string }
-  | {
-      readonly type: 'plugin';
-      readonly id?: string;
-      readonly name: string;
-      readonly data?: PageData;
-    };
+const RouteSchema = Schema.Union([
+  Schema.Struct({ type: Schema.tag('home') }),
+  Schema.Struct({ type: Schema.tag('session'), sessionID: Schema.String }),
+  Schema.Struct({
+    type: Schema.tag('plugin'),
+    id: Schema.optional(Schema.String),
+    name: Schema.String,
+    data: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+  }),
+]).pipe(Schema.toTaggedUnion('type'));
+
+export type Route = typeof RouteSchema.Type;
 
 /** What a plugin may navigate to. */
 export type Destination = Route;
@@ -164,26 +169,34 @@ const unavailable = (): Error =>
 export const makeGridPagePort = (context: GridPageContext): GridPagePort => ({
   registerPage: (page) => {
     const router = context.ui?.router;
+
     if (router === undefined) throw unavailable();
+
     return router.register(page);
   },
   navigate: (destination) => {
     const router = context.ui?.router;
+
     if (router === undefined) throw unavailable();
     router.navigate(destination);
   },
   current: () => {
     const router = context.ui?.router;
+
     if (router === undefined) throw unavailable();
+
     return router.current();
   },
   slot: (claim) => {
     const slot = context.ui?.slot;
+
     if (slot === undefined) throw unavailable();
+
     return slot(claim);
   },
   keymapLayer: (input) => {
     const keymap = context.keymap;
+
     if (keymap === undefined) throw unavailable();
     keymap.layer(input);
   },

@@ -17,6 +17,7 @@ const profile = (overrides: Partial<Profile> = {}): Profile => ({
 /** Fake seams that record the order of the calls a profile run makes. */
 const makePorts = () => {
   const calls: string[] = [];
+
   const agent: AgentPort = {
     list: () => Effect.succeed([]),
     get: () => Effect.succeed(undefined),
@@ -27,6 +28,7 @@ const makePorts = () => {
       }),
     remove: () => Effect.void,
   };
+
   const model: ModelPort = {
     list: () => Effect.succeed([]),
     get: () => Effect.succeed(undefined),
@@ -37,10 +39,12 @@ const makePorts = () => {
         return label as never;
       }),
   };
+
   const session: SessionDispatchPort = {
     create: (input) =>
       Effect.sync(() => {
         calls.push(`create:${input.title ?? ''}`);
+
         // SAFETY: the fixture stands in for the host, which mints the session id.
         return 'ses_1' as never;
       }),
@@ -48,6 +52,7 @@ const makePorts = () => {
     wait: () => Effect.void,
     reply: () => Effect.succeed('done'),
   };
+
   return { ports: { agent, model, session }, calls };
 };
 
@@ -66,9 +71,11 @@ Vitest.describe('profiles child run', () => {
     Effect.gen(function* () {
       const { ports, calls } = makePorts();
       const scope = yield* Effect.scope;
+
       const error = yield* runProfile(ports, profile({ model: '' }), 'review this', '', scope).pipe(
         Effect.flip,
       );
+
       Vitest.expect(error).toContain('pins no model');
       Vitest.expect(calls).toStrictEqual([]);
     }),

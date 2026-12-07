@@ -1,16 +1,48 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Effect, Layer } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Layer, Path } from 'effect';
 import * as Vitest from '@effect/vitest';
 import { Reference, ReferenceStore, Verifier } from '../../../index.js';
 
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
-const Live = Layer.provide(ReferenceStore.Default, NodeLive);
+const Live = ReferenceStore.Default.pipe(Layer.provideMerge(NodeServices.layer));
+
+const writeText = (path: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.writeFileString(path, text);
+  });
+
+const readText = (path: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.readFileString(path, 'utf8');
+  });
+
+const mkdirp = (path: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.makeDirectory(path, { recursive: true });
+  });
+
+const removeTree = (path: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.remove(path, { recursive: true, force: true });
+  });
+
+/** A directory symlink at `path` pointing to `target`. */
+const linkDir = (target: string, path: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.symlink(target, path);
+  });
 
 /** A throwaway workspace root. */
-const freshRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'mf-references-store-'));
+const freshRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+
+  return yield* fs.makeTempDirectory({ prefix: 'mf-references-store-' });
+});
 
 /** The canonical valid entry used across the store tests. */
 const ENTRY = Reference.Reference.make({
@@ -19,12 +51,13 @@ const ENTRY = Reference.Reference.make({
   purpose: 'Effect v4 source, published upstream as effect-smol.',
   added: '2026-07-22',
 });
+
 const BODY = '\n# Notes\n\nPinned for the runtime work.\n';
 
 Vitest.describe('ReferenceStore', () => {
   Vitest.it.effect('writes, scans, reads, and removes one entry', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const root = yield* freshRoot;
       const store = yield* ReferenceStore.ReferenceStore;
 
       yield* store.write(root, ENTRY, BODY);
@@ -47,13 +80,13 @@ Vitest.describe('ReferenceStore', () => {
       const missing = yield* store.readRaw(root, 'effect').pipe(Effect.flip);
       Vitest.expect(missing.reason).toBe("No reference 'effect'.");
 
-      yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
+      yield* removeTree(root);
     }).pipe(Effect.provide(Live)),
   );
 
   Vitest.it.effect('reads a missing root as empty, not as a failure', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const root = yield* freshRoot;
       const store = yield* ReferenceStore.ReferenceStore;
 
       Vitest.expect(yield* store.list(root)).toStrictEqual([]);
@@ -61,13 +94,13 @@ Vitest.describe('ReferenceStore', () => {
       Vitest.expect(snapshot).toStrictEqual({ present: false, entries: [] });
       Vitest.expect(Verifier.verifyStore(snapshot).valid).toBe(false);
 
-      yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
+      yield* removeTree(root);
     }).pipe(Effect.provide(Live)),
   );
 
   Vitest.it.effect('preserves body notes across write and read', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const root = yield* freshRoot;
       const store = yield* ReferenceStore.ReferenceStore;
       const body = '\n# Notes\n\nTag `v2.0.18` upstream.\n\n## History\n\nFirst registered here.\n';
 
@@ -75,34 +108,34 @@ Vitest.describe('ReferenceStore', () => {
       const raw = yield* store.readRaw(root, 'effect');
       Vitest.expect(raw).toContain(body);
 
-      yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
+      yield* removeTree(root);
     }).pipe(Effect.provide(Live)),
   );
 
   Vitest.it.effect('reports an invalid entry instead of decoding it', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
       const store = yield* ReferenceStore.ReferenceStore;
-      const dir = join(root, Reference.STORE_DIR, 'effect');
-      yield* Effect.promise(() => mkdir(dir, { recursive: true }));
-      yield* Effect.promise(() =>
-        writeFile(join(dir, Reference.ENTRY_FILE), '---\nname: Effect\n---\n'),
-      );
+      const dir = paths.join(root, Reference.STORE_DIR, 'effect');
+      yield* mkdirp(dir);
+      yield* writeText(paths.join(dir, Reference.ENTRY_FILE), '---\nname: Effect\n---\n');
 
       const failure = yield* store.readOne(root, 'effect').pipe(Effect.flip);
       Vitest.expect(failure.reason).toContain('not a valid REFERENCE.md');
 
-      yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
+      yield* removeTree(root);
     }).pipe(Effect.provide(Live)),
   );
 
   Vitest.it.effect('surfaces unexpected files beside REFERENCE.md', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
       const store = yield* ReferenceStore.ReferenceStore;
       yield* store.write(root, ENTRY, BODY);
-      const dir = join(root, Reference.STORE_DIR, 'effect');
-      yield* Effect.promise(() => writeFile(join(dir, 'NOTES.md'), 'stray\n'));
+      const dir = paths.join(root, Reference.STORE_DIR, 'effect');
+      yield* writeText(paths.join(dir, 'NOTES.md'), 'stray\n');
 
       const snapshot = yield* store.scan(root);
       Vitest.expect(snapshot.entries[0]?.extraFiles).toStrictEqual(['NOTES.md']);
@@ -110,7 +143,7 @@ Vitest.describe('ReferenceStore', () => {
       Vitest.expect(verified.valid).toBe(true);
       Vitest.expect(verified.entries[0]?.issues[0]?.severity).toBe('warning');
 
-      yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
+      yield* removeTree(root);
     }).pipe(Effect.provide(Live)),
   );
 });
@@ -118,11 +151,12 @@ Vitest.describe('ReferenceStore', () => {
 Vitest.describe('ReferenceStore path safety', () => {
   Vitest.it.effect('rejects traversal, nested, and absolute names in every entry operation', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
       const store = yield* ReferenceStore.ReferenceStore;
-      const outside = join(root, 'secret');
-      yield* Effect.promise(() => mkdir(outside, { recursive: true }));
-      yield* Effect.promise(() => writeFile(join(outside, Reference.ENTRY_FILE), 'name: secret\n'));
+      const outside = paths.join(root, 'secret');
+      yield* mkdirp(outside);
+      yield* writeText(paths.join(outside, Reference.ENTRY_FILE), 'name: secret\n');
 
       for (const name of ['../secret', 'nested/name', outside, '.', '..']) {
         const read = yield* store.readRaw(root, name).pipe(Effect.flip);
@@ -132,11 +166,12 @@ Vitest.describe('ReferenceStore path safety', () => {
         const exists = yield* store.exists(root, name).pipe(Effect.flip);
         Vitest.expect(exists.reason).toBe(`Invalid reference name '${name}'.`);
       }
-      Vitest.expect(
-        yield* Effect.promise(() => readFile(join(outside, Reference.ENTRY_FILE), 'utf8')),
-      ).toBe('name: secret\n');
 
-      yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
+      Vitest.expect(yield* readText(paths.join(outside, Reference.ENTRY_FILE))).toBe(
+        'name: secret\n',
+      );
+
+      yield* removeTree(root);
     }).pipe(Effect.provide(Live)),
   );
 
@@ -144,27 +179,26 @@ Vitest.describe('ReferenceStore path safety', () => {
     'skips a symlinked entry directory in scan and refuses to read or remove it',
     () =>
       Effect.gen(function* () {
-        const root = yield* Effect.promise(freshRoot);
+        const paths = yield* Path.Path;
+        const root = yield* freshRoot;
         const store = yield* ReferenceStore.ReferenceStore;
-        const outside = join(root, 'outside');
-        const storeDir = join(root, Reference.STORE_DIR);
-        yield* Effect.promise(() => mkdir(outside, { recursive: true }));
-        yield* Effect.promise(() => mkdir(storeDir, { recursive: true }));
-        yield* Effect.promise(() =>
-          writeFile(
-            join(outside, Reference.ENTRY_FILE),
-            Reference.encodeReferenceFile({
-              reference: Reference.Reference.make({
-                name: 'linked',
-                url: 'https://example.test/owner/linked.git',
-                purpose: 'Out-of-store fixture.',
-                added: '2026-10-26',
-              }),
-              body: '\n# Notes\n',
+        const outside = paths.join(root, 'outside');
+        const storeDir = paths.join(root, Reference.STORE_DIR);
+        yield* mkdirp(outside);
+        yield* mkdirp(storeDir);
+        yield* writeText(
+          paths.join(outside, Reference.ENTRY_FILE),
+          Reference.encodeReferenceFile({
+            reference: Reference.Reference.make({
+              name: 'linked',
+              url: 'https://example.test/owner/linked.git',
+              purpose: 'Out-of-store fixture.',
+              added: '2026-10-26',
             }),
-          ),
+            body: '\n# Notes\n',
+          }),
         );
-        yield* Effect.promise(() => symlink(outside, join(storeDir, 'linked'), 'dir'));
+        yield* linkDir(outside, paths.join(storeDir, 'linked'));
 
         const snapshot = yield* store.scan(root);
         Vitest.expect(snapshot.entries).toStrictEqual([]);
@@ -176,11 +210,11 @@ Vitest.describe('ReferenceStore path safety', () => {
         Vitest.expect(exists.reason).toContain('is a symlink');
         const removed = yield* store.remove(root, 'linked').pipe(Effect.flip);
         Vitest.expect(removed.reason).toContain('is a symlink');
-        Vitest.expect(
-          yield* Effect.promise(() => readFile(join(outside, Reference.ENTRY_FILE), 'utf8')),
-        ).toContain('name: linked');
+        Vitest.expect(yield* readText(paths.join(outside, Reference.ENTRY_FILE))).toContain(
+          'name: linked',
+        );
 
-        yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
+        yield* removeTree(root);
       }).pipe(Effect.provide(Live)),
   );
 });

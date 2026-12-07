@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as Interaction from '../../modules/interaction/index.js';
 import * as PromptExecute from '../../modules/prompt-execute/index.js';
 import * as Prompts from '../../modules/prompts/index.js';
@@ -54,22 +54,33 @@ export interface CommandEnv {
 }
 
 /** Parsed `/mf-prompts` invocation. */
-export type Action =
-  | { readonly kind: 'Menu' }
-  | { readonly kind: 'Browse' }
-  | { readonly kind: 'List' }
-  | { readonly kind: 'Help' }
-  | { readonly kind: 'Doctor' }
-  | { readonly kind: 'Create'; readonly name: string | undefined }
-  | { readonly kind: 'Show'; readonly name: string }
-  | { readonly kind: 'Inspect'; readonly name: string; readonly values: Record<string, string> }
-  | { readonly kind: 'Modify'; readonly name: string | undefined }
-  | { readonly kind: 'Render'; readonly name: string; readonly values: Record<string, string> }
-  | {
-      readonly kind: 'Execute';
-      readonly name: string;
-      readonly values: Record<string, string>;
-    };
+const ActionSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('Menu') }),
+  Schema.Struct({ kind: Schema.Literal('Browse') }),
+  Schema.Struct({ kind: Schema.Literal('List') }),
+  Schema.Struct({ kind: Schema.Literal('Help') }),
+  Schema.Struct({ kind: Schema.Literal('Doctor') }),
+  Schema.Struct({ kind: Schema.Literal('Create'), name: Schema.UndefinedOr(Schema.String) }),
+  Schema.Struct({ kind: Schema.Literal('Show'), name: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal('Inspect'),
+    name: Schema.String,
+    values: Schema.Record(Schema.String, Schema.String),
+  }),
+  Schema.Struct({ kind: Schema.Literal('Modify'), name: Schema.UndefinedOr(Schema.String) }),
+  Schema.Struct({
+    kind: Schema.Literal('Render'),
+    name: Schema.String,
+    values: Schema.Record(Schema.String, Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Execute'),
+    name: Schema.String,
+    values: Schema.Record(Schema.String, Schema.String),
+  }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type Action = typeof ActionSchema.Type;
 
 /** Split args on whitespace. Shared with the other `/mf-*` commands. */
 export const tokenize = Interaction.tokenize;
@@ -82,19 +93,26 @@ export const tokenize = Interaction.tokenize;
  */
 export const collectValues = (tokens: readonly string[]) => {
   const values: Record<string, string> = {};
+
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index] ?? '';
+
     if (token === '--set') {
       const next = tokens[index + 1];
+
       if (next === undefined) continue;
       index++;
       const equals = next.indexOf('=');
+
       if (equals > 0) values[next.slice(0, equals)] = next.slice(equals + 1);
       continue;
     }
+
     const match = /^(?:--set=)?([^=\s]+)=(.*)$/.exec(token);
+
     if (match !== null) values[match[1] ?? ''] = match[2] ?? '';
   }
+
   return values;
 };
 
@@ -107,7 +125,9 @@ export const collectValues = (tokens: readonly string[]) => {
 export const parseAction = (args: string): Action => {
   const tokens = tokenize(args);
   const head = tokens[0];
+
   if (head === undefined) return { kind: 'Menu' };
+
   switch (head) {
     case 'browse':
       return { kind: 'Browse' };
@@ -164,8 +184,10 @@ export const listPrompts = (
   Effect.sync(() => {
     if (prompts.length === 0) {
       ui.notify('No prompts yet — create one with `/mf-prompts create <name>`.', 'info');
+
       return;
     }
+
     ui.notify(prompts.map((prompt) => `• ${prompt.name}`).join('\n'), 'info');
   });
 
@@ -182,7 +204,9 @@ export const showPrompt = (
   name: string,
 ): Effect.Effect<void, string> => {
   const prompt = prompts.find((candidate) => candidate.name === name);
+
   if (prompt === undefined) return Effect.fail(`Unknown prompt '${name}'.`);
+
   return Effect.sync(() => {
     ui.notify(
       prompt.template === '' ? `(prompt '${name}' has an empty template)` : prompt.template,
@@ -275,10 +299,13 @@ export const createAgentic = (
 ): Effect.Effect<Prompts.Prompt, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     const entered = yield* Effect.promise(() => ui.input('Describe the prompt'));
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const description = entered.trim();
+
     if (description === '') return yield* Effect.fail('Description must not be empty.');
     const modelLabel = yield* pickAgenticModel(ui, models, modelPicker, 'Generating prompt');
+
     return yield* generate({ description, modelLabel });
   });
 
@@ -301,9 +328,12 @@ export const createPrompt = (
     const mode = yield* Effect.promise(() =>
       ui.select('Create prompt', ['Create with agent', 'Create manually']),
     );
+
     if (mode === undefined) return yield* Effect.fail(CANCELLED);
+
     if (mode === 'Create with agent')
       return yield* createAgentic(ui, models, generate, modelPicker);
+
     return yield* createManual(ui, name);
   });
 
@@ -319,15 +349,21 @@ export const createManual = (
 ): Effect.Effect<Prompts.Prompt, string> =>
   Effect.gen(function* () {
     let resolved = (name ?? '').trim();
+
     if (resolved === '') {
       const entered = yield* Effect.promise(() => ui.input('Prompt name', 'audit'));
+
       if (entered === undefined) return yield* Effect.fail(CANCELLED);
       resolved = entered.trim();
     }
+
     if (resolved === '') return yield* Effect.fail('Prompt name must not be empty.');
     const template = yield* Effect.promise(() => ui.input('Template', 'Audit {{files}}'));
+
     if (template === undefined) return yield* Effect.fail(CANCELLED);
+
     if (template.trim() === '') return yield* Effect.fail('Template must not be empty.');
+
     return Prompts.make(resolved, template);
   });
 
@@ -346,8 +382,11 @@ export const modifyManual = (
     const template = yield* Effect.promise(() =>
       ui.input(`Template for '${prompt.name}'`, prompt.template),
     );
+
     if (template === undefined) return yield* Effect.fail(CANCELLED);
+
     if (template.trim() === '') return yield* Effect.fail('Template must not be empty.');
+
     return Prompts.Prompt.make({ ...prompt, template });
   });
 
@@ -372,10 +411,13 @@ export const modifyAgentic = (
 ): Effect.Effect<Prompts.Prompt, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     const entered = yield* Effect.promise(() => ui.input(`Change to '${prompt.name}'`));
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const change = entered.trim();
+
     if (change === '') return yield* Effect.fail('Change must not be empty.');
     const modelLabel = yield* pickAgenticModel(ui, models, modelPicker, 'Updating prompt');
+
     return yield* modify({ name: prompt.name, change, modelLabel });
   });
 
@@ -399,25 +441,34 @@ export const modifyPrompt = (
 ): Effect.Effect<Prompts.Prompt, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     let resolved = name;
+
     if (resolved === undefined) {
       if (prompts.length === 0) return yield* Effect.fail('No prompts yet — create one first.');
+
       const chosen = yield* Effect.promise(() =>
         ui.select(
           'Modify prompt',
           prompts.map((prompt) => prompt.name),
         ),
       );
+
       if (chosen === undefined) return yield* Effect.fail(CANCELLED);
       resolved = chosen;
     }
+
     const prompt = prompts.find((candidate) => candidate.name === resolved);
+
     if (prompt === undefined) return yield* Effect.fail(`Unknown prompt '${resolved}'.`);
+
     const mode = yield* Effect.promise(() =>
       ui.select('Modify prompt', ['Modify with agent', 'Modify manually']),
     );
+
     if (mode === undefined) return yield* Effect.fail(CANCELLED);
+
     if (mode === 'Modify with agent')
       return yield* modifyAgentic(ui, prompt, models, modify, modelPicker);
+
     return yield* modifyManual(ui, prompt);
   });
 
@@ -440,6 +491,7 @@ const nonEmptyNames = (values: Readonly<Record<string, string>>): ReadonlySet<st
  */
 const verificationFailure = (prompt: Prompts.Prompt): string | undefined => {
   const result = Prompts.verifyPrompt(prompt);
+
   return result.valid ? undefined : Prompts.verifyReport(prompt.name, result);
 };
 
@@ -459,14 +511,18 @@ export const renderValues = (
 ): Effect.Effect<string, string> =>
   Effect.gen(function* () {
     const invalid = verificationFailure(prompt);
+
     if (invalid !== undefined) return yield* Effect.fail(invalid);
     const accepted = PromptExecute.resolveInputs(prompt, provided);
+
     if (accepted.problems.length > 0) {
       return yield* Effect.fail(accepted.problems.map((problem) => problem.message).join('\n'));
     }
+
     const collected = yield* fillInputs(ui, prompt, accepted.values, {
       provided: nonEmptyNames(accepted.values),
     });
+
     return yield* Prompts.renderPrompt(prompt, collected);
   });
 
@@ -475,6 +531,7 @@ const findOrFail = (
   name: string,
 ): Effect.Effect<Prompts.Prompt, string> => {
   const prompt = prompts.find((candidate) => candidate.name === name);
+
   return prompt === undefined ? Effect.fail(`Unknown prompt '${name}'.`) : Effect.succeed(prompt);
 };
 
@@ -492,6 +549,7 @@ const dropHidden = (
   for (const variable of declared) {
     if (!Prompts.isVisible(variable.name, declared, collected)) delete collected[variable.name];
   }
+
   for (const name of Object.keys(collected)) {
     if (!declared.some((variable) => variable.name === name)) delete collected[name];
   }
@@ -528,11 +586,13 @@ export const fillInputs = (
   Effect.gen(function* () {
     const declared = prompt.variables;
     const provided = options.provided ?? new Set<string>();
+
     const controllers = new Set(
       declared.flatMap((variable) =>
         variable.when === undefined ? [] : [variable.when.controller],
       ),
     );
+
     const collected = { ...initial };
     dropHidden(declared, collected);
 
@@ -543,6 +603,7 @@ export const fillInputs = (
      */
     const owesQuestion = (variable: Prompts.Variable): boolean => {
       const previous = collected[variable.name] ?? '';
+
       return previous !== '' ? controllers.has(variable.name) : variable.default === '';
     };
 
@@ -577,6 +638,7 @@ export const fillInputs = (
         delete collected[variable.name];
         continue;
       }
+
       if (provided.has(variable.name) || !owesQuestion(variable)) continue;
       const previous = collected[variable.name] ?? '';
 
@@ -585,13 +647,17 @@ export const fillInputs = (
       const position = askedInRun + rank + 1;
       const title = `${variable.label} (${position} of ${askedInRun + asking.length})`;
       const visibleBefore = visibleNames();
+
       if (variable.type === 'select') {
         const offered = [...(variable.options ?? [])];
         const picked = yield* Effect.promise(() => ui.select(title, offered));
+
         if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
         if (!offered.includes(picked)) {
           return yield* Effect.fail(PromptExecute.invalidOptionMessage(variable, picked));
         }
+
         collected[variable.name] = picked;
       } else if (variable.type === 'confirm') {
         // A confirm is a boolean dialog, never a free-text line. Checked is
@@ -600,20 +666,27 @@ export const fillInputs = (
         collected[variable.name] = confirmed ? 'yes' : '';
       } else {
         const hint = variable.required === true ? 'required' : 'optional — leave blank to skip';
+
         const entered = yield* Effect.promise(() =>
           ui.input(title, previous === '' ? hint : previous),
         );
+
         if (entered === undefined) return yield* Effect.fail(CANCELLED);
+
         if (entered === '' && variable.required === true) {
           return yield* Effect.fail(`Value for '${variable.name}' must not be empty.`);
         }
+
         collected[variable.name] = entered === '' ? previous : entered;
       }
+
       asked.add(variable.name);
       askedInRun += 1;
       dropHidden(declared, collected);
+
       if (visibleNames() !== visibleBefore) askedInRun = 0;
     }
+
     return collected;
   });
 
@@ -650,22 +723,28 @@ export const executeFlow = (
 ): Effect.Effect<void, string> =>
   Effect.gen(function* () {
     const gate = yield* Doctor.runDoctor(cwd, { check: true });
+
     if (!gate.healthy) return yield* Effect.fail(Doctor.doctorGateMessage(gate));
 
     const accepted = PromptExecute.resolveInputs(prompt, initial);
+
     if (accepted.problems.length > 0) {
       return yield* Effect.fail(accepted.problems.map((problem) => problem.message).join('\n'));
     }
+
     const values = yield* fillInputs(ui, prompt, accepted.values, {
       provided: nonEmptyNames(accepted.values),
     });
+
     const model =
       prompt.model !== ''
         ? prompt.model
         : yield* pickAgenticModel(ui, models, modelPicker, 'Running prompt');
+
     if (model === undefined) return yield* Effect.fail(CANCELLED);
 
     const plan = PromptExecute.execute({ prompt, model, values });
+
     if (!plan.ok) return yield* Effect.fail(plan.message);
 
     const reply = yield* execute({
@@ -675,6 +754,7 @@ export const executeFlow = (
       text: plan.text,
       skills: plan.skills,
     });
+
     yield* Effect.sync(() => ui.notify(reply, 'info'));
   });
 
@@ -693,13 +773,16 @@ const renderLoop = (
 ): Effect.Effect<void, string> =>
   Effect.gen(function* () {
     const invalid = verificationFailure(prompt);
+
     if (invalid !== undefined) return yield* Effect.fail(invalid);
     const values = yield* fillInputs(ui, prompt, initial);
     const rendered = yield* Prompts.renderPrompt(prompt, values);
     yield* Effect.sync(() => ui.notify(rendered, 'info'));
+
     const again = yield* Effect.promise(() =>
       ui.confirm('Render again?', 'Fill the inputs with different values.'),
     );
+
     if (again) return yield* renderLoop(ui, prompt, values);
   });
 
@@ -727,11 +810,13 @@ const promptMenu = (
 ): Effect.Effect<void, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
+
     // Suspended, not called: re-entering the menu must wait for the current
     // action to finish, not run ahead of it.
     const again = Effect.suspend(() =>
       promptMenu(ui, cwd, name, models, generate, modify, execute, modelPicker),
     );
+
     const chosen = yield* Effect.promise(() =>
       ui.select(`Prompt '${name}'`, [
         'Show',
@@ -743,48 +828,63 @@ const promptMenu = (
         '← Back',
       ]),
     );
+
     if (chosen === undefined || chosen === '← Back') return;
+
     switch (chosen) {
       case 'Show': {
         const prompts = yield* loadPrompts(store, cwd);
         yield* showPrompt(ui, prompts, name);
+
         return yield* again;
       }
+
       case 'Inspect': {
         const prompts = yield* loadPrompts(store, cwd);
         const prompt = yield* findOrFail(prompts, name);
         const summary = PromptExecute.inspect({ prompt });
         yield* Effect.sync(() => ui.notify(PromptExecute.table(summary), 'info'));
+
         return yield* again;
       }
+
       case 'Fill & render': {
         const prompts = yield* loadPrompts(store, cwd);
         const prompt = yield* findOrFail(prompts, name);
         yield* renderLoop(ui, prompt, {});
+
         return yield* again;
       }
+
       case 'Execute': {
         const prompts = yield* loadPrompts(store, cwd);
         const prompt = yield* findOrFail(prompts, name);
         yield* executeFlow(ui, cwd, prompt, models, {}, execute, modelPicker);
+
         return yield* again;
       }
+
       case 'Modify': {
         const prompts = yield* loadPrompts(store, cwd);
         const prompt = yield* modifyPrompt(ui, prompts, models, modify, name, modelPicker);
         yield* store.save(cwd, prompt).pipe(Effect.mapError((error) => error.message));
         yield* Effect.sync(() => ui.notify(`Saved prompt '${prompt.name}'.`, 'info'));
+
         return yield* again;
       }
+
       case 'Delete': {
         const confirmed = yield* Effect.promise(() =>
           ui.confirm(`Delete prompt '${name}'?`, `'${name}.json' will be removed permanently.`),
         );
+
         if (!confirmed) return yield* again;
         yield* store.remove(cwd, name).pipe(Effect.mapError((error) => error.message));
         yield* Effect.sync(() => ui.notify(`Deleted prompt '${name}'.`, 'info'));
+
         return;
       }
+
       default: {
         return yield* Effect.fail(`Unknown prompt action '${chosen}'.`);
       }
@@ -813,19 +913,25 @@ const browseMenu = (
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
     const prompts = yield* loadPrompts(store, cwd);
+
     if (prompts.length === 0) {
       const chosen = yield* Effect.promise(() =>
         ui.select('No prompts yet', ['Create prompt', '← Back']),
       );
+
       if (chosen === 'Create prompt') {
         const prompt = yield* createPrompt(ui, models, generate, undefined, modelPicker);
         yield* store.save(cwd, prompt).pipe(Effect.mapError((error) => error.message));
         yield* Effect.sync(() => ui.notify(`Saved prompt '${prompt.name}'.`, 'info'));
+
         return yield* browseMenu(ui, cwd, models, generate, modify, execute, modelPicker);
       }
+
       return;
     }
+
     const search = ui.searchSelect;
+
     const chosen = yield* Effect.promise(() =>
       search !== undefined
         ? search(
@@ -834,11 +940,15 @@ const browseMenu = (
           )
         : ui.select('Prompts — pick one', [...prompts.map((prompt) => prompt.name), '← Back']),
     );
+
     if (chosen === undefined || chosen === '← Back') return;
+
     if (prompts.every((prompt) => prompt.name !== chosen)) {
       return yield* Effect.fail(`Unknown prompt '${chosen}'.`);
     }
+
     yield* promptMenu(ui, cwd, chosen, models, generate, modify, execute, modelPicker);
+
     return yield* browseMenu(ui, cwd, models, generate, modify, execute, modelPicker);
   });
 
@@ -863,10 +973,13 @@ const mainMenu = (
 ): Effect.Effect<void, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
+
     const chosen = yield* Effect.promise(() =>
       ui.select('Prompts', ['Browse prompts', 'Create prompt', 'Exit']),
     );
+
     if (chosen === undefined || chosen === 'Exit') return;
+
     if (chosen === 'Create prompt') {
       const prompt = yield* createPrompt(ui, models, generate, undefined, modelPicker);
       yield* store.save(cwd, prompt).pipe(Effect.mapError((error) => error.message));
@@ -876,6 +989,7 @@ const mainMenu = (
     } else {
       return yield* Effect.fail(`Unknown menu choice '${chosen}'.`);
     }
+
     return yield* mainMenu(ui, cwd, models, generate, modify, execute, modelPicker);
   });
 
@@ -902,65 +1016,88 @@ export const run = (
     const models = env.models;
     const modelPicker = env.modelPicker;
     const action = parseAction(args);
+
     switch (action.kind) {
       case 'Help': {
         yield* Effect.sync(() => ui.notify(USAGE, 'info'));
+
         return;
       }
+
       case 'Doctor': {
         const result = yield* Doctor.runDoctor(cwd);
         yield* Effect.sync(() => ui.notify(Doctor.doctorMessage(result), 'info'));
+
         if (!result.healthy) return yield* Effect.fail(Doctor.doctorGateMessage(result));
+
         return;
       }
+
       case 'Browse': {
         yield* browseMenu(ui, cwd, models, generate, modify, execute, modelPicker);
+
         return;
       }
+
       case 'List': {
         yield* loadPrompts(store, cwd).pipe(Effect.flatMap((prompts) => listPrompts(ui, prompts)));
+
         return;
       }
+
       case 'Create': {
         const prompt = yield* createPrompt(ui, models, generate, action.name, modelPicker);
         yield* store.save(cwd, prompt).pipe(Effect.mapError((error) => error.message));
         yield* Effect.sync(() => ui.notify(`Saved prompt '${prompt.name}'.`, 'info'));
+
         return;
       }
+
       case 'Inspect': {
         const prompts = yield* loadPrompts(store, cwd);
         const prompt = yield* findOrFail(prompts, action.name);
         const summary = PromptExecute.inspect({ prompt, values: action.values });
         yield* Effect.sync(() => ui.notify(PromptExecute.table(summary), 'info'));
+
         return;
       }
+
       case 'Execute': {
         const prompts = yield* loadPrompts(store, cwd);
         const prompt = yield* findOrFail(prompts, action.name);
         yield* executeFlow(ui, cwd, prompt, models, action.values, execute, modelPicker);
+
         return;
       }
+
       case 'Show': {
         const prompts = yield* loadPrompts(store, cwd);
         yield* showPrompt(ui, prompts, action.name);
+
         return;
       }
+
       case 'Modify': {
         const prompts = yield* loadPrompts(store, cwd);
         const prompt = yield* modifyPrompt(ui, prompts, models, modify, action.name, modelPicker);
         yield* store.save(cwd, prompt).pipe(Effect.mapError((error) => error.message));
         yield* Effect.sync(() => ui.notify(`Saved prompt '${prompt.name}'.`, 'info'));
+
         return;
       }
+
       case 'Render': {
         const prompts = yield* loadPrompts(store, cwd);
         const prompt = yield* findOrFail(prompts, action.name);
         const rendered = yield* renderValues(ui, prompt, action.values);
         yield* Effect.sync(() => ui.notify(rendered, 'info'));
+
         return;
       }
+
       case 'Menu': {
         yield* mainMenu(ui, cwd, models, generate, modify, execute, modelPicker);
+
         return;
       }
     }

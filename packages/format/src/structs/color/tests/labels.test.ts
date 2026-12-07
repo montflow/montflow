@@ -15,6 +15,7 @@ Vitest.describe('Color.Label types', () => {
       'white',
       'gray',
     ];
+
     Vitest.expectTypeOf(labels).toEqualTypeOf<Array<Color.Label>>();
   });
 

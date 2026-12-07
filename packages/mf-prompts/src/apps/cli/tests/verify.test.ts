@@ -1,4 +1,5 @@
-import { Effect, Layer } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, Exit, Layer, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Cli from '../index.js';
 import * as Interactive from '../../interactive/index.js';
@@ -6,8 +7,10 @@ import * as Engines from '../engines.apps.module.js';
 import * as PromptExecute from '../../../modules/prompt-execute/index.js';
 import { PromptStore } from '../../../services/index.js';
 
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
+
 /** A minimal standard-shaped prompt file for the `commit` slug. */
-const validRaw = JSON.stringify({
+const validRaw = toJson({
   name: 'commit',
   description: 'Does X.',
   template: 'Do X.',
@@ -17,7 +20,7 @@ const validRaw = JSON.stringify({
 });
 
 /** Prompt file whose empty template is the only verification issue. */
-const invalidRaw = JSON.stringify({
+const invalidRaw = toJson({
   name: 'commit',
   description: 'Does X.',
   template: '',
@@ -101,6 +104,7 @@ Vitest.describe('Cli.run runtime', () => {
       const notifies: Array<string> = [];
       yield* Cli.run('verify commit', scriptedUi(notifies), '/repo', unusedExecutor).pipe(
         Effect.provide(stubLayer(validRaw)),
+        Effect.provide(NodeServices.layer),
       );
       Vitest.expect(notifies).toStrictEqual(["✓ 'commit' matches the standard format."]);
     }),
@@ -109,12 +113,18 @@ Vitest.describe('Cli.run runtime', () => {
   Vitest.it.effect('notifies the fix-oriented report and fails for an invalid file', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
+
       const error = yield* Cli.run(
         'verify commit',
         scriptedUi(notifies),
         '/repo',
         unusedExecutor,
-      ).pipe(Effect.provide(stubLayer(invalidRaw)), Effect.flip);
+      ).pipe(
+        Effect.provide(stubLayer(invalidRaw)),
+        Effect.provide(NodeServices.layer),
+        Effect.flip,
+      );
+
       Vitest.expect(error).toContain('failed verification');
       Vitest.expect(notifies.length).toBe(1);
       Vitest.expect(notifies[0]).toContain("✗ 'commit' has 1 issue.");
@@ -126,7 +136,8 @@ Vitest.describe('Cli.run runtime', () => {
   Vitest.it.effect('hands back the variables JSON when coverage is wrong', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
-      const unordered = JSON.stringify({
+
+      const unordered = toJson({
         name: 'audit',
         description: 'Audits.',
         template: 'Audit {{files}}{{#if scope}} in {{scope}}{{/if}}',
@@ -134,8 +145,10 @@ Vitest.describe('Cli.run runtime', () => {
         skills: [],
         model: '',
       });
+
       yield* Cli.run('verify audit', scriptedUi(notifies), '/repo', unusedExecutor).pipe(
         Effect.provide(stubLayer(unordered)),
+        Effect.provide(NodeServices.layer),
         Effect.flip,
       );
       Vitest.expect(notifies[0]).toContain('first-appearance order');
@@ -182,9 +195,9 @@ Vitest.describe('Engines.parseVariableSpec runtime', () => {
   );
 
   Vitest.it('rejects a name that is not a legal flat segment', () =>
-    Vitest.expect(Engines.parseVariableSpec('my-var').pipe(Effect.runSyncExit)).toMatchObject({
-      _tag: 'Failure',
-    }),
+    Vitest.expect(
+      Engines.parseVariableSpec('my-var').pipe(Effect.runSyncExit, Exit.isFailure),
+    ).toBe(true),
   );
 });
 

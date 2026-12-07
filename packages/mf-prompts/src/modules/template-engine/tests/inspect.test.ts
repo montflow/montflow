@@ -19,6 +19,7 @@ Vitest.describe('TemplateEngine.inspect references', () => {
     const found = TemplateEngine.inspect(
       '{{#if scope}}Some text this is the scope: {{scope}}\n{{else}}Use git.{{/if}}',
     );
+
     Vitest.expect(found.references).toStrictEqual(['scope']);
     Vitest.expect(found.conditionals).toStrictEqual(['scope']);
     Vitest.expect(found.issues).toStrictEqual([]);
@@ -28,6 +29,7 @@ Vitest.describe('TemplateEngine.inspect references', () => {
     const found = TemplateEngine.inspect(
       '{{#unless a}}A{{/unless}}{{#if b}}B{{else if c}}C{{/if}}',
     );
+
     Vitest.expect(found.conditionals).toStrictEqual(['a', 'b', 'c']);
   });
 
@@ -133,6 +135,7 @@ Vitest.describe('TemplateEngine.isValidVariableName', () => {
     for (const name of ['scope', 'myVar', '_x', 'a1']) {
       Vitest.expect(TemplateEngine.isValidVariableName(name)).toBe(true);
     }
+
     for (const name of ['my-var', 'a.b', '1a', '', '@index']) {
       Vitest.expect(TemplateEngine.isValidVariableName(name)).toBe(false);
     }
@@ -144,6 +147,7 @@ Vitest.describe('TemplateEngine.formatIssues', () => {
     const text = TemplateEngine.formatIssues([
       { kind: 'syntax', message: 'Bad.', line: 3, fix: 'Close the block.' },
     ]);
+
     Vitest.expect(text).toBe('- Bad. (line 3)\n  Fix: Close the block.');
   });
 });

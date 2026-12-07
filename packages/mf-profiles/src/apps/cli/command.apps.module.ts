@@ -68,15 +68,19 @@ export const makeCommand = () => {
         const cwd = scope(config.dir);
         const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
         const profiles = yield* Engines.list(cwd);
+
         const shown =
           status === undefined
             ? profiles.map((profile) => ({ profile, warningCount: 0 }))
             : yield* Engines.filterByStatus(cwd, profiles, status);
+
         const text =
           shown.length === 0 && status !== undefined
             ? `No profiles with status '${status}'.`
             : Renderers.list(shown);
+
         yield* Console.log(text);
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(Command.withDescription('List stored profile names.'));
@@ -104,11 +108,15 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const names = config.all || config.name.length === 0 ? undefined : config.name;
+
         const verdict = yield* Engines.verifyAll(scope(config.dir), names, {
           strict: config.strict,
         });
+
         yield* Console.log(Renderers.renderVerifyAll(verdict, config.verbose));
+
         if (verdict.entries.some((entry) => !entry.result.valid)) yield* exitFailed;
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(
@@ -127,7 +135,9 @@ export const makeCommand = () => {
       Effect.gen(function* () {
         const result = yield* Engines.doctor(scope(config.dir), config.check);
         yield* Console.log(Renderers.doctor(result));
+
         if (!result.healthy) yield* exitFailed;
+
         return yield* Effect.void;
       }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
   ).pipe(

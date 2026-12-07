@@ -27,11 +27,13 @@ export class InvalidReference extends Error {
  */
 export const parseOne = (entry: string): Ref => {
   const slash = entry.indexOf('/');
+
   if (slash <= 0) throw new InvalidReference(entry);
   const providerID = entry.slice(0, slash);
   const variantAt = entry.indexOf('#', slash + 1);
   const id = entry.slice(slash + 1, variantAt === -1 ? undefined : variantAt);
   const variant = variantAt === -1 ? undefined : entry.slice(variantAt + 1);
+
   if (
     id === '' ||
     providerID.includes('#') ||
@@ -39,6 +41,7 @@ export const parseOne = (entry: string): Ref => {
   ) {
     throw new InvalidReference(entry);
   }
+
   return variant === undefined ? { providerID, id } : { providerID, id, variant };
 };
 
@@ -49,13 +52,16 @@ export const parseOne = (entry: string): Ref => {
 export const parse = (entries: ReadonlyArray<string>): ReadonlyArray<Ref> => {
   const seen = new Set<string>();
   const refs: Array<Ref> = [];
+
   for (const entry of entries) {
     const ref = parseOne(entry);
     const id = key(ref);
+
     if (seen.has(id)) continue;
     seen.add(id);
     refs.push(ref);
   }
+
   return refs;
 };
 
@@ -72,5 +78,6 @@ export const next = (
 ): Ref | undefined => {
   const index = chain.findIndex((entry) => key(entry) === key(current));
   const candidates = index === -1 ? chain : chain.slice(index + 1);
+
   return candidates.find((entry) => !tried.has(key(entry)));
 };

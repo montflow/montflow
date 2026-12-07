@@ -2,8 +2,11 @@ import * as Vitest from '@effect/vitest';
 import { ModelChain } from '../index.js';
 
 const chain = ModelChain.parse(['a/one', 'b/two', 'c/three']);
+
 const one = ModelChain.parseOne('a/one');
+
 const two = ModelChain.parseOne('b/two');
+
 const three = ModelChain.parseOne('c/three');
 
 Vitest.describe('ModelChain.next types', () => {

@@ -1,18 +1,20 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { Schema } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Prompts from '../index.js';
 
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
 /** Raw contents of the repo's model `commit` prompt, read at test time. */
-const modelRaw = readFileSync(
-  resolve(
-    dirname(fileURLToPath(import.meta.url)),
-    '../../../../../../.agents/@montflow/prompts/commit.json',
-  ),
-  'utf8',
-);
+const modelRaw = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const here = yield* path.fromFileUrl(new URL(import.meta.url));
+
+  return yield* fs.readFileString(
+    path.resolve(path.dirname(here), '../../../../../../.agents/@montflow/prompts/commit.json'),
+  );
+});
 
 /** Optional fields a test may set on a `variables` entry. */
 interface VariableOverride {
@@ -46,7 +48,7 @@ const promptFile = (fields: {
   readonly template?: string;
   readonly variables?: readonly VariableEntryFile[];
 }): string =>
-  JSON.stringify({
+  toJson({
     name: fields.name,
     description: fields.description ?? 'Does X.',
     template: fields.template ?? 'Do X.',
@@ -56,12 +58,16 @@ const promptFile = (fields: {
   });
 
 Vitest.describe('Prompts.verifyPromptFile runtime', () => {
-  Vitest.it('accepts the repo model prompt file', () => {
-    Vitest.expect(Prompts.verifyPromptFile('commit', modelRaw)).toStrictEqual({
-      valid: true,
-      issues: [],
-    });
-  });
+  Vitest.it.effect('accepts the repo model prompt file', () =>
+    Effect.gen(function* () {
+      const raw = yield* modelRaw;
+
+      Vitest.expect(Prompts.verifyPromptFile('commit', raw)).toStrictEqual({
+        valid: true,
+        issues: [],
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   Vitest.it('reports unparseable JSON as a single json issue', () => {
     const result = Prompts.verifyPromptFile('commit', 'not json');
@@ -91,6 +97,7 @@ Vitest.describe('Prompts.verifyPromptFile runtime', () => {
       'empty',
       promptFile({ name: 'empty', description: '', template: '' }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues.map((found) => found.field)).toStrictEqual([
       'description',
@@ -109,6 +116,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         variables: ['files'],
       }),
     );
+
     Vitest.expect(result).toStrictEqual({ valid: true, issues: [] });
   });
 
@@ -124,6 +132,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         ],
       }),
     );
+
     Vitest.expect(result).toStrictEqual({ valid: true, issues: [] });
   });
 
@@ -136,6 +145,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         variables: [variableFile('files')],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe(
       "Template uses 'focus' but it is not listed in 'variables'.",
@@ -151,6 +161,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         variables: [],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toContain("Template uses 'scope'");
   });
@@ -164,6 +175,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         variables: [variableFile('files'), variableFile('focus')],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe(
       "'focus' is listed in 'variables' but not used in the template.",
@@ -179,6 +191,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         variables: [variableFile('files'), variableFile('files')],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe("'files' is listed more than once.");
   });
@@ -192,6 +205,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         variables: [variableFile('files'), variableFile('scope')],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe("'variables' must be in first-appearance order.");
     Vitest.expect(result.expectedVariables).toBe(
@@ -207,6 +221,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         variables: [variableFile('files'), variableFile('my-var')],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe("'my-var' is not a usable variable name.");
     Vitest.expect(result.issues[0]?.fix).toContain('my_var');
@@ -221,6 +236,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
         variables: [variableFile('files', { required: true, default: 'src/' })],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toContain('required but also has a default');
     Vitest.expect(result.issues[0]?.fix).toContain('"required": false');
@@ -231,6 +247,7 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
       'audit',
       promptFile({ name: 'audit', template: 'Audit {{user.name}}' }),
     );
+
     Vitest.expect(result.expectedVariables).toBeUndefined();
   });
 });
@@ -251,11 +268,13 @@ Vitest.describe('Prompts.verifyPromptFile confirm fields', () => {
       'audit',
       confirmFile({ options: ['x'], default: 'x', required: true }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     const messages = result.issues.map((found) => found.message);
     Vitest.expect(messages).toContain("'flag' is a confirm but declares options.");
     Vitest.expect(messages).toContain("'flag' is a confirm but has a default.");
     Vitest.expect(messages).toContain("'flag' is a confirm but is required.");
+
     for (const found of result.issues) {
       Vitest.expect(found.fix).toBeDefined();
     }
@@ -280,6 +299,7 @@ Vitest.describe('Prompts.verifyPromptFile confirm fields', () => {
       skills: [],
       model: '',
     });
+
     const flag = decoded.variables[0];
     Vitest.expect(flag).toMatchObject({
       type: 'confirm',
@@ -306,6 +326,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result).toStrictEqual({ valid: true, issues: [] });
   });
 
@@ -321,6 +342,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result).toStrictEqual({ valid: true, issues: [] });
   });
 
@@ -336,6 +358,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe(
       'truthy requires confirm; equals requires select.',
@@ -351,6 +374,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         variables: ['files'],
       }),
     );
+
     Vitest.expect(result).toStrictEqual({ valid: true, issues: [] });
   });
 
@@ -366,6 +390,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe(
       "when.controller 'missing' is not a declared variable.",
@@ -385,6 +410,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe("'isolated' must be declared before 'origin'.");
     Vitest.expect(result.issues[0]?.fix).toContain('Move');
@@ -402,6 +428,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe("when.controller 'mode' has type text.");
     Vitest.expect(result.issues[0]?.fix).toContain('select');
@@ -419,6 +446,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe(
       'truthy requires confirm; equals requires select.',
@@ -438,6 +466,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe("'maybe' is not an option of 'isolated'.");
     Vitest.expect(result.issues[0]?.fix).toContain('options');
@@ -457,6 +486,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.fix).toBe(
       "when carries both 'equals' and 'truthy'; keep one form.",
@@ -475,6 +505,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe(
       "conditional 'origin' never appears in the template.",
@@ -503,6 +534,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result).toStrictEqual({ valid: true, issues: [] });
   });
 
@@ -518,6 +550,7 @@ Vitest.describe('Prompts.verifyPromptFile conditions', () => {
         ],
       }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe("{{#if isolated}} guards controller 'isolated'.");
     Vitest.expect(result.issues[0]?.fix).toContain('conditional variable');
@@ -530,6 +563,7 @@ Vitest.describe('Prompts.verifyPromptFile template grammar', () => {
       'audit',
       promptFile({ name: 'audit', template: '{{#if scope}}in {{scope}}' }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues.length).toBe(1);
     Vitest.expect(result.issues[0]?.field).toBe('template');
@@ -541,6 +575,7 @@ Vitest.describe('Prompts.verifyPromptFile template grammar', () => {
       'audit',
       promptFile({ name: 'audit', template: '{{#each files}}{{this}}{{/each}}' }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toBe('{{#each}} is not allowed.');
     Vitest.expect(result.issues[0]?.fix).toContain('{{#if');
@@ -551,6 +586,7 @@ Vitest.describe('Prompts.verifyPromptFile template grammar', () => {
       'audit',
       promptFile({ name: 'audit', template: '{{upper files}}' }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toContain('is a helper call');
   });
@@ -560,6 +596,7 @@ Vitest.describe('Prompts.verifyPromptFile template grammar', () => {
       'audit',
       promptFile({ name: 'audit', template: 'Audit {{user.name}}' }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toContain('dotted path');
     Vitest.expect(result.issues[0]?.fix).toContain('user_name');
@@ -570,6 +607,7 @@ Vitest.describe('Prompts.verifyPromptFile template grammar', () => {
       'audit',
       promptFile({ name: 'audit', template: 'Row {{@index}}' }),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues[0]?.message).toContain('data variable');
   });
@@ -579,13 +617,14 @@ Vitest.describe('Prompts.verifyPromptFile template grammar', () => {
       'audit',
       promptFile({ name: 'audit', template: '{{a.b}} {{#each x}}{{/each}} {{@i}}' }),
     );
+
     Vitest.expect(result.issues.length).toBe(3);
     Vitest.expect(result.issues.every((found) => found.field === 'template')).toBe(true);
   });
 });
 
 Vitest.describe('Prompts.verifyPromptFile skills resolution', () => {
-  const raw = JSON.stringify({
+  const raw = toJson({
     name: 'audit',
     description: 'Does X.',
     template: 'Do X.',
@@ -593,6 +632,7 @@ Vitest.describe('Prompts.verifyPromptFile skills resolution', () => {
     skills: ['effect', 'missing'],
     model: '',
   });
+
   /** Only `effect` is installed; `missing` is the unresolved name. */
   const skills: Prompts.SkillResolution = { root: '/ws', names: new Set(['effect']) };
 
@@ -639,6 +679,7 @@ Vitest.describe('Prompts.verifyReport', () => {
         { field: 'variables', message: 'Missing one.' },
       ],
     });
+
     Vitest.expect(report).toContain("'audit' has 2 issues");
     Vitest.expect(report).toContain('1. [template] Bad. (line 3)');
     Vitest.expect(report).toContain('   Fix: Close the block.');
@@ -653,6 +694,7 @@ Vitest.describe('Prompts.verifyReport', () => {
         { field: 'skills', message: 'Missing skill.', severity: 'warning' },
       ],
     });
+
     Vitest.expect(report).toContain("'mix' has 1 issue · 1 warning");
     Vitest.expect(report).not.toContain("'mix' has 2 issues");
   });
@@ -663,6 +705,7 @@ Vitest.describe('Prompts.verifyReport', () => {
       issues: [{ field: 'variables', message: 'Out of order.' }],
       expectedVariables: '[\n  { "name": "a", "required": true }\n]',
     });
+
     Vitest.expect(report).toContain('The template references these variables');
     Vitest.expect(report).toContain('  [');
     Vitest.expect(report).toContain('    { "name": "a", "required": true }');

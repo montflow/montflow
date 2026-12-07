@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.panic', () => {
 Vitest.describe('[types] Macro.panic', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.panic;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

@@ -2,6 +2,16 @@ import * as Vitest from '@effect/vitest';
 
 import * as RecordExt from '../index.js';
 
+interface OptionalB {
+  a: number;
+  b?: number;
+}
+
+interface OptionalA {
+  a: number | undefined;
+  b: number;
+}
+
 Vitest.describe('RecordExt.pick types', () => {
   Vitest.it('returns the picked keys in data-first form', () => {
     const input = { a: 1, b: 2, c: 3 };
@@ -36,12 +46,12 @@ Vitest.describe('RecordExt.pick runtime', () => {
   });
 
   Vitest.it('silently ignores keys absent from the input', () => {
-    const input: { a: number; b?: number } = { a: 1 };
+    const input: OptionalB = { a: 1 };
     Vitest.expect(RecordExt.pick(input, ['a', 'b'])).toStrictEqual({ a: 1 });
   });
 
   Vitest.it('keeps keys whose value is literally undefined', () => {
-    const input: { a?: number; b: number } = { a: undefined, b: 2 };
+    const input: OptionalA = { a: undefined, b: 2 };
     const result = RecordExt.pick(input, ['a']);
     Vitest.expect('a' in result).toBe(true);
     Vitest.expect(result).toStrictEqual({ a: undefined });

@@ -1,7 +1,12 @@
+import { NodeServices } from '@effect/platform-node';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
 import * as Profiles from '../../../modules/profiles/index.js';
+
+// The menu path loads the skills engine lazily on first use. Loading it here, at
+// collection time, keeps that cold import out of the timed body of the first test that opens the menu.
+import '@montflow/skills';
 
 const scriptedUi = (answers: {
   readonly selects?: ReadonlyArray<string | undefined>;
@@ -12,10 +17,12 @@ const scriptedUi = (answers: {
 }): Interactive.InteractiveUi => {
   let si = 0;
   let ii = 0;
+
   return {
     select: (title, choices) => {
       answers.titles?.push(title);
       answers.options?.push(choices);
+
       return Promise.resolve(answers.selects?.[si++]);
     },
     confirm: () => Promise.resolve(false),
@@ -30,6 +37,7 @@ const recordingLoading =
   (messages: Array<string>): Interactive.LoadingFn =>
   (message, self) => {
     messages.push(message);
+
     return self;
   };
 
@@ -85,15 +93,18 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
       const profile = yield* testProfileEffect;
       const messages: Array<string> = [];
       const received: Array<Interactive.GenerateInput> = [];
+
       const ui = scriptedUi({
         selects: ['Continue with checked skills'],
         inputs: ['Reviews code'],
       });
+
       const result = yield* Interactive.createAgentic(
         ui,
         [],
         (input) => {
           received.push(input);
+
           return Effect.succeed(profile);
         },
         noSkills,
@@ -101,6 +112,7 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
         undefined,
         recordingLoading(messages),
       );
+
       Vitest.expect(result.name).toBe('code-reviewer');
       Vitest.expect(messages).toStrictEqual(['Generating profile with the session model…']);
       Vitest.expect(received).toStrictEqual([
@@ -114,18 +126,22 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
       const profile = yield* testProfileEffect;
       const messages: Array<string> = [];
       const received: Array<Interactive.GenerateInput> = [];
+
       const ui = scriptedUi({
         selects: ['Continue with checked skills'],
         inputs: ['Reviews code'],
       });
+
       const withAuthoring: Interactive.SkillStore = {
         list: () => Effect.succeed([authoringProfiles]),
       };
+
       const result = yield* Interactive.createAgentic(
         ui,
         [{ label: 'a/m', current: true }],
         (input) => {
           received.push(input);
+
           return Effect.succeed(profile);
         },
         withAuthoring,
@@ -133,6 +149,7 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
         () => Promise.resolve('a/m'),
         recordingLoading(messages),
       );
+
       Vitest.expect(result.name).toBe('code-reviewer');
       Vitest.expect(messages).toStrictEqual(['Generating profile with a/m…']);
       Vitest.expect(received).toStrictEqual([
@@ -148,13 +165,16 @@ Vitest.describe('Interactive.ensureRequirements install', () => {
       const installed: Array<Interactive.InstalledSkill> = [];
       const installedNames: Array<ReadonlyArray<string>> = [];
       const notifies: Array<string> = [];
+
       const ui = scriptedUi({
         selects: ['Install missing skills', 'Continue with checked skills'],
         notifies,
       });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([...installed]),
       };
+
       const result = yield* Interactive.ensureRequirements(
         ui,
         store,
@@ -166,6 +186,7 @@ Vitest.describe('Interactive.ensureRequirements install', () => {
         Profiles.GENERATION_REQUIREMENTS,
         'agentic profile creation',
       );
+
       Vitest.expect(installedNames).toStrictEqual([['mf-profiles-create']]);
       Vitest.expect(result).toStrictEqual([authoringProfiles]);
       Vitest.expect(notifies).toStrictEqual(['Installed mf-profiles-create.']);
@@ -177,11 +198,13 @@ Vitest.describe('Interactive.createProfile menu', () => {
   Vitest.it.effect('offers the agentic path first', () =>
     Effect.gen(function* () {
       const options: Array<ReadonlyArray<string>> = [];
+
       const ui = scriptedUi({
         selects: ['Create manually'],
         inputs: ['manual-profile', 'Made by hand.'],
         options,
       });
+
       const result = yield* Interactive.createProfile(
         ui,
         [],
@@ -190,6 +213,7 @@ Vitest.describe('Interactive.createProfile menu', () => {
         noInstaller,
         undefined,
       );
+
       Vitest.expect(result.name).toBe('manual-profile');
       Vitest.expect(options[0]).toStrictEqual(['Create with agent', 'Create manually']);
     }),
@@ -203,6 +227,7 @@ Vitest.describe('Interactive.run menu status', () => {
       const installedNames: Array<ReadonlyArray<string>> = [];
       const titles: Array<string> = [];
       const options: Array<ReadonlyArray<string>> = [];
+
       const ui = scriptedUi({
         selects: [
           'Install required skills',
@@ -213,14 +238,17 @@ Vitest.describe('Interactive.run menu status', () => {
         titles,
         options,
       });
+
       const skills: Interactive.SkillStore = {
         list: () => Effect.succeed([...installed]),
       };
+
       const profiles: Interactive.ProfileStore = {
         list: () => Effect.succeed([]),
         save: () => Effect.fail('unused'),
         delete: () => Effect.fail('unused'),
       };
+
       yield* Interactive.run(
         '',
         {
@@ -251,7 +279,7 @@ Vitest.describe('Interactive.run menu status', () => {
       ]);
       Vitest.expect(titles.at(-1)).toBe('Profiles');
       Vitest.expect(options.at(-1)).toStrictEqual(['Browse profiles', 'Create profile', 'Exit']);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 
@@ -262,11 +290,13 @@ Vitest.describe('Interactive.run create completion', () => {
       const messages: Array<string> = [];
       const notifies: Array<string> = [];
       const saved: Array<string> = [];
+
       const ui = scriptedUi({
         selects: ['Create with agent', 'Continue with checked skills', 'Back'],
         inputs: ['Reviews code'],
         notifies,
       });
+
       const store: Interactive.ProfileStore = {
         list: () => Effect.succeed([profile]),
         save: (candidate) =>
@@ -275,6 +305,7 @@ Vitest.describe('Interactive.run create completion', () => {
           }),
         delete: () => Effect.fail('unused'),
       };
+
       yield* Interactive.run(
         'create',
         {
@@ -297,7 +328,7 @@ Vitest.describe('Interactive.run create completion', () => {
         "Saved profile 'code-reviewer' — .agents/@montflow/profiles/code-reviewer/PROFILE.md",
         '✓ verified',
       ]);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 
@@ -306,21 +337,25 @@ Vitest.describe('Interactive.browse empty list', () => {
     Effect.gen(function* () {
       const titles: Array<string> = [];
       const options: Array<ReadonlyArray<string>> = [];
+
       const ui: Interactive.InteractiveUi = {
         select: (title, choices) => {
           titles.push(title);
           options.push(choices);
+
           return Promise.resolve('← Back');
         },
         confirm: () => Promise.resolve(false),
         input: () => Promise.resolve(undefined),
         notify: () => {},
       };
+
       const store: Interactive.ProfileStore = {
         list: () => Effect.succeed([]),
         save: () => Effect.fail('save should not run'),
         delete: () => Effect.fail('unused'),
       };
+
       yield* Interactive.browse(
         ui,
         store,
@@ -339,11 +374,13 @@ Vitest.describe('Interactive.browse empty list', () => {
     Effect.gen(function* () {
       const saved: Array<Profiles.Profile> = [];
       const notifies: Array<string> = [];
+
       const ui = scriptedUi({
         selects: ['Create profile', 'Create manually', 'Back'],
         inputs: ['fresh-profile', 'Fresh profile.'],
         notifies,
       });
+
       const store: Interactive.ProfileStore = {
         list: () => Effect.succeed([...saved]),
         save: (candidate) =>
@@ -352,6 +389,7 @@ Vitest.describe('Interactive.browse empty list', () => {
           }),
         delete: () => Effect.fail('unused'),
       };
+
       yield* Interactive.browse(
         ui,
         store,

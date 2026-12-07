@@ -1,10 +1,11 @@
 import { Effect, FileSystem, Option, Path, Schema, Stream } from 'effect';
 import { ChildProcess, type ChildProcessSpawner } from 'effect/process';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- inspecting installed package locations across local/workspace/global requires createRequire.
-import { createRequire } from 'node:module';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- dirname for createRequire node_modules guard at the composition root.
-import { dirname, resolve } from 'node:path';
-import { bunGlobalRoot, hasPackageInNodeModules, npmGlobalRoot } from '../loader/lazy-load.ts';
+import {
+  bunGlobalRoot,
+  type LoaderServices,
+  npmGlobalRoot,
+  resolvePackageManifest,
+} from '../loader/lazy-load.ts';
 import {
   INSTALLABLE_DOMAINS,
   type DomainId,
@@ -13,6 +14,7 @@ import {
 } from '../registry/domains.ts';
 
 export type PackageManager = 'bun' | 'npm';
+
 export type InstallScope = 'local' | 'global';
 
 export interface CommandInvocation {
@@ -63,7 +65,7 @@ export interface MutationResult {
 export type DomainProbe = (
   spec: DomainSpec,
   dir: string,
-) => Effect.Effect<DomainInstallInfo, never, FileSystem.FileSystem | Path.Path>;
+) => Effect.Effect<DomainInstallInfo, never, LoaderServices>;
 
 const PackageManifest = Schema.Struct({
   version: Schema.String,
@@ -75,7 +77,9 @@ export const parsePackageManager = (
   value: string | undefined,
 ): Effect.Effect<PackageManager | undefined, string> => {
   if (value === undefined || value === '') return Effect.succeed(undefined);
+
   if (value === 'bun' || value === 'npm') return Effect.succeed(value);
+
   return Effect.fail(`Unknown package manager '${value}'. Expected 'bun' or 'npm'.`);
 };
 
@@ -87,10 +91,13 @@ export const resolveTargets = (
   inputs: ReadonlyArray<string>,
 ): Effect.Effect<ReadonlyArray<DomainSpec>, string> =>
   Effect.gen(function* () {
-    const tokens = inputs
-      .flatMap((entry) => entry.split(','))
-      .map((token) => token.trim())
-      .filter((token) => token !== '');
+    const tokens = inputs.flatMap((entry) =>
+      entry.split(',').flatMap((token) => {
+        const trimmed = token.trim();
+
+        return trimmed === '' ? [] : [trimmed];
+      }),
+    );
 
     if (tokens.length === 0) {
       return yield* Effect.fail(
@@ -100,24 +107,29 @@ export const resolveTargets = (
 
     const resolved: Array<DomainSpec> = [];
     const seen = new Set<DomainId>();
+
     for (const token of tokens) {
       if (token === 'all') continue;
       const spec = resolveDomain(token);
+
       if (spec === undefined) {
         return yield* Effect.fail(
           `Unknown Montflow package '${token}'. Valid packages: ${INSTALLABLE_DOMAINS.map((d) => d.id).join(', ')}, all.`,
         );
       }
+
       if (spec.checkoutOnly) {
         return yield* Effect.fail(
           `Montflow domain '${spec.id}' is only available in a Montflow checkout.`,
         );
       }
+
       if (!seen.has(spec.id)) {
         seen.add(spec.id);
         resolved.push(spec);
       }
     }
+
     return tokens.includes('all') ? INSTALLABLE_DOMAINS : resolved;
   });
 
@@ -129,7 +141,9 @@ const checkBinaryOnPath = (
       stdout: 'ignore',
       stderr: 'ignore',
     });
+
     const code = yield* handle.exitCode;
+
     return code === 0;
   }).pipe(
     Effect.scoped,
@@ -161,20 +175,24 @@ export const detectPackageManager = (
     const hasBunLock = yield* fs
       .exists(path.join(dir, 'bun.lock'))
       .pipe(Effect.orElseSucceed(() => false));
+
     if (hasBunLock) return 'bun';
 
     const hasBunLockb = yield* fs
       .exists(path.join(dir, 'bun.lockb'))
       .pipe(Effect.orElseSucceed(() => false));
+
     if (hasBunLockb) return 'bun';
 
     const hasNpmLock = yield* fs
       .exists(path.join(dir, 'package-lock.json'))
       .pipe(Effect.orElseSucceed(() => false));
+
     if (hasNpmLock) return 'npm';
 
     const probeBun = isBunAvailable ?? (() => checkBinaryOnPath('bun'));
     const bunOnPath = yield* probeBun();
+
     return bunOnPath ? 'bun' : 'npm';
   });
 
@@ -221,9 +239,11 @@ export const defaultCommandRunner: CommandRunner = (invocation) =>
       stdout: 'pipe',
       stderr: 'pipe',
     });
+
     const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
     const stderr = yield* handle.stderr.pipe(Stream.decodeText(), Stream.mkString);
     const exitCode = yield* handle.exitCode;
+
     return { exitCode, stdout, stderr };
   }).pipe(
     Effect.scoped,
@@ -233,18 +253,6 @@ export const defaultCommandRunner: CommandRunner = (invocation) =>
     ),
   );
 
-const tryResolveManifestPath = (anchorFile: string, packageName: string): string | undefined => {
-  if (!hasPackageInNodeModules(dirname(anchorFile), packageName)) {
-    return undefined;
-  }
-  try {
-    const req = createRequire(anchorFile);
-    return req.resolve(`${packageName}/package.json`);
-  } catch {
-    return undefined;
-  }
-};
-
 const readVersionFromManifest = (
   manifestPath: string,
 ): Effect.Effect<string | undefined, never, FileSystem.FileSystem> =>
@@ -252,6 +260,7 @@ const readVersionFromManifest = (
     const fs = yield* FileSystem.FileSystem;
     const raw = yield* fs.readFileString(manifestPath);
     const parsed = yield* decodeManifest(raw);
+
     return parsed.version;
   }).pipe(Effect.orElseSucceed(() => undefined));
 
@@ -263,18 +272,29 @@ const probeDomain = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const local = tryResolveManifestPath(resolve(dir, 'package.json'), spec.packageName);
+
+    const local = yield* resolvePackageManifest(
+      path.resolve(dir, 'package.json'),
+      spec.packageName,
+    );
+
+    const bunRoot = yield* bunGlobalRoot;
+
     const global = yield* Effect.findFirst(
-      npmRoot === undefined ? [bunGlobalRoot] : [bunGlobalRoot, npmRoot],
+      npmRoot === undefined ? [bunRoot] : [bunRoot, npmRoot],
       (root) =>
         fs
           .exists(path.join(root, spec.packageName, 'package.json'))
           .pipe(Effect.orElseSucceed(() => false)),
     ).pipe(Effect.map(Option.getOrUndefined));
-    const ambient = tryResolveManifestPath(import.meta.url, spec.packageName);
+
+    // Kept as the raw import.meta.url string, as before the port (see report).
+    const ambient = yield* resolvePackageManifest(import.meta.url, spec.packageName);
+
     const manifest =
       local ??
       (global === undefined ? ambient : path.join(global, spec.packageName, 'package.json'));
+
     return {
       id: spec.id,
       packageName: spec.packageName,
@@ -294,15 +314,16 @@ const probeDomain = (
   });
 
 export const defaultDomainProbe: DomainProbe = (spec, dir) =>
-  Effect.suspend(() => probeDomain(spec, dir, npmGlobalRoot()));
+  npmGlobalRoot().pipe(Effect.flatMap((npmRoot) => probeDomain(spec, dir, npmRoot)));
 
 export const listDomains = (
   dir: string,
   probe?: DomainProbe,
-): Effect.Effect<ReadonlyArray<DomainInstallInfo>, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.suspend(() => {
-    const npmRoot = probe === undefined ? npmGlobalRoot() : undefined;
-    return Effect.forEach(
+): Effect.Effect<ReadonlyArray<DomainInstallInfo>, never, LoaderServices> =>
+  Effect.gen(function* () {
+    const npmRoot = probe === undefined ? yield* npmGlobalRoot() : undefined;
+
+    return yield* Effect.forEach(
       INSTALLABLE_DOMAINS,
       (spec) => probe?.(spec, dir) ?? probeDomain(spec, dir, npmRoot),
     );
@@ -330,6 +351,7 @@ export const status = (
     const scope: InstallScope = options?.global ? 'global' : 'local';
     const domains = yield* listDomains(dir, options?.probe);
     const installedCount = domains.filter((entry) => entry.installed).length;
+
     return {
       packageManager,
       scope,
@@ -364,18 +386,23 @@ const runMutation = (
     const packageManager = yield* detectPackageManager(dir, options?.pm, options?.isBunAvailable);
     const scope: InstallScope = options?.global ? 'global' : 'local';
     const packageNames = targets.map((target) => target.packageName);
+
     const invocation =
       action === 'install'
         ? buildInstallCommand(packageManager, scope, packageNames, dir)
         : buildRemoveCommand(packageManager, scope, packageNames, dir);
+
     const runner = options?.runner ?? defaultCommandRunner;
     const outcome = yield* runner(invocation);
+
     if (outcome.exitCode !== 0) {
       const detail = outcome.stderr.trim() || outcome.stdout.trim();
+
       return yield* Effect.fail(
         `Command \`${invocation.command} ${invocation.args.join(' ')}\` exited with code ${outcome.exitCode}${detail === '' ? '' : `:\n${detail}`}`,
       );
     }
+
     return {
       action,
       packageManager,

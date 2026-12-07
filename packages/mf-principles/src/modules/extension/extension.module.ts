@@ -79,8 +79,11 @@ const SHIPPED: Source = { kind: 'shipped' };
  */
 export const provenance = (source: Source, name: string): string => {
   if (source.kind === 'shipped') return 'source=shipped';
+
   if (source.mode === 'adds') return 'source=extension';
+
   if (source.mode === 'replaces') return `source=extension replaces=${name}`;
+
   return `source=extension extends=${source.target}`;
 };
 
@@ -89,13 +92,17 @@ const union = (
   extra: FieldValue | undefined,
 ): FieldValue | undefined => {
   if (extra === undefined) return base;
+
   if (!Array.isArray(extra)) return extra;
+
   return [...new Set([...(Array.isArray(base) ? base : []), ...extra])];
 };
 
 const fieldLine = ([key, value]: readonly [string, FieldValue]): string => {
   if (Array.isArray(value)) return [`${key}:`, ...value.map((item) => `  - ${item}`)].join('\n');
+
   if (value === '') return `${key}:`;
+
   return key === 'description' ? `${key}: "${value}"` : `${key}: ${value}`;
 };
 
@@ -103,16 +110,22 @@ const merge = (base: ParsedMarkdown, extension: ParsedMarkdown, kind: Kind): str
   const description = (fieldString(extension.fields, 'description') ?? '').trim();
   const fields = new Map(Object.entries(base.fields));
   fields.set('name', fieldString(extension.fields, 'name') ?? '');
+
   if (description !== '') fields.set('description', description);
+
   for (const key of kind.lists) {
     const value = union(base.fields[key], extension.fields[key]);
+
     if (value !== undefined) fields.set(key, value);
   }
+
   const additions = extension.body.trim();
+
   const body =
     additions === ''
       ? base.body.trim()
       : `${base.body.trim()}\n\n## ${ADDITIONS_HEADING}\n\n${additions}`;
+
   return `---\n${[...fields].map(fieldLine).join('\n')}\n---\n\n${body}\n`;
 };
 
@@ -131,23 +144,30 @@ export const resolve = (
   kind: Kind,
 ): Resolution => {
   const bases = new Map(shipped.map((entry) => [entry.name, entry.raw]));
+
   const entries = new Map<string, Resolved>(
     shipped.map(({ name, raw }) => [name, { name, source: SHIPPED, text: raw }]),
   );
+
   const issues: Array<Issue> = [];
+
   for (const { name, raw } of extensions) {
     const parsed = parseMarkdown(raw);
     const target = parsed?.fields['extends'];
+
     if (parsed === null || target === undefined) {
       const mode = bases.has(name) ? 'replaces' : 'adds';
       entries.set(name, { name, source: { kind: 'extension', mode }, text: raw });
       continue;
     }
+
     if (Array.isArray(target)) {
       issues.push({ name, field: 'extends', message: `Must name one shipped ${kind.noun}.` });
       continue;
     }
+
     const base = parseMarkdown(bases.get(target) ?? '');
+
     if (base === null) {
       issues.push({
         name,
@@ -156,12 +176,14 @@ export const resolve = (
       });
       continue;
     }
+
     entries.set(name, {
       name,
       source: { kind: 'extension', mode: 'extends', target },
       text: merge(base, parsed, kind),
     });
   }
+
   return {
     entries: [...entries.values()].toSorted((a, b) => (a.name < b.name ? -1 : 1)),
     issues,

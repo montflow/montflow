@@ -12,7 +12,9 @@ const writeRaw = (text: string): Effect.Effect<void> =>
   });
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
 const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');
+
 const verboseFlag = optionalBoolean('verbose', 'Add detail to the same output.');
 
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
@@ -70,7 +72,9 @@ export const makeCommand = () => {
           all: config.all,
           invocation: INVOCATION,
         });
+
         yield* Console.log(Renderers.verify(report, config));
+
         if (report.issueCount > 0) yield* exitFailed;
       }).pipe(Effect.catch(refuse)),
   ).pipe(

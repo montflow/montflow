@@ -1,18 +1,17 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem } from 'effect';
 import { ModelCatalog } from '../../../modules/index.js';
 import type { Deps } from '../index.js';
 import { models } from '../index.js';
 
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
+
+    return yield* use(root);
   });
 
 const candidate = (
@@ -42,8 +41,8 @@ const deps = (candidates: ReadonlyArray<ModelCatalog.Candidate>): Deps => ({
   preferences: () => Effect.succeed({ favorite: [], recent: [], variant: new Map() }),
 });
 
-Vitest.describe('Engines.models runtime', () => {
-  Vitest.it.effect('returns only limit ranked models and the matching suggestion', () =>
+Vitest.layer(NodeServices.layer)('Engines.models runtime', (it) => {
+  it.effect('returns only limit ranked models and the matching suggestion', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const result = yield* models({ cwd: root }, 2, deps(catalog));
@@ -57,7 +56,7 @@ Vitest.describe('Engines.models runtime', () => {
     ),
   );
 
-  Vitest.it.effect('never suggests more than three models, even with a larger limit', () =>
+  it.effect('never suggests more than three models, even with a larger limit', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const result = yield* models({ cwd: root }, 10, deps(catalog));
@@ -73,7 +72,7 @@ Vitest.describe('Engines.models runtime', () => {
     ),
   );
 
-  Vitest.it.effect('surfaces the catalog failure as the engine error', () =>
+  it.effect('surfaces the catalog failure as the engine error', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const failing: Deps = {

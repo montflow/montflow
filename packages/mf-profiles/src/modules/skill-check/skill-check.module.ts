@@ -1,8 +1,4 @@
-import { Effect } from 'effect';
-// eslint-disable-next-line montflow/no-node-platform-imports -- the skills store is a platform boundary; the skills store owns its files, this only asks whether it exists.
-import { stat } from 'node:fs/promises';
-// eslint-disable-next-line montflow/no-node-platform-imports -- path join for one skill's manifest under the store.
-import { join } from 'node:path';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as Profiles from '../profiles/index.js';
 
 /**
@@ -24,20 +20,18 @@ type SkillsLib = typeof import('@montflow/skills');
 /** Warning surfaced when the skills engine cannot be loaded. */
 export const SKILLS_ENGINE_WARNING = 'Skill verification skipped: could not load @montflow/skills.';
 
-let cached: Promise<SkillsLib> | undefined;
-
-/** Single lazy import: a failure clears the cache so the next check retries. */
-const importOnce = (): Promise<SkillsLib> => {
-  cached ??= import('@montflow/skills').catch((cause: unknown) => {
-    cached = undefined;
-    throw cause;
-  });
-  return cached;
-};
+/** The dynamic import of `@montflow/skills` failed; the caller treats it as unavailable. */
+class SkillsEngineUnavailable extends Schema.TaggedError<SkillsEngineUnavailable>()(
+  'SkillCheck.SkillsEngineUnavailable',
+  { cause: Schema.Unknown },
+) {}
 
 /** The skills runtime, or undefined when it is unavailable — never fails. */
 const load = (): Effect.Effect<SkillsLib | undefined> =>
-  Effect.tryPromise(() => importOnce()).pipe(Effect.orElseSucceed(() => undefined));
+  Effect.tryPromise({
+    try: () => import('@montflow/skills'),
+    catch: (cause) => new SkillsEngineUnavailable({ cause }),
+  }).pipe(Effect.orElseSucceed(() => undefined));
 
 /**
  * Whether the skills runtime can be loaded. {@link resolveSkills} returns
@@ -50,11 +44,12 @@ export const engineAvailable = (): Effect.Effect<boolean> =>
   load().pipe(Effect.map((libs) => libs !== undefined));
 
 /** True when `target` exists, never failing. */
-const pathExists = (target: string): Promise<boolean> =>
-  stat(target).then(
-    () => true,
-    () => false,
-  );
+const pathExists = (target: string): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false));
+  });
 
 /**
  * Resolve the skills installed under `<cwd>/.agents/skills`, so a pure
@@ -65,17 +60,24 @@ const pathExists = (target: string): Promise<boolean> =>
  * @param cwd - workspace root owning `.agents/skills`
  * @returns the resolution, or undefined when it cannot be resolved
  */
-export const resolveSkills = (cwd: string): Effect.Effect<Profiles.SkillResolution | undefined> =>
+export const resolveSkills = (
+  cwd: string,
+): Effect.Effect<Profiles.SkillResolution | undefined, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const libs = yield* load();
+
     if (libs === undefined) return undefined;
-    const dir = libs.SkillStore.skillsDir(cwd);
-    if (!(yield* Effect.promise(() => pathExists(dir)))) return undefined;
+    const path = yield* Path.Path;
+    const dir = yield* libs.SkillStore.skillsDir(cwd);
+
+    if (!(yield* pathExists(dir))) return undefined;
     const declared = yield* libs.SkillStore.names(cwd);
     const names = new Set<string>();
+
     for (const name of declared) {
-      if (yield* Effect.promise(() => pathExists(join(dir, name, 'SKILL.md')))) names.add(name);
+      if (yield* pathExists(path.join(dir, name, 'SKILL.md'))) names.add(name);
     }
+
     return { root: cwd, names };
   });
 
@@ -104,11 +106,17 @@ const summarize = (
  * @param name - declared skill name
  * @returns Effect resolving to the verdict, never failing
  */
-const checkOne = (libs: SkillsLib, cwd: string, name: string): Effect.Effect<SkillVerdict> =>
+const checkOne = (
+  libs: SkillsLib,
+  cwd: string,
+  name: string,
+): Effect.Effect<SkillVerdict, never, FileSystem.FileSystem | Path.Path> =>
   libs.Cli.Engines.verify({ cwd }, name).pipe(
     Effect.map((report): SkillVerdict => {
       const entry = report.entries[0];
+
       if (entry === undefined || entry.result.valid) return { name, issue: undefined };
+
       return {
         name,
         issue: {
@@ -136,12 +144,18 @@ const checkOne = (libs: SkillsLib, cwd: string, name: string): Effect.Effect<Ski
  * @param names - declared skill names, across every profile being checked
  * @returns Effect resolving to the verdicts
  */
-export const checkSkills = (cwd: string, names: ReadonlyArray<string>): Effect.Effect<SkillCheck> =>
+export const checkSkills = (
+  cwd: string,
+  names: ReadonlyArray<string>,
+): Effect.Effect<SkillCheck, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const unique = [...new Set(names)];
+
     if (unique.length === 0) return { verdicts: [] };
     const libs = yield* load();
+
     if (libs === undefined) return { verdicts: [] };
     const verdicts = yield* Effect.forEach(unique, (name) => checkOne(libs, cwd, name));
+
     return { verdicts };
   });

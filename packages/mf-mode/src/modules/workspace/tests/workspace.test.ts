@@ -1,9 +1,12 @@
 import * as Vitest from '@effect/vitest';
 import * as Workspace from '../index.js';
+import { Schema } from 'effect';
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
 Vitest.describe('workspace module', () => {
   Vitest.it('decodes valid config with extends, presets, and custom scripts', () => {
-    const raw = JSON.stringify({
+    const raw = toJson({
       version: 1,
       extends: ['herdr-app', 'github'],
       workspace: {
@@ -15,6 +18,7 @@ Vitest.describe('workspace module', () => {
         env: { GH_REPO: 'montflow/montflow' },
       },
     });
+
     const decoded = Workspace.decode(raw, 'workspace.json');
     Vitest.expect(decoded.issues).toEqual([]);
     Vitest.expect(decoded.file?.version).toBe(1);
@@ -25,22 +29,23 @@ Vitest.describe('workspace module', () => {
   });
 
   Vitest.it('rejects excess fields, bad version, and unknown domain presets', () => {
-    const excess = Workspace.decode(JSON.stringify({ version: 1, unknownField: true }), 'repo');
+    const excess = Workspace.decode(toJson({ version: 1, unknownField: true }), 'repo');
     Vitest.expect(excess.file).toBeUndefined();
     Vitest.expect(excess.issues.length).toBeGreaterThan(0);
 
-    const badVersion = Workspace.decode(JSON.stringify({ version: 2 }), 'repo');
+    const badVersion = Workspace.decode(toJson({ version: 2 }), 'repo');
     Vitest.expect(badVersion.file).toBeUndefined();
     Vitest.expect(badVersion.issues[0]?.path).toContain('version');
 
     const badPresets = Workspace.decode(
-      JSON.stringify({
+      toJson({
         version: 1,
         workspace: { preset: 'tmux' },
         issue: { preset: 'jira' },
       }),
       'repo',
     );
+
     Vitest.expect(badPresets.file).toBeUndefined();
     Vitest.expect(badPresets.issues.map((i) => i.path)).toEqual([
       'repo:workspace.preset',
@@ -88,6 +93,7 @@ Vitest.describe('workspace module', () => {
         Workspace.expandPreset('herdr-app', 'global'),
         Workspace.expandPreset('github', 'global'),
       );
+
       const repoOverride = Workspace.mergeConfig(
         Workspace.expandPreset('linear', 'repo'),
         Workspace.resolveOwnConfig(
@@ -103,16 +109,19 @@ Vitest.describe('workspace module', () => {
           (script) => `/repo/${script.replace(/^\.\//, '')}`,
         ),
       );
+
       const merged = Workspace.mergeConfig(globalBase, repoOverride);
 
       Vitest.expect(merged.workspace?.name).toBe('herdr-app');
       Vitest.expect(merged.workspace?.open?.kind).toBe('builtin');
       Vitest.expect(merged.workspace?.open?.env).toEqual({ WS_TAG: 'montflow' });
       Vitest.expect(merged.workspace?.spawn?.kind).toBe('script');
+
       if (merged.workspace?.spawn?.kind === 'script') {
         Vitest.expect(merged.workspace.spawn.resolvedPath).toBe('/repo/spawn.sh');
         Vitest.expect(merged.workspace.spawn.env).toEqual({ WS_TAG: 'montflow', CUSTOM: '1' });
       }
+
       Vitest.expect(merged.workspace?.close?.kind).toBe('builtin');
 
       Vitest.expect(merged.issue?.name).toBe('linear');
@@ -126,6 +135,7 @@ Vitest.describe('workspace module', () => {
       globalPath: '/home/dev/.config/montflow/workspace.json',
       repoPath: '/repo/.agents/@montflow/mode/workspace.json',
     });
+
     Vitest.expect(message).toContain('HALT:');
     Vitest.expect(message).toContain('/home/dev/.config/montflow/workspace.json');
     Vitest.expect(message).toContain('/repo/.agents/@montflow/mode/workspace.json');
@@ -137,13 +147,14 @@ Vitest.describe('workspace module', () => {
   });
 
   Vitest.it('decodes and builds wrapped worktree.shell + worktree.bootstrap plans', () => {
-    const raw = JSON.stringify({
+    const raw = toJson({
       version: 1,
       worktree: {
         shell: ['nix', 'develop', '--command'],
         bootstrap: [['bun', 'install'], { name: 'sync payload', cmd: ['bun', 'run', 'mf-doctor'] }],
       },
     });
+
     const decoded = Workspace.decode(raw, 'repo');
     Vitest.expect(decoded.issues).toEqual([]);
     Vitest.expect(decoded.file?.worktree?.shell).toEqual(['nix', 'develop', '--command']);
@@ -157,12 +168,15 @@ Vitest.describe('workspace module', () => {
 
     const step0 = resolved.worktree?.bootstrap[0];
     Vitest.expect(step0).toBeDefined();
+
     if (step0 === undefined) return;
+
     const wrapped = Workspace.bootstrapStepPlan(
       step0,
       resolved.worktree?.shell,
       '/repo/feat/000-test',
     );
+
     Vitest.expect(wrapped).toEqual({
       binary: 'nix',
       args: ['develop', '--command', 'bun', 'install'],
@@ -218,6 +232,7 @@ Vitest.describe('workspace module', () => {
       const plain = Workspace.parseWorkspaceName('my-refactor');
       Vitest.expect(withIssue.ok).toBe(true);
       Vitest.expect(plain.ok).toBe(true);
+
       if (!withIssue.ok || !plain.ok) return;
 
       Vitest.expect(Workspace.workspaceFolderSlug(withIssue.value)).toBe('52-workspace-providers');
@@ -247,6 +262,7 @@ Vitest.describe('workspace module', () => {
   Vitest.it('builds herdr-app local and remote new-space plans and parses hc JSON outputs', () => {
     const validName = Workspace.parseWorkspaceName('52/workspace-providers');
     Vitest.expect(validName.ok).toBe(true);
+
     if (!validName.ok) return;
 
     const freshSpace = Workspace.generateHerdrSpaceId();
@@ -256,6 +272,7 @@ Vitest.describe('workspace module', () => {
       { cwd: '/repo/wt', name: validName.value, focus: false },
       {},
     );
+
     Vitest.expect(localOpen.binary).toBe('herdr-app');
     Vitest.expect(localOpen.args).toEqual([
       'do',
@@ -279,6 +296,7 @@ Vitest.describe('workspace module', () => {
       },
       {},
     );
+
     Vitest.expect(localSpawn.binary).toBe('herdr-app');
     Vitest.expect(localSpawn.args).toEqual([
       'do',
@@ -300,6 +318,7 @@ Vitest.describe('workspace module', () => {
       freshSpace,
       {},
     );
+
     Vitest.expect(remoteOpen.binary).toBe('hc');
     Vitest.expect(remoteOpen.args).toEqual([
       'run',
@@ -327,6 +346,7 @@ Vitest.describe('workspace module', () => {
       freshSpace,
       {},
     );
+
     Vitest.expect(remoteSpawn.args).toEqual([
       'run',
       '--bg',
@@ -346,7 +366,7 @@ Vitest.describe('workspace module', () => {
     ]);
 
     const matched = Workspace.parseHerdrTerminalsForCwd(
-      JSON.stringify({
+      toJson({
         terminals: [
           { address: 't1', cwd: '/repo/wt/', state: 'live' },
           { address: 't2', cwd: '/repo/wt', state: 'live' },
@@ -357,18 +377,21 @@ Vitest.describe('workspace module', () => {
       '/repo/wt',
       't2',
     );
+
     Vitest.expect(matched).toEqual(['t1']);
   });
 
   Vitest.it('builds herdr-tui plans and parses workspace creation output', () => {
     const validName = Workspace.parseWorkspaceName('52/demo');
     Vitest.expect(validName.ok).toBe(true);
+
     if (!validName.ok) return;
 
     const open = Workspace.herdrTuiOpenPlan(
       { cwd: '/repo/wt', name: validName.value, focus: false },
       {},
     );
+
     Vitest.expect(open.binary).toBe('herdr');
     Vitest.expect(open.args).toEqual([
       'workspace',
@@ -381,8 +404,9 @@ Vitest.describe('workspace module', () => {
     ]);
 
     const parsed = Workspace.parseHerdrTuiCreateOutput(
-      JSON.stringify({ workspace_id: 'ws-1', pane_id: 'p-2' }),
+      toJson({ workspace_id: 'ws-1', pane_id: 'p-2' }),
     );
+
     Vitest.expect(parsed).toEqual({ workspaceId: 'ws-1', paneId: 'p-2' });
   });
 
@@ -398,6 +422,7 @@ Vitest.describe('workspace module', () => {
       '/repo',
       {},
     );
+
     Vitest.expect(ghCreate.binary).toBe('gh');
     Vitest.expect(ghCreate.args).toEqual([
       'issue',
@@ -419,11 +444,12 @@ Vitest.describe('workspace module', () => {
       'GitHub Issues (gh)',
       'Add providers',
     );
+
     Vitest.expect(createdGh.id).toBe('#52');
     Vitest.expect(createdGh.url).toBe('https://github.com/montflow/montflow/issues/52');
 
     const viewedGh = Workspace.parseGithubViewedIssue(
-      JSON.stringify({
+      toJson({
         number: 52,
         title: 'Providers',
         state: 'OPEN',
@@ -435,6 +461,7 @@ Vitest.describe('workspace module', () => {
       'GitHub Issues (gh)',
       '52',
     );
+
     Vitest.expect(viewedGh.id).toBe('#52');
     Vitest.expect(viewedGh.labels).toEqual(['feat']);
     Vitest.expect(viewedGh.assignees).toEqual(['daniel']);
@@ -444,6 +471,7 @@ Vitest.describe('workspace module', () => {
       '/repo',
       { LINEAR_TEAM: 'ENG' },
     );
+
     Vitest.expect(linCreate.binary).toBe('linear');
     Vitest.expect(linCreate.args).toEqual([
       'issue',
@@ -462,7 +490,7 @@ Vitest.describe('workspace module', () => {
     ]);
 
     const viewedLinear = Workspace.parseLinearViewedIssue(
-      JSON.stringify({
+      toJson({
         identifier: 'ENG-42',
         title: 'Fix sync',
         state: { name: 'In Progress' },
@@ -473,6 +501,7 @@ Vitest.describe('workspace module', () => {
       'Linear (linear)',
       'ENG-42',
     );
+
     Vitest.expect(viewedLinear.id).toBe('ENG-42');
     Vitest.expect(viewedLinear.state).toBe('In Progress');
     Vitest.expect(viewedLinear.labels).toEqual(['bug']);
@@ -501,6 +530,7 @@ Vitest.describe('workspace module', () => {
           extraArgs: [],
         },
       );
+
       Vitest.expect(plan.binary).toBe('/repo/scripts/jira.sh');
       Vitest.expect(plan.args).toEqual(['--project', 'MF']);
       Vitest.expect(plan.env?.['MF_MODE_SLOT']).toBe('issue.create');
@@ -509,7 +539,7 @@ Vitest.describe('workspace module', () => {
       Vitest.expect(plan.env?.['JIRA_BASE']).toBe('https://jira.example.com');
 
       const jsonIssue = Workspace.parseScriptIssueOutput(
-        JSON.stringify({
+        toJson({
           id: 'MF-9',
           title: 'Ship providers',
           state: 'TODO',
@@ -519,6 +549,7 @@ Vitest.describe('workspace module', () => {
         'Internal Jira',
         '',
       );
+
       Vitest.expect(jsonIssue.id).toBe('MF-9');
       Vitest.expect(jsonIssue.url).toBe('https://jira.example.com/browse/MF-9');
     },

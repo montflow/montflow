@@ -11,21 +11,25 @@ import * as SkillStore from '../../modules/skill-store/index.js';
 export const syncSkills = (
   ports: ServerPorts,
   cwd: string,
-): Effect.Effect<void, never, Scope.Scope> =>
+): Effect.Effect<void, never, Scope.Scope | SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const skills = yield* SkillStore.list(cwd);
     yield* Effect.forEach(
       skills,
       (skill) =>
         SkillStore.readRaw(cwd, skill.id).pipe(
-          Effect.map((content) =>
-            defineSkill({
-              id: skill.id,
-              name: skill.name,
-              description: skill.description,
-              path: SkillStore.skillFilePath(cwd, skill.id),
-              content,
-            }),
+          Effect.flatMap((content) =>
+            SkillStore.skillFilePath(cwd, skill.id).pipe(
+              Effect.map((path) =>
+                defineSkill({
+                  id: skill.id,
+                  name: skill.name,
+                  description: skill.description,
+                  path,
+                  content,
+                }),
+              ),
+            ),
           ),
           Effect.flatMap((definition) => ports.skill.add(definition)),
           // A skill the host refuses must not break the rest of the store.

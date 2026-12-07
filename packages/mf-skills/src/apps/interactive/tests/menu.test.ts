@@ -1,3 +1,5 @@
+import { NodeServices } from '@effect/platform-node';
+import type { StoreServices } from '../../../modules/skill-store/index.js';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -9,10 +11,12 @@ const scriptedUi = (answers: {
   readonly options?: Array<ReadonlyArray<string>>;
 }): Interactive.InteractiveUi => {
   let si = 0;
+
   return {
     select: (title, choices) => {
       answers.titles?.push(title);
       answers.options?.push(choices);
+
       return Promise.resolve(answers.selects?.[si++]);
     },
     confirm: () => Promise.resolve(false),
@@ -45,20 +49,29 @@ const envFor = (
   transform: () => Effect.fail('unused'),
 });
 
+/** `it.effect` with the platform services the skill store reads through. */
+const itEffect = <A, E>(
+  name: string,
+  self: () => Effect.Effect<A, E, StoreServices>,
+  timeout?: number,
+) => Vitest.it.effect(name, () => self().pipe(Effect.provide(NodeServices.layer)), timeout);
+
 Vitest.describe('Interactive.run menu status', () => {
-  Vitest.it.effect('annotates installed dependencies without an install entry', () =>
+  itEffect('annotates installed dependencies without an install entry', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(skillInput('mf-skills-create'));
       const modifying = yield* Skill.decodeUnknown(skillInput('mf-skills-modify'));
       const titles: Array<string> = [];
       const options: Array<ReadonlyArray<string>> = [];
       const ui = scriptedUi({ selects: ['Exit'], titles, options });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([authoring, modifying]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       yield* Interactive.run(
         '',
         envFor(ui, () => Effect.fail('installer should not run')),
@@ -71,7 +84,7 @@ Vitest.describe('Interactive.run menu status', () => {
     }),
   );
 
-  Vitest.it.effect('offers install when missing, then reopens annotated clean', () =>
+  itEffect('offers install when missing, then reopens annotated clean', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(skillInput('mf-skills-create'));
       const modifying = yield* Skill.decodeUnknown(skillInput('mf-skills-modify'));
@@ -79,6 +92,7 @@ Vitest.describe('Interactive.run menu status', () => {
       const installedNames: Array<ReadonlyArray<string>> = [];
       const titles: Array<string> = [];
       const options: Array<ReadonlyArray<string>> = [];
+
       const ui = scriptedUi({
         selects: [
           'Install required skills',
@@ -89,12 +103,14 @@ Vitest.describe('Interactive.run menu status', () => {
         titles,
         options,
       });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([...installed]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       yield* Interactive.run(
         '',
         envFor(ui, (names) =>
@@ -120,25 +136,31 @@ Vitest.describe('Interactive.run menu status', () => {
     }),
   );
 
-  Vitest.it.effect('renders the TUI menu with the info panel when injected', () =>
+  itEffect('renders the TUI menu with the info panel when injected', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(skillInput('mf-skills-create'));
+
       const seen: Array<{
         readonly title: string;
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({});
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([authoring]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       const menu: Interactive.MenuFn = (title, info, options) => {
         seen.push({ title, info, options });
+
         return Effect.succeed('Exit');
       };
+
       yield* Interactive.run(
         '',
         envFor(ui, () => Effect.fail('installer should not run'), menu),
@@ -156,26 +178,32 @@ Vitest.describe('Interactive.run menu status', () => {
     }),
   );
 
-  Vitest.it.effect('renders a generic installed line in the info panel', () =>
+  itEffect('renders a generic installed line in the info panel', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(skillInput('mf-skills-create'));
       const modifying = yield* Skill.decodeUnknown(skillInput('mf-skills-modify'));
+
       const seen: Array<{
         readonly title: string;
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({});
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([authoring, modifying]),
         save: () => Effect.sync(() => {}),
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       const menu: Interactive.MenuFn = (title, info, options) => {
         seen.push({ title, info, options });
+
         return Effect.succeed('Exit');
       };
+
       yield* Interactive.run(
         '',
         envFor(ui, () => Effect.fail('installer should not run'), menu),

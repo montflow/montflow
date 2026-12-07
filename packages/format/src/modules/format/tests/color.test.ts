@@ -34,6 +34,7 @@ Vitest.describe('Format.color runtime', () => {
       Format.color(Color.black()),
       Format.compile,
     );
+
     Vitest.expect(result).toBe('\x1b[30m\x1b[1mstart\x1b[0m\x1b[0m');
   });
 

@@ -69,6 +69,7 @@ export const resolveListStatus = (
   value: string | undefined,
 ): Effect.Effect<ListStatus | undefined, string> => {
   if (value === undefined || value === '') return Effect.succeed(undefined);
+
   return isListStatus(value)
     ? Effect.succeed(value)
     : Effect.fail(`Unknown status '${value}'. Use one of: ${LIST_STATUSES.join(', ')}.`);
@@ -86,18 +87,21 @@ export const resolveListStatus = (
 export const list = (
   scope: StoreScope,
   options: ListOptions = {},
-): Effect.Effect<ReadonlyArray<Skill.Skill>, never> =>
+): Effect.Effect<ReadonlyArray<Skill.Skill>, never, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const skills = yield* SkillStore.list(rootOf(scope));
     const status = options.status;
+
     if (status === undefined) return skills;
     const wanted = status === 'valid';
+
     const verdicts = yield* Effect.forEach(skills, (skill) =>
       SkillStore.readRaw(rootOf(scope), skill.id).pipe(
         Effect.map((raw) => ({ skill, valid: Skill.verifySkillFile(skill.id, raw).valid })),
         Effect.orElseSucceed(() => ({ skill, valid: false })),
       ),
     );
+
     return verdicts.filter((entry) => entry.valid === wanted).map((entry) => entry.skill);
   });
 
@@ -107,7 +111,10 @@ export const list = (
  * @param name - skill directory name
  * @returns Effect resolving to the file contents, failing on unknown names
  */
-export const load = (scope: StoreScope, name: string): Effect.Effect<string, string> =>
+export const load = (
+  scope: StoreScope,
+  name: string,
+): Effect.Effect<string, string, SkillStore.StoreServices> =>
   SkillStore.readRaw(rootOf(scope), name);
 
 /** Verification outcome for one skill. */
@@ -140,14 +147,16 @@ const missingSkill: Skill.VerifyResult = {
 export const verify = (
   scope: StoreScope,
   name: string | undefined,
-): Effect.Effect<VerifyReport, string> =>
+): Effect.Effect<VerifyReport, string, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const root = rootOf(scope);
     const targets = name === undefined ? yield* SkillStore.names(root) : [name];
+
     if (name !== undefined) {
       // A single explicit name must exist; an unknown name is a failure.
       yield* SkillStore.readRaw(root, name).pipe(Effect.mapError(() => `Unknown skill '${name}'.`));
     }
+
     const entries = yield* Effect.forEach(targets, (target) =>
       SkillStore.readRaw(root, target).pipe(
         Effect.map((raw): VerifyEntry => ({
@@ -157,6 +166,7 @@ export const verify = (
         Effect.orElseSucceed((): VerifyEntry => ({ name: target, result: missingSkill })),
       ),
     );
+
     return {
       valid: entries.every((entry) => entry.result.valid),
       entries,
@@ -172,13 +182,17 @@ export const verify = (
  * @param input - skill fields
  * @returns Effect resolving to the saved skill, failing on invalid fields
  */
-export const create = (scope: StoreScope, input: CreateInput): Effect.Effect<Skill.Skill, string> =>
+export const create = (
+  scope: StoreScope,
+  input: CreateInput,
+): Effect.Effect<Skill.Skill, string, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     if (!Skill.isValidName(input.name)) {
       return yield* Effect.fail(
         `Invalid skill name '${input.name}' — use kebab-case (lowercase, hyphen-separated).`,
       );
     }
+
     const skill = yield* Skill.decodeUnknown({
       id: input.name,
       name: input.name,
@@ -191,7 +205,9 @@ export const create = (scope: StoreScope, input: CreateInput): Effect.Effect<Ski
       dependencies: [...input.dependencies],
       body: input.body,
     }).pipe(Effect.mapError(() => `Invalid skill fields for '${input.name}'.`));
+
     yield* SkillStore.save(rootOf(scope), skill);
+
     return skill;
   });
 
@@ -202,15 +218,21 @@ export const create = (scope: StoreScope, input: CreateInput): Effect.Effect<Ski
  * @param input - fields to change
  * @returns Effect resolving to the saved skill, failing on unknown names
  */
-export const modify = (scope: StoreScope, input: ModifyInput): Effect.Effect<Skill.Skill, string> =>
+export const modify = (
+  scope: StoreScope,
+  input: ModifyInput,
+): Effect.Effect<Skill.Skill, string, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const root = rootOf(scope);
     const skills = yield* SkillStore.list(root);
+
     const existing = skills.find(
       (candidate) => candidate.id === input.name || candidate.name === input.name,
     );
+
     if (existing === undefined) return yield* Effect.fail(`Unknown skill '${input.name}'.`);
     const encoded = Skill.encode(existing);
+
     const updated = yield* Skill.decodeUnknown({
       ...encoded,
       description: input.description ?? encoded.description,
@@ -222,7 +244,9 @@ export const modify = (scope: StoreScope, input: ModifyInput): Effect.Effect<Ski
         input.dependencies === undefined ? [...encoded.dependencies] : [...input.dependencies],
       body: input.body ?? encoded.body,
     }).pipe(Effect.mapError(() => `Invalid skill fields for '${input.name}'.`));
+
     yield* SkillStore.save(root, updated);
+
     return updated;
   });
 
@@ -232,5 +256,7 @@ export const modify = (scope: StoreScope, input: ModifyInput): Effect.Effect<Ski
  * @param name - skill directory name
  * @returns Effect completing once removed, failing on unknown names
  */
-export const remove = (scope: StoreScope, name: string): Effect.Effect<void, string> =>
-  SkillStore.remove(rootOf(scope), name);
+export const remove = (
+  scope: StoreScope,
+  name: string,
+): Effect.Effect<void, string, SkillStore.StoreServices> => SkillStore.remove(rootOf(scope), name);

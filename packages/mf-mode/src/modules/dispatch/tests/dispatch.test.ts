@@ -8,6 +8,7 @@ Vitest.describe('plan', () => {
       'P',
       'write',
     );
+
     Vitest.expect([plan.binary, ...plan.args]).toEqual([
       'claude',
       '-p',
@@ -31,6 +32,7 @@ Vitest.describe('plan', () => {
       'P',
       'read-only',
     );
+
     Vitest.expect([plan.binary, ...plan.args]).toEqual([
       'codex',
       'exec',
@@ -51,6 +53,7 @@ Vitest.describe('plan', () => {
       'P',
       'write',
     );
+
     Vitest.expect([plan.binary, ...plan.args]).toEqual([
       'opencode',
       'run',
@@ -71,6 +74,7 @@ Vitest.describe('plan', () => {
       'P',
       'read-only',
     );
+
     Vitest.expect([plan.binary, ...plan.args]).toEqual([
       'pi',
       '-p',
@@ -90,6 +94,7 @@ Vitest.describe('plan', () => {
       'P',
       'write',
     );
+
     Vitest.expect([plan.binary, ...plan.args]).toEqual([
       'agy',
       '-p',
@@ -187,11 +192,13 @@ Vitest.describe('launch', () => {
 Vitest.describe('describe and prompt', () => {
   Vitest.it('replaces the prompt with a placeholder and quotes odd args', () => {
     const text = 'a long brief';
+
     const codex = Dispatch.plan(
       { harness: 'codex', model: 'gpt-5.5', effort: 'low' },
       text,
       'write',
     );
+
     Vitest.expect(Dispatch.describe(codex, text)).toBe(
       `codex exec --model gpt-5.5 --config 'model_reasoning_effort="low"' --sandbox workspace-write - < <brief>`,
     );
@@ -199,11 +206,13 @@ Vitest.describe('describe and prompt', () => {
     Vitest.expect(Dispatch.describe(opencode, text)).toBe(
       'opencode run --model openai/gpt-5.5 --auto <brief>',
     );
+
     const antigravity = Dispatch.plan(
       { harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' },
       text,
       'write',
     );
+
     Vitest.expect(Dispatch.describe(antigravity, text)).toBe(
       'agy -p <brief> --model gemini-4-neon --effort high --mode auto',
     );

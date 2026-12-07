@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import { ProfileStore } from '../../services/index.js';
 import * as Interactive from '../interactive/index.js';
 import {
@@ -42,15 +42,42 @@ export const USAGE =
 export type CliFields = ProfileFields;
 
 /** Parsed `/mf-profiles-cli` invocation. Never prompts — gaps fail. */
-export type CliAction =
-  | { readonly kind: 'Help' }
-  | { readonly kind: 'List'; readonly status: string | undefined }
-  | { readonly kind: 'Show'; readonly name: string }
-  | { readonly kind: 'Verify'; readonly names: ReadonlyArray<string>; readonly strict: boolean }
-  | { readonly kind: 'Doctor'; readonly check: boolean; readonly dir: string | undefined }
-  | { readonly kind: 'Create'; readonly name: string; readonly fields: ProfileFields }
-  | { readonly kind: 'Modify'; readonly name: string; readonly fields: ProfileFields }
-  | { readonly kind: 'Delete'; readonly name: string };
+const ProfileFieldsSchema = Schema.Struct({
+  description: Schema.UndefinedOr(Schema.String),
+  model: Schema.UndefinedOr(Schema.String),
+  skills: Schema.UndefinedOr(Schema.Array(Schema.String)),
+  instructions: Schema.UndefinedOr(Schema.String),
+  checklist: Schema.UndefinedOr(Schema.Array(Schema.String)),
+});
+
+const CliActionSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('Help') }),
+  Schema.Struct({ kind: Schema.Literal('List'), status: Schema.UndefinedOr(Schema.String) }),
+  Schema.Struct({ kind: Schema.Literal('Show'), name: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal('Verify'),
+    names: Schema.Array(Schema.String),
+    strict: Schema.Boolean,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Doctor'),
+    check: Schema.Boolean,
+    dir: Schema.UndefinedOr(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Create'),
+    name: Schema.String,
+    fields: ProfileFieldsSchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('Modify'),
+    name: Schema.String,
+    fields: ProfileFieldsSchema,
+  }),
+  Schema.Struct({ kind: Schema.Literal('Delete'), name: Schema.String }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type CliAction = typeof CliActionSchema.Type;
 
 /** Flags this CLI understands on `create` / `modify`. Anything else is usage. */
 const KNOWN_FLAGS: ReadonlySet<string> = new Set([
@@ -78,19 +105,25 @@ const splitTokens = (tokens: readonly string[], known: ReadonlySet<string>): Spl
   const positionals: string[] = [];
   const pairs: Array<[string, string]> = [];
   const unknown: string[] = [];
+
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index] ?? '';
+
     if (!token.startsWith('--')) {
       positionals.push(token);
       continue;
     }
+
     const body = token.slice(2);
     const equals = body.indexOf('=');
+
     if (equals > 0) {
       pairs.push([body.slice(0, equals), body.slice(equals + 1)]);
       continue;
     }
+
     const next = tokens[index + 1];
+
     if (next !== undefined && !next.startsWith('--')) {
       pairs.push([body, next]);
       index++;
@@ -98,10 +131,13 @@ const splitTokens = (tokens: readonly string[], known: ReadonlySet<string>): Spl
       pairs.push([body, '']);
     }
   }
+
   const flags = Object.fromEntries(pairs);
+
   for (const key of Object.keys(flags)) {
     if (!known.has(key)) unknown.push(`--${key}`);
   }
+
   return { positionals, flags, unknown };
 };
 
@@ -111,10 +147,12 @@ const one = (value: string | undefined): string | undefined =>
 /** Comma-separated skill names. Blank or absent reads as undefined. */
 const csv = (value: string | undefined): readonly string[] | undefined => {
   if (value === undefined || value === '') return undefined;
+
   const parts = value
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part !== '');
+
   return parts.length > 0 ? parts : undefined;
 };
 
@@ -126,10 +164,12 @@ const csv = (value: string | undefined): readonly string[] | undefined => {
  */
 const checklistOf = (value: string | undefined): readonly string[] | undefined => {
   if (value === undefined || value === '') return undefined;
+
   const parts = value
     .split(';')
     .map((part) => part.trim())
     .filter((part) => part !== '');
+
   return parts.length > 0 ? parts : undefined;
 };
 
@@ -150,46 +190,61 @@ const fieldsOf = (split: SplitTokens): ProfileFields => ({
 export const parseCliArgs = (args: string): CliAction => {
   const tokens = Interactive.tokenize(args);
   const head = tokens[0];
+
   if (head === undefined) return { kind: 'Help' };
+
   switch (head) {
     case 'list': {
       const split = splitTokens(tokens.slice(1), KNOWN_LIST_FLAGS);
+
       if (split.unknown.length > 0) return { kind: 'Help' };
+
       return { kind: 'List', status: one(split.flags['status']) };
     }
+
     case 'show':
       return tokens[1] === undefined ? { kind: 'Help' } : { kind: 'Show', name: tokens[1] };
     case 'verify': {
       const strict = tokens.includes('--strict');
+
       const split = splitTokens(
         tokens.slice(1).filter((token) => token !== '--strict'),
         new Set(),
       );
+
       if (split.unknown.length > 0) return { kind: 'Help' };
+
       return {
         kind: 'Verify',
         names: split.positionals.filter((token) => token !== ''),
         strict,
       };
     }
+
     case 'doctor': {
       const split = splitTokens(tokens.slice(1), KNOWN_DOCTOR_FLAGS);
+
       if (split.unknown.length > 0 || split.positionals.length > 0) return { kind: 'Help' };
+
       return {
         kind: 'Doctor',
         check: split.flags['check'] !== undefined,
         dir: one(split.flags['dir']),
       };
     }
+
     case 'delete':
       return tokens[1] === undefined ? { kind: 'Help' } : { kind: 'Delete', name: tokens[1] };
     case 'create':
     case 'modify': {
       const split = splitTokens(tokens.slice(1), KNOWN_FLAGS);
       const name = split.positionals[0];
+
       if (name === undefined || split.unknown.length > 0) return { kind: 'Help' };
+
       return { kind: head === 'create' ? 'Create' : 'Modify', name, fields: fieldsOf(split) };
     }
+
     case 'help':
     case '--help':
     case '-h':
@@ -213,9 +268,10 @@ export const run = (
   args: string,
   ui: Interactive.InteractiveUi,
   cwd: string,
-): Effect.Effect<void, string, ProfileStore.ProfileStore> => {
+): Effect.Effect<void, string, ProfileStore.ProfileStore | FileSystem.FileSystem | Path.Path> => {
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
+
   return Effect.gen(function* () {
     switch (action.kind) {
       case 'Help':
@@ -223,30 +279,40 @@ export const run = (
       case 'List': {
         const status = yield* resolveListStatus(action.status);
         const profiles = yield* list(cwd);
+
         const shown =
           status === undefined
             ? profiles.map((profile) => ({ profile, warningCount: 0 }))
             : yield* filterByStatus(cwd, profiles, status);
+
         if (shown.length === 0 && status !== undefined) {
           return yield* say(`No profiles with status '${status}'.`);
         }
+
         return yield* say(Renderers.list(shown));
       }
+
       case 'Show': {
         const profile = yield* show(cwd, action.name);
+
         return yield* say(Renderers.show(profile));
       }
+
       case 'Verify': {
         const report = yield* verifyAll(cwd, action.names.length > 0 ? action.names : undefined, {
           strict: action.strict,
         });
+
         for (const entry of report.entries) {
           yield* say(Renderers.verify(entry.name, entry.result));
         }
+
         for (const warning of report.warnings) {
           yield* Effect.sync(() => ui.notify(`! ${warning}`, 'warning'));
         }
+
         const failed = report.entries.filter((entry) => !entry.result.valid);
+
         if (failed.length > 0) {
           return yield* Effect.fail(
             `Verification failed: ${failed
@@ -258,22 +324,31 @@ export const run = (
               .join('; ')}`,
           );
         }
+
         return;
       }
+
       case 'Doctor': {
         const result = yield* doctor(action.dir ?? cwd, action.check);
+
         return yield* say(Renderers.doctor(result));
       }
+
       case 'Create': {
         const profile = yield* create(cwd, action.name, action.fields);
+
         return yield* say(Renderers.saved(profile));
       }
+
       case 'Modify': {
         const profile = yield* modify(cwd, action.name, action.fields);
+
         return yield* say(Renderers.saved(profile));
       }
+
       case 'Delete': {
         const profile = yield* remove(cwd, action.name);
+
         return yield* say(Renderers.deleted(profile.name));
       }
     }

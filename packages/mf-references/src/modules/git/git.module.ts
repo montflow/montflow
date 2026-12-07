@@ -1,6 +1,6 @@
-// oxlint-disable-next-line montflow/no-node-platform-imports -- Git.Default is the package's single git composition seam; every command is argv-only and no other module spawns a process.
-import { spawn } from 'node:child_process';
-import { Context, Effect, Layer } from 'effect';
+import { Context, Effect, Layer, Option, Predicate, Schema, Stream } from 'effect';
+import type { PlatformError } from 'effect/PlatformError';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import { COMMIT_PATTERN } from '../reference/index.js';
 
 /**
@@ -121,8 +121,11 @@ export const tagName = (ref: string): string =>
  */
 export const branchName = (ref: string): string => {
   if (ref.startsWith('refs/heads/')) return ref.slice('refs/heads/'.length);
+
   if (ref.startsWith('refs/remotes/origin/')) return ref.slice('refs/remotes/origin/'.length);
+
   if (ref.startsWith('refs/remotes/')) return ref.slice('refs/remotes/'.length);
+
   return ref;
 };
 
@@ -130,11 +133,18 @@ export const branchName = (ref: string): string => {
  * Outcome of the no-ref comparison B002 §8.3 pins down: the clone must be
  * attached to the remote's default branch.
  */
-export type UnpinnedComparison =
-  | { readonly kind: 'match' }
-  | { readonly kind: 'no-upstream' }
-  | { readonly kind: 'detached'; readonly expected: string }
-  | { readonly kind: 'branch'; readonly current: string; readonly expected: string };
+const UnpinnedComparisonSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('match') }),
+  Schema.Struct({ kind: Schema.Literal('no-upstream') }),
+  Schema.Struct({ kind: Schema.Literal('detached'), expected: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal('branch'),
+    current: Schema.String,
+    expected: Schema.String,
+  }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type UnpinnedComparison = typeof UnpinnedComparisonSchema.Type;
 
 /**
  * The one unpinned comparison `status` and `verify --clones` share.
@@ -151,12 +161,15 @@ export const compareUnpinned = (
   defaultBranch: string | undefined,
 ): UnpinnedComparison => {
   if (defaultBranch === undefined) return { kind: 'no-upstream' };
+
   if (currentRef === undefined || currentRef === '' || currentRef === 'HEAD') {
     return { kind: 'detached', expected: defaultBranch };
   }
+
   if (currentRef !== defaultBranch) {
     return { kind: 'branch', current: currentRef, expected: defaultBranch };
   }
+
   return { kind: 'match' };
 };
 
@@ -182,8 +195,11 @@ export const isTagCandidate = (ref: string): boolean =>
  */
 export const classifyRefSpelling = (ref: string): RefKind => {
   const trimmed = ref.trim();
+
   if (COMMIT_PATTERN.test(trimmed)) return 'commit';
+
   if (isTagCandidate(trimmed)) return 'tag';
+
   return 'branch';
 };
 
@@ -214,81 +230,97 @@ export const resolveRemoteRef = (
   rows.find((row) => row.ref === `refs/heads/${ref}`)?.sha ??
   rows.find((row) => row.ref === `refs/remotes/origin/${ref}`)?.sha;
 
-/** Run one `git` command with the stable `C` locale. Interruption kills the child. */
-const runGit = (
+/** Collect one child stream as UTF-8 text. */
+const collectText = (
+  stream: Stream.Stream<Uint8Array, PlatformError>,
+): Effect.Effect<string, PlatformError> =>
+  stream.pipe(
+    Stream.decodeText,
+    Stream.runCollect,
+    Effect.map((chunks) => chunks.join('')),
+  );
+
+/** The result a timed-out git call reports, as the old abort signal did. */
+const TIMED_OUT: GitCommandResult = {
+  ok: false,
+  stdout: '',
+  stderr: '',
+  message: 'The operation was aborted due to timeout',
+  missingBinary: false,
+};
+
+/** Encode a spawn failure; a missing `git` executable is its own refusal. */
+const spawnFailure = (error: PlatformError): GitCommandResult => {
+  const missingBinary = Predicate.isTagged(error.reason, 'NotFound');
+
+  return {
+    ok: false,
+    stdout: '',
+    stderr: '',
+    message: missingBinary ? 'git is not installed or not on PATH' : firstLine(error.message),
+    missingBinary,
+  };
+};
+
+/**
+ * Run one `git` command with the stable `C` locale. The child is scoped, so
+ * a timeout or interruption kills it.
+ */
+const runGitWith = (
+  spawner: ChildProcessSpawner.ChildProcessSpawner['Service'],
   args: ReadonlyArray<string>,
   timeout = TIMEOUT_MS,
 ): Effect.Effect<GitCommandResult> =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      // oxlint-disable-next-line montflow/no-process-env -- Git.Default is the one composition seam that spawns git; LC_ALL=C keeps stderr text stable for messages.
-      const env = { ...process.env, LC_ALL: 'C' };
-      return spawn('git', [...args], {
-        env,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        signal: AbortSignal.timeout(timeout),
-      });
-    }),
-    (child) =>
-      Effect.callback<GitCommandResult>((resume) => {
-        let stdout = '';
-        let stderr = '';
-        let settled = false;
-        const settle = (result: GitCommandResult): void => {
-          if (settled) return;
-          settled = true;
-          resume(Effect.succeed(result));
-        };
-        child.stdout?.on('data', (chunk: Buffer) => {
-          stdout += chunk.toString();
-        });
-        child.stderr?.on('data', (chunk: Buffer) => {
-          stderr += chunk.toString();
-        });
-        child.on('error', (error: NodeJS.ErrnoException) => {
-          const missingBinary = error.code === 'ENOENT';
-          settle({
-            ok: false,
-            stdout: stdout.trim(),
-            stderr: stderr.trim(),
-            message: missingBinary
-              ? 'git is not installed or not on PATH'
-              : firstLine(error.message),
-            missingBinary,
-          });
-        });
-        child.on('close', (code) => {
-          const out = stdout.trim();
-          const err = stderr.trim();
-          settle({
-            ok: code === 0,
-            stdout: out,
-            stderr: err,
-            message: firstLine(err) || (code === 0 ? '' : `git exited with code ${code ?? 'null'}`),
-            missingBinary: false,
-          });
-        });
-        return Effect.void;
+  Effect.gen(function* () {
+    const child = yield* spawner.spawn(
+      ChildProcess.make('git', [...args], {
+        env: { LC_ALL: 'C' },
+        extendEnv: true,
+        stdin: 'ignore',
+        stdout: 'pipe',
+        stderr: 'pipe',
       }),
-    (child) =>
-      Effect.sync(() => {
-        if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-      }),
+    );
+
+    const [stdout, stderr, code] = yield* Effect.all(
+      [collectText(child.stdout), collectText(child.stderr), child.exitCode],
+      { concurrency: 'unbounded' },
+    );
+
+    const err = stderr.trim();
+
+    return {
+      ok: code === 0,
+      stdout: stdout.trim(),
+      stderr: err,
+      message: firstLine(err) || (code === 0 ? '' : `git exited with code ${code}`),
+      missingBinary: false,
+    } satisfies GitCommandResult;
+  }).pipe(
+    Effect.scoped,
+    Effect.timeoutOption(timeout),
+    Effect.map(Option.getOrElse(() => TIMED_OUT)),
+    Effect.catch((error: PlatformError) => Effect.succeed(spawnFailure(error))),
   );
 
 /** Parse `ls-remote` lines into verbatim rows. */
 const parseRemoteRows = (stdout: string): ReadonlyArray<RemoteRefRow> => {
   const rows: Array<RemoteRefRow> = [];
+
   for (const line of stdout.split('\n')) {
     const trimmed = line.trim();
+
     if (trimmed === '') continue;
     const separator = trimmed.indexOf('\t');
+
     if (separator === -1) continue;
     const sha = trimmed.slice(0, separator).trim();
     const ref = trimmed.slice(separator + 1).trim();
+
     if (sha === '' || ref === '') continue;
     rows.push({ ref, sha });
   }
+
   return rows;
 };
 
@@ -356,9 +388,15 @@ export interface GitPortImpl {
   ) => Effect.Effect<GitCommandResult>;
 }
 
-const make = Effect.sync(() => {
+const make = Effect.gen(function* () {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+  const runGit = (args: ReadonlyArray<string>, timeout?: number) =>
+    runGitWith(spawner, args, timeout);
+
   const isRepo = Effect.fn('Git.isRepo')(function* (path: string) {
     const result = yield* runGit(['-C', path, 'rev-parse', '--is-inside-work-tree']);
+
     return {
       available: !result.missingBinary,
       workTree: result.ok && result.stdout === 'true',
@@ -367,11 +405,13 @@ const make = Effect.sync(() => {
 
   const origin = Effect.fn('Git.origin')(function* (path: string) {
     const result = yield* runGit(['-C', path, 'remote', 'get-url', 'origin']);
+
     return result.ok && result.stdout !== '' ? result.stdout : undefined;
   });
 
   const isShallow = Effect.fn('Git.isShallow')(function* (path: string) {
     const result = yield* runGit(['-C', path, 'rev-parse', '--is-shallow-repository']);
+
     return result.ok && result.stdout === 'true';
   });
 
@@ -383,7 +423,9 @@ const make = Effect.sync(() => {
       '--porcelain=v1',
       '--untracked-files=normal',
     ]);
+
     const entries = result.ok ? result.stdout.split('\n').filter((line) => line.trim() !== '') : [];
+
     return {
       ok: result.ok,
       dirty: result.ok && entries.length > 0,
@@ -395,12 +437,15 @@ const make = Effect.sync(() => {
 
   const head = Effect.fn('Git.head')(function* (path: string) {
     const result = yield* runGit(['-C', path, 'rev-parse', 'HEAD']);
+
     return result.ok && result.stdout !== '' ? result.stdout : undefined;
   });
 
   const currentBranch = Effect.fn('Git.currentBranch')(function* (path: string) {
     const result = yield* runGit(['-C', path, 'rev-parse', '--abbrev-ref', 'HEAD']);
+
     if (!result.ok || result.stdout === '' || result.stdout === 'HEAD') return undefined;
+
     return result.stdout;
   });
 
@@ -413,6 +458,7 @@ const make = Effect.sync(() => {
       '--quiet',
       `${candidate}^{commit}`,
     ]);
+
     return result.ok && result.stdout !== '' ? result.stdout : undefined;
   });
 
@@ -420,8 +466,10 @@ const make = Effect.sync(() => {
     const ref = value.trim();
     const name = tagName(ref);
     const candidate = isTagCandidate(ref);
+
     if (COMMIT_PATTERN.test(ref)) {
       const sha = yield* tryResolve(path, ref);
+
       if (sha !== undefined) {
         return {
           resolved: true,
@@ -434,6 +482,7 @@ const make = Effect.sync(() => {
     } else {
       if (candidate) {
         const tagSha = yield* tryResolve(path, `refs/tags/${name}`);
+
         if (tagSha !== undefined) {
           return {
             resolved: true,
@@ -444,7 +493,9 @@ const make = Effect.sync(() => {
           } satisfies RefResolution;
         }
       }
+
       const remoteSha = yield* tryResolve(path, `refs/remotes/origin/${ref}`);
+
       if (remoteSha !== undefined) {
         return {
           resolved: true,
@@ -454,7 +505,9 @@ const make = Effect.sync(() => {
           tagName: name,
         } satisfies RefResolution;
       }
+
       const localSha = yield* tryResolve(path, `refs/heads/${ref}`);
+
       if (localSha !== undefined) {
         return {
           resolved: true,
@@ -464,8 +517,10 @@ const make = Effect.sync(() => {
           tagName: name,
         } satisfies RefResolution;
       }
+
       if (ref.startsWith('refs/')) {
         const literalSha = yield* tryResolve(path, ref);
+
         if (literalSha !== undefined) {
           return {
             resolved: true,
@@ -477,6 +532,7 @@ const make = Effect.sync(() => {
         }
       }
     }
+
     return {
       resolved: false,
       kind: 'unresolved',
@@ -493,8 +549,10 @@ const make = Effect.sync(() => {
       '--short',
       'refs/remotes/origin/HEAD',
     ]);
+
     if (symbolic.ok && symbolic.stdout.startsWith('origin/')) {
       const branch = symbolic.stdout.slice('origin/'.length);
+
       const target = yield* runGit([
         '-C',
         path,
@@ -503,10 +561,14 @@ const make = Effect.sync(() => {
         '--quiet',
         `refs/remotes/origin/${branch}`,
       ]);
+
       if (target.ok) return branch;
     }
+
     const current = yield* currentBranch(path);
+
     if (current === undefined) return undefined;
+
     const upstream = yield* runGit([
       '-C',
       path,
@@ -515,7 +577,9 @@ const make = Effect.sync(() => {
       '--symbolic-full-name',
       '@{u}',
     ]);
+
     if (upstream.ok && upstream.stdout === `origin/${current}`) return current;
+
     return undefined;
   });
 
@@ -528,11 +592,14 @@ const make = Effect.sync(() => {
       '--count',
       `HEAD...${upstream}`,
     ]);
+
     if (!result.ok || result.stdout === '') return undefined;
     const [aheadText, behindText] = result.stdout.split(/\s+/);
     const ahead = Number.parseInt(aheadText ?? '', 10);
     const behind = Number.parseInt(behindText ?? '', 10);
+
     if (Number.isNaN(ahead) || Number.isNaN(behind)) return undefined;
+
     return { ahead, behind } satisfies RefCounts;
   });
 
@@ -546,11 +613,14 @@ const make = Effect.sync(() => {
       '--no-notes',
       sha,
     ]);
+
     if (!result.ok || result.stdout === '') return undefined;
     const separator = result.stdout.indexOf('\x1f');
     const subject = (separator === -1 ? result.stdout : result.stdout.slice(0, separator)).trim();
     const date = (separator === -1 ? '' : result.stdout.slice(separator + 1)).trim();
+
     if (subject === '' && date === '') return undefined;
+
     return { subject, date };
   });
 
@@ -575,6 +645,7 @@ const make = Effect.sync(() => {
     patterns: ReadonlyArray<string>,
   ) {
     const result = yield* runGit(['-C', path, 'ls-remote', '--quiet', 'origin', ...patterns]);
+
     return {
       ok: result.ok,
       rows: result.ok ? parseRemoteRows(result.stdout) : [],
@@ -588,8 +659,10 @@ const make = Effect.sync(() => {
     force = false,
   ) {
     const args = ['-C', path, '-c', 'advice.detachedHead=false', 'checkout'];
+
     if (force) args.push('-f');
     args.push('--detach', sha);
+
     return yield* runGit(args);
   });
 
@@ -600,8 +673,10 @@ const make = Effect.sync(() => {
     force = false,
   ) {
     const args = ['-C', path, 'checkout'];
+
     if (force) args.push('-f');
     args.push('-B', branch, startPoint);
+
     return yield* runGit(args);
   });
 
@@ -650,6 +725,7 @@ const make = Effect.sync(() => {
 });
 
 export const Id = '@montflow/GitPort';
+
 export type Id = typeof Id;
 
 export type Impl = GitPortImpl;

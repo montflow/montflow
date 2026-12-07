@@ -4,11 +4,13 @@ import * as GridPage from '../index.js';
 const makeContext = () => {
   const calls: Array<string> = [];
   const layers: Array<GridPage.KeymapLayer> = [];
+
   const context: GridPage.GridPageContext = {
     ui: {
       router: {
         register: (page) => {
           calls.push(`register:${page.name}`);
+
           return () => calls.push(`unregister:${page.name}`);
         },
         navigate: (destination) => calls.push(`navigate:${destination.type}`),
@@ -16,6 +18,7 @@ const makeContext = () => {
       },
       slot: (claim) => {
         calls.push(`slot:${claim.append ?? claim.prepend ?? claim.replace ?? ''}`);
+
         return () => calls.push('unclaim');
       },
     },
@@ -27,6 +30,7 @@ const makeContext = () => {
       },
     },
   };
+
   return { context, calls, layers };
 };
 
@@ -51,10 +55,12 @@ Vitest.describe('GridPagePort runtime', () => {
   Vitest.it('slot claims and releases a placement', () => {
     const { context, calls } = makeContext();
     const port = GridPage.makeGridPagePort(context);
+
     const cleanup = port.slot({
       append: 'home.footer.status',
       render: () => ({ chip: 'workspace' }),
     });
+
     cleanup();
     Vitest.expect(calls).toStrictEqual(['slot:home.footer.status', 'unclaim']);
   });

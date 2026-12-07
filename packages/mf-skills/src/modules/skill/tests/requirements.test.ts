@@ -45,11 +45,13 @@ Vitest.describe('Skill.missingRequirements', () => {
   Vitest.it.effect('returns only missing names in order', () =>
     Effect.gen(function* () {
       const installed = yield* installedEffect;
+
       const statuses = Skill.checkRequirements(installed, [
         'authoring-skills',
         'modifying-skills',
         'grilling',
       ]);
+
       Vitest.expect(Skill.missingRequirements(statuses)).toStrictEqual([
         'modifying-skills',
         'grilling',
