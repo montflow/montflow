@@ -62,7 +62,37 @@ Montflow's real `flake.nix` also pins Node, adds `curl` and `wget`, and, in
 interactive shells, re-enters your login shell so your prompt and aliases work
 inside the dev shell. Copy those parts if you want them.
 
-## Use it
+## Load the shell with direnv
+
+1. Install direnv and enable its hook for your shell. Follow the [direnv hook setup](https://direnv.net/docs/hook.html).
+2. From the repository root, run `direnv allow` to approve the committed `.envrc`. Repeat this step in each new Git worktree and after changes to `.envrc`.
+3. Run `bun install --frozen-lockfile`. The root `postinstall` syncs the Montflow artifacts and builds the plugins.
+
+The hook loads the flake whenever you enter the checkout. After installation,
+the flake adds that checkout’s `node_modules/.bin` to `PATH`, so you can run
+`mf-*` commands directly. For cached flake loads, install [nix-direnv](https://github.com/nix-community/nix-direnv)
+and enable it in your personal direnv configuration. Both setups use the same `.envrc`.
+
+Put machine-local environment variables in `.envrc.local`. The committed
+`.envrc` loads this optional file after the flake, so it can override flake
+defaults. Git ignores `.envrc.local` and the `.direnv/` cache.
+
+From outside the checkout, enter it and verify the loaded environment.
+
+```bash
+cd /path/to/montflow
+bun --version                  # 1.3.13
+node --version
+git --version
+test -d "$TMPDIR"
+mf-skills list
+```
+
+For a script or a terminal without the direnv hook, use `direnv exec .` from
+the approved checkout. For example, `direnv exec . mf-skills list` runs the
+CLI in the loaded environment.
+
+## Load the shell manually
 
 ```bash
 nix develop            # enter the dev shell
