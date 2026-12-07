@@ -21,13 +21,11 @@
     "@montflow/linting",
     "@montflow/model-fallback",
     "@montflow/opencode",
-    "@montflow/stlx",
     "@montflow/tooling-pack",
     "@montflow/tooling-oxfmt",
     "@montflow/tooling-oxlint",
     "@montflow/tooling-typescript",
-    "@montflow/version",
-    "@montflow/workflows"
+    "@montflow/version"
   ],
   "privatePackages": {
     "version": true,
