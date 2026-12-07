@@ -12,7 +12,8 @@
  *   1. register the checkout: `mf-references add` adopts the clone, pinned at
  *      its HEAD, and `mf-references doctor` git-ignores the clone
  *   2. install each selected utility (`mf-skills sync` for skills, `doctor`
- *      for the rest), skills first so playbook references resolve
+ *      for the rest), skills first so playbook references resolve;
+ *      `principles` and `playbooks` have no install step, `mode` ships them
  *   3. link `.claude/skills` to `../.agents/skills`, so Claude Code reads
  *      every skill; this step runs whatever `--only` picks
  *   4. verify each selected utility
@@ -36,7 +37,7 @@ interface Utility {
   /** The CLI name, for the report. */
   readonly cli: string;
   /** Install, given the workspace root. */
-  readonly install: (dir: string, check: boolean) => ReadonlyArray<string>;
+  readonly install?: (dir: string, check: boolean) => ReadonlyArray<string>;
   /** Verify, given the workspace root; empty when `doctor --check` is the check. */
   readonly verify: (dir: string) => ReadonlyArray<ReadonlyArray<string>>;
 }
@@ -65,13 +66,11 @@ const UTILITIES: Readonly<Record<string, Utility>> = {
   principles: {
     pkg: 'mf-principles',
     cli: 'mf-principles',
-    install: () => [],
     verify: (dir) => [['verify', '--all', '--dir', dir]],
   },
   playbooks: {
     pkg: 'mf-playbooks',
     cli: 'mf-playbooks',
-    install: () => [],
     verify: (dir) => [['verify', '--all', '--dir', dir]],
   },
   profiles: {
@@ -169,7 +168,7 @@ run('register', 'references', 'mf-references', doctor(dir, check));
 // 2. Install each utility.
 for (const name of utilities) {
   const utility = UTILITIES[name];
-  if (utility === undefined) continue;
+  if (utility?.install === undefined) continue;
   run(check ? 'check' : 'install', name, utility.pkg, utility.install(dir, check));
 }
 
