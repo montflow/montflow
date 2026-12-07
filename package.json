@@ -5,6 +5,7 @@
   "private": true,
   "packageManager": "bun@1.3.13",
   "workspaces": [
+    "apps/*",
     "packages/*",
     "tooling/*"
   ],
@@ -15,7 +16,9 @@
   "scripts": {
     "changeset": "changeset",
     "changeset:version": "changeset version",
-    "changeset:publish": "bun run --filter @montflow/core --filter @montflow/format build && changeset publish",
+    "changeset:stage": "bun run scripts/stage-npm-packages.ts",
+    "changeset:publish": "bun run build && bun run changeset:stage && changeset publish",
+    "mf": "bun run apps/cli/src/main.ts",
     "build": "turbo build",
     "test": "turbo test",
     "test:shard": "turbo test -- --typecheck.enabled=false --maxWorkers=100% --passWithNoTests",
@@ -29,15 +32,15 @@
     "lint:fix": "turbo lint:fix",
     "pack:plugins": "bun run --cwd tooling/pack cli pack",
     "mf-release:check": "bun run --cwd packages/version check:release -- --root $PWD",
-    "mf-skills:check": "bun run --cwd packages/mf-skills cli verify --dir $PWD && bun run --cwd packages/mf-skills cli doctor --check --dir $PWD",
-    "mf-prompts:check": "bun run --cwd packages/mf-prompts cli verify --all --dir $PWD && bun run --cwd packages/mf-prompts cli doctor --check --dir $PWD",
-    "mf-profiles:check": "bun run --cwd packages/mf-profiles cli verify --dir $PWD && bun run --cwd packages/mf-profiles cli doctor --check --dir $PWD",
-    "mf-model-fallback:check": "bun run --cwd packages/mf-model-fallback cli doctor --check --dir $PWD && bun run --cwd packages/mf-model-fallback cli status --dir $PWD && bun run --cwd packages/mf-model-fallback cli status --check --dir $PWD/packages/mf-model-fallback/fixtures/valid && (bun run --cwd packages/mf-model-fallback cli status --dir $PWD/packages/mf-model-fallback/fixtures/invalid >/dev/null 2>&1; test $? -eq 1)",
-    "mf-references:check": "bun run --cwd packages/mf-references cli verify --dir $PWD && bun run --cwd packages/mf-references cli doctor --check --dir $PWD",
-    "mf-principles:check": "bun run --cwd packages/mf-principles cli verify --all --dir $PWD",
-    "mf-playbooks:check": "bun run --cwd packages/mf-playbooks cli verify --all --dir $PWD",
-    "mf-mode:check": "bun run --cwd packages/mf-mode cli verify --dir $PWD && bun run --cwd packages/mf-mode cli doctor --check --dir $PWD",
-    "mf-doctor": "bun run --cwd packages/mf-skills cli doctor --dir $PWD && bun run --cwd packages/mf-prompts cli doctor --dir $PWD && bun run --cwd packages/mf-profiles cli doctor --dir $PWD && bun run --cwd packages/mf-references cli doctor --dir $PWD && bun run --cwd packages/mf-mode cli doctor --dir $PWD && bun run --cwd packages/mf-model-fallback cli doctor --dir $PWD",
+    "mf-skills:check": "bun run --cwd apps/cli cli skills verify --dir $PWD && bun run --cwd apps/cli cli skills doctor --check --dir $PWD",
+    "mf-prompts:check": "bun run --cwd apps/cli cli prompts verify --all --dir $PWD && bun run --cwd apps/cli cli prompts doctor --check --dir $PWD",
+    "mf-profiles:check": "bun run --cwd apps/cli cli profiles verify --dir $PWD && bun run --cwd apps/cli cli profiles doctor --check --dir $PWD",
+    "mf-model-fallback:check": "bun run --cwd apps/cli cli model-fallback doctor --check --dir $PWD && bun run --cwd apps/cli cli model-fallback status --dir $PWD && bun run --cwd apps/cli cli model-fallback status --check --dir $PWD/packages/mf-model-fallback/fixtures/valid && (bun run --cwd apps/cli cli model-fallback status --dir $PWD/packages/mf-model-fallback/fixtures/invalid >/dev/null 2>&1; test $? -eq 1)",
+    "mf-references:check": "bun run --cwd apps/cli cli references verify --dir $PWD && bun run --cwd apps/cli cli references doctor --check --dir $PWD",
+    "mf-principles:check": "bun run --cwd apps/cli cli principles verify --all --dir $PWD",
+    "mf-playbooks:check": "bun run --cwd apps/cli cli playbooks verify --all --dir $PWD",
+    "mf-mode:check": "bun run --cwd apps/cli cli mode verify --dir $PWD && bun run --cwd apps/cli cli mode doctor --check --dir $PWD",
+    "mf-doctor": "bun run --cwd apps/cli cli skills doctor --dir $PWD && bun run --cwd apps/cli cli prompts doctor --dir $PWD && bun run --cwd apps/cli cli profiles doctor --dir $PWD && bun run --cwd apps/cli cli references doctor --dir $PWD && bun run --cwd apps/cli cli mode doctor --dir $PWD && bun run --cwd apps/cli cli model-fallback doctor --dir $PWD",
     "mf-release:check-and-skills": "bun run mf-release:check && bun run mf-skills:check",
     "mf-check": "bun run mf-release:check && bun run mf-ignore:check && bun run mf-skills:check && bun run mf-prompts:check && bun run mf-profiles:check && bun run mf-model-fallback:check && bun run mf-references:check && bun run mf-principles:check && bun run mf-playbooks:check && bun run mf-mode:check",
     "mf-gate:fast": "bun run lint:check && bun run fmt:check && bun run ts:check && bun run mf-check",
@@ -55,6 +58,9 @@
     "lefthook": "2.1.10",
     "oxfmt": "0.63.0",
     "oxlint": "1.78.0",
-    "turbo": "^2.5.8"
+    "rolldown": "1.2.4",
+    "rolldown-plugin-dts": "0.30.4",
+    "turbo": "^2.5.8",
+    "typescript": "^7.0.2"
   }
 }

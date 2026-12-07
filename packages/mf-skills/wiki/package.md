@@ -1,6 +1,6 @@
 Import skill primitives into an OpenCode extension in 1 minute.
 
-`@montflow/skills` is the Effect-first home for [skill](./skills.md) descriptors, the `mf-skills` CLI (also `/mf-skills` in the OpenCode host), the /mf-skills interactive menu, and the `doctor` that installs the authoring skills.
+`@montflow/skills` is the Effect-first home for [skill](./skills.md) descriptors, the `mf skills` command (also `/mf-skills` in the OpenCode host), the /mf-skills interactive menu, and the `doctor` that installs the authoring skills.
 
 ## Use it
 
@@ -33,12 +33,12 @@ const program = Effect.gen(function* () {
    `encodeSkillFile` handle the whole `SKILL.md` file.
 3. `isValidName(name)` — slug check. `slugify(raw)` — display name → slug.
 4. `verifySkillFile(dirName, markdown)` — ownership-aware shape check
-   (`mf-skills verify`): `mf-*` skills must satisfy the full standard
+   (`mf skills verify`): `mf-*` skills must satisfy the full standard
    (`verifyStandardSkillFile`); a skill carrying `metadata.diverged: true` is
    exempt and reports `✓ diverged`; generic and vendored skills only have to
    exist. `hasMetadataFlag(markdown, flag)` reads one nested `metadata` flag
    (block and flow mappings, quoted scalars all count).
-5. `mf-skills` (binary) / `/mf-skills` (OpenCode) — `doctor`, `list`, `show`,
+5. `mf skills` (terminal) / `/mf-skills` (OpenCode) — `doctor`, `list`, `show`,
    `verify`, `create`, `modify`, `delete` over `.agents/skills/`.
 6. /mf-skills — the interactive menu: browse, list, manual or agentic
    create, show, modify, delete, re-verify.
@@ -50,7 +50,7 @@ Storage paths and file shape are documented separately — see [storage](./stora
 
 ## Status
 
-Private `0.0.1`, source-only — OpenCode loads `.ts` directly. `bun install` from root, then `turbo test` / `ts:check` cover it.
+The npm package ships JavaScript, TypeScript declarations, and the skill payload. Install it with `mf packages install skills`.
 
 ## See also
 

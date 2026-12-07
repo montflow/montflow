@@ -51,7 +51,7 @@ Vitest.describe('workspace and issue engines', () => {
           );
         }
 
-        // Aggregate `mf-mode verify` allows unconfigured repos without failing CI.
+        // Aggregate `mf mode verify` allows unconfigured repos without failing CI.
         const agg = yield* WorkspaceEngines.verify(root, { allowUnconfigured: true }).pipe(
           Effect.provide(testLayer),
         );
@@ -847,7 +847,7 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
         orchestrator: 'pi:openai/gpt-5.5',
       });
       Vitest.expect(failure(exit)).toContain('pi:openai/gpt-5.5 (pi not installed)');
-      Vitest.expect(failure(exit)).toContain('mf-mode roles set orchestrator');
+      Vitest.expect(failure(exit)).toContain('mf mode roles set orchestrator');
     }),
   );
 

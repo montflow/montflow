@@ -5,13 +5,13 @@
  *   bun run <montflow>/scripts/setup.ts [--dir <repo>] [--only <a,b>] [--check]
  *
  * Expects this checkout at `<repo>/.agents/@montflow/references/montflow/source` (the README's
- * Setup Prompt clones it there). Every step is an existing `mf-*` command run
- * through `bun run --cwd <montflow>/packages/<pkg> cli`, so setup does nothing
- * the CLIs do not already do:
+ * Setup Prompt clones it there). Every step is an existing `mf <domain>` command
+ * run through `bun run --cwd <montflow>/apps/cli cli`, so setup does nothing
+ * the CLI does not already do:
  *
- *   1. register the checkout: `mf-references add` adopts the clone, pinned at
- *      its HEAD, and `mf-references doctor` git-ignores the clone
- *   2. install each selected utility (`mf-skills sync` for skills, `doctor`
+ *   1. register the checkout: `mf references add` adopts the clone, pinned at
+ *      its HEAD, and `mf references doctor` git-ignores the clone
+ *   2. install each selected utility (`mf skills sync` for skills, `doctor`
  *      for the rest), skills first so playbook references resolve;
  *      `principles` and `playbooks` have no install step, `mode` ships them
  *   3. link `.claude/skills` to `../.agents/skills`, so Claude Code reads
@@ -32,10 +32,8 @@ const URL = 'https://github.com/montflow/montflow.git';
 const PURPOSE = 'The montflow monorepo, the install source of its CLIs, skills and stores.';
 
 interface Utility {
-  /** Package directory under `packages/`. */
-  readonly pkg: string;
-  /** The CLI name, for the report. */
-  readonly cli: string;
+  /** Domain subcommand under `mf <domain>`. */
+  readonly domain: string;
   /** Install, given the workspace root. */
   readonly install?: (dir: string, check: boolean) => ReadonlyArray<string>;
   /** Verify, given the workspace root; empty when `doctor --check` is the check. */
@@ -52,48 +50,40 @@ const doctor = (dir: string, check: boolean): ReadonlyArray<string> => [
 /** Every utility, in install order: skills first, then what verifies against them. */
 const UTILITIES: Readonly<Record<string, Utility>> = {
   skills: {
-    pkg: 'mf-skills',
-    cli: 'mf-skills',
+    domain: 'skills',
     install: (dir, check) => ['sync', '--source', MONTFLOW, '--target', dir, ...(check ? ['--check'] : [])],
     verify: (dir) => [['verify', '--dir', dir]],
   },
   mode: {
-    pkg: 'mf-mode',
-    cli: 'mf-mode',
+    domain: 'mode',
     install: doctor,
     verify: (dir) => [['verify', '--dir', dir]],
   },
   principles: {
-    pkg: 'mf-principles',
-    cli: 'mf-principles',
+    domain: 'principles',
     verify: (dir) => [['verify', '--all', '--dir', dir]],
   },
   playbooks: {
-    pkg: 'mf-playbooks',
-    cli: 'mf-playbooks',
+    domain: 'playbooks',
     verify: (dir) => [['verify', '--all', '--dir', dir]],
   },
   profiles: {
-    pkg: 'mf-profiles',
-    cli: 'mf-profiles',
+    domain: 'profiles',
     install: doctor,
     verify: (dir) => [['verify', '--dir', dir]],
   },
   prompts: {
-    pkg: 'mf-prompts',
-    cli: 'mf-prompts',
+    domain: 'prompts',
     install: doctor,
     verify: (dir) => [['verify', '--all', '--dir', dir]],
   },
   references: {
-    pkg: 'mf-references',
-    cli: 'mf-references',
+    domain: 'references',
     install: doctor,
     verify: (dir) => [['verify', '--dir', dir]],
   },
   'model-fallback': {
-    pkg: 'mf-model-fallback',
-    cli: 'mf-model-fallback',
+    domain: 'model-fallback',
     install: doctor,
     verify: () => [],
   },
@@ -138,13 +128,17 @@ if (!Fs.existsSync(expected) || Fs.realpathSync(expected) !== Fs.realpathSync(MO
 let failures = 0;
 
 /** Run one CLI verb and print one report line; the CLI's own output only on failure. */
-const run = (step: string, utility: string, pkg: string, args: ReadonlyArray<string>): boolean => {
-  const result = spawnSync('bun', ['run', '--cwd', Path.join(MONTFLOW, 'packages', pkg), 'cli', ...args], {
+const run = (step: string, utility: string, domain: string, args: ReadonlyArray<string>): boolean => {
+  const result = spawnSync('bun', ['run', '--cwd', Path.join(MONTFLOW, 'apps', 'cli'), 'cli', domain, ...args], {
     encoding: 'utf8',
     env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
   });
   const ok = result.status === 0;
-  console.log(`step=${step} utility=${utility} status=${ok ? 'ok' : 'failed'} command="${UTILITIES[utility]?.cli ?? pkg} ${args.map((arg) => (arg === dir ? '<repo>' : arg === MONTFLOW ? '<montflow>' : arg.includes(' ') ? JSON.stringify(arg).replaceAll('"', "'") : arg)).join(' ')}"`);
+  const formattedArgs = args.map((arg) =>
+    arg === dir ? '<repo>' : arg === MONTFLOW ? '<montflow>' : arg.includes(' ') ? JSON.stringify(arg).replaceAll('"', "'") : arg,
+  );
+  const displayCmd = formattedArgs.length > 0 ? `mf ${domain} ${formattedArgs.join(' ')}` : `mf ${domain}`;
+  console.log(`step=${step} utility=${utility} status=${ok ? 'ok' : 'failed'} command="${displayCmd}"`);
   if (!ok) {
     failures += 1;
     const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split('\n').slice(-15);
@@ -161,15 +155,15 @@ if (Fs.existsSync(entry)) {
   failures += 1;
   console.log('step=register utility=references status=missing note="montflow is not registered"');
 } else {
-  run('register', 'references', 'mf-references', ['add', URL, '--name', 'montflow', '--purpose', PURPOSE, '--dir', dir]);
+  run('register', 'references', 'references', ['add', URL, '--name', 'montflow', '--purpose', PURPOSE, '--dir', dir]);
 }
-run('register', 'references', 'mf-references', doctor(dir, check));
+run('register', 'references', 'references', doctor(dir, check));
 
 // 2. Install each utility.
 for (const name of utilities) {
   const utility = UTILITIES[name];
   if (utility?.install === undefined) continue;
-  run(check ? 'check' : 'install', name, utility.pkg, utility.install(dir, check));
+  run(check ? 'check' : 'install', name, utility.domain, utility.install(dir, check));
 }
 
 // 3. Link .claude/skills to .agents/skills.
@@ -209,7 +203,7 @@ console.log(`step=link utility=skills status=${link.status} note="${link.note}"`
 for (const name of utilities) {
   const utility = UTILITIES[name];
   if (utility === undefined) continue;
-  for (const args of utility.verify(dir)) run('verify', name, utility.pkg, args);
+  for (const args of utility.verify(dir)) run('verify', name, utility.domain, args);
 }
 
 const head = spawnSync('git', ['-C', MONTFLOW, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
@@ -218,7 +212,7 @@ console.log(
 );
 if (failures === 0 && !check) {
   console.log(
-    'next: commit .gitignore, .claude/skills and the .agents/ files this run wrote (never the gitignored source clones); run `mf-mode roles set` to choose harnesses and models per role',
+    'next: commit .gitignore, .claude/skills and the .agents/ files this run wrote (never the gitignored source clones); run `mf mode roles set` to choose harnesses and models per role',
   );
 }
 process.exitCode = failures === 0 ? 0 : 1;

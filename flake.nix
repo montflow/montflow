@@ -28,10 +28,18 @@
 
         # Toolchain for the dev shell
         nodejs = pkgs.nodejs_22;
+        mf = pkgs.writeShellScriptBin "mf" ''
+          if [ -z "$MONTFLOW_CHECKOUT" ]; then
+            echo "Enter the Montflow checkout before loading its dev shell." >&2
+            exit 1
+          fi
+          exec ${pkgs.bun}/bin/bun run "$MONTFLOW_CHECKOUT/apps/cli/src/main.ts" "$@"
+        '';
         packages = [
           # Runtime and build tooling
           pkgs.bun
           nodejs
+          mf
 
           # Development tools
           pkgs.git
@@ -78,7 +86,8 @@
           shellHook = ''
             export TMPDIR="''${TMPDIR:-/tmp}"
             if repo_root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
-              export PATH="$repo_root/node_modules/.bin:$PATH"
+              export MONTFLOW_CHECKOUT="$repo_root"
+              export PATH="${mf}/bin:$repo_root/node_modules/.bin:$PATH"
             fi
 
             # Only re-enter the user's shell for interactive sessions; leave

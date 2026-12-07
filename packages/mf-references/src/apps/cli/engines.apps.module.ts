@@ -9,11 +9,11 @@ import * as DoctorApp from '../doctor/index.js';
 import * as UpdateWizard from './update-wizard/index.js';
 
 /**
- * The operations `mf-references` offers, as plain Effect functions over the
+ * The operations `mf references` offers, as plain Effect functions over the
  * reference store and the git lifecycle.
  *
  * Free of argv, of a UI, and of any notion of a "front end": the binary
- * (`binary.apps.module.ts`) and the `/mf-references` slash command
+ * (`command.apps.module.ts`) and the `/mf-references` slash command
  * (`slash.apps.module.ts`) are thin adapters over this module, so the two
  * surfaces cannot drift. Every engine fails with a displayable string.
  */

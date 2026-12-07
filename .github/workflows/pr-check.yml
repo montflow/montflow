@@ -3,7 +3,7 @@
 # Lightweight on purpose: no install and no build. It reads the pull request
 # from `github.event` and enforces the repo's PR convention — `main` as the
 # base, then the title and body against the PR body standard that agents run
-# locally as `mf-mode pr check` — so a malformed PR fails in seconds instead
+# locally as `mf mode pr check` — so a malformed PR fails in seconds instead
 # of at merge time. The standard lives in packages/mf-mode/src/modules/pr,
 # which imports nothing, so bare Bun runs it from a sparse checkout. The heavy
 # verification stays in `verify.yml`.

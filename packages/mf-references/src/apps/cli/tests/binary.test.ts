@@ -3,11 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
-import packageJson from '../../../../package.json';
 import { Reference } from '../../../index.js';
-import { Binary } from '../index.js';
 import { makeWorkspace } from './fixtures.js';
 
 /** Read one CLI source file, for the "never calls process.exit" assertion. */
@@ -19,35 +16,33 @@ const runCli = (
   args: ReadonlyArray<string>,
 ): Promise<{ readonly code: number; readonly stdout: string; readonly stderr: string }> =>
   new Promise((resolve) => {
-    const main = fileURLToPath(new URL('../main.ts', import.meta.url));
-    execFile('bun', ['run', main, ...args], { timeout: 60_000 }, (error, stdout, stderr) => {
-      const code = error === null ? 0 : Number(error.code ?? 1);
-      resolve({ code: Number.isFinite(code) ? code : 1, stdout, stderr });
-    });
+    const main = fileURLToPath(new URL('../../../../../../apps/cli/src/main.ts', import.meta.url));
+    execFile(
+      'bun',
+      ['run', main, '--no-update-check', 'references', ...args],
+      { timeout: 60_000 },
+      (error, stdout, stderr) => {
+        const code = error === null ? 0 : Number(error.code ?? 1);
+        resolve({ code: Number.isFinite(code) ? code : 1, stdout, stderr });
+      },
+    );
   });
 
 const freshRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'mf-references-bin-'));
 
-Vitest.describe('mf-references binary', () => {
-  Vitest.it.effect('marks a refusal as a non-zero exit without leaving the process', () =>
-    Effect.gen(function* () {
-      const before = process.exitCode;
-      yield* Binary.exitFailed;
-      Vitest.expect(process.exitCode).toBe(1);
-      process.exitCode = before;
-    }),
-  );
-
+Vitest.describe('mf references through the CLI', () => {
   Vitest.it('never calls process.exit in either front end', async () => {
-    const [binaryText, slashText, mainText] = await Promise.all([
-      source('binary.apps.module.ts'),
+    const [binaryText, slashText, mainText, helpersText] = await Promise.all([
+      source('command.apps.module.ts'),
       source('slash.apps.module.ts'),
-      source('main.ts'),
+      source('../../../../../apps/cli/src/main.ts'),
+      source('../../../../version/src/modules/cli/command-helpers.module.ts'),
     ]);
     Vitest.expect(binaryText).not.toContain('process.exit(');
     Vitest.expect(slashText).not.toContain('process.exit(');
     Vitest.expect(mainText).not.toContain('process.exit(');
-    Vitest.expect(binaryText).toContain('process.exitCode = 1');
+    Vitest.expect(helpersText).not.toContain('process.exit(');
+    Vitest.expect(helpersText).toContain('process.exitCode = 1');
   });
 
   Vitest.it('exits non-zero on doctor drift and repairs without --check', async () => {
@@ -64,13 +59,9 @@ Vitest.describe('mf-references binary', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
-
-  Vitest.it('reports the package version from package.json', () => {
-    Vitest.expect(Binary.VERSION).toBe(packageJson.version);
-  });
 });
 
-Vitest.describe('mf-references binary end to end', () => {
+Vitest.describe('mf references through the CLI end to end', () => {
   Vitest.it('writes show output with no appended newline', async () => {
     const root = await freshRoot();
     const dir = join(root, Reference.STORE_DIR, 'alpha');

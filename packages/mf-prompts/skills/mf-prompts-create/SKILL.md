@@ -3,7 +3,7 @@ name: mf-prompts-create
 description: Creates and modifies reusable prompt templates for the @montflow/prompts plugin, stored as JSON under .agents/@montflow/prompts/. Use when an agent must author a new prompt, or change an existing one, from the rules below and verify it with the CLI.
 id: 1f2ac0720ecc0742
 author: Daniel Montilla
-version: 3.3.1
+version: 3.3.2
 license: MIT
 dependencies:
   - executing-skills
@@ -16,7 +16,7 @@ groups:
 Use when an agent must create or change a reusable prompt template for
 `@montflow/prompts`: a parameterized instruction stored as JSON under
 `.agents/@montflow/prompts/`. The agent authors the file itself from the
-rules below, discovers skills and runs `mf-prompts verify <name>` through the
+rules below, discovers skills and runs `mf prompts verify <name>` through the
 CLI, and does not dispatch a session.
 
 > **Prerequisite**: Load the [executing-skills](../executing-skills/SKILL.md) skill before running this pipeline. It governs how skills are loaded, executed, and verified.
@@ -190,16 +190,16 @@ Discover the installed skills with the CLI — `list` prints every name with its
 description, so there is no reason to scan the store by hand:
 
 ```
-mf-skills list
+mf skills list
 ```
 
-When a name needs its full contract, read it with `mf-skills show <skill>`
+When a name needs its full contract, read it with `mf skills show <skill>`
 instead of opening the file manually. Reference existing skills only, otherwise
 leave `skills` empty. Where the binary is not on `PATH`, use the in-repo form:
 
 ```
-bun run --cwd packages/mf-skills cli list --dir "$PWD"
-bun run --cwd packages/mf-skills cli show <skill> --dir "$PWD"
+bun run --cwd apps/cli cli skills list --dir "$PWD"
+bun run --cwd apps/cli cli skills show <skill> --dir "$PWD"
 ```
 
 Set `model` to `provider/model-id` to pin one, or `""` to make it a per-run
@@ -207,17 +207,17 @@ choice.
 
 ## 7. Verify with the CLI
 
-`mf-prompts verify <name>` is the mandatory self-check for both create and
+`mf prompts verify <name>` is the mandatory self-check for both create and
 modify. Run it and fix every issue before you stop.
 
 ```
-mf-prompts verify <name>
+mf prompts verify <name>
 ```
 
 Where the binary is not on `PATH`:
 
 ```
-bun run --cwd packages/mf-prompts cli verify <name> --dir "$PWD"
+bun run --cwd apps/cli cli prompts verify <name> --dir "$PWD"
 ```
 
 The ten rules it measures:
@@ -244,10 +244,10 @@ satisfied. Change only what the request asks for, and keep the file name and the
 Finish with the same mandatory gate as creation:
 
 ```
-mf-prompts verify <name>
+mf prompts verify <name>
 ```
 
-(or `bun run --cwd packages/mf-prompts cli verify <name> --dir "$PWD"` when the
+(or `bun run --cwd apps/cli cli prompts verify <name> --dir "$PWD"` when the
 binary is not on `PATH`).
 
 # Reference

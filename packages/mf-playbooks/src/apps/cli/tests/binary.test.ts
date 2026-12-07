@@ -3,19 +3,18 @@ import * as Fs from 'node:fs';
 import * as Os from 'node:os';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Binary } from '../index.js';
 
 /**
- * The real `mf-playbooks` binary, spawned: tests positional `<names>` shorthand,
+ * The real `mf playbooks` command, spawned: tests positional `<names>` shorthand,
  * `show <names>` with 1 and 3 comma-separated playbooks, body-only output +
  * required-context footer, `.agents/@montflow/playbooks/extensions/`, lazy
- * principles verification, DAG cycle detection, `kind` validation, and `version`.
+ * principles verification, DAG cycle detection, `kind` validation.
  */
 
-const MAIN = NodePath.resolve(import.meta.dirname, '..', 'main.ts');
+const MAIN = NodePath.resolve(import.meta.dirname, '../../../../../../apps/cli/src/main.ts');
 
 const run = (args: ReadonlyArray<string>) => {
-  const result = spawnSync('bun', ['run', MAIN, ...args], {
+  const result = spawnSync('bun', ['run', MAIN, 'playbooks', ...args], {
     encoding: 'utf8',
     // oxlint-disable-next-line montflow/no-process-env -- the spawned binary needs the runner's PATH; only the update-check opt-out is added.
     env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
@@ -29,7 +28,7 @@ const put = (root: string, parts: ReadonlyArray<string>, file: string, text: str
   Fs.writeFileSync(NodePath.join(dir, file), text);
 };
 
-Vitest.describe('mf-playbooks binary', () => {
+Vitest.describe('mf playbooks through the CLI', () => {
   Vitest.it('supports positional shorthand, 3-item batch show, extensions, and footer', () => {
     const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-bin-'));
     try {
@@ -85,7 +84,7 @@ Vitest.describe('mf-playbooks binary', () => {
         ].join('\n'),
       );
 
-      // positional single shorthand: mf-playbooks alpha --dir <root>
+      // positional single shorthand: mf playbooks alpha --dir <root>
       const single = run(['alpha', '--dir', root]);
       Vitest.expect(single.status).toBe(0);
       Vitest.expect(single.stdout).toBe(
@@ -97,7 +96,7 @@ Vitest.describe('mf-playbooks binary', () => {
           '---',
           'Make sure you have in context:',
           '- principles: p1, p2',
-          '  Run: mf-principles p1,p2',
+          '  Run: mf principles p1,p2',
           '- skills: s1',
           '',
         ].join('\n'),
@@ -106,7 +105,7 @@ Vitest.describe('mf-playbooks binary', () => {
       Vitest.expect(single.stdout).not.toContain('name: alpha');
       Vitest.expect(single.stdout).not.toContain('source=');
 
-      // positional 3-playbook batch: mf-playbooks alpha,beta,gamma --dir <root>
+      // positional 3-playbook batch: mf playbooks alpha,beta,gamma --dir <root>
       const expectedBatch = [
         '# Alpha',
         '',
@@ -115,7 +114,7 @@ Vitest.describe('mf-playbooks binary', () => {
         '---',
         'Make sure you have in context:',
         '- principles: p1, p2',
-        '  Run: mf-principles p1,p2',
+        '  Run: mf principles p1,p2',
         '- skills: s1',
         '',
         '# Beta',
@@ -133,7 +132,7 @@ Vitest.describe('mf-playbooks binary', () => {
         '---',
         'Make sure you have in context:',
         '- playbooks: alpha, beta',
-        '  Run: mf-playbooks alpha,beta',
+        '  Run: mf playbooks alpha,beta',
         '',
       ].join('\n');
 
@@ -149,11 +148,6 @@ Vitest.describe('mf-playbooks binary', () => {
       // unknown name fails with exit 1
       Vitest.expect(run(['nope', '--dir', root]).status).toBe(1);
       Vitest.expect(run(['show', 'alpha,nope', '--dir', root]).status).toBe(1);
-
-      // version works
-      const version = run(['version']);
-      Vitest.expect(version.status).toBe(0);
-      Vitest.expect(version.stdout).toContain(Binary.PACKAGE_IDENTITY.version);
     } finally {
       Fs.rmSync(root, { recursive: true, force: true });
     }

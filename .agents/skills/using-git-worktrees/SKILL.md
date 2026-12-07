@@ -6,7 +6,7 @@ description: >-
   or before executing implementation plans.
 id: f0a3ce02dd486fc5
 author: montflow
-version: 1.7.0
+version: 1.7.1
 license: MIT
 dependencies:
   - executing-skills
@@ -211,23 +211,23 @@ git push -u origin "$BRANCH"
 
 If push fails (no remote, auth, rejected), report the error and ask whether to continue locally without pushing. Do not block the rest of the pipeline — the worktree exists either way.
 
-## Step 6: Open Workspace (last, via mf-mode workspace)
+## Step 6: Open Workspace (last, via mf mode workspace)
 
-Surface the new worktree in a dedicated workspace through the developer's configured workspace provider (`mf-mode workspace`), keeping this skill 100% backend-agnostic. Open a workspace only after Step 5, so the first agent in it finds a ready worktree:
+Surface the new worktree in a dedicated workspace through the developer's configured workspace provider (`mf mode workspace`), keeping this skill 100% backend-agnostic. Open a workspace only after Step 5, so the first agent in it finds a ready worktree:
 
 ```bash
 # WORKSPACE_NAME must match `<slug>` (e.g. `my-feature`) or `<issue-number>/<slug>` (e.g. `52/my-feature`)
 WORKSPACE_NAME="${ISSUE_NUMBER:+${ISSUE_NUMBER}/}${NAME}"
-mf-mode workspace open --name "$WORKSPACE_NAME" --cwd "$path"
+mf mode workspace open --name "$WORKSPACE_NAME" --cwd "$path"
 ```
 
-- When `--cwd` is omitted, `mf-mode workspace open --name "$WORKSPACE_NAME" --type "$PREFIX"` (and `mf-mode workspace spawn`) automatically creates the git worktree at `<repo>/<type>/<issue>-<slug>` (or `.worktrees/<type>/<issue>-<slug>` in plain repos) off `origin/main` and runs configured `worktree.bootstrap` steps before opening the workspace, so worktree checkouts stay inside the repository instead of external tool directories.
-- `mf-mode` validates `--name` at the CLI boundary via Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`) and resolves the active workspace provider from the merged global personal (`~/.config/montflow/workspace.json`) and git-tracked repo (`.agents/@montflow/mode/workspace.json`) configs. Never hardcode a terminal manager CLI (`herdr`, `hc`, `tmux`) here.
-- To launch an interactive agent inside a new dedicated workspace in one step, use `mf-mode workspace spawn --name "$WORKSPACE_NAME" --type "$PREFIX" --command <agent>` (or pass `--cwd "$path"` for an existing worktree).
-- If `mf-mode workspace open` halts because neither global nor repo config exists, stop and follow the halt prompt to guide the user through `mf-mode-workspace-configuration-setup` before retrying. If the command fails for a configured provider, run `mf-mode workspace verify`, report the error, and continue — the worktree exists either way.
-- By default `mf-mode workspace open` keeps focus on the current agent; pass `--focus` only when the user wants to switch to the new workspace.
+- When `--cwd` is omitted, `mf mode workspace open --name "$WORKSPACE_NAME" --type "$PREFIX"` (and `mf mode workspace spawn`) automatically creates the git worktree at `<repo>/<type>/<issue>-<slug>` (or `.worktrees/<type>/<issue>-<slug>` in plain repos) off `origin/main` and runs configured `worktree.bootstrap` steps before opening the workspace, so worktree checkouts stay inside the repository instead of external tool directories.
+- `mf mode workspace` validates `--name` at the CLI boundary via Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`) and resolves the active workspace provider from the merged global personal (`~/.config/montflow/workspace.json`) and git-tracked repo (`.agents/@montflow/mode/workspace.json`) configs. Never hardcode a terminal manager CLI (`herdr`, `hc`, `tmux`) here.
+- To launch an interactive agent inside a new dedicated workspace in one step, use `mf mode workspace spawn --name "$WORKSPACE_NAME" --type "$PREFIX" --command <agent>` (or pass `--cwd "$path"` for an existing worktree).
+- If `mf mode workspace open` halts because neither global nor repo config exists, stop and follow the halt prompt to guide the user through `mf-mode-workspace-configuration-setup` before retrying. If the command fails for a configured provider, run `mf mode workspace verify`, report the error, and continue — the worktree exists either way.
+- By default `mf mode workspace open` keeps focus on the current agent; pass `--focus` only when the user wants to switch to the new workspace.
 
-After merge, use Worktree cleanup (`mf-mode playbooks show worktree-cleanup`). It closes the surfaced workspace via `mf-mode workspace close` after Git cleanup verifies.
+After merge, use Worktree cleanup (`mf playbooks show worktree-cleanup`). It closes the surfaced workspace via `mf mode workspace close` after Git cleanup verifies.
 
 ## Step 4: Project Setup (gate: before any agent starts)
 
@@ -296,7 +296,7 @@ Ready to implement <feature-name>
 | Push requested | `git push -u origin "$BRANCH"` (Step 3) |
 | `.envrc` present | `direnv allow` in the worktree, then install (Step 4) |
 | Setup not finished | Do not start agents; report the failing command (Step 4) |
-| Workspace provider | Open via `mf-mode workspace open --name "$WORKSPACE_NAME" --cwd "$path"` after setup (Step 6) |
+| Workspace provider | Open via `mf mode workspace open --name "$WORKSPACE_NAME" --cwd "$path"` after setup (Step 6) |
 | Bare layout (`<root>/.bare/`) | Worktree at `<root>/$BRANCH` (Layout Selection) |
 | `.worktrees/` exists | Use it (verify ignored) |
 | `worktrees/` exists | Use it (verify ignored) |
@@ -349,7 +349,7 @@ Ready to implement <feature-name>
 - Push the branch to origin unless the user asked for it (`PUSH=true`)
 - Put a bare-layout worktree anywhere but `<root>/$BRANCH`
 - Move git data out of `<common-dir>` to work around a sandbox denial
-- Start an agent, or open a workspace via `mf-mode workspace open`, before Step 4 setup has finished
+- Start an agent, or open a workspace via `mf mode workspace open`, before Step 4 setup has finished
 - Create worktree without verifying it is ignored (project-local)
 - Skip baseline test verification
 - Proceed with failing tests without asking

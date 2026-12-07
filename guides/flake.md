@@ -68,10 +68,10 @@ inside the dev shell. Copy those parts if you want them.
 2. From the repository root, run `direnv allow` to approve the committed `.envrc`. Repeat this step in each new Git worktree and after changes to `.envrc`.
 3. Run `bun install --frozen-lockfile`. The root `postinstall` syncs the Montflow artifacts and builds the plugins.
 
-The hook loads the flake whenever you enter the checkout. After installation,
-the flake adds that checkout’s `node_modules/.bin` to `PATH`, so you can run
-`mf-*` commands directly. For cached flake loads, install [nix-direnv](https://github.com/nix-community/nix-direnv)
-and enable it in your personal direnv configuration. Both setups use the same `.envrc`.
+The hook loads the flake whenever you enter the checkout. The shell's `mf`
+command runs the CLI source from that checkout. For cached flake loads, install
+[nix-direnv](https://github.com/nix-community/nix-direnv) and enable it in your
+personal direnv configuration. Both setups use the same `.envrc`.
 
 Put machine-local environment variables in `.envrc.local`. The committed
 `.envrc` loads this optional file after the flake, so it can override flake
@@ -85,11 +85,11 @@ bun --version                  # 1.3.13
 node --version
 git --version
 test -d "$TMPDIR"
-mf-skills list
+mf skills list
 ```
 
 For a script or a terminal without the direnv hook, use `direnv exec .` from
-the approved checkout. For example, `direnv exec . mf-skills list` runs the
+the approved checkout. For example, `direnv exec . mf skills list` runs the
 CLI in the loaded environment.
 
 ## Load the shell manually
@@ -97,7 +97,7 @@ CLI in the loaded environment.
 ```bash
 nix develop            # enter the dev shell
 bun --version          # expect 1.3.13
-nix develop --command bun --version   # run one command without entering
+nix develop --command mf version      # run one command without entering
 ```
 
 Commit `flake.nix` and `flake.lock`. Do not commit `result` or `.direnv`.

@@ -1,0 +1,15 @@
+{
+  "extends": "../apps/cli/tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "bun"],
+    "jsx": "preserve"
+  },
+  "include": [
+    "../apps/cli/src",
+    "../packages/mf-*/src",
+    "../packages/opencode/src",
+    "../packages/payload/src",
+    "../packages/version/src"
+  ],
+  "exclude": ["../**/tests/**"]
+}

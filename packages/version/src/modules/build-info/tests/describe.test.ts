@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NodeServices } from '@effect/platform-node';
@@ -23,7 +23,7 @@ interface Sandbox {
 const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.acquireUseRelease(
     Effect.promise(async () => {
-      const root = await mkdtemp(join(tmpdir(), 'mf-build-info-'));
+      const root = await realpath(await mkdtemp(join(tmpdir(), 'mf-build-info-')));
       return { root };
     }),
     use,

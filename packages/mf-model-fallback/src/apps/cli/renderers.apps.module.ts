@@ -8,18 +8,18 @@ import type * as Engines from './engines.apps.module.js';
  */
 
 /** One-line usage summary. */
-export const USAGE = `mf-model-fallback — inspect and configure the model fallback store.
+export const USAGE = `mf model-fallback — inspect and configure the model fallback store.
 
 Usage:
-  mf-model-fallback status [--json] [--check] [--dir <path>]
-  mf-model-fallback show [--json] [--dir <path>]
-  mf-model-fallback models [--json] [--dir <path>] [--server <url>] [--limit <n>]
-  mf-model-fallback set --chain <a/b,c/d> [--trigger <name,...>] [--allow-unknown]
+  mf model-fallback status [--json] [--check] [--dir <path>]
+  mf model-fallback show [--json] [--dir <path>]
+  mf model-fallback models [--json] [--dir <path>] [--server <url>] [--limit <n>]
+  mf model-fallback set --chain <a/b,c/d> [--trigger <name,...>] [--allow-unknown]
                          [--json] [--dir <path>] [--server <url>]
-  mf-model-fallback migrate [--json] [--dir <path>]
-  mf-model-fallback verify [--json] [--dir <path>] [--server <url>]
-  mf-model-fallback doctor [--check] [--json] [--dir <path>]
-  mf-model-fallback remove [--json] [--dir <path>]
+  mf model-fallback migrate [--json] [--dir <path>]
+  mf model-fallback verify [--json] [--dir <path>] [--server <url>]
+  mf model-fallback doctor [--check] [--json] [--dir <path>]
+  mf model-fallback remove [--json] [--dir <path>]
 
 Store: <workspace>/.agents/@montflow/model-fallback/config.json
 Triggers: quota, rate-limit, auth, timeout, provider-internal, transport.
@@ -55,10 +55,10 @@ export const status = (result: Engines.StatusResult): string => {
   lines.push(`triggers: ${result.triggers.join(', ')}`);
   lines.push(...issues(result.issues));
   if (result.legacy) {
-    lines.push('legacy opencode.jsonc options are ignored; run `mf-model-fallback migrate`.');
+    lines.push('legacy opencode.jsonc options are ignored; run `mf model-fallback migrate`.');
   }
   if (result.ok && result.chain.length === 0) {
-    lines.push('not configured: run `mf-model-fallback set --chain <provider/model>,...`.');
+    lines.push('not configured: run `mf model-fallback set --chain <provider/model>,...`.');
   }
   return lines.join('\n');
 };
@@ -68,14 +68,14 @@ export const show = (result: Engines.ShowResult): string => {
   const lines = [`source: ${result.source}`, result.path];
   if (result.chain.length === 0) {
     lines.push('chain: none (not configured)');
-    lines.push('Run `mf-model-fallback set --chain <provider/model>,...`.');
+    lines.push('Run `mf model-fallback set --chain <provider/model>,...`.');
   } else {
     lines.push(chainBlock(result.chain));
     lines.push(`triggers: ${result.triggers.join(', ')}`);
   }
   lines.push(...issues(result.issues));
   if (result.legacy) {
-    lines.push('legacy opencode.jsonc options are ignored; run `mf-model-fallback migrate`.');
+    lines.push('legacy opencode.jsonc options are ignored; run `mf model-fallback migrate`.');
   }
   return lines.join('\n');
 };
@@ -114,7 +114,7 @@ export const set = (result: Engines.SetResult): string => {
   }
   if (result.legacy) {
     lines.push(
-      'legacy opencode.jsonc options are now ignored; run `mf-model-fallback migrate` to clear them.',
+      'legacy opencode.jsonc options are now ignored; run `mf model-fallback migrate` to clear them.',
     );
   }
   return lines.join('\n');

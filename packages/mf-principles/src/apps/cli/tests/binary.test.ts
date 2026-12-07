@@ -3,18 +3,17 @@ import * as Fs from 'node:fs';
 import * as Os from 'node:os';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Binary } from '../index.js';
 
 /**
- * The real `mf-principles` binary, spawned: verifies positional shorthand
- * (`mf-principles a,b`), explicit `show`, `list`, `verify`, `version`,
+ * The real `mf principles` command, spawned: verifies positional shorthand
+ * (`mf principles a,b`), explicit `show`, `list`, `verify`,
  * body-only stripping, and `.agents/@montflow/principles/extensions/`.
  */
 
-const MAIN = NodePath.resolve(import.meta.dirname, '..', 'main.ts');
+const MAIN = NodePath.resolve(import.meta.dirname, '../../../../../../apps/cli/src/main.ts');
 
 const run = (args: ReadonlyArray<string>) => {
-  const result = spawnSync('bun', ['run', MAIN, ...args], {
+  const result = spawnSync('bun', ['run', MAIN, 'principles', ...args], {
     encoding: 'utf8',
     // oxlint-disable-next-line montflow/no-process-env -- the spawned binary needs the runner's PATH; only the update-check opt-out is added.
     env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
@@ -37,89 +36,80 @@ const writeExtension = (root: string, name: string, text: string): void =>
 const GOOD = (name: string): string =>
   `---\nname: ${name}\ndescription: "Apply when ${name}. Do it."\n---\n\n# ${name}\n\nBody for ${name}.\n`;
 
-Vitest.describe('mf-principles binary', () => {
-  Vitest.it(
-    'supports list, show, positional shorthand, batch reads, verify, extensions, and version',
-    () => {
-      const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-principles-bin-'));
-      try {
-        writeShipped(root, 'alpha', GOOD('alpha'));
-        writeShipped(root, 'beta', GOOD('beta'));
-        writeExtension(root, 'alpha', '---\nname: alpha\nextends: alpha\n---\n\n- Local rule.\n');
-        writeExtension(root, 'beta', GOOD('beta').replace('Body for beta.', 'Overridden beta.'));
-        writeExtension(root, 'gamma', GOOD('gamma'));
+Vitest.describe('mf principles through the CLI', () => {
+  Vitest.it('supports list, show, positional shorthand, batch reads, verify, extensions', () => {
+    const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-principles-bin-'));
+    try {
+      writeShipped(root, 'alpha', GOOD('alpha'));
+      writeShipped(root, 'beta', GOOD('beta'));
+      writeExtension(root, 'alpha', '---\nname: alpha\nextends: alpha\n---\n\n- Local rule.\n');
+      writeExtension(root, 'beta', GOOD('beta').replace('Body for beta.', 'Overridden beta.'));
+      writeExtension(root, 'gamma', GOOD('gamma'));
 
-        const list = run(['list', '--dir', root]);
-        Vitest.expect(list.status).toBe(0);
-        Vitest.expect(list.stdout.trim()).toBe(
-          [
-            'alpha: Apply when alpha. Do it. source=extension extends=alpha',
-            'beta: Apply when beta. Do it. source=extension replaces=beta',
-            'gamma: Apply when gamma. Do it. source=extension',
-          ].join('\n'),
-        );
+      const list = run(['list', '--dir', root]);
+      Vitest.expect(list.status).toBe(0);
+      Vitest.expect(list.stdout.trim()).toBe(
+        [
+          'alpha: Apply when alpha. Do it. source=extension extends=alpha',
+          'beta: Apply when beta. Do it. source=extension replaces=beta',
+          'gamma: Apply when gamma. Do it. source=extension',
+        ].join('\n'),
+      );
 
-        // Single show & positional shorthand strip YAML frontmatter cleanly.
-        const showOne = run(['show', 'gamma', '--dir', root]);
-        Vitest.expect(showOne.status).toBe(0);
-        Vitest.expect(showOne.stdout).toBe('# gamma\n\nBody for gamma.\n');
-        Vitest.expect(showOne.stdout).not.toContain('---');
+      // Single show & positional shorthand strip YAML frontmatter cleanly.
+      const showOne = run(['show', 'gamma', '--dir', root]);
+      Vitest.expect(showOne.status).toBe(0);
+      Vitest.expect(showOne.stdout).toBe('# gamma\n\nBody for gamma.\n');
+      Vitest.expect(showOne.stdout).not.toContain('---');
 
-        const shortOne = run(['gamma', '--dir', root]);
-        Vitest.expect(shortOne.status).toBe(0);
-        Vitest.expect(shortOne.stdout).toBe(showOne.stdout);
+      const shortOne = run(['gamma', '--dir', root]);
+      Vitest.expect(shortOne.status).toBe(0);
+      Vitest.expect(shortOne.stdout).toBe(showOne.stdout);
 
-        // Batch show & positional shorthand with whitespace + duplicate deduping.
-        const expectedBatch = [
-          '<!-- principle: alpha (source=extension extends=alpha) -->',
-          '# alpha',
-          '',
-          'Body for alpha.',
-          '',
-          '## Local additions',
-          '',
-          '- Local rule.',
-          '',
-          '---',
-          '',
-          '<!-- principle: beta (source=extension replaces=beta) -->',
-          '# beta',
-          '',
-          'Overridden beta.',
-          '',
-        ].join('\n');
+      // Batch show & positional shorthand with whitespace + duplicate deduping.
+      const expectedBatch = [
+        '<!-- principle: alpha (source=extension extends=alpha) -->',
+        '# alpha',
+        '',
+        'Body for alpha.',
+        '',
+        '## Local additions',
+        '',
+        '- Local rule.',
+        '',
+        '---',
+        '',
+        '<!-- principle: beta (source=extension replaces=beta) -->',
+        '# beta',
+        '',
+        'Overridden beta.',
+        '',
+      ].join('\n');
 
-        const showBatch = run(['show', 'alpha, beta, alpha', '--dir', root]);
-        Vitest.expect(showBatch.status).toBe(0);
-        Vitest.expect(showBatch.stdout).toBe(expectedBatch);
+      const showBatch = run(['show', 'alpha, beta, alpha', '--dir', root]);
+      Vitest.expect(showBatch.status).toBe(0);
+      Vitest.expect(showBatch.stdout).toBe(expectedBatch);
 
-        const shortBatch = run(['alpha,beta', '--dir', root]);
-        Vitest.expect(shortBatch.status).toBe(0);
-        Vitest.expect(shortBatch.stdout).toBe(expectedBatch);
+      const shortBatch = run(['alpha,beta', '--dir', root]);
+      Vitest.expect(shortBatch.status).toBe(0);
+      Vitest.expect(shortBatch.stdout).toBe(expectedBatch);
 
-        // Unknown slug fails with exit 1.
-        const unknown = run(['alpha,nope', '--dir', root]);
-        Vitest.expect(unknown.status).toBe(1);
-        Vitest.expect(unknown.stdout).toContain("Unknown principle 'nope'");
+      // Unknown slug fails with exit 1.
+      const unknown = run(['alpha,nope', '--dir', root]);
+      Vitest.expect(unknown.status).toBe(1);
+      Vitest.expect(unknown.stdout).toContain("Unknown principle 'nope'");
 
-        // Verify ignores reserved `extensions/` in shipped store and passes clean.
-        const verify = run(['verify', '--all', '--dir', root]);
-        Vitest.expect(verify.status).toBe(0);
-        Vitest.expect(verify.stdout.trim()).toBe('summary entries=5 issues=0 warnings=0');
+      // Verify ignores reserved `extensions/` in shipped store and passes clean.
+      const verify = run(['verify', '--all', '--dir', root]);
+      Vitest.expect(verify.status).toBe(0);
+      Vitest.expect(verify.stdout.trim()).toBe('summary entries=5 issues=0 warnings=0');
 
-        // Corrupting a shipped principle fails verify.
-        writeShipped(root, 'alpha', '# no frontmatter\n');
-        Vitest.expect(run(['verify', 'alpha', '--dir', root]).status).toBe(1);
-        Vitest.expect(run(['verify', 'alpha', '--all', '--dir', root]).status).toBe(1);
-
-        // Version command reports package name and version.
-        const version = run(['version']);
-        Vitest.expect(version.status).toBe(0);
-        Vitest.expect(version.stdout).toContain('@montflow/principles');
-        Vitest.expect(version.stdout).toContain(Binary.PACKAGE_IDENTITY.version);
-      } finally {
-        Fs.rmSync(root, { recursive: true, force: true });
-      }
-    },
-  );
+      // Corrupting a shipped principle fails verify.
+      writeShipped(root, 'alpha', '# no frontmatter\n');
+      Vitest.expect(run(['verify', 'alpha', '--dir', root]).status).toBe(1);
+      Vitest.expect(run(['verify', 'alpha', '--all', '--dir', root]).status).toBe(1);
+    } finally {
+      Fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

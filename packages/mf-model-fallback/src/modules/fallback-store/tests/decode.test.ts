@@ -66,7 +66,7 @@ Vitest.describe('FallbackStore.decode runtime', () => {
         {
           field: '$',
           message: 'expected a JSON object',
-          fix: 'rewrite the file with mf-model-fallback set',
+          fix: 'rewrite the file with mf model-fallback set',
         },
       ],
     });
@@ -80,14 +80,14 @@ Vitest.describe('FallbackStore.decode runtime', () => {
       {
         field: 'chain',
         message: 'expected an array of provider/model labels',
-        fix: 'run mf-model-fallback set --chain <provider/model>,...',
+        fix: 'run mf model-fallback set --chain <provider/model>,...',
       },
     ]);
     Vitest.expect(wrongType.issues).toStrictEqual([
       {
         field: 'chain',
         message: 'expected an array of provider/model labels',
-        fix: 'run mf-model-fallback set --chain <provider/model>,...',
+        fix: 'run mf model-fallback set --chain <provider/model>,...',
       },
     ]);
   });
@@ -99,7 +99,7 @@ Vitest.describe('FallbackStore.decode runtime', () => {
       {
         field: 'chain',
         message: 'chain must not be empty; delete the file to disable',
-        fix: 'run mf-model-fallback set --chain <provider/model>,...',
+        fix: 'run mf model-fallback set --chain <provider/model>,...',
       },
     ]);
     Vitest.expect(decoded.config).toStrictEqual(FallbackStore.idle);

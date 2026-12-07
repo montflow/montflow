@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1] - 2026-12-07
+
+### Changed
+
+- Use `mf mode roles set` in setup instructions.
+
 ## [1.1.0] - 2026-12-06
 
 ### Changed

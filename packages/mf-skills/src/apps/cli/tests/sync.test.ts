@@ -128,8 +128,13 @@ interface Spawned {
 
 /** Run `src/apps/cli/main.ts` the way a user does: the real binary, real argv. */
 const runBinary = (args: ReadonlyArray<string>, cwd = PACKAGE_ROOT): Spawned => {
-  const main = resolve(PACKAGE_ROOT, 'src/apps/cli/main.ts');
-  const result = spawnSync('bun', ['run', main, ...args], { cwd, encoding: 'utf8' });
+  const main = resolve(PACKAGE_ROOT, '../../apps/cli/src/main.ts');
+  const result = spawnSync('bun', ['run', main, 'skills', ...args], {
+    cwd,
+    encoding: 'utf8',
+    // oxlint-disable-next-line montflow/no-process-env -- keep the runner's PATH for the spawned CLI.
+    env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
+  });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 };
 
@@ -499,7 +504,7 @@ Vitest.describe('slash sync end to end', () => {
   );
 });
 
-Vitest.describe('mf-skills sync binary', () => {
+Vitest.describe('mf skills sync binary', () => {
   Vitest.it.effect(
     'exits 0 on a clean run, 1 on --check drift, then 0 once current',
     () =>
@@ -524,7 +529,7 @@ Vitest.describe('mf-skills sync binary', () => {
           Vitest.expect(drift.stdout).toContain('Updated (1)');
           Vitest.expect(drift.stdout).toContain('    SKILL.md: updated');
           Vitest.expect(drift.stdout).toContain('✗ drift — 1 skill would change.');
-          Vitest.expect(drift.stdout).toContain('Re-run without --check to apply: mf-skills sync');
+          Vitest.expect(drift.stdout).toContain('Re-run without --check to apply: mf skills sync');
           Vitest.expect((yield* Effect.promise(() => readFile(target))).equals(before)).toBe(true);
 
           Vitest.expect((yield* Effect.sync(() => runBinary(args))).status).toBe(0);
@@ -578,7 +583,7 @@ Vitest.describe('mf-skills sync binary', () => {
           Vitest.expect(check.status).toBe(1);
           Vitest.expect(check.stdout).toContain('    SKILL.md: added');
           Vitest.expect(check.stdout).toContain('✗ drift');
-          Vitest.expect(check.stdout).toContain('Re-run without --check to apply: mf-skills sync');
+          Vitest.expect(check.stdout).toContain('Re-run without --check to apply: mf skills sync');
 
           const written = yield* Effect.sync(() =>
             runBinary([

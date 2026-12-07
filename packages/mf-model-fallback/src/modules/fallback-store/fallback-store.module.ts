@@ -102,7 +102,7 @@ export const decode = (
         {
           field: '$',
           message: 'expected a JSON object',
-          fix: 'rewrite the file with mf-model-fallback set',
+          fix: 'rewrite the file with mf model-fallback set',
         },
       ],
     };
@@ -124,13 +124,13 @@ export const decode = (
     issues.push({
       field: 'chain',
       message: 'expected an array of provider/model labels',
-      fix: 'run mf-model-fallback set --chain <provider/model>,...',
+      fix: 'run mf model-fallback set --chain <provider/model>,...',
     });
   } else if (rawChain.length === 0) {
     issues.push({
       field: 'chain',
       message: 'chain must not be empty; delete the file to disable',
-      fix: 'run mf-model-fallback set --chain <provider/model>,...',
+      fix: 'run mf model-fallback set --chain <provider/model>,...',
     });
   } else {
     for (const [index, entry] of rawChain.entries()) {
@@ -302,7 +302,7 @@ const legacyConfig = (
           issue: {
             field: 'options',
             message: plain(error.reason),
-            fix: 'fix the opencode.jsonc options by hand, then run mf-model-fallback migrate',
+            fix: 'fix the opencode.jsonc options by hand, then run mf model-fallback migrate',
           },
         }),
         onSuccess: (config) => (config.chain.length === 0 ? {} : { config }),

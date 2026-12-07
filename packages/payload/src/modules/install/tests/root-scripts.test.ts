@@ -53,7 +53,7 @@ Vitest.describe('root scripts', () => {
     const command = scripts()['mf-doctor'];
     Vitest.expect(command).toBeDefined();
     for (const pkg of MANIFEST_PACKAGES) {
-      Vitest.expect(command).toContain(`packages/mf-${pkg}`);
+      Vitest.expect(command).toContain(`apps/cli cli ${pkg} doctor`);
     }
     Vitest.expect(command).not.toContain('--check');
   });

@@ -45,7 +45,10 @@ const engine = Handlebars.create();
  *   fail whenever `b` is absent. {@link buildContext} instead guarantees a
  *   total context from the variable schema, which is the check we want.
  */
-export const RENDER_OPTIONS: CompileOptions = { noEscape: true, strict: false };
+export const RENDER_OPTIONS: NonNullable<Parameters<typeof Handlebars.compile>[1]> = {
+  noEscape: true,
+  strict: false,
+};
 
 /** A variable name usable as a Handlebars path segment and as a JSON key. */
 export const VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;

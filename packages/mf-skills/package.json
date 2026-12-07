@@ -1,8 +1,8 @@
 {
   "name": "@montflow/skills",
   "version": "0.1.0",
-  "private": true,
-  "description": "Effect-first agent skill primitives (skill descriptors, slug names) and the mf-skills CLI",
+  "private": false,
+  "description": "Effect-first agent skill primitives (skill descriptors, slug names) and the mf skills command",
   "keywords": [
     "effect",
     "skills"
@@ -17,9 +17,6 @@
     "url": "git+https://github.com/montflow/montflow.git",
     "directory": "packages/mf-skills"
   },
-  "bin": {
-    "mf-skills": "./src/apps/cli/main.ts"
-  },
   "files": [
     "payload.json",
     "skills",
@@ -29,13 +26,31 @@
   "type": "module",
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts",
-    "./server": "./src/server.ts",
-    "./tui": "./src/tui.ts"
+    ".": {
+      "types": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./src/server.ts",
+      "bun": "./src/server.ts",
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
+    },
+    "./tui": {
+      "types": "./src/tui.ts",
+      "bun": "./src/tui.ts",
+      "import": "./dist/tui.js",
+      "default": "./dist/tui.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "package"
   },
   "scripts": {
-    "build:cli": "bun run scripts/generate-embedded-payload.ts && bun build src/apps/cli/main.ts --compile --outfile dist/mf-skills",
-    "cli": "bun run src/apps/cli/main.ts",
+    "build": "bun run generate:payload && bun build src/index.ts src/server.ts src/tui.ts --outdir dist --target=bun --packages=external",
     "generate:payload": "bun run scripts/generate-embedded-payload.ts",
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt .",

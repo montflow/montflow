@@ -8,6 +8,7 @@ import {
   loadManifest,
   nameAt,
   resolvePayload as resolveSharedPayload,
+  doctorPackageRoot,
   runPayloadDoctor,
   type EmbeddedPayload,
 } from '@montflow/payload';
@@ -15,7 +16,7 @@ import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
 /**
- * `mf-prompts doctor` — check `<root>/.agents/skills/` against the skills this
+ * `mf prompts doctor` — check `<root>/.agents/skills/` against the skills this
  * package ships, and repair what it can. `execute` gates on this, so a drifted
  * or absent skill surfaces before an agent acts on outdated guidance.
  */
@@ -56,7 +57,7 @@ export interface DoctorOptions {
 
 /** Directory the package ships its skills in. Absent in a compiled binary. */
 export const shippedSkillsDir = (path: Path.Path): string =>
-  path.join(path.resolve(import.meta.dirname, '..', '..', '..'), 'skills');
+  path.join(path.resolve(doctorPackageRoot(import.meta.dirname)), 'skills');
 
 /** Directory `doctor` installs one skill into. */
 export const installedSkillDir = (path: Path.Path, root: string, name: string): string =>
@@ -103,7 +104,7 @@ export const readPayload = (
 export const runDoctor = (root: string, options: DoctorOptions = {}): Effect.Effect<DoctorResult> =>
   runPayloadDoctor(root, MANIFEST, {
     check: options.check === true,
-    packageRoot: `${import.meta.dirname}/../../..`,
+    packageRoot: doctorPackageRoot(import.meta.dirname),
     embedded: EMBEDDED_PAYLOAD,
     invocation: options.invocation ?? DEFAULT_DOCTOR_INVOCATION,
     subject: 'prompts skills',

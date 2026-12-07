@@ -1,6 +1,6 @@
 # Store
 
-Reads the `mf-skills sync` manifest that records what an installed workspace
+Reads the `mf skills sync` manifest that records what an installed workspace
 received: source checkout, remote, commit, ref, source version, sync instant,
 and a version plus content hash per skill.
 
@@ -22,7 +22,7 @@ and a version plus content hash per skill.
 
 ## Does not belong here
 
-- Deciding when to write or refresh a manifest (owned by `mf-skills sync`).
+- Deciding when to write or refresh a manifest (owned by `mf skills sync`).
 - Deciding drift (`current`/`stale`/`diverged`); that compares a manifest to a
   checkout and belongs with the sync engine.
 - Rendering; the CLI module owns the human and JSON forms.

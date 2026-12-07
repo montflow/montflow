@@ -491,7 +491,7 @@ Vitest.describe('renderers human mode', () => {
 Vitest.describe('renderers usage', () => {
   Vitest.it('lists the verbs in canonical order', () => {
     const verbs = ['doctor', 'list', 'show', 'verify', 'add', 'update', 'sync', 'status', 'remove'];
-    const positions = verbs.map((verb) => Renderers.USAGE.indexOf(`mf-references ${verb}`));
+    const positions = verbs.map((verb) => Renderers.USAGE.indexOf(`mf references ${verb}`));
     for (const [index, position] of positions.entries()) {
       Vitest.expect(position).toBeGreaterThan(-1);
       if (index > 0) Vitest.expect(position).toBeGreaterThan(positions[index - 1] ?? -1);

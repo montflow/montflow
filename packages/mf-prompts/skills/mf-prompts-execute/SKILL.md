@@ -3,7 +3,7 @@ name: mf-prompts-execute
 description: Inspects and executes reusable prompt templates stored by @montflow/prompts on a chosen model, then returns the agent's reply. Use when an agent must run a stored prompt — inspect its variables, supply the required ones, pick a model, and execute it.
 id: a7fa5091d2615813
 author: Daniel Montilla
-version: 3.4.3
+version: 3.4.4
 license: MIT
 dependencies:
   - executing-skills
@@ -26,7 +26,7 @@ takes, supply what is required, run it on a model, and use the reply.
 Two ways in, over the same engines:
 
 ```bash
-mf-prompts <subcommand> …      # the binary — scriptable, real exit codes
+mf prompts <subcommand> …      # the binary — scriptable, real exit codes
 /mf-prompts <subcommand> …     # the same command in the OpenCode host
 ```
 
@@ -36,12 +36,8 @@ session, returning the reply. The `/mf-prompts` slash command does the same in
 the host. The **binary** has no model runtime, so its `execute` validates,
 renders, and stops there.
 
-Build it once with `bun run --cwd packages/mf-prompts build:cli`, which emits
-`dist/mf-prompts` as a self-contained executable. Or run it from source with
-`bun packages/mf-prompts/src/apps/cli/main.ts` from the repository root, so the
-working directory is the one holding `.agents/@montflow/prompts`. The binary
-carries the prompt skills inside itself, so every subcommand below works from a
-compiled binary with no package checkout present.
+From a Montflow checkout, run `bun run mf prompts <subcommand>`. Use `--dir`
+to point at another repository's `.agents/@montflow/prompts` store.
 
 ## 1. Ensure the Skills Are Installed
 
@@ -49,8 +45,8 @@ compiled binary with no package checkout present.
 stale — an agent must never act on guidance the verifier no longer enforces.
 
 ```bash
-mf-prompts doctor          # install or repair
-mf-prompts doctor --check  # report only, change nothing
+mf prompts doctor          # install or repair
+mf prompts doctor --check  # report only, change nothing
 ```
 
 `doctor` reports one line per skill:
@@ -74,10 +70,10 @@ failing. Run `doctor`, then retry.
 ## 2. Find the Prompt
 
 ```bash
-mf-prompts list                   # names only
-mf-prompts list --verbose         # plus description, model, and variable count
-mf-prompts list --status valid    # only files that pass verification
-mf-prompts list --status invalid  # only files that fail verification
+mf prompts list                   # names only
+mf prompts list --verbose         # plus description, model, and variable count
+mf prompts list --status valid    # only files that pass verification
+mf prompts list --status invalid  # only files that fail verification
 ```
 
 `show <name>` prints a prompt's raw template.
@@ -87,7 +83,7 @@ mf-prompts list --status invalid  # only files that fail verification
 Always inspect before executing. It tells you exactly what to supply.
 
 ```bash
-mf-prompts inspect <name> [key=value ...]
+mf prompts inspect <name> [key=value ...]
 ```
 
 Or call the `prompt_inspect` tool with `name` and optional `values`.
@@ -119,11 +115,11 @@ effective value given whatever you have supplied so far. `—` means empty.
 ## 4. Execute It
 
 ```bash
-mf-prompts execute <name> --model provider/model-id [key=value ...]
+mf prompts execute <name> --model provider/model-id [key=value ...]
 ```
 
 ```bash
-mf-prompts execute commit-message --model opencode-go/deepseek-v4.1-flash files=src/
+mf prompts execute commit-message --model opencode-go/deepseek-v4.1-flash files=src/
 ```
 
 Or call `prompt_execute` with the same name, model, and values; it runs the
@@ -157,7 +153,7 @@ Do not guess — read the message.
 `subagent` tool when it should run as its own session.
 
 To see the rendered text _without_ running an agent, use
-`mf-prompts render <name> key=value ...`.
+`mf prompts render <name> key=value ...`.
 
 It demands the same required values and runs the same verification as
 `execute`: both refuse anything `verify` would reject, undeclared variables
@@ -173,8 +169,8 @@ same prompt.
 - **Renderers** and the token contract (lean by default, `--verbose` only adds,
   failures never suppressed):
   `packages/mf-prompts/src/apps/cli/renderers.apps.module.ts`
-- **Binary command tree** (`effect/cli`) and `main.ts`:
-  `packages/mf-prompts/src/apps/cli/binary.apps.module.ts`
+- **Terminal command tree** (`effect/cli`):
+  `packages/mf-prompts/src/apps/cli/command.apps.module.ts`
 - **Slash parser** (registered as `/mf-prompts`):
   `packages/mf-prompts/src/apps/cli/slash.apps.module.ts`
 - **Interactive engines** (dialogs and menus; the plugin does not register them

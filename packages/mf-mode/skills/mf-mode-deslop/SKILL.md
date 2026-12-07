@@ -3,7 +3,7 @@ name: mf-mode-deslop
 description: "Strip AI slop from the code a diff adds, before commit, in any harness: narrating comments, needless guards, type escapes, one-caller wrappers, off-style code and debug leftovers. Behavior stays the same."
 id: 822077262eb54848
 author: Daniel Montilla
-version: 1.0.0
+version: 1.0.1
 license: MIT
 disable-model-invocation: true
 ---
@@ -53,6 +53,6 @@ Report the count per category, each item you kept on purpose with its reason, an
 
 - [mf-mode-no-comments](../mf-mode-no-comments/SKILL.md) judges comments before review.
 - [mf-mode-unslop](../mf-mode-unslop/SKILL.md) covers prose.
-- `mf-principles boundary-discipline` says where guards belong.
-- `mf-principles type-system-discipline` covers type escapes.
-- `mf-principles minimize-reader-load` covers one-caller wrappers.
+- `mf principles boundary-discipline` says where guards belong.
+- `mf principles type-system-discipline` covers type escapes.
+- `mf principles minimize-reader-load` covers one-caller wrappers.

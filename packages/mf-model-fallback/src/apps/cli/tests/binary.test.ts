@@ -27,10 +27,14 @@ const PACKAGE_ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 
 /** Run `src/apps/cli/main.ts` the way a user does: the real binary, real argv. */
 const runBinary = (args: ReadonlyArray<string>) => {
-  const result = spawnSync('bun', ['run', 'src/apps/cli/main.ts', ...args], {
-    cwd: PACKAGE_ROOT,
-    encoding: 'utf8',
-  });
+  const result = spawnSync(
+    'bun',
+    ['run', resolve(PACKAGE_ROOT, '../../apps/cli/src/main.ts'), 'model-fallback', ...args],
+    {
+      cwd: PACKAGE_ROOT,
+      encoding: 'utf8',
+    },
+  );
   return {
     status: result.status,
     stdout: result.stdout,
@@ -38,7 +42,7 @@ const runBinary = (args: ReadonlyArray<string>) => {
   };
 };
 
-Vitest.describe('mf-model-fallback binary status', () => {
+Vitest.describe('mf model-fallback through the CLI status', () => {
   Vitest.it.effect(
     'serializes the chain as provider/model labels in JSON',
     () =>

@@ -3,7 +3,7 @@ name: mf-setup
 description: Installs, adds, repairs or checks montflow utilities in a repository with one script, `scripts/setup.ts` in the montflow checkout. Use when a repository needs montflow set up, a utility added, its installed stores repaired after an update, or a check that everything montflow installed is current.
 id: 30125a047df1d374
 author: montflow
-version: 1.1.0
+version: 1.1.1
 license: MIT
 dependencies:
   - executing-skills
@@ -45,7 +45,7 @@ One `step=… utility=… status=…` line per command, then `summary … failed
 ## 4. Finish
 
 - Commit `.gitignore`, the `.claude/skills` symlink and the `.agents/` files the run wrote. Never commit the gitignored `source/` clones.
-- Tell the user they can choose a harness and model per role with `mf-mode roles set` (see the `mf-mode` package README), or leave every role on its default.
+- Tell the user they can choose a harness and model per role with `mf mode roles set` (see the `mf-mode` package README), or leave every role on its default.
 
 # Reference
 

@@ -110,9 +110,9 @@ export const verify = (report: Engines.VerifyReport, options: RenderOptions = AG
 /** What a lead does with one seat. */
 const nextOf = (resolution: Roles.Resolution, seat: Roles.ResolvedSeat): string => {
   if (seat.run === 'dropped') return 'skip this seat and say so';
-  if (resolution.role === 'orchestrator') return 'mf-mode workspace spawn launches it';
+  if (resolution.role === 'orchestrator') return 'mf mode workspace spawn launches it';
   if (seat.run === 'dispatch') {
-    return `mf-mode dispatch ${resolution.role} --seat ${seat.seat} --brief <file>`;
+    return `mf mode dispatch ${resolution.role} --seat ${seat.seat} --brief <file>`;
   }
   return seat.candidate === undefined
     ? `spawn with your subagent tool on the ${resolution.role} default in the mf-mode Subagents section`

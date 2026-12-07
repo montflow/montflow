@@ -3,7 +3,7 @@ name: mf-mode-swarm
 description: "Fan out N parallel workers, drain them, and return one report. Use for /mf-mode-swarm, 'swarm this', or parallel coverage, races, gauntlets, and exploration."
 id: 92920e03a0009845
 author: Lauren Tan
-version: 0.15.46
+version: 0.15.47
 license: MIT
 disable-model-invocation: true
 ---
@@ -23,7 +23,7 @@ Open a todo list with one entry per phase before launching anything.
 
 1. State the done predicate and the artifact or report the swarm must return.
 2. Choose the shape. Partition into slices, race N workers on identical briefs, or mix both. For a race or mixed shape, declare `first pass`, `rank all`, or `best-of` before spawning.
-3. Pick the worker seat with `mf-mode roles resolve swarm-workers`. An unset role resolves to the trivial-edits default in the Subagents section of the **mf-mode** skill, on the current harness. If your harness rejects a model, fall back as its harnesses reference says, and say so. For a model race, name each arm's harness and model up front. Pick each subagent's reasoning level for the job, per the Subagents section of the **mf-mode** skill.
+3. Pick the worker seat with `mf mode roles resolve swarm-workers`. An unset role resolves to the trivial-edits default in the Subagents section of the **mf-mode** skill, on the current harness. If your harness rejects a model, fall back as its harnesses reference says, and say so. For a model race, name each arm's harness and model up front. Pick each subagent's reasoning level for the job, per the Subagents section of the **mf-mode** skill.
 4. Give each worker its own writable output when it writes. When workers verify or measure commits, each brief names the exact SHAs. A measurement brief also names the method (sample count, what one sample is, order). The worker records both in its result.
 
 ## Phase B: Fan out

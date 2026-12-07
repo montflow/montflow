@@ -79,7 +79,7 @@ const legacyRead = (
         issue: {
           field: 'options',
           message: FallbackStore.plain(error.reason),
-          fix: 'fix the opencode.jsonc options by hand, then run mf-model-fallback migrate',
+          fix: 'fix the opencode.jsonc options by hand, then run mf model-fallback migrate',
         },
       }),
     ),
@@ -237,7 +237,7 @@ export const set = (
     const catalog = yield* checkCatalog(scope, chain, deps);
     if (catalog.unknown.length > 0 && !input.allowUnknown) {
       return yield* Effect.fail(
-        `Unknown model(s): ${catalog.unknown.join(', ')}. Run \`mf-model-fallback models\`, or pass --allow-unknown.`,
+        `Unknown model(s): ${catalog.unknown.join(', ')}. Run \`mf model-fallback models\`, or pass --allow-unknown.`,
       );
     }
     const written = yield* FallbackStore.write(scope.cwd, { chain, triggers }).pipe(
@@ -313,12 +313,12 @@ export const verify = (
     if (value.issues.length > 0) {
       const details = value.issues.map((issue) => `${issue.field}: ${issue.message}`).join('; ');
       return yield* Effect.fail(
-        `${value.path} is invalid (${details}). Run \`mf-model-fallback status\` for the full report.`,
+        `${value.path} is invalid (${details}). Run \`mf model-fallback status\` for the full report.`,
       );
     }
     if (value.config.chain.length === 0) {
       return yield* Effect.fail(
-        `No fallback chain configured (${value.path}). Run \`mf-model-fallback set --chain ...\`.`,
+        `No fallback chain configured (${value.path}). Run \`mf model-fallback set --chain ...\`.`,
       );
     }
     const candidates = yield* deps
@@ -327,7 +327,7 @@ export const verify = (
     const unknown = ModelCatalog.unknown(value.config.chain, candidates);
     if (unknown.length > 0) {
       return yield* Effect.fail(
-        `Unknown model(s) in ${value.path}: ${unknown.join(', ')}. Run \`mf-model-fallback models\` and update the chain.`,
+        `Unknown model(s) in ${value.path}: ${unknown.join(', ')}. Run \`mf model-fallback models\` and update the chain.`,
       );
     }
     return {
@@ -367,4 +367,4 @@ export const remove = (scope: Scope): Effect.Effect<RemoveResult, string> =>
 
 /** Install or check the packaged prompt template. */
 export const doctor = (scope: Scope, check: boolean): Effect.Effect<Doctor.DoctorResult, string> =>
-  Doctor.run(scope.cwd, { check, invocation: 'mf-model-fallback doctor' });
+  Doctor.run(scope.cwd, { check, invocation: 'mf model-fallback doctor' });
