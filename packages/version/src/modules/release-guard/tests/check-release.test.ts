@@ -135,13 +135,7 @@ Vitest.describe('release guard drift branches runtime', () => {
     try {
       await editConfig(root, (config) => {
         config.fixed = [
-          [
-            '@montflow/skills',
-            '@montflow/prompts',
-            '@montflow/profiles',
-            '@montflow/reviews',
-            '@montflow/core',
-          ],
+          ['@montflow/skills', '@montflow/prompts', '@montflow/profiles', '@montflow/core'],
         ];
       });
       const result = runGuard(root);
@@ -191,7 +185,7 @@ Vitest.describe('release guard drift branches runtime', () => {
   Vitest.it('fails when a CHANGELOG is absent', async () => {
     const root = await fixture();
     try {
-      await rm(join(root, cliDir('@montflow/reviews'), 'CHANGELOG.md'));
+      await rm(join(root, cliDir('@montflow/mode'), 'CHANGELOG.md'));
       const result = runGuard(root);
       Vitest.expect(result.status).toBe(1);
       Vitest.expect(result.stderr).toContain('CHANGELOG.md is missing');

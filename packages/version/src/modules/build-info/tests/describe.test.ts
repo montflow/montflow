@@ -163,11 +163,11 @@ Vitest.describe('BuildInfo.describe runtime', () => {
 
         const found = yield* BuildInfo.describe({
           packageRoot,
-          generated: { name: '@montflow/reviews', version: '3.1.0' },
+          generated: { name: '@montflow/references', version: '3.1.0' },
         }).pipe(Effect.provide(NodeServices.layer));
 
         Vitest.expect(found).toStrictEqual({
-          name: '@montflow/reviews',
+          name: '@montflow/references',
           version: '3.1.0',
           source: 'generated',
         });
