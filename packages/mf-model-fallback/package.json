@@ -20,9 +20,6 @@
     "url": "git+https://github.com/montflow/montflow.git",
     "directory": "packages/mf-model-fallback"
   },
-  "bin": {
-    "mf-model-fallback": "./src/apps/cli/main.ts"
-  },
   "files": [
     "payload.json",
     "prompts",
@@ -37,8 +34,6 @@
     "./tui": "./src/tui.tsx"
   },
   "scripts": {
-    "build:cli": "bun run scripts/generate-embedded-payload.ts && bun build src/apps/cli/main.ts --compile --outfile dist/mf-model-fallback",
-    "cli": "bun run src/apps/cli/main.ts",
     "generate:payload": "bun run scripts/generate-embedded-payload.ts",
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt .",

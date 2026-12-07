@@ -28,13 +28,13 @@ const read = (name: string): string => readFileSync(resolve(SKILLS_DIR, name, 'S
 const SKILL_NAMES = ['mf-profiles-create', 'mf-profiles-modify'] as const;
 
 Vitest.describe('profile authoring skills', () => {
-  Vitest.it.each(SKILL_NAMES)('%s: discovers skills with mf-skills list', (name) => {
-    Vitest.expect(read(name)).toContain('mf-skills list');
+  Vitest.it.each(SKILL_NAMES)('%s: discovers skills with mf skills list', (name) => {
+    Vitest.expect(read(name)).toContain('mf skills list');
   });
 
-  Vitest.it.each(SKILL_NAMES)('%s: runs mf-profiles verify as the mechanical check', (name) => {
-    Vitest.expect(read(name)).toContain('mf-profiles verify <name>');
-    Vitest.expect(read(name)).toContain('bun run --cwd packages/mf-profiles cli verify');
+  Vitest.it.each(SKILL_NAMES)('%s: runs mf profiles verify as the mechanical check', (name) => {
+    Vitest.expect(read(name)).toContain('mf profiles verify <name>');
+    Vitest.expect(read(name)).toContain('bun run --cwd apps/cli cli profiles verify');
   });
 
   Vitest.it('keeps the subjective checklist beside the mechanical check', () => {

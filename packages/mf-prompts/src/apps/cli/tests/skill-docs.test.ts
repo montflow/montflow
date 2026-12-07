@@ -159,7 +159,7 @@ Vitest.describe('mf-prompts-execute claims', () => {
       .replaceAll('packages/mf-prompts', '')
       .replaceAll('/mf-prompts', '\u0000');
 
-    const cliNames = [...withoutMenu.matchAll(/(?:^|[`/\s])mf-prompts ([a-z-]+)/gu)].map(
+    const cliNames = [...withoutMenu.matchAll(/(?:^|[`/\s])mf prompts ([a-z-]+)/gu)].map(
       (match) => match[1] ?? '',
     );
     const menuNames = [...markdown.matchAll(/(?<!packages)\/mf-prompts ([a-z-]+)/gu)].map(
@@ -246,12 +246,12 @@ Vitest.describe('mf-prompts-create claims', () => {
     // The CLI answers both questions the skill used to answer by hand: which
     // skills exist (`list`, with descriptions) and what the full file says
     // (`show`). A hand scan is no longer an acceptable substitute.
-    Vitest.expect(markdown).toContain('mf-skills list');
-    Vitest.expect(markdown).toContain('mf-skills show');
+    Vitest.expect(markdown).toContain('mf skills list');
+    Vitest.expect(markdown).toContain('mf skills show');
     // `verify` is the mandatory gate on create and again on modify, so the
     // command appears at least twice; losing either call fails here.
-    Vitest.expect([...markdown.matchAll(/mf-prompts verify/gu)].length).toBeGreaterThanOrEqual(2);
-    Vitest.expect(markdown).toContain('bun run --cwd packages/mf-prompts cli verify');
+    Vitest.expect([...markdown.matchAll(/mf prompts verify/gu)].length).toBeGreaterThanOrEqual(2);
+    Vitest.expect(markdown).toContain('bun run --cwd apps/cli cli prompts verify');
   });
 
   Vitest.it('documents every field the Variable schema has', () => {
