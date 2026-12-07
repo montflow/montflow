@@ -1,3 +1,9 @@
+## [4.0.1] - 2026-12-07
+
+### Changed
+
+- Unified CLI examples for syncing skills.
+
 ## [4.0.0] - 2026-10-26
 
 ### Changed

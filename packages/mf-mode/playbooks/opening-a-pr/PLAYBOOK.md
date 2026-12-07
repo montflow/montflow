@@ -1,7 +1,7 @@
 ---
 name: opening-a-pr
 kind: primitive
-description: "Open a ready pr from small ordered commits with a conventional commits title and a body that passes mf-mode pr check. invoked at the end of every other playbook."
+description: "Open a ready pr from small ordered commits with a conventional commits title and a body that passes mf mode pr check. invoked at the end of every other playbook."
 ---
 
 # Opening a PR
@@ -10,11 +10,11 @@ Invoked at the end of every other playbook.
 
 Work from a git worktree off trunk, and keep unrelated work out of it. Run `git fetch origin` and rebase onto current `origin/<trunk>` before pushing so the PR never opens out of date, with small, landable commits. Run the **mf-mode-deslop** skill over the diff before commit.
 
-Title: `type(scope): subject`, naming a real symbol when one carries the change. Body: a one-minute briefing a reviewer reads at a glance. Start from `mf-mode pr template`: `## Summary`, `## What changed`, `## Decisions`, `## Proof`, `## Blast Radius`, `## Verification`, `## Follow-ups`, dropping the optional ones you have nothing for. Under `## Proof`, reference each screenshot, report PNG or video by its path relative to the body file, as in `![login](./login.png)`, and pass the same path to `--attach`. `gh` uploads each file to GitHub's attachment store and rewrites the reference to its `user-attachments` URL. Write the body to a file, run `mf-mode pr check --title <title> --body-file <file>`, fix every error, and act on each hint that applies before you publish.
+Title: `type(scope): subject`, naming a real symbol when one carries the change. Body: a one-minute briefing a reviewer reads at a glance. Start from `mf mode pr template`: `## Summary`, `## What changed`, `## Decisions`, `## Proof`, `## Blast Radius`, `## Verification`, `## Follow-ups`, dropping the optional ones you have nothing for. Under `## Proof`, reference each screenshot, report PNG or video by its path relative to the body file, as in `![login](./login.png)`, and pass the same path to `--attach`. `gh` uploads each file to GitHub's attachment store and rewrites the reference to its `user-attachments` URL. Write the body to a file, run `mf mode pr check --title <title> --body-file <file>`, fix every error, and act on each hint that applies before you publish.
 
 ```bash
-mf-mode pr template > <scratch>/pr-body.md                    # then fill in each section
-mf-mode pr check --title "<title>" --body-file <scratch>/pr-body.md
+mf mode pr template > <scratch>/pr-body.md                    # then fill in each section
+mf mode pr check --title "<title>" --body-file <scratch>/pr-body.md
 gh pr create --base <trunk> --title "<title>" --body-file <scratch>/pr-body.md --attach <scratch>/shot.png
 gh pr edit <number> --body-file <scratch>/pr-body.md --attach <scratch>/shot.png   # a PR that is already open
 ```

@@ -23,7 +23,7 @@ export const COMMAND_NAME = Cli.COMMAND_NAME;
 export const COMMAND_DESCRIPTION = Cli.COMMAND_DESCRIPTION;
 
 /** The caller form named in tool fix-it text. */
-const INVOCATION = 'mf-references';
+const INVOCATION = 'mf references';
 
 /** Where a tool reads the store: the host project directory. */
 const scopeOf = (ports: ServerPorts): Engines.StoreScope => ({ cwd: ports.cwd });

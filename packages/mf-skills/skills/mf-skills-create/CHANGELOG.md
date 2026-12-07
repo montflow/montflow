@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.2] - 2026-12-07
+
+### Changed
+
+- Unified CLI examples for creating and verifying skills.
+
 ## [1.2.1] - 2026-11-24
 
 ### Changed

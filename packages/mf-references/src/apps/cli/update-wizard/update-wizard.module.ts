@@ -4,7 +4,7 @@ import type { GitPortImpl } from '../../../modules/git/index.js';
 import { COMMIT_PATTERN } from '../../../modules/reference/index.js';
 
 /**
- * The interactive `mf-references update --wizard` prompt.
+ * The interactive `mf references update --wizard` prompt.
  *
  * Owns only the interactive concern: TTY detection, the "specific commit or
  * latest" choice, resolving a commit hash against the remote, and the

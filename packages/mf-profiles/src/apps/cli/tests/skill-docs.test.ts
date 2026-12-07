@@ -7,7 +7,7 @@ import { FileSystem } from 'effect/FileSystem';
  * The two profile-authoring skills are workspace-only — no package payload
  * ships them — so nothing else would catch a regression to hand verification.
  * Guard the CLI-first contract here: both must discover skills with
- * `mf-skills list` and run `mf-profiles verify <name>` before judging what the
+ * `mf skills list` and run `mf profiles verify <name>` before judging what the
  * verifier cannot.
  */
 
@@ -31,19 +31,19 @@ const read = Effect.fnUntraced(function* (name: string) {
 const SKILL_NAMES = ['mf-profiles-create', 'mf-profiles-modify'] as const;
 
 Vitest.describe('profile authoring skills', () => {
-  Vitest.it.effect.each(SKILL_NAMES)('%s: discovers skills with mf-skills list', (name) =>
+  Vitest.it.effect.each(SKILL_NAMES)('%s: discovers skills with mf skills list', (name) =>
     Effect.gen(function* () {
-      Vitest.expect(yield* read(name)).toContain('mf-skills list');
+      Vitest.expect(yield* read(name)).toContain('mf skills list');
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect.each(SKILL_NAMES)(
-    '%s: runs mf-profiles verify as the mechanical check',
+    '%s: runs mf profiles verify as the mechanical check',
     (name) =>
       Effect.gen(function* () {
         const text = yield* read(name);
-        Vitest.expect(text).toContain('mf-profiles verify <name>');
-        Vitest.expect(text).toContain('bun run --cwd packages/mf-profiles cli verify');
+        Vitest.expect(text).toContain('mf profiles verify <name>');
+        Vitest.expect(text).toContain('bun run --cwd apps/cli cli profiles verify');
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 

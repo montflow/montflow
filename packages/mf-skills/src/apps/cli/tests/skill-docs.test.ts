@@ -83,11 +83,11 @@ Vitest.describe('workspace discovery skills', () => {
   // other skill relies on. They must ask the CLI first and name the Glob/Grep
   // fallback explicitly, so a missing binary is a stated degradation rather
   // than a silent return to a hand scan.
-  Vitest.it.effect.each(WORKSPACE_DISCOVERY_SKILLS)('%s: tries mf-skills list first', (name) =>
+  Vitest.it.effect.each(WORKSPACE_DISCOVERY_SKILLS)('%s: tries mf skills list first', (name) =>
     Effect.gen(function* () {
       const markdown = yield* read(INSTALLED_SKILLS_DIR, name, 'SKILL.md');
-      Vitest.expect(markdown).toContain('mf-skills list');
-      Vitest.expect(markdown).toContain('bun run --cwd packages/mf-skills cli list');
+      Vitest.expect(markdown).toContain('mf skills list');
+      Vitest.expect(markdown).toContain('bun run --cwd apps/cli cli skills list');
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

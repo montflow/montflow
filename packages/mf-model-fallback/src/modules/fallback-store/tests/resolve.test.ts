@@ -111,7 +111,7 @@ Vitest.layer(NodeServices.layer)('FallbackStore.resolve runtime', (it) => {
             {
               field: 'chain',
               message: 'chain must not be empty; delete the file to disable',
-              fix: 'run mf-model-fallback set --chain <provider/model>,...',
+              fix: 'run mf model-fallback set --chain <provider/model>,...',
             },
           ],
           legacy: false,
@@ -228,7 +228,7 @@ Vitest.layer(NodeServices.layer)('FallbackStore.resolve runtime', (it) => {
         Vitest.expect(snapshot.issues).toHaveLength(1);
         Vitest.expect(snapshot.issues[0]).toMatchObject({
           field: 'options',
-          fix: 'fix the opencode.jsonc options by hand, then run mf-model-fallback migrate',
+          fix: 'fix the opencode.jsonc options by hand, then run mf model-fallback migrate',
         });
         Vitest.expect(snapshot.issues[0]?.message).toContain("Unknown fallback trigger 'qouta'.");
       }),

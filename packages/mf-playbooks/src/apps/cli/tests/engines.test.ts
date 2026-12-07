@@ -85,7 +85,7 @@ Vitest.describe('engines and renderers', () => {
             '---',
             'Make sure you have in context:',
             '- principles: p1, p2',
-            '  Run: mf-principles p1,p2',
+            '  Run: mf principles p1,p2',
             '- skills: s1',
             '',
           ].join('\n'),
@@ -101,7 +101,7 @@ Vitest.describe('engines and renderers', () => {
             '---',
             'Make sure you have in context:',
             '- principles: p1, p2',
-            '  Run: mf-principles p1,p2',
+            '  Run: mf principles p1,p2',
             '- skills: s1',
             '',
             '# beta',
@@ -115,14 +115,14 @@ Vitest.describe('engines and renderers', () => {
             '---',
             'Make sure you have in context:',
             '- playbooks: alpha, beta',
-            '  Run: mf-playbooks alpha,beta',
+            '  Run: mf playbooks alpha,beta',
             '',
           ].join('\n'),
         );
 
         const refusal = yield* Engines.show(root, 'alpha,nope').pipe(Effect.flip);
         Vitest.expect(refusal).toBe(
-          "Unknown playbook 'nope'. Run `mf-playbooks list` to see the store.",
+          "Unknown playbook 'nope'. Run `mf playbooks list` to see the store.",
         );
       }).pipe(Effect.provide(TestLive)),
   );
@@ -241,7 +241,7 @@ Vitest.describe('engines and renderers', () => {
             '---',
             'Make sure you have in context:',
             '- principles: local-rule',
-            '  Run: mf-principles local-rule',
+            '  Run: mf principles local-rule',
             '',
           ].join('\n'),
         );

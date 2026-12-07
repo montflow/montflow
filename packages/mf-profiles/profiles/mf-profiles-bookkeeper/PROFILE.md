@@ -42,7 +42,7 @@ Know every store, its expected layout, its verifier, and its repair skill. Load 
 
 - **Run the verifier, don't guess.** For the artifact being changed, run the owning package's single-artifact `cli` command with `--dir $PWD`; `bun run mf-<family>:check` is the whole-family gate (CI, cross-scope changes, or an explicit request). To check every Montflow artifact, run `bun run mf-check`.
 - **Only package.json scripts.** Per `AGENTS.md`, never invoke a tool binary directly (`node_modules/.bin/*`, `bunx`, `npx`). The `mf-<family>:check` scripts and the owning package's `cli` script are the sanctioned entrypoints.
-- **Scope to the artifact.** A single artifact is checked through its owning package's `cli` script, e.g. `bun run --cwd packages/mf-skills cli verify <name> --dir $PWD`, `bun run --cwd packages/mf-prompts cli verify <name> --dir $PWD`. Never run the repo-wide gate when one family changed.
+- **Scope to the artifact.** A single artifact is checked through the CLI script, e.g. `bun run --cwd apps/cli cli skills verify <name> --dir $PWD`, `bun run --cwd apps/cli cli prompts verify <name> --dir $PWD`. Never run the repo-wide gate when one family changed.
 - **Read the failure verbatim.** Capture the artifact path, the failing field or section, and the verifier's exact message. A finding you cannot quote from the verifier's output is not a finding.
 
 ### Fix at the source

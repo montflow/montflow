@@ -4,7 +4,7 @@ import * as Trace from '../../modules/trace/index.js';
 import { Host } from '../../services/index.js';
 
 /**
- * `mf-mode report`: an mf-mode-observe trace in, the run report out as HTML,
+ * `mf mode report`: an mf-mode-observe trace in, the run report out as HTML,
  * plus a PNG of its summary card and a PDF of the whole page when a
  * Chromium-family browser is found. A missing browser never fails the
  * command: the HTML is written and the reason the images were skipped is

@@ -128,7 +128,7 @@ export type LoadingFn = <A, E>(
 
 /**
  * Skill installer port the consuming extension injects (syncs missing
- * skills into the workspace store — `mf-skills sync --target <workspace root>`).
+ * skills into the workspace store — `mf skills sync --target <workspace root>`).
  */
 export type SkillInstaller = (names: ReadonlyArray<string>) => Effect.Effect<void, string>;
 

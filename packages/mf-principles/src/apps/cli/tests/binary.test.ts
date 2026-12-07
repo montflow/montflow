@@ -3,21 +3,20 @@ import * as Vitest from '@effect/vitest';
 import { Effect, Path, Stream } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import { ChildProcess } from 'effect/process';
-import { Binary } from '../index.js';
 
 /**
- * The real `mf-principles` binary, spawned: verifies positional shorthand
- * (`mf-principles a,b`), explicit `show`, `list`, `verify`, `version`,
- * body-only stripping, and `.agents/@montflow/principles/extensions/`.
+ * The real `mf principles` command, spawned through the root `apps/cli` binary: verifies positional
+ * shorthand (`mf principles a,b`), explicit `show`, `list`, `verify`, body-only stripping, and
+ * `.agents/@montflow/principles/extensions/`.
  */
 
-/** Spawn the real binary with the update check opted out and collect its output. */
+/** Spawn `mf principles <args>` with the update check opted out and collect its output. */
 const run = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const main = yield* path.fromFileUrl(new URL('../main.ts', import.meta.url));
+    const main = path.resolve(import.meta.dirname, '../../../../../../apps/cli/src/main.ts');
 
-    const handle = yield* ChildProcess.make('bun', ['run', main, ...args], {
+    const handle = yield* ChildProcess.make('bun', ['run', main, 'principles', ...args], {
       env: { MONTFLOW_NO_UPDATE_CHECK: '1' },
       extendEnv: true,
     });
@@ -69,7 +68,7 @@ const seed = Effect.fnUntraced(function* (root: string) {
   yield* writeExtension(root, 'gamma', GOOD('gamma'));
 });
 
-Vitest.describe('mf-principles binary', () => {
+Vitest.describe('mf principles through the CLI', () => {
   Vitest.it.effect('lists shipped and extension principles with their source', () =>
     withRoot('mf-principles-list-', (root) =>
       Effect.gen(function* () {
@@ -178,15 +177,5 @@ Vitest.describe('mf-principles binary', () => {
         Vitest.expect((yield* run(['verify', 'alpha', '--all', '--dir', root])).status).toBe(1);
       }),
     ),
-  );
-
-  Vitest.it.effect('version reports the package name and version', () =>
-    Effect.gen(function* () {
-      // Version command reports package name and version.
-      const version = yield* run(['version']);
-      Vitest.expect(version.status).toBe(0);
-      Vitest.expect(version.stdout).toContain('@montflow/principles');
-      Vitest.expect(version.stdout).toContain(Binary.PACKAGE_IDENTITY.version);
-    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

@@ -307,7 +307,7 @@ const schemaIssues = (message: string, sourceLabel: string): ReadonlyArray<Issue
         errorIssue(
           `${sourceLabel}:${fieldPath}`,
           `${text}.`,
-          `Fix '${fieldPath}' in ${sourceLabel} and rerun \`mf-mode workspace verify\`.`,
+          `Fix '${fieldPath}' in ${sourceLabel} and rerun \`mf mode workspace verify\`.`,
         ),
       );
       index += 1;
@@ -824,7 +824,7 @@ export const haltMessage = (
     'Minimal example:',
     '  { "version": 1, "extends": ["herdr-app", "github"] }',
     '',
-    `For custom provider scripts, also see the \`${AUTHORING_SKILL}\` skill, then verify with \`mf-mode workspace verify\`.`,
+    `For custom provider scripts, also see the \`${AUTHORING_SKILL}\` skill, then verify with \`mf mode workspace verify\`.`,
   ].join('\n');
 };
 

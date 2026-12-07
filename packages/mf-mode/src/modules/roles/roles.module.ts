@@ -462,7 +462,7 @@ export const resolve = (
 // Current harness
 // ---------------------------------------------------------------------------
 
-/** Set by `mf-mode dispatch` in the child, so a nested session knows its harness. */
+/** Set by `mf mode dispatch` in the child, so a nested session knows its harness. */
 export const HARNESS_ENV = 'MF_MODE_HARNESS';
 
 /** Environment markers each harness sets for the commands it runs. */

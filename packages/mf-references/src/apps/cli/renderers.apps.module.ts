@@ -13,18 +13,18 @@ import type * as Engines from './engines.apps.module.js';
  */
 
 /** One-line usage summary, verbs in canonical order. */
-export const USAGE = `mf-references — register, materialize, and verify third-party reference clones.
+export const USAGE = `mf references — register, materialize, and verify third-party reference clones.
 
 Usage:
-  mf-references doctor [--check] [--human] [--verbose] [--dir <path>]
-  mf-references list [--status installed|missing] [--human] [--verbose] [--dir <path>]
-  mf-references show <name> [--dir <path>]
-  mf-references verify [<name>|--all] [--clones] [--human] [--verbose] [--dir <path>]
-  mf-references add <url> [--name <slug>] [--ref <ref>] [--purpose <text>] [--human] [--verbose] [--dir <path>]
-  mf-references update <name|url>|--all [--force] [--ref <ref>|--latest|--wizard] [--human] [--verbose] [--dir <path>]
-  mf-references sync <name>|--all [--human] [--verbose] [--dir <path>]
-  mf-references status [<name>] [--fetch] [--human] [--verbose] [--dir <path>]
-  mf-references remove <name> [--keep-clone] [--human] [--verbose] [--dir <path>]
+  mf references doctor [--check] [--human] [--verbose] [--dir <path>]
+  mf references list [--status installed|missing] [--human] [--verbose] [--dir <path>]
+  mf references show <name> [--dir <path>]
+  mf references verify [<name>|--all] [--clones] [--human] [--verbose] [--dir <path>]
+  mf references add <url> [--name <slug>] [--ref <ref>] [--purpose <text>] [--human] [--verbose] [--dir <path>]
+  mf references update <name|url>|--all [--force] [--ref <ref>|--latest|--wizard] [--human] [--verbose] [--dir <path>]
+  mf references sync <name>|--all [--human] [--verbose] [--dir <path>]
+  mf references status [<name>] [--fetch] [--human] [--verbose] [--dir <path>]
+  mf references remove <name> [--keep-clone] [--human] [--verbose] [--dir <path>]
 
 A reference lives at .agents/@montflow/references/<slug>/REFERENCE.md; its clone
 lives at .agents/@montflow/references/<slug>/source.`;

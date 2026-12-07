@@ -6,6 +6,7 @@ import {
   type PayloadInstall,
   loadManifest,
   nameAt,
+  doctorPackageRoot,
   runPayloadDoctor,
 } from '@montflow/payload';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
@@ -86,9 +87,9 @@ export const run = (
 
     const result = yield* runPayloadDoctor(root, MANIFEST, {
       check: options.check === true,
-      packageRoot: `${import.meta.dirname}/../../..`,
+      packageRoot: doctorPackageRoot(import.meta.dirname),
       embedded: EMBEDDED_PAYLOAD,
-      invocation: options.invocation ?? 'mf-model-fallback doctor',
+      invocation: options.invocation ?? 'mf model-fallback doctor',
       subject: 'prompt templates',
       validate: validatePrompt,
     });

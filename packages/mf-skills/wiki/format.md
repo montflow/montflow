@@ -61,7 +61,7 @@ Check the mechanical shape from the shell — one skill, or every skill when the
 name is omitted:
 
 ```bash
-mf-skills verify <name>          # the binary, scriptable — non-zero on failure
+mf skills verify <name>          # the binary, scriptable — non-zero on failure
 /mf-skills verify <name>         # the same command inside an OpenCode session
 ```
 
@@ -73,7 +73,7 @@ means depends on ownership:
   (`Skill.verifyStandardSkillFile`): required frontmatter fields, `name`
   matching the directory, and the three body sections above.
 - **Diverged montflow skills** carrying `metadata.diverged: true` are exempt —
-  `mf-skills verify` reports `✓ diverged` and skips the standard checks.
+  `mf skills verify` reports `✓ diverged` and skips the standard checks.
 - **Generic and vendored skills** keep their own name and only have to exist —
   a directory with a `SKILL.md` verifies, whatever its shape.
 

@@ -1,110 +1,111 @@
 # Updating
 
 This guide is the single destination every stale notice names. It covers
-reading the warning, checking on demand, updating the checkout, re-syncing an
-installed store, verifying the result, and every opt-out.
+reading the warning, checking on demand, updating the unified `mf` CLI
+(`@montflow/cli`) or a git checkout, re-syncing an installed store, verifying
+the result, and every opt-out.
 
-The `mf-*` CLIs are run from a git checkout, not installed from npm. An update
-is a `git pull` plus `bun install` in that checkout; the network check is
-optional and only tells you an update exists.
+## Reading the warning
+
+When the CLI is behind upstream it prints one plain line on stderr:
+
+```text
+mf 0.1.0 is behind 0.2.0 in /path/to/montflow — update: guides/updating.md#mf
+```
+
+It names the installed version, the available version, the checkout, and the
+section below. A `diverged` checkout gets the same line with
+`has diverged from`. Stdout and the command's exit code are unchanged, and the
+line appears at most once per checkout per 24 hours.
+
+## mf
+
+### Update via npm or Bun (recommended)
+
+Update the global `@montflow/cli` binary:
+
+```bash
+# Bun
+bun update -g @montflow/cli
+
+# npm
+npm update -g @montflow/cli
+```
+
+Refresh optional domain packages as needed:
+
+```bash
+mf packages list
+mf packages install skills mode
+```
+
+### Update a git checkout
+
+For repo-internal or offline installs using a checkout at `$M`:
 
 ```bash
 export M="${M:-$HOME/src/montflow}"
 M="$(cd "$M" && pwd)"
-```
 
-Every step after the checkout is present works offline. `git pull` and
-`bun install` need the network; `version --check` and the automatic notice do
-too, and both are opt-outable.
-
-## Reading the warning
-
-When a CLI is behind upstream it prints one plain line on stderr:
-
-```text
-mf-skills 0.0.1 is behind 0.0.2 in /path/to/montflow — update: guides/updating.md#mf-skills
-```
-
-It names the installed version, the available version, the checkout, and the
-section below for that CLI. A `diverged` checkout gets the same line with
-`has diverged from`. Stdout and the command's exit code are unchanged, and the
-line appears at most once per checkout per 24 hours.
-
-## Update the checkout
-
-```bash
 git -C "$M" pull
 (cd "$M" && bun install)
 ```
 
-`bun install` is required after a pull: workspace dependencies are linked from
-the lockfile. The guide never asks for a global install or an npm package.
+`bun install` is required after a pull so workspace dependencies stay linked
+from the lockfile. When `mf` is not on your `PATH`, substitute
+`bun run --cwd "$M/apps/cli" cli` for `mf` in any command below.
 
-## mf-skills
+### Remove retired review skills
+
+Older checkouts may still have untracked copies of the `mf-reviews-address`
+and `mf-reviews-adversarial` skills. After you update, preview the cleanup.
+
+```bash
+git -C "$M" clean -nd -- \
+  .agents/skills/mf-reviews-address .agents/skills/mf-reviews-adversarial
+```
+
+Back up any local edits you want to keep. If the preview lists only the copies
+you want to delete, remove them.
+
+```bash
+git -C "$M" clean -fd -- \
+  .agents/skills/mf-reviews-address .agents/skills/mf-reviews-adversarial
+```
+
+### Verify the update
 
 Check on demand:
 
 ```bash
-bun run --cwd "$M/packages/mf-skills" cli version --check
+mf version --check
 ```
 
 Exit codes: `0` for `current`, `unknown`, `ahead`, or `skipped`; `1` for
 `behind` or `diverged`. Prove the update took effect:
 
 ```bash
-bun run --cwd "$M/packages/mf-skills" cli version --json
+mf version --json
 ```
 
-## mf-prompts
+Refresh shipped payloads and verify your roles after updating:
 
 ```bash
-bun run --cwd "$M/packages/mf-prompts" cli version --check
+mf mode doctor
+mf mode roles verify
+mf skills sync --target "$PWD" --check
 ```
-
-Prove the update took effect:
-
-```bash
-bun run --cwd "$M/packages/mf-prompts" cli version --json
-```
-
-## mf-profiles
-
-```bash
-bun run --cwd "$M/packages/mf-profiles" cli version --check
-```
-
-Prove the update took effect:
-
-```bash
-bun run --cwd "$M/packages/mf-profiles" cli version --json
-```
-
-## mf-mode
-
-```bash
-bun run --cwd "$M/packages/mf-mode" cli version --check
-```
-
-Prove the update took effect:
-
-```bash
-bun run --cwd "$M/packages/mf-mode" cli version --json
-```
-
-`mf-mode` also ships the principle and playbook stores, which `mf-mode doctor`
-refreshes. The roles file is per user and never touched by an update. Run `mf-mode roles verify` after updating, since a new version may
-reject a model the old one accepted.
 
 ## Installed stores
 
-A workspace installed with `mf-skills sync` records what it received in
+A workspace installed with `mf skills sync` records what it received in
 `.agents/skills/.montflow-sync.json`: source path, remote, commit, ref,
 version, sync time, and a version plus content hash per skill.
 
 Report the store from any checkout:
 
 ```bash
-bun run --cwd "$M/packages/mf-skills" cli version --dir "$PWD"
+mf version --dir "$PWD"
 ```
 
 A managed store prints `store <version> (<commit>)`; a store without a manifest
@@ -115,7 +116,7 @@ treated as unmanaged.
 Re-sync and inspect drift before writing:
 
 ```bash
-bun run --cwd "$M/packages/mf-skills" cli sync --source "$M" --target "$PWD" --check
+mf skills sync --source "$M" --target "$PWD" --check
 ```
 
 Each skill reports `current`, `stale`, `diverged`, or `unmanaged` (internal
@@ -127,25 +128,31 @@ corrupt or unsupported manifest is a non-zero error, not a blessing. An
 Apply an update:
 
 ```bash
-bun run --cwd "$M/packages/mf-skills" cli sync --source "$M" --target "$PWD"
+mf skills sync --source "$M" --target "$PWD"
 ```
 
 A normal sync overwrites `stale` skills, prunes files the source deleted, and
-refreshes the manifest. It refuses
-to overwrite a skill marked `diverged` (someone edited it locally). Review the
-named files, then pass `--force` to replace them:
+refreshes the manifest. It refuses to overwrite a skill marked `diverged`
+(someone edited it locally). Review the named files, then pass `--force` to
+replace them:
 
 ```bash
-bun run --cwd "$M/packages/mf-skills" cli sync --source "$M" --target "$PWD" --force
+mf skills sync --source "$M" --target "$PWD" --force
 ```
 
 Prove the store is current:
 
 ```bash
-bun run --cwd "$M/packages/mf-skills" cli sync --source "$M" --target "$PWD" --check
+mf skills sync --source "$M" --target "$PWD" --check
 ```
 
 It is updated when every skill reports `current` and the exit code is `0`.
+
+Checkout fallback when `mf` is not on `PATH`:
+
+```bash
+bun run --cwd "$M/apps/cli" cli skills sync --source "$M" --target "$PWD" --check
+```
 
 ## Opting out
 
@@ -156,41 +163,86 @@ Set any one of these to skip the automatic check entirely:
 - `CI=true`
 
 There is no TTY detection: agents capture output, so the warning must still be
-visible without a terminal. An explicit `version --check` is the only path that
-turns staleness into a non-zero exit.
+visible without a terminal. An explicit `mf version --check` is the only path
+that turns staleness into a non-zero exit.
 
-## mf-references
+## Domain sections
 
-```bash
-bun run --cwd "$M/packages/mf-references" cli version --check
-```
+All domain commands are now subcommands of `mf` (see `## mf` above). These
+sections keep legacy anchors working.
 
-Prove the update took effect:
-
-```bash
-bun run --cwd "$M/packages/mf-references" cli version --json
-```
-
-## mf-principles
+## mf skills
 
 ```bash
-bun run --cwd "$M/packages/mf-principles" cli version --check
+mf version --check
+mf version --json
+mf skills doctor
 ```
 
-Prove the update took effect:
+Checkout fallback: `bun run --cwd "$M/apps/cli" cli skills doctor`.
+
+## mf prompts
 
 ```bash
-bun run --cwd "$M/packages/mf-principles" cli version --json
+mf version --check
+mf version --json
+mf prompts doctor
 ```
 
-## mf-playbooks
+Checkout fallback: `bun run --cwd "$M/apps/cli" cli prompts doctor`.
+
+## mf profiles
 
 ```bash
-bun run --cwd "$M/packages/mf-playbooks" cli version --check
+mf version --check
+mf version --json
+mf profiles doctor
 ```
 
-Prove the update took effect:
+Checkout fallback: `bun run --cwd "$M/apps/cli" cli profiles doctor`.
+
+## mf mode
 
 ```bash
-bun run --cwd "$M/packages/mf-playbooks" cli version --json
+mf version --check
+mf version --json
+mf mode doctor
+mf mode roles verify
 ```
+
+`mf mode` also ships the principle and playbook stores, which `mf mode doctor`
+refreshes. The roles file is per user and never touched by an update. Run
+`mf mode roles verify` after updating, since a new version may reject a model
+the old one accepted.
+
+Checkout fallback: `bun run --cwd "$M/apps/cli" cli mode doctor`.
+
+## mf references
+
+```bash
+mf version --check
+mf version --json
+mf references doctor
+```
+
+Checkout fallback: `bun run --cwd "$M/apps/cli" cli references doctor`.
+
+## mf principles
+
+```bash
+mf version --check
+mf version --json
+mf principles verify
+```
+
+Checkout fallback: `bun run --cwd "$M/apps/cli" cli principles verify`.
+
+## mf playbooks
+
+```bash
+mf version --check
+mf version --json
+mf playbooks verify
+```
+
+Checkout fallback: `bun run --cwd "$M/apps/cli" cli playbooks verify`.

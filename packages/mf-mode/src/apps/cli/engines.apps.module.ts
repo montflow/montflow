@@ -5,7 +5,7 @@ import * as Roles from '../../modules/roles/index.js';
 import { Host, RolesStore, WorkspaceStore } from '../../services/index.js';
 
 /**
- * Headless engines for `mf-mode`: structured arguments in, data out, failures
+ * Headless engines for `mf mode`: structured arguments in, data out, failures
  * as a displayable string that names the fix. No argv and no output, so every
  * front end shares one behaviour. `root` is always the workspace root.
  *
@@ -22,7 +22,7 @@ export const Live = Layer.mergeAll(StoreLive, Host.Default, WorkspaceStore.Defau
 export type Services = RolesStore.RolesStore | Host.Host;
 
 /** Caller form named in fix-it text. */
-export const INVOCATION = 'mf-mode';
+export const INVOCATION = 'mf mode';
 
 const storeMessage = (error: RolesStore.StoreError): string => error.message;
 

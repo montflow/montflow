@@ -3,13 +3,13 @@ import * as Vitest from '@effect/vitest';
 import { Effect, Path, Schema, Stream } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
-import { Binary } from '../index.js';
+import { makeCommand } from '../index.js';
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
 /**
  * The real binary, spawned, and the text that tells agents to call it. Every
- * `mf-mode <command>` a skill, playbook, profile, or wiki page names must be a
+ * `mf mode <command>` a skill, playbook, profile, or wiki page names must be a
  * command this binary has, so an agent following the text never runs a verb
  * that does not exist.
  */
@@ -28,11 +28,12 @@ const run = Effect.fnUntraced(function* (
   const fs = yield* FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const main = path.resolve(import.meta.dirname, '..', 'main.ts');
+  const repo = yield* REPO();
+  const main = path.join(repo, 'apps/cli/src/main.ts');
   const xdg = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-test-empty-xdg-' });
 
   const child = yield* spawner.spawn(
-    ChildProcess.make('bun', ['run', main, ...args], {
+    ChildProcess.make('bun', ['run', main, 'mode', ...args], {
       extendEnv: true,
       env: {
         // oxlint-disable-next-line montflow/no-process-env -- the spawned binary needs the runner's PATH; harness markers are cleared so detection is deterministic.
@@ -74,7 +75,7 @@ const markdown = Effect.fnUntraced(function* (dir: string) {
     .map((file) => path.join(dir, file));
 });
 
-/** The text that tells agents (and people) to run `mf-mode`. */
+/** The text that tells agents (and people) to run `mf mode`. */
 const SOURCES = Effect.fnUntraced(function* () {
   const fs = yield* FileSystem;
   const path = yield* Path.Path;
@@ -119,12 +120,23 @@ const SHIPPED_TEXT = Effect.fnUntraced(function* () {
 /** A path into the playbook or principle store, which agents must read through the CLI. */
 const STORE_FILE = /@montflow\/(?:playbooks|principles)\/|\/(?:PLAYBOOK|PRINCIPLE)\.md\b/;
 
-/** `mf-mode <word> [<word>]` in inline code or on a `$ ` command line. */
-const INVOCATION = /(?:`|^\$ )mf-mode ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?/gm;
+/** `mf mode <word> [<word>]` in inline code or on a `$ ` command line. */
+const INVOCATION = /(?:`|^\$ )mf mode ([a-z][a-z-]*)(?: ([a-z][a-z-]*))?/gm;
 
-const COMMANDS: ReadonlyArray<string> = Binary.COMMANDS;
+type CommandNode = Pick<ReturnType<typeof makeCommand>, 'subcommands'>;
 
-Vitest.describe('mf-mode binary', () => {
+const commandPaths = (command: CommandNode, parent: string): ReadonlyArray<string> =>
+  command.subcommands.flatMap(({ commands }) =>
+    commands.flatMap((child) => {
+      const name = parent === '' ? child.name : `${parent} ${child.name}`;
+
+      return [name, ...commandPaths(child, name)];
+    }),
+  );
+
+const COMMANDS = commandPaths(makeCommand(), '');
+
+Vitest.describe('mf mode through the CLI', () => {
   // One spawn per command path; on a loaded CI runner each `bun run` takes a few seconds.
   Vitest.it.effect(
     'has every command the COMMANDS list names',
@@ -137,7 +149,7 @@ Vitest.describe('mf-mode binary', () => {
     120_000,
   );
 
-  Vitest.it.effect('every mf-mode command named in shipped text exists', () =>
+  Vitest.it.effect('every mf mode command named in shipped text exists', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path.Path;
@@ -193,7 +205,7 @@ Vitest.describe('mf-mode binary', () => {
   );
 
   Vitest.it.effect(
-    'playbooks stay backend-agnostic and work-initiation playbooks require mf-mode issue',
+    'playbooks stay backend-agnostic and work-initiation playbooks require mf mode issue',
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem;
@@ -220,8 +232,8 @@ Vitest.describe('mf-mode binary', () => {
           path.join(playbookDir, 'issue-intake', 'PLAYBOOK.md'),
         );
 
-        Vitest.expect(issueIntake, 'issue-intake').toContain('mf-mode issue create');
-        Vitest.expect(issueIntake, 'issue-intake').toContain('mf-mode issue view');
+        Vitest.expect(issueIntake, 'issue-intake').toContain('mf mode issue create');
+        Vitest.expect(issueIntake, 'issue-intake').toContain('mf mode issue view');
 
         const workInitiation = [
           'feature',
@@ -301,7 +313,7 @@ Vitest.describe('mf-mode binary', () => {
         Vitest.expect(dryIssue.status).toBe(0);
         Vitest.expect(dryIssue.stdout).toContain('gh issue create');
 
-        // Broken repo config causes `mf-mode verify` to fail loudly in section=workspace.
+        // Broken repo config causes `mf mode verify` to fail loudly in section=workspace.
         const repoConfig = path.join(root, '.agents/@montflow/mode/workspace.json');
         yield* fs.makeDirectory(path.dirname(repoConfig), { recursive: true });
         yield* fs.writeFileString(repoConfig, toJson({ version: 1, extends: 'unknown-backend' }));

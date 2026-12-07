@@ -2,7 +2,7 @@
 
 Effect-first skill primitives for OpenCode — the `Skill` Schema Class (schema
 and type in one), the skill store, slug helpers (`isValidName`, `slugify`), the
-`mf-skills` CLI, native skill registration, and the `skill_create` /
+`mf skills` command, native skill registration, and the `skill_create` /
 `skill_modify` dispatch tools.
 
 Skills live in the regular `.agents/skills/<slug>/SKILL.md` location —
@@ -11,7 +11,7 @@ this package only inspects and modifies them.
 ## Surfaces
 
 ```bash
-mf-skills <subcommand> …      # the binary — scriptable, real exit codes
+mf skills <subcommand> …      # the binary — scriptable, real exit codes
 /mf-skills <subcommand> …     # the same command in the OpenCode host
 ```
 
@@ -38,7 +38,7 @@ result and reports the outcome. Agents call them through `skill_create` /
 `sync` copies every public skill from a montflow checkout into a workspace:
 
 ```bash
-mf-skills sync --source <checkout> --target <workspace-root> [--check] [--verbose]
+mf skills sync --source <checkout> --target <workspace-root> [--check] [--verbose]
 ```
 
 - `--target` is the workspace root; skills land in `<root>/.agents/skills/<name>/`.

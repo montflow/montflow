@@ -1,8 +1,7 @@
 /**
- * Build-time embedded payload: the one generator every package's `build:cli`
- * runs. It reads the package manifest and writes a TypeScript module carrying
- * every shipped artifact, so a `bun build --compile` binary can still verify
- * and repair its payload when the package directory is not on disk.
+ * The package build runs this generator to embed shipped artifacts from the
+ * payload manifest. Doctor uses the embedded data when it cannot read files
+ * from the package directory.
  */
 
 import { Effect, FileSystem, Path, Schema } from 'effect';

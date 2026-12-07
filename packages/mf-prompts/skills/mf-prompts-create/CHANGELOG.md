@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.3.2] - 2026-12-07
+
+### Changed
+
+- Unified CLI examples for verifying prompt templates.
+
 ## [3.3.1] - 2026-11-04
 
 ### Changed

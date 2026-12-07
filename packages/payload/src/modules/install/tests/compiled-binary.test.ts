@@ -4,43 +4,27 @@ import { Effect, FileSystem, Path, Stream } from 'effect';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 
 /**
- * The compiled binary must keep a working doctor: `bun build --compile` does
- * not expose the package directory, so the embedded payload and the statically
- * imported manifest are the only sources at runtime.
+ * The built `mf` bundle must keep a working doctor for every payload-bearing
+ * domain: running `apps/cli/dist/mf.js <domain> doctor` installs and re-checks
+ * each domain's payload cleanly without any `not usable` diagnostics.
  *
- * Every package that has a manifest is covered. There is no `mf-sessions`
- * package at HEAD and this test does not invent one.
+ * The build is setup, so it runs once in `beforeAll`; each domain is its own
+ * test, so no single chain of spawns has to fit one time budget.
  */
 
-const TestLive = NodeServices.layer;
+const DOMAINS = ['skills', 'prompts', 'profiles', 'references', 'model-fallback', 'mode'] as const;
 
-const PACKAGES = [
-  'mf-skills',
-  'mf-prompts',
-  'mf-profiles',
-  'mf-references',
-  'mf-model-fallback',
-  'mf-mode',
-] as const;
-
-/**
- * Run a command and return its status and combined output. Only the compiled
- * artifact, invoked by absolute path, runs hermetically. The build step extends
- * the runner environment so `bun` resolves on PATH (~/.bun/bin on ubuntu-latest
- * CI, /usr/bin on the dev host).
- */
-const spawn = (command: string, args: ReadonlyArray<string>, cwd: string, hermetic = true) =>
+/** Run a command and return its status and combined output. */
+const spawn = (command: string, args: ReadonlyArray<string>, cwd: string) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
     const handle = yield* spawner.spawn(
-      ChildProcess.make(
-        command,
-        [...args],
-        hermetic
-          ? { cwd, env: { PATH: '/usr/bin:/bin', HOME: '/tmp/opencode', CI: 'true' } }
-          : { cwd, extendEnv: true },
-      ),
+      ChildProcess.make(command, [...args], {
+        cwd,
+        extendEnv: true,
+        env: { MONTFLOW_NO_UPDATE_CHECK: '1', CI: 'true' },
+      }),
     );
 
     const [stdout, stderr, status] = yield* Effect.all(
@@ -55,41 +39,47 @@ const spawn = (command: string, args: ReadonlyArray<string>, cwd: string, hermet
     return { status, output: `${stdout}${stderr}` };
   }).pipe(Effect.scoped);
 
-Vitest.describe('compiled binary doctor', () => {
-  Vitest.it.effect(
-    'every package with a manifest installs and re-checks its payload from the embed',
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const repoRoot = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+/** Build apps/cli and report the bundle path it produces. */
+const buildCli = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  const repoRoot = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+  const cliDir = path.join(repoRoot, 'apps', 'cli');
+  const build = yield* spawn('bun', ['run', '--shell=bun', '--cwd', cliDir, 'build'], repoRoot);
 
-        for (const pkg of PACKAGES) {
-          const packageDir = path.join(repoRoot, 'packages', pkg);
-          const scratch = yield* fs.makeTempDirectoryScoped({ prefix: `mf-${pkg}-compiled-` });
-          const artifact = path.join(scratch, `mf-${pkg}`);
+  return { build, bundle: path.join(cliDir, 'dist', 'mf.js') };
+}).pipe(Effect.provide(NodeServices.layer));
 
-          // The build step inherits the parent PATH so `bun` resolves; the
-          // compiled artifact runs hermetically below.
-          const build = yield* spawn(
-            'bun',
-            ['build', 'src/apps/cli/main.ts', '--compile', '--outfile', artifact],
-            packageDir,
-            false,
-          );
+Vitest.describe('built mf bundle doctor', () => {
+  let bundle = '';
 
-          Vitest.expect(build.status, `${pkg} build: ${build.output}`).toBe(0);
+  Vitest.beforeAll(async () => {
+    const built = await buildCli.pipe(Effect.runPromise);
 
-          const root = yield* fs.makeTempDirectoryScoped({ prefix: `mf-${pkg}-doctor-` });
-          const repair = yield* spawn(artifact, ['doctor', '--dir', root], root);
-          Vitest.expect(repair.status, `${pkg} repair: ${repair.output}`).toBe(0);
+    Vitest.expect(built.build.status, `apps/cli build: ${built.build.output}`).toBe(0);
+    bundle = built.bundle;
+  });
+
+  Vitest.layer(NodeServices.layer)('per-domain doctor', (it) => {
+    it.effect.each(DOMAINS)(
+      '%s installs and re-checks its payload via apps/cli/dist/mf.js',
+      (domain) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const root = yield* fs.makeTempDirectoryScoped({ prefix: `mf-${domain}-doctor-` });
+
+          const repair = yield* spawn('bun', [bundle, domain, 'doctor', '--dir', root], root);
+          Vitest.expect(repair.status, `${domain} repair: ${repair.output}`).toBe(0);
           Vitest.expect(repair.output).not.toContain('not usable');
 
-          const check = yield* spawn(artifact, ['doctor', '--check', '--dir', root], root);
-          Vitest.expect(check.status, `${pkg} check: ${check.output}`).toBe(0);
+          const check = yield* spawn(
+            'bun',
+            [bundle, domain, 'doctor', '--check', '--dir', root],
+            root,
+          );
+
+          Vitest.expect(check.status, `${domain} check: ${check.output}`).toBe(0);
           Vitest.expect(check.output).not.toContain('not usable');
-        }
-      }).pipe(Effect.provide(TestLive)),
-    180_000,
-  );
+        }).pipe(Effect.scoped),
+    );
+  });
 });

@@ -10,7 +10,7 @@ import { type FieldValue, fieldString, parseMarkdown } from '../frontmatter/inde
  * `../extension/`).
  *
  * Frontmatter holds `name` and `description`; the description is the index
- * line agents read from `mf-principles list`, so it opens with the condition
+ * line agents read from `mf principles list`, so it opens with the condition
  * (`Apply when …`). The body is one `# Title`, a statement paragraph, and the
  * rules as a list. Principles are meant to be short.
  */

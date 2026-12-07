@@ -44,7 +44,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          registry-url: "https://registry.npmjs.org"
 
       - name: Cache Bun install store
         uses: actions/cache@v4
@@ -69,4 +68,19 @@ jobs:
           # PAT (not the automatic GITHUB_TOKEN) so workflows trigger on the
           # changesets release branch. See README/getting-started for setup.
           GITHUB_TOKEN: ${{ secrets.CHANGESET_GITHUB_TOKEN }}
+          # Changesets configures npm auth. The first publish needs a token
+          # with permission to create packages under @montflow.
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Verify runs on the release PR. Skip the developer pre-push hook.
+          LEFTHOOK: "0"
+
+      - name: Run the published mf CLI
+        if: steps.changesets.outputs.published == 'true'
+        working-directory: ${{ runner.temp }}
+        env:
+          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.publishedPackages }}
+        run: |
+          cli_version="$(jq -r '.[] | select(.name == "@montflow/cli") | .version' <<< "$PUBLISHED_PACKAGES")"
+          if [ -n "$cli_version" ]; then
+            bunx "@montflow/cli@$cli_version" --version
+          fi

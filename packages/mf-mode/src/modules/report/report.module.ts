@@ -963,7 +963,7 @@ export const renderReport = (model: RunModel, source: string): string => {
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="color-scheme" content="dark">',
-    '<title>' + escape(clip(model.title, 120)) + ' - mf-mode report</title>',
+    '<title>' + escape(clip(model.title, 120)) + ' - mf mode report</title>',
     '<style>' + STYLE + '</style></head>',
     '<body><div class="viz-root"><main>',
     '<h1>' + escape(model.title) + '</h1>',

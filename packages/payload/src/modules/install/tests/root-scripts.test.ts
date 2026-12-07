@@ -2,8 +2,6 @@ import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path, Schema } from 'effect';
 
-const TestLive = NodeServices.layer;
-
 const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
 interface RootManifest {
@@ -31,8 +29,8 @@ const MANIFEST_PACKAGES = [
   'mode',
 ] as const;
 
-Vitest.describe('root scripts', () => {
-  Vitest.it.effect('every check cell that runs doctor is report-only', () =>
+Vitest.layer(NodeServices.layer)('root scripts', (it) => {
+  it.effect('every check cell that runs doctor is report-only', () =>
     Effect.gen(function* () {
       const violations: Array<string> = [];
 
@@ -49,10 +47,10 @@ Vitest.describe('root scripts', () => {
       }
 
       Vitest.expect(violations).toStrictEqual([]);
-    }).pipe(Effect.provide(TestLive)),
+    }),
   );
 
-  Vitest.it.effect('every package with a manifest has a check cell that mf-check runs', () =>
+  it.effect('every package with a manifest has a check cell that mf-check runs', () =>
     Effect.gen(function* () {
       const all = yield* scripts;
       const check = all['mf-check'] ?? '';
@@ -62,19 +60,19 @@ Vitest.describe('root scripts', () => {
         Vitest.expect(all[cell], `${cell} exists`).toBeDefined();
         Vitest.expect(check, `${cell} is in mf-check`).toContain(cell);
       }
-    }).pipe(Effect.provide(TestLive)),
+    }),
   );
 
-  Vitest.it.effect('mf-doctor repairs every package with a manifest and never checks', () =>
+  it.effect('mf-doctor repairs every package with a manifest and never checks', () =>
     Effect.gen(function* () {
       const command = (yield* scripts)['mf-doctor'];
       Vitest.expect(command).toBeDefined();
 
       for (const pkg of MANIFEST_PACKAGES) {
-        Vitest.expect(command).toContain(`packages/mf-${pkg}`);
+        Vitest.expect(command).toContain(`apps/cli cli ${pkg} doctor`);
       }
 
       Vitest.expect(command).not.toContain('--check');
-    }).pipe(Effect.provide(TestLive)),
+    }),
   );
 });

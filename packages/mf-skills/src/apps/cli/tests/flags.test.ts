@@ -78,16 +78,21 @@ const recorder = () => {
 };
 
 /** Run `src/apps/cli/main.ts` the way a user does: the real binary, real argv. */
+/** Run `apps/cli/src/main.ts skills ...` the way a user does: the real binary, real argv. */
 const runBinary = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     // This package's root: the working directory `bun run --cwd packages/mf-skills` uses.
     const packageRoot = path.resolve(import.meta.dirname, '..', '..', '..', '..');
-    const main = path.resolve(packageRoot, 'src/apps/cli/main.ts');
+    const main = path.resolve(packageRoot, '../../apps/cli/src/main.ts');
 
     const handle = yield* spawner.spawn(
-      ChildProcess.make('bun', ['run', main, ...args], { cwd: packageRoot }),
+      ChildProcess.make('bun', ['run', main, 'skills', ...args], {
+        cwd: packageRoot,
+        env: { MONTFLOW_NO_UPDATE_CHECK: '1' },
+        extendEnv: true,
+      }),
     );
 
     const [stdout, stderr, status] = yield* Effect.all(

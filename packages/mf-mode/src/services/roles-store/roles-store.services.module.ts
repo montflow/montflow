@@ -83,7 +83,7 @@ const make = Effect.gen(function* () {
       Effect.mapError(
         () =>
           new StoreError({
-            message: `No profile '${name}' at ${file}. Run \`mf-profiles doctor\` to install the shipped profiles.`,
+            message: `No profile '${name}' at ${file}. Run \`mf profiles doctor\` to install the shipped profiles.`,
           }),
       ),
     );

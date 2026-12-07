@@ -5,13 +5,14 @@ import {
   type PayloadDoctorResult,
   loadManifest,
   namesOf,
+  doctorPackageRoot,
   runPayloadDoctor,
 } from '@montflow/payload';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
 /**
- * `mf-profiles doctor` — the binary, and the `/mf-profiles-cli doctor` slash
+ * `mf profiles doctor` — the binary, and the `/mf-profiles-cli doctor` slash
  * command: check `<root>/.agents/@montflow/profiles/` against the profiles this
  * package ships, and repair what it can.
  *
@@ -59,7 +60,7 @@ export interface DoctorOptions {
 export const runDoctor = (root: string, options: DoctorOptions = {}): Effect.Effect<DoctorResult> =>
   runPayloadDoctor(root, MANIFEST, {
     check: options.check === true,
-    packageRoot: `${import.meta.dirname}/../../..`,
+    packageRoot: doctorPackageRoot(import.meta.dirname),
     embedded: EMBEDDED_PAYLOAD,
     invocation: options.invocation ?? DEFAULT_DOCTOR_INVOCATION,
     subject: 'profiles',

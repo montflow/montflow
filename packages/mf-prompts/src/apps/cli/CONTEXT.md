@@ -1,6 +1,6 @@
 # CLI app
 
-Two front ends over one set of engines: the `mf-prompts` binary (Bun +
+Two front ends over one set of engines: the `mf prompts` command (Bun +
 `effect/cli`) and the OpenCode slash command of the same name. A hand-rolled
 parser for the slash form, a `Command` tree for the binary, and nothing shared
 below the parser.
@@ -14,9 +14,8 @@ below the parser.
   `list --status valid|invalid`
 - `renderers.apps.module.ts` — pure `data -> text`, carrying the **token
   contract** (lean by default, `--verbose` only adds, failures never suppressed)
-- `binary.apps.module.ts` — the `Command` tree and `rootCommand`
+- `command.apps.module.ts` — the domain command tree loaded by `apps/cli`
 - `slash.apps.module.ts` — the `/mf-prompts` parser, `run`, and `register`
-- `main.ts` — the binary entry
 
 The interactive menu is a different command: `/mf-prompts`,
 `../interactive/`.
@@ -32,10 +31,10 @@ The interactive menu is a different command: `/mf-prompts`,
   what stops one surface growing a private way around it. The gate is
   read-only, so resolving a plan never mutates the repository.
 - **`invocation` is threaded into every refusal.** The two front ends spell the
-  same action differently (`mf-prompts execute` vs `/mf-prompts execute`),
+  same action differently (`mf prompts execute` vs `/mf-prompts execute`),
   and fix-it advice naming a form the reader cannot type is worse than none.
 - **The binary does not execute.** It has no `ModelRuntime`; `prompt_execute`
-  and the slash command own that. So `mf-prompts execute` validates, renders,
+  and the slash command own that. So `mf prompts execute` validates, renders,
   and prints what _would_ be sent. Its own description says so.
 - **A non-zero exit is set inside the handler** via `exitFailed`, not by failing
   the handler. Failing would make `Command.run` render a second error report on
@@ -53,24 +52,9 @@ The interactive menu is a different command: `/mf-prompts`,
 
 ## Running
 
+Run the unified CLI from the repository root.
+
 ```bash
-# from source (Bun required)
-bun run --cwd packages/mf-prompts cli list
-bun packages/mf-prompts/src/apps/cli/main.ts verify commit   # no --cwd: cwd is the store root
-
-# standalone binary — Bun runtime embedded, no install, no node
-bun run --cwd packages/mf-prompts build:cli
-./packages/mf-prompts/dist/mf-prompts list --verbose
+bun run mf prompts list
+bun run mf prompts verify commit
 ```
-
-`build:cli` is `bun build --compile`, preceded by `generate:payload` so the
-bundle carries the prompt skills (see [doctor](../doctor/CONTEXT.md)).
-Cross-compile with `-- --target=bun-linux-x64`, `bun-darwin-arm64`,
-`bun-windows-x64`, and so on. `bun --cwd` changes the working directory, so run
-the source form from the repository root when you want the repo's own prompt
-store.
-
-`dist/` is gitignored; the binary is a build artifact, not a source file.
-
-Every subcommand works from a compiled binary with no package checkout present,
-`doctor` and `execute` included — the skills payload is embedded in the bundle.

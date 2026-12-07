@@ -2,9 +2,8 @@ import { NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem, Path, Stream } from 'effect';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import * as Vitest from '@effect/vitest';
-import packageJson from '../../../../package.json';
 import { Reference } from '../../../index.js';
-import { Binary } from '../index.js';
+import { exitFailed } from '@montflow/version/cli';
 import { makeWorkspace, mkdirp, readText, removeTree, writeText } from './fixtures.js';
 
 /** Read one CLI source file, for the "never calls process.exit" assertion. */
@@ -22,10 +21,13 @@ const runCli = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const paths = yield* Path.Path;
-    const main = yield* paths.fromFileUrl(new URL('../main.ts', import.meta.url));
+
+    const main = yield* paths.fromFileUrl(
+      new URL('../../../../../../apps/cli/src/main.ts', import.meta.url),
+    );
 
     const child = yield* spawner.spawn(
-      ChildProcess.make('bun', ['run', main, ...args], {
+      ChildProcess.make('bun', ['run', main, '--no-update-check', 'references', ...args], {
         stdin: 'ignore',
         stdout: 'pipe',
         stderr: 'pipe',
@@ -54,11 +56,11 @@ const scopedRoot = (prefix: string) =>
 
 const nodeLive = NodeServices.layer;
 
-Vitest.describe('mf-references binary', () => {
+Vitest.describe('mf references through the CLI', () => {
   Vitest.it.effect('marks a refusal as a non-zero exit without leaving the process', () =>
     Effect.gen(function* () {
       const before = process.exitCode;
-      yield* Binary.exitFailed;
+      yield* exitFailed;
       Vitest.expect(process.exitCode).toBe(1);
       process.exitCode = before;
     }),
@@ -66,16 +68,18 @@ Vitest.describe('mf-references binary', () => {
 
   Vitest.it.effect('never calls process.exit in either front end', () =>
     Effect.gen(function* () {
-      const [binaryText, slashText, mainText] = yield* Effect.all([
-        source('binary.apps.module.ts'),
+      const [commandText, slashText, mainText, helpersText] = yield* Effect.all([
+        source('command.apps.module.ts'),
         source('slash.apps.module.ts'),
-        source('main.ts'),
+        source('../../../../../apps/cli/src/main.ts'),
+        source('../../../../version/src/modules/cli/command-helpers.module.ts'),
       ]);
 
-      Vitest.expect(binaryText).not.toContain('process.exit(');
+      Vitest.expect(commandText).not.toContain('process.exit(');
       Vitest.expect(slashText).not.toContain('process.exit(');
       Vitest.expect(mainText).not.toContain('process.exit(');
-      Vitest.expect(binaryText).toContain('process.exitCode = 1');
+      Vitest.expect(helpersText).not.toContain('process.exit(');
+      Vitest.expect(helpersText).toContain('process.exitCode = 1');
     }).pipe(Effect.provide(nodeLive)),
   );
 
@@ -92,13 +96,9 @@ Vitest.describe('mf-references binary', () => {
       Vitest.expect(after.code).toBe(0);
     }).pipe(Effect.scoped, Effect.provide(nodeLive)),
   );
-
-  Vitest.it('reports the package version from package.json', () => {
-    Vitest.expect(Binary.VERSION).toBe(packageJson.version);
-  });
 });
 
-Vitest.describe('mf-references binary end to end', () => {
+Vitest.describe('mf references through the CLI end to end', () => {
   Vitest.it.effect('writes show output with no appended newline', () =>
     Effect.gen(function* () {
       const root = yield* scopedRoot('mf-references-bin-');

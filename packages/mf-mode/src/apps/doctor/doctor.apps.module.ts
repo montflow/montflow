@@ -5,13 +5,14 @@ import {
   type PayloadInstall,
   loadManifest,
   namesOf,
+  doctorPackageRoot,
   runPayloadDoctor,
 } from '@montflow/payload';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
 /**
- * `mf-mode doctor`: install or check what mf-mode ships into a workspace: the
+ * `mf mode doctor`: install or check what mf-mode ships into a workspace: the
  * `mf-mode` and `mf-mode-*` skills (`.agents/skills/`), the
  * `mf-mode-generic-worker` and `mf-mode-comment-sicko` profiles
  * (`.agents/@montflow/profiles/`), the principles
@@ -20,7 +21,7 @@ import manifestJson from '../../../payload.json' with { type: 'json' };
  *
  * Anything the package does not ship is user data: doctor never reads,
  * rewrites, or deletes it. The roles file is never touched, and neither is the
- * repo's extension store (`.agents/@montflow/mf-mode/extensions/`).
+ * repo's principle and playbook extension stores.
  */
 
 /** The validated manifest this package ships. */
@@ -34,7 +35,7 @@ export const PRINCIPLE_NAMES: ReadonlyArray<string> = namesOf(MANIFEST, 'princip
 
 export const PLAYBOOK_NAMES: ReadonlyArray<string> = namesOf(MANIFEST, 'playbook');
 
-export const DEFAULT_DOCTOR_INVOCATION = 'mf-mode doctor';
+export const DEFAULT_DOCTOR_INVOCATION = 'mf mode doctor';
 
 export interface DoctorResult {
   readonly status: PayloadDoctorResult['status'];
@@ -60,7 +61,7 @@ export interface DoctorOptions {
 export const runDoctor = (root: string, options: DoctorOptions = {}): Effect.Effect<DoctorResult> =>
   runPayloadDoctor(root, MANIFEST, {
     check: options.check === true,
-    packageRoot: `${import.meta.dirname}/../../..`,
+    packageRoot: doctorPackageRoot(import.meta.dirname),
     embedded: EMBEDDED_PAYLOAD,
     invocation: options.invocation ?? DEFAULT_DOCTOR_INVOCATION,
     subject: 'mf-mode skills, profiles, principles and playbooks',

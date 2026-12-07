@@ -5,14 +5,15 @@ import { FileSystem } from 'effect/FileSystem';
 import { Path } from 'effect/Path';
 
 /**
- * Release guard: the eight `mf-*` CLIs must share one version, stay in one
- * changesets fixed group, and keep their release-versus-checkout note.
+ * Release guard: `@montflow/cli` and the seven domain packages must share one
+ * version, stay in one changesets fixed group, be publishable to npm, and keep
+ * their release-model note.
  *
  * Run from the repo root (`mf-release:check`) or with `--root <dir>`. Exits 1
  * with one line per drift so the failure names the file to fix.
  */
 
-import { CHANGELOG_MARKER, CLIS } from '../src/modules/release-guard/index.js';
+import { CHANGELOG_MARKER, CLIS, packageDir } from '../src/modules/release-guard/index.js';
 
 class RootArgumentError extends Schema.TaggedError<RootArgumentError>()('RootArgumentError', {
   message: Schema.String,
@@ -22,10 +23,13 @@ const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
 
 const decodeJsonObject = Schema.decodeUnknownEffect(Schema.fromJsonString(JsonObject));
 
-const PrivatePackages = Schema.Struct({
-  version: Schema.Literal(true),
-  tag: Schema.Literal(true),
-});
+const PublishConfig = Schema.Struct({ access: Schema.Literal('public') });
+
+const Scripts = Schema.Struct({ build: Schema.String });
+
+const Files = Schema.Array(Schema.String);
+
+const Bin = Schema.Struct({ mf: Schema.Literal('./dist/mf.js') });
 
 const rootValue = (argv: ReadonlyArray<string>): Effect.Effect<string, RootArgumentError> =>
   Effect.gen(function* () {
@@ -79,8 +83,7 @@ const checkRelease = (root: string) =>
         return yield* fs.readFileString(file);
       });
 
-    const manifestPath = (name: string): string =>
-      path.join(root, 'packages', `mf-${name.replace('@montflow/', '')}`, 'package.json');
+    const manifestPath = (name: string): string => path.join(root, packageDir(name), 'package.json');
 
     const versions = new Map<string, string>();
 
@@ -98,8 +101,24 @@ const checkRelease = (root: string) =>
         continue;
       }
 
-      if (manifest.private !== true) {
-        failures.push(`${name}: package.json must keep "private": true (never publish to npm)`);
+      if (manifest.private !== false) {
+        failures.push(`${name}: package.json must set "private": false (publishable package)`);
+      }
+
+      if (!Schema.is(PublishConfig)(manifest.publishConfig)) {
+        failures.push(`${name}: package.json must set "publishConfig": { "access": "public" }`);
+      }
+
+      if (!Schema.is(Scripts)(manifest.scripts) || manifest.scripts.build.trim() === '') {
+        failures.push(`${name}: package.json must define a non-empty scripts.build`);
+      }
+
+      if (!Schema.is(Files)(manifest.files) || !manifest.files.includes('dist')) {
+        failures.push(`${name}: package.json "files" must include "dist"`);
+      }
+
+      if (name === '@montflow/cli' && !Schema.is(Bin)(manifest.bin)) {
+        failures.push(`${name}: package.json must set "bin": { "mf": "./dist/mf.js" }`);
       }
 
       versions.set(name, version);
@@ -109,7 +128,7 @@ const checkRelease = (root: string) =>
 
     if (distinct.size > 1) {
       failures.push(
-        `the CLI versions disagree: ${[...versions.entries()]
+        `the release-group versions disagree: ${[...versions.entries()]
           .map(([name, version]) => `${name}=${version}`)
           .join(', ')}`,
       );
@@ -126,18 +145,21 @@ const checkRelease = (root: string) =>
     const fixed = Array.isArray(fixedGroups[0]) ? fixedGroups[0] : [];
 
     if (fixed.length !== CLIS.length) {
-      failures.push('.changeset/config.json: the fixed group must hold exactly the eight CLIs');
+      failures.push(
+        `.changeset/config.json: the fixed group must hold exactly the ${CLIS.length} release-group packages`,
+      );
     }
 
     for (const name of CLIS) {
       if (!fixed.includes(name)) failures.push(`.changeset/config.json: fixed group is missing ${name}`);
+
       const ignored = Array.isArray(config.ignore) ? config.ignore : [];
 
       if (ignored.includes(name)) failures.push(`.changeset/config.json: ignore still lists ${name}`);
     }
 
-    if (!Schema.is(PrivatePackages)(config.privatePackages)) {
-      failures.push('.changeset/config.json: privatePackages must be { version: true, tag: true }');
+    if (config.access !== 'public') {
+      failures.push('.changeset/config.json: access must be "public"');
     }
 
     if (fixed.includes('@montflow/core')) {
@@ -146,16 +168,14 @@ const checkRelease = (root: string) =>
 
     const guide = yield* readTextIfExists(path.join(root, 'guides', 'updating.md'));
 
-    if (guide === '') failures.push('guides/updating.md is missing');
+    if (guide === '') {
+      failures.push('guides/updating.md is missing');
+    } else if (!/^## mf\s*$/m.test(guide)) {
+      failures.push("guides/updating.md: no '## mf' heading for the notice anchor");
+    }
 
     for (const name of CLIS) {
-      const cli = `mf-${name.replace('@montflow/', '')}`;
-
-      if (guide !== '' && !guide.includes(`## ${cli}`)) {
-        failures.push(`guides/updating.md: no '## ${cli}' heading for the notice anchor`);
-      }
-
-      const changelog = path.join(root, 'packages', cli, 'CHANGELOG.md');
+      const changelog = path.join(root, packageDir(name), 'CHANGELOG.md');
 
       if (!(yield* fs.exists(changelog))) {
         failures.push(`${name}: CHANGELOG.md is missing`);
@@ -163,7 +183,7 @@ const checkRelease = (root: string) =>
       }
 
       if (!(yield* fs.readFileString(changelog)).includes(CHANGELOG_MARKER)) {
-        failures.push(`${name}: CHANGELOG.md does not state the release-versus-checkout model`);
+        failures.push(`${name}: CHANGELOG.md does not state the release model`);
       }
     }
 
@@ -176,7 +196,7 @@ const checkRelease = (root: string) =>
     }
 
     console.log(
-      `release guard: ${CLIS.length} CLIs at ${[...distinct][0] ?? 'unknown'}, one fixed group, tags on`,
+      `release guard: ${CLIS.length} packages at ${[...distinct][0] ?? 'unknown'}, one fixed group, publishable`,
     );
 
     return 0;

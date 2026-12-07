@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.1] - 2026-12-07
+
+### Changed
+
+- Use `mf mode workspace` and `mf playbooks` in worktree instructions.
+
 ## [1.7.0] - 2026-12-06
 
 ### Changed

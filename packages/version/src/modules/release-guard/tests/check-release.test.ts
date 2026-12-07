@@ -4,7 +4,7 @@ import { FileSystem } from 'effect/FileSystem';
 import { Path } from 'effect/Path';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import * as Vitest from '@effect/vitest';
-import { CLIS } from '../index.js';
+import { CLIS, packageDir } from '../index.js';
 
 const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
@@ -59,8 +59,6 @@ const scriptPath = Effect.gen(function* () {
   return path.join(yield* packageRoot, 'scripts/check-release.ts');
 });
 
-const cliDir = (name: string): string => `packages/mf-${name.replace('@montflow/', '')}`;
-
 /** Copy the guarded files into a throwaway root. */
 const fixture = () =>
   Effect.gen(function* () {
@@ -71,12 +69,12 @@ const fixture = () =>
 
     const sources = CLIS.flatMap((name) => [
       {
-        from: path.join(pkgRoot, '../../', cliDir(name), 'package.json'),
-        to: path.join(root, cliDir(name), 'package.json'),
+        from: path.join(pkgRoot, '../../', packageDir(name), 'package.json'),
+        to: path.join(root, packageDir(name), 'package.json'),
       },
       {
-        from: path.join(pkgRoot, '../../', cliDir(name), 'CHANGELOG.md'),
-        to: path.join(root, cliDir(name), 'CHANGELOG.md'),
+        from: path.join(pkgRoot, '../../', packageDir(name), 'CHANGELOG.md'),
+        to: path.join(root, packageDir(name), 'CHANGELOG.md'),
       },
     ]);
 
@@ -109,14 +107,18 @@ interface MutableManifest {
   name?: string;
   version?: string;
   private?: boolean;
+  publishConfig?: { access?: string };
+  scripts?: Record<string, string>;
+  files?: string[];
+  bin?: Record<string, string>;
 }
 
 const editManifest = (root: string, name: string, edit: (value: MutableManifest) => void) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem;
     const path = yield* Path;
-    const file = path.join(root, cliDir(name), 'package.json');
-    // SAFETY: the fixture writes this manifest itself; the edit reads only its version and private fields.
+    const file = path.join(root, packageDir(name), 'package.json');
+    // SAFETY: the fixture writes this manifest itself; the edit reads only the fields it changes.
     const manifest = fromJson(yield* fs.readFileString(file)) as MutableManifest;
     edit(manifest);
     yield* fs.writeFileString(file, `${toPrettyJson(manifest)}\n`);
@@ -131,7 +133,7 @@ Vitest.layer(NodeServices.layer)('release guard runtime', (it) => {
     }),
   );
 
-  it.effect('fails when the five versions disagree', () =>
+  it.effect('fails when the release-group versions disagree', () =>
     Effect.gen(function* () {
       const root = yield* fixture();
 
@@ -144,16 +146,62 @@ Vitest.layer(NodeServices.layer)('release guard runtime', (it) => {
     }),
   );
 
-  it.effect('fails when a CLI stops being private', () =>
+  it.effect('fails when a package sets private: true', () =>
     Effect.gen(function* () {
       const root = yield* fixture();
 
       yield* editManifest(root, '@montflow/skills', (manifest) => {
-        manifest.private = false;
+        manifest.private = true;
       });
       const result = yield* runGuard(root);
       Vitest.expect(result.status).toBe(1);
-      Vitest.expect(result.stderr).toContain('never publish to npm');
+      Vitest.expect(result.stderr).toContain('publishable package');
+    }),
+  );
+
+  it.effect('fails when publishConfig.access is not public', () =>
+    Effect.gen(function* () {
+      const root = yield* fixture();
+
+      yield* editManifest(root, '@montflow/cli', (manifest) => {
+        manifest.publishConfig = { access: 'restricted' };
+      });
+      const result = yield* runGuard(root);
+      Vitest.expect(result.status).toBe(1);
+      Vitest.expect(result.stderr).toContain('publishConfig');
+    }),
+  );
+
+  it.effect('fails when scripts.build or files dist is missing', () =>
+    Effect.gen(function* () {
+      const noBuild = yield* fixture();
+      const noDist = yield* fixture();
+
+      yield* editManifest(noBuild, '@montflow/skills', (manifest) => {
+        if (manifest.scripts !== undefined) delete manifest.scripts.build;
+      });
+      yield* editManifest(noDist, '@montflow/skills', (manifest) => {
+        manifest.files = ['src'];
+      });
+      const buildResult = yield* runGuard(noBuild);
+      const distResult = yield* runGuard(noDist);
+      Vitest.expect(buildResult.status).toBe(1);
+      Vitest.expect(buildResult.stderr).toContain('scripts.build');
+      Vitest.expect(distResult.status).toBe(1);
+      Vitest.expect(distResult.stderr).toContain('"dist"');
+    }),
+  );
+
+  it.effect('fails when @montflow/cli loses bin.mf', () =>
+    Effect.gen(function* () {
+      const root = yield* fixture();
+
+      yield* editManifest(root, '@montflow/cli', (manifest) => {
+        manifest.bin = { mf: './dist/other.js' };
+      });
+      const result = yield* runGuard(root);
+      Vitest.expect(result.status).toBe(1);
+      Vitest.expect(result.stderr).toContain('./dist/mf.js');
     }),
   );
 
@@ -164,12 +212,12 @@ Vitest.layer(NodeServices.layer)('release guard runtime', (it) => {
       const root = yield* fixture();
 
       yield* fs.writeFileString(
-        path.join(root, cliDir('@montflow/prompts'), 'CHANGELOG.md'),
+        path.join(root, packageDir('@montflow/prompts'), 'CHANGELOG.md'),
         '# Changelog\n',
       );
       const result = yield* runGuard(root);
       Vitest.expect(result.status).toBe(1);
-      Vitest.expect(result.stderr).toContain('release-versus-checkout');
+      Vitest.expect(result.stderr).toContain('release model');
     }),
   );
 });
@@ -177,7 +225,7 @@ Vitest.layer(NodeServices.layer)('release guard runtime', (it) => {
 interface MutableConfig {
   fixed?: unknown;
   ignore?: string[];
-  privatePackages?: { version?: boolean; tag?: boolean };
+  access?: string;
 }
 
 const editConfig = (root: string, edit: (value: MutableConfig) => void) =>
@@ -192,12 +240,12 @@ const editConfig = (root: string, edit: (value: MutableConfig) => void) =>
   });
 
 Vitest.layer(NodeServices.layer)('release guard drift branches runtime', (it) => {
-  it.effect('fails when the fixed group loses a CLI', () =>
+  it.effect('fails when the fixed group loses a package', () =>
     Effect.gen(function* () {
       const root = yield* fixture();
 
       yield* editConfig(root, (config) => {
-        config.fixed = [['@montflow/skills', '@montflow/prompts']];
+        config.fixed = [['@montflow/cli', '@montflow/skills']];
       });
       Vitest.expect((yield* runGuard(root)).status).toBe(1);
     }),
@@ -208,9 +256,7 @@ Vitest.layer(NodeServices.layer)('release guard drift branches runtime', (it) =>
       const root = yield* fixture();
 
       yield* editConfig(root, (config) => {
-        config.fixed = [
-          ['@montflow/skills', '@montflow/prompts', '@montflow/profiles', '@montflow/core'],
-        ];
+        config.fixed = [[...CLIS.slice(0, -1), '@montflow/core']];
       });
       const result = yield* runGuard(root);
       Vitest.expect(result.status).toBe(1);
@@ -218,19 +264,19 @@ Vitest.layer(NodeServices.layer)('release guard drift branches runtime', (it) =>
     }),
   );
 
-  it.effect('fails when a CLI is ignored or loses private tagging', () =>
+  it.effect('fails when a package is ignored or changeset access is not public', () =>
     Effect.gen(function* () {
       const ignored = yield* fixture();
-      const untagged = yield* fixture();
+      const restricted = yield* fixture();
 
       yield* editConfig(ignored, (config) => {
         config.ignore = ['@montflow/skills'];
       });
-      yield* editConfig(untagged, (config) => {
-        config.privatePackages = { version: true, tag: false };
+      yield* editConfig(restricted, (config) => {
+        config.access = 'restricted';
       });
       Vitest.expect((yield* runGuard(ignored)).status).toBe(1);
-      Vitest.expect((yield* runGuard(untagged)).status).toBe(1);
+      Vitest.expect((yield* runGuard(restricted)).status).toBe(1);
     }),
   );
 
@@ -256,7 +302,7 @@ Vitest.layer(NodeServices.layer)('release guard drift branches runtime', (it) =>
       const path = yield* Path;
       const root = yield* fixture();
 
-      yield* fs.remove(path.join(root, cliDir('@montflow/mode'), 'CHANGELOG.md'));
+      yield* fs.remove(path.join(root, packageDir('@montflow/mode'), 'CHANGELOG.md'));
       const result = yield* runGuard(root);
       Vitest.expect(result.status).toBe(1);
       Vitest.expect(result.stderr).toContain('CHANGELOG.md is missing');
@@ -268,13 +314,13 @@ Vitest.layer(NodeServices.layer)('release guard drift branches runtime', (it) =>
       const root = yield* fixture();
 
       const result = yield* runProcess('bun', ['run', yield* scriptPath, `--root=${root}`]);
-      Vitest.expect(result.status).toBe(0);
+      Vitest.expect(result.status, result.stderr).toBe(0);
     }),
   );
 });
 
 Vitest.layer(NodeServices.layer)('release guard guide anchors runtime', (it) => {
-  it.effect('fails when a notice anchor has no matching heading', () =>
+  it.effect('fails when the mf notice anchor has no matching heading', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path;
@@ -282,16 +328,16 @@ Vitest.layer(NodeServices.layer)('release guard guide anchors runtime', (it) => 
 
       const guide = path.join(root, 'guides/updating.md');
       const text = yield* fs.readFileString(guide);
-      yield* fs.writeFileString(guide, text.replace('## mf-skills', '## skills-cli'));
+      yield* fs.writeFileString(guide, text.replace(/^## mf\s*$/m, '## cli-guide'));
       const result = yield* runGuard(root);
       Vitest.expect(result.status).toBe(1);
-      Vitest.expect(result.stderr).toContain("no '## mf-skills' heading");
+      Vitest.expect(result.stderr).toContain("no '## mf' heading");
     }),
   );
 });
 
 Vitest.layer(NodeServices.layer)('release guard fixed-group shape runtime', (it) => {
-  it.effect('fails when the five CLIs are split across five groups', () =>
+  it.effect('fails when the packages are split across multiple groups', () =>
     Effect.gen(function* () {
       const root = yield* fixture();
 

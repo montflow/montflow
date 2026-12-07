@@ -37,16 +37,20 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
 
 ## Tools
 
+The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd apps/cli cli <command>`).
+
 | CLI | Description |
 | --- | --- |
-| `mf-skills` | Skill store truth: `verify`, `doctor`, `list`, and `show`. |
-| `mf-prompts` | Prompt store truth: `verify`, `doctor`, `list`, and `show`. |
-| `mf-profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
-| `mf-references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
-| `mf-principles` | Principle store truth: `list`, `show` (and shorthand `mf-principles <a,b>`), and `verify`. |
-| `mf-playbooks` | Playbook store truth: `list`, `show` (and shorthand `mf-playbooks <a,b>` with required-context footer), and `verify`. |
-| `mf-mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check\|attach]` (the PR body standard). |
-| `mf-model-fallback` | Model fallback chains: `status`, `doctor`, and `list`. |
+| `mf` | Unified CLI entry point: `version` and `packages [list\|status\|install\|remove]` plus every domain command below. |
+| `mf packages` | Optional domain package management: `list`, `status`, `install`, and `remove`. |
+| `mf skills` | Skill store truth: `verify`, `doctor`, `list`, and `show`. |
+| `mf prompts` | Prompt store truth: `verify`, `doctor`, `list`, and `show`. |
+| `mf profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
+| `mf references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
+| `mf principles` | Principle store truth: `list`, `show` (and shorthand `mf principles <a,b>`), and `verify`. |
+| `mf playbooks` | Playbook store truth: `list`, `show` (and shorthand `mf playbooks <a,b>` with required-context footer), and `verify`. |
+| `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check]` (the PR body standard). |
+| `mf model-fallback` | Model fallback chains: `status`, `doctor`, and `list`. |
 
 ## Verification
 
@@ -60,7 +64,7 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
   - package scope: `turbo <task> --filter=<package>` from the root, or
     `bun run --cwd <pkg-path> <script>` (e.g. `bun run --cwd packages/core test`).
   - single artifact: the owning package's CLI in its single-artifact form with
-    `--dir $PWD` (`mf-<cli> verify <name>`).
+    `--dir $PWD` (`mf <domain> verify <name>`).
   - single test file: `bun run --cwd <pkg-path> test -- <path-to-test-file>`
     (vitest treats the positional arg as a filename filter).
   - lint/format are package-scoped by design (`oxlint .`, `oxfmt .` cover the
@@ -72,8 +76,8 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
 ## Shipped artifacts
 
 - Shipped artifacts are package payload declared in each package's
-  `payload.json` (`skill`, `profile`, `prompt`, `principle`, `playbook`). `mf-<cli> doctor
-  --check` reports without writing; `mf-<cli> doctor` repairs; `bun run mf-doctor`
+  `payload.json` (`skill`, `profile`, `prompt`, `principle`, `playbook`). `mf <domain> doctor
+  --check` reports without writing; `mf <domain> doctor` repairs; `bun run mf-doctor`
   repairs every payload package. A manifest-owned file edited locally is
   `stale` and repair overwrites it; an unlisted file in the same store is user
   data and is never deleted.
@@ -81,8 +85,8 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
   `.agents/@montflow/playbooks/extensions/<name>/` or
   `.agents/@montflow/principles/extensions/<name>/`, never the shipped copy.
   The consumer owns and commits it; doctor never touches it and `.gitignore`
-  never ignores it. Agents read both only through `mf-playbooks <a,b>` /
-  `mf-principles <a,b>`, which resolve the extension first.
+  never ignores it. Agents read both only through `mf playbooks <a,b>` /
+  `mf principles <a,b>`, which resolve the extension first.
 - Source of truth is `packages/mf-<cli>/`. The installed copies under
   `.agents/` are git-ignored (generated block in `.gitignore`: `bun run
   mf-ignore`, checked by `mf-ignore:check`) and filled by `postinstall`

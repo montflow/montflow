@@ -1,8 +1,8 @@
 {
   "name": "@montflow/mode",
   "version": "0.1.0",
-  "private": true,
-  "description": "mf-mode: its skills, profiles, principles and playbooks, roles and dispatch, and the mf-mode CLI",
+  "private": false,
+  "description": "mf-mode: its skills, profiles, principles and playbooks, roles and dispatch, and the mf mode command",
   "keywords": [
     "agents",
     "effect",
@@ -20,9 +20,6 @@
     "url": "git+https://github.com/montflow/montflow.git",
     "directory": "packages/mf-mode"
   },
-  "bin": {
-    "mf-mode": "./src/apps/cli/main.ts"
-  },
   "files": [
     "LICENSE-pstack",
     "PLAYBOOKS.md",
@@ -37,11 +34,19 @@
   "type": "module",
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./src/index.ts",
+      "bun": "./src/index.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "package"
   },
   "scripts": {
-    "cli": "bun run src/apps/cli/main.ts",
-    "build:cli": "bun run scripts/generate-embedded-payload.ts && bun build src/apps/cli/main.ts --compile --outfile dist/mf-mode",
+    "build": "bun run generate:payload && bun build src/index.ts --outdir dist --target=bun --packages=external",
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt .",
     "lint:check": "oxlint --deny-warnings .",

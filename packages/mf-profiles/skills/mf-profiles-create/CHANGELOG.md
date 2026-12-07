@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.2] - 2026-12-07
+
+### Changed
+
+- Unified CLI examples for creating and verifying profiles.
+
 ## [1.3.1] - 2026-11-03
 
 ### Changed

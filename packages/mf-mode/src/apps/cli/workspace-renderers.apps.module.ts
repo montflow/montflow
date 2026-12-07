@@ -3,7 +3,7 @@ import type * as Workspace from '../../modules/workspace/index.js';
 import type * as WorkspaceEngines from './workspace-engines.apps.module.js';
 
 /**
- * Pure `data -> text` renderers for `mf-mode workspace` and `mf-mode issue`.
+ * Pure `data -> text` renderers for `mf mode workspace` and `mf mode issue`.
  * Follows the mf-mode agent-default key=value contract, plus `--human`, `--verbose`,
  * and `--json` where applicable.
  */

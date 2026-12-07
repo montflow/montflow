@@ -105,10 +105,10 @@ Vitest.describe('Doctor.runDoctor', () => {
 
       const checked = yield* Doctor.runDoctor(root, {
         check: true,
-        invocation: 'mf-skills doctor',
+        invocation: 'mf skills doctor',
       });
 
-      Vitest.expect(checked.message).toContain('Run: mf-skills doctor');
+      Vitest.expect(checked.message).toContain('Run: mf skills doctor');
       Vitest.expect(checked.message).not.toContain('Run: /mf-skills doctor');
     }).pipe(Effect.provide(NodeServices.layer)),
   );

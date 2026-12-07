@@ -64,6 +64,7 @@ const repoFacts = Effect.gen(function* () {
   const fs = yield* FileSystem;
   const path = yield* Path;
   const root = yield* repoRoot;
+  const cli = path.join(root, 'apps', 'cli');
 
   const TOPLEVEL = (yield* runProcess('git', ['rev-parse', '--show-toplevel'], {
     cwd: root,
@@ -73,10 +74,10 @@ const repoFacts = Effect.gen(function* () {
 
   const VERSION: string = Schema.decodeUnknownSync(
     Schema.fromJsonString(Schema.Struct({ version: Schema.String })),
-  )(yield* fs.readFileString(path.join(root, 'packages/mf-skills/package.json'))).version;
+  )(yield* fs.readFileString(path.join(cli, 'package.json'))).version;
 
   const KEY = UpdateCheck.cacheKey(
-    '@montflow/skills',
+    '@montflow/cli',
     TOPLEVEL,
     VERSION,
     HEAD,
@@ -123,76 +124,90 @@ const seedCache = (home: string, seed: VerdictSeed) =>
               schemaVersion: 1,
               entries: { [KEY]: entry },
               notices: {
-                [UpdateCheck.noticeKey('@montflow/skills', TOPLEVEL, VERSION)]: seed.notifiedAt,
+                [UpdateCheck.noticeKey('@montflow/cli', TOPLEVEL, VERSION)]: seed.notifiedAt,
               },
             },
       )}\n`,
     );
   });
 
-/** Run `mf-skills` with the given cache home. */
-const runCli = (home: string, args: ReadonlyArray<string>) =>
+/** Run a spawned script with the given cache home. */
+const runScript = (script: string, home: string, args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
-    const path = yield* Path;
     const root = yield* repoRoot;
 
-    return yield* runProcess(
-      'bun',
-      ['run', path.join(root, 'packages/mf-skills/src/apps/cli/main.ts'), ...args],
-      {
-        cwd: root,
-        env: {
-          // oxlint-disable-next-line montflow/no-process-env -- the spawned binary needs the runner's PATH; only the cache home is overridden.
-          ...process.env,
-          CI: undefined,
-          MONTFLOW_NO_UPDATE_CHECK: undefined,
-          XDG_CACHE_HOME: home,
-        },
+    return yield* runProcess('bun', ['run', script, ...args], {
+      cwd: root,
+      extendEnv: true,
+      env: {
+        CI: undefined,
+        MONTFLOW_NO_UPDATE_CHECK: undefined,
+        XDG_CACHE_HOME: home,
       },
-    );
+    });
   });
 
-const runList = (home: string, workspace: string, extra: ReadonlyArray<string> = []) =>
-  runCli(home, ['list', '--dir', workspace, ...extra]);
-
-/** One throwaway cache home + workspace. */
+/** One throwaway cache home + workspace + Cli.run harness script. */
 const withSandbox = <A, E, R>(
-  use: (sandbox: { home: string; workspace: string }) => Effect.Effect<A, E, R>,
+  use: (sandbox: { home: string; workspace: string; harness: string }) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem;
     const path = yield* Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-notice-' });
-    const home = path.join(root, 'home');
-    const workspace = path.join(root, 'workspace');
+    const root = yield* repoRoot;
+    const { VERSION } = yield* repoFacts;
+    const tmp = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-notice-' });
+    const home = path.join(tmp, 'home');
+    const workspace = path.join(tmp, 'workspace');
     yield* fs.makeDirectory(home, { recursive: true });
     yield* fs.makeDirectory(workspace, { recursive: true });
 
-    return yield* use({ home, workspace });
+    const scratch = path.join(root, 'packages/version/.tmp');
+    yield* fs.makeDirectory(scratch, { recursive: true });
+    const scriptDir = yield* fs.makeTempDirectoryScoped({ directory: scratch, prefix: 'notice-' });
+    const harness = path.join(scriptDir, 'harness.ts');
+    const entry = path.join(root, 'packages/version/src/index.ts');
+    const cliDirectory = path.join(root, 'apps', 'cli');
+    yield* fs.writeFileString(
+      harness,
+      [
+        "import { Console, Effect } from 'effect';",
+        "import { Command } from 'effect/cli';",
+        `import { Cli } from '${entry}';`,
+        "const list = Command.make('list', {}, () => Console.log('ok'));",
+        "const failCmd = Command.make('fail', {}, () => Effect.fail(new Error('missing')));",
+        "const command = Command.make('mf').pipe(Command.withSubcommands([list, failCmd]));",
+        `Cli.run({ command, identity: { name: '@montflow/cli', version: ${toJson(VERSION)} }, packageRoot: ${toJson(cliDirectory)} });`,
+        '',
+      ].join('\n'),
+    );
+
+    return yield* use({ home, workspace, harness });
   });
 
 Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
-  it.effect('prints one line when the cached verdict is behind', () =>
-    withSandbox(({ home, workspace }) =>
+  it.effect('prints one notice for a domain command when the cached verdict is behind', () =>
+    withSandbox(({ home }) =>
       Effect.gen(function* () {
         const { VERSION } = yield* repoFacts;
         const root = yield* repoRoot;
+        const main = (yield* Path).join(root, 'apps', 'cli', 'src', 'main.ts');
         yield* seedCache(home, {
           verdict: { state: 'behind', available: '9.9.9', basis: 'tag' },
         });
 
-        const stale = yield* runList(home, workspace);
+        const stale = yield* runScript(main, home, ['mode', 'pr', 'template']);
 
         Vitest.expect(stale.status).toBe(0);
-        Vitest.expect(stale.stderr).toContain(`mf-skills ${VERSION} is behind 9.9.9 in ${root}`);
-        Vitest.expect(stale.stderr).toContain('guides/updating.md#mf-skills');
+        Vitest.expect(stale.stderr).toContain(`mf ${VERSION} is behind 9.9.9 in ${root}`);
+        Vitest.expect(stale.stderr).toContain('guides/updating.md#mf');
         Vitest.expect(stale.stderr.trim().split('\n')).toHaveLength(1);
       }),
     ),
   );
 
   it.effect('keeps stdout byte-identical and leaves the exit code alone', () =>
-    withSandbox(({ home, workspace }) =>
+    withSandbox(({ home, harness }) =>
       Effect.gen(function* () {
         const path = yield* Path;
         const currentHome = path.join(home, 'current');
@@ -202,8 +217,8 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
           verdict: { state: 'behind', available: '9.9.9', basis: 'tag' },
         });
 
-        const current = yield* runList(currentHome, workspace);
-        const stale = yield* runList(staleHome, workspace);
+        const current = yield* runScript(harness, currentHome, ['list']);
+        const stale = yield* runScript(harness, staleHome, ['list']);
 
         Vitest.expect(stale.stdout).toBe(current.stdout);
         Vitest.expect(stale.status).toBe(current.status);
@@ -213,11 +228,11 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
   );
 
   it.effect('stays silent when the verdict is unknown', () =>
-    withSandbox(({ home, workspace }) =>
+    withSandbox(({ home, harness }) =>
       Effect.gen(function* () {
         yield* seedCache(home, { verdict: { state: 'unknown', reason: 'offline' } });
 
-        const result = yield* runList(home, workspace);
+        const result = yield* runScript(harness, home, ['list']);
 
         Vitest.expect(result.stderr).toBe('');
         Vitest.expect(result.status).toBe(0);
@@ -225,14 +240,16 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
     ),
   );
 
-  it.effect('accepts --no-update-check and stays silent', () =>
-    withSandbox(({ home, workspace }) =>
+  it.effect('accepts --no-update-check on a packages command', () =>
+    withSandbox(({ home }) =>
       Effect.gen(function* () {
+        const root = yield* repoRoot;
+        const main = (yield* Path).join(root, 'apps', 'cli', 'src', 'main.ts');
         yield* seedCache(home, {
           verdict: { state: 'behind', available: '9.9.9', basis: 'tag' },
         });
 
-        const result = yield* runList(home, workspace, ['--no-update-check']);
+        const result = yield* runScript(main, home, ['packages', 'list', '--no-update-check']);
 
         Vitest.expect(result.status).toBe(0);
         Vitest.expect(result.stderr).toBe('');
@@ -241,7 +258,7 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
   );
 
   it.effect('stamps the cache and stays silent on the next run', () =>
-    withSandbox(({ home, workspace }) =>
+    withSandbox(({ home, harness }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem;
         const path = yield* Path;
@@ -250,8 +267,8 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
           verdict: { state: 'behind', available: '9.9.9', basis: 'tag' },
         });
 
-        const first = yield* runList(home, workspace);
-        const second = yield* runList(home, workspace);
+        const first = yield* runScript(harness, home, ['list']);
+        const second = yield* runScript(harness, home, ['list']);
 
         Vitest.expect(first.stderr).toContain('is behind 9.9.9');
         Vitest.expect(second.stderr).toBe('');
@@ -263,27 +280,35 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
         // SAFETY: the CLI wrote this file; the assertion below reads one field.
         const cache = parsed as { notices: Record<string, number> };
         Vitest.expect(
-          cache.notices[UpdateCheck.noticeKey('@montflow/skills', TOPLEVEL, VERSION)],
+          cache.notices[UpdateCheck.noticeKey('@montflow/cli', TOPLEVEL, VERSION)],
         ).toBeTypeOf('number');
       }),
     ),
   );
 
   it.effect("keeps a failing command's exit code and still prints the notice", () =>
-    withSandbox(({ home, workspace }) =>
+    withSandbox(({ home, harness }) =>
       Effect.gen(function* () {
         const { VERSION } = yield* repoFacts;
         yield* seedCache(home, {
           verdict: { state: 'behind', available: '9.9.9', basis: 'tag' },
         });
 
-        const result = yield* runCli(home, ['show', 'missing', '--dir', workspace]);
+        const result = yield* runScript(harness, home, ['fail']);
 
         Vitest.expect(result.status).not.toBe(0);
-        Vitest.expect(result.stderr).toContain(`mf-skills ${VERSION} is behind 9.9.9`);
+        Vitest.expect(result.stderr).toContain(`mf ${VERSION} is behind 9.9.9`);
       }),
     ),
   );
+});
+
+Vitest.describe('Cli.cliName runtime', () => {
+  Vitest.it('maps @montflow/cli to mf and domain packages to mf <domain>', () => {
+    Vitest.expect(Cli.cliName('@montflow/cli')).toBe('mf');
+    Vitest.expect(Cli.cliName('@montflow/skills')).toBe('mf skills');
+    Vitest.expect(Cli.cliName('@montflow/mode')).toBe('mf mode');
+  });
 });
 
 Vitest.describe('UpdateCheck.shouldAnnounce runtime', () => {
@@ -321,16 +346,14 @@ Vitest.describe('Cli.checkLine runtime', () => {
 });
 
 Vitest.layer(NodeServices.layer)('notice anchors runtime', (it) => {
-  it.effect('every CLI anchor exists in guides/updating.md', () =>
+  it.effect('mf anchor exists in guides/updating.md', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path;
       const root = yield* repoRoot;
       const guide = yield* fs.readFileString(path.join(root, 'guides/updating.md'));
 
-      for (const cli of ['mf-skills', 'mf-prompts', 'mf-profiles', 'mf-mode']) {
-        Vitest.expect(guide, cli).toContain(`## ${cli}`);
-      }
+      Vitest.expect(guide, 'mf').toMatch(/^## mf\s*$/m);
     }),
   );
 });
@@ -340,6 +363,8 @@ Vitest.layer(NodeServices.layer)('version --check runtime', (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path;
+      const root = yield* repoRoot;
+      const main = path.join(root, 'apps', 'cli', 'src', 'main.ts');
       const { VERSION } = yield* repoFacts;
       const repo = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-check-remote-' });
       const home = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-check-home-' });
@@ -358,14 +383,14 @@ Vitest.layer(NodeServices.layer)('version --check runtime', (it) => {
       yield* git(['init', '-b', 'main']);
       yield* git(['add', '.']);
       yield* git(['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-m', 'one']);
-      yield* git(['tag', `@montflow/skills@${VERSION}`]);
+      yield* git(['tag', `@montflow/cli@${VERSION}`]);
 
-      const current = yield* runCli(home, ['version', '--check', '--remote', repo]);
+      const current = yield* runScript(main, home, ['version', '--check', '--remote', repo]);
       Vitest.expect(current.status).toBe(0);
       Vitest.expect(current.stdout).toContain('current');
 
-      yield* git(['tag', '@montflow/skills@9.9.9']);
-      const behind = yield* runCli(home, ['version', '--check', '--remote', repo]);
+      yield* git(['tag', '@montflow/cli@9.9.9']);
+      const behind = yield* runScript(main, home, ['version', '--check', '--remote', repo]);
       Vitest.expect(behind.status).toBe(1);
       Vitest.expect(behind.stdout).toContain('behind 9.9.9');
     }),
@@ -378,8 +403,8 @@ Vitest.describe('Cli.checkExit runtime', () => {
     Vitest.expect(Cli.checkLine({ state: 'diverged', available: 'abc1234' })).toBe(
       'diverged from abc1234',
     );
-    Vitest.expect(
-      Cli.noticeLine('mf-skills', '0.0.1', 'abc1234', '/checkout', 'diverged'),
-    ).toContain('has diverged from abc1234');
+    Vitest.expect(Cli.noticeLine('mf', '0.0.1', 'abc1234', '/checkout', 'diverged')).toContain(
+      'has diverged from abc1234',
+    );
   });
 });

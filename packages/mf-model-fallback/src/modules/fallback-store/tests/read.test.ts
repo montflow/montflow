@@ -73,7 +73,7 @@ Vitest.layer(NodeServices.layer)('FallbackStore.read runtime', (it) => {
           {
             field: 'chain',
             message: 'chain must not be empty; delete the file to disable',
-            fix: 'run mf-model-fallback set --chain <provider/model>,...',
+            fix: 'run mf model-fallback set --chain <provider/model>,...',
           },
         ]);
       }),

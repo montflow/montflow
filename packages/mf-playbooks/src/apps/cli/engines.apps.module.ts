@@ -12,7 +12,7 @@ import { PlaybookStore } from '../../services/index.js';
  */
 
 /** The binary name used in usage and refusal messages. */
-export const INVOCATION = 'mf-playbooks';
+export const INVOCATION = 'mf playbooks';
 
 /** The store layer every engine needs; the binary provides it. */
 export const Live = PlaybookStore.Default;
@@ -47,7 +47,7 @@ export interface VerifyOptions {
   readonly name?: string | undefined;
   /** Verify the whole store. Refused together with `name`. */
   readonly all?: boolean | undefined;
-  /** Caller form named in refusals (`mf-playbooks`). */
+  /** Caller form named in refusals (`mf playbooks`). */
   readonly invocation?: string | undefined;
 }
 

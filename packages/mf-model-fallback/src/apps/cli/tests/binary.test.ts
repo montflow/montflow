@@ -22,13 +22,14 @@ const seedStore = (root: string, text: string) =>
     yield* fs.writeFileString(target, text);
   });
 
-/** Run `src/apps/cli/main.ts` the way a user does: the real binary, real argv, from this package's root. */
+/** Run the root `apps/cli` binary the way a user does: real argv, from this package's root. */
 const runBinary = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const cwd = path.resolve(import.meta.dirname, '..', '..', '..', '..');
+    const cli = path.resolve(cwd, '..', '..', 'apps', 'cli', 'src', 'main.ts');
 
-    const handle = yield* ChildProcess.make('bun', ['run', 'src/apps/cli/main.ts', ...args], {
+    const handle = yield* ChildProcess.make('bun', ['run', cli, 'model-fallback', ...args], {
       cwd,
     });
 
@@ -48,7 +49,7 @@ const runBinary = (args: ReadonlyArray<string>) =>
     };
   }).pipe(Effect.scoped);
 
-Vitest.layer(NodeServices.layer)('mf-model-fallback binary status', (it) => {
+Vitest.layer(NodeServices.layer)('mf model-fallback through the CLI status', (it) => {
   it.effect('serializes the chain as provider/model labels in JSON', () =>
     withTempDir((root) =>
       Effect.gen(function* () {

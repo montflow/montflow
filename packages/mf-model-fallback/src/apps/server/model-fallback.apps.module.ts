@@ -193,7 +193,7 @@ const report = (snapshot: FallbackStore.Snapshot): Effect.Effect<void> =>
 
     if (snapshot.source === 'none' || snapshot.config.chain.length === 0) {
       yield* Effect.logWarning(
-        `[${ID}] no fallback chain configured; write ${snapshot.path} (see mf-model-fallback status).`,
+        `[${ID}] no fallback chain configured; write ${snapshot.path} (see mf model-fallback status).`,
       );
     } else {
       yield* Effect.logInfo(`[${ID}] chain from ${snapshot.source}: ${FallbackStore.plain(chain)}`);
@@ -201,7 +201,7 @@ const report = (snapshot: FallbackStore.Snapshot): Effect.Effect<void> =>
 
     if (snapshot.legacy) {
       yield* Effect.logWarning(
-        `[${ID}] opencode.jsonc options are ignored while the store is valid; run mf-model-fallback migrate.`,
+        `[${ID}] opencode.jsonc options are ignored while the store is valid; run mf model-fallback migrate.`,
       );
     }
 

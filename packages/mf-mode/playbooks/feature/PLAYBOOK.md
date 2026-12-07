@@ -19,7 +19,7 @@ playbooks:
 
 **You own the design. Plan, review, verify.** Delegate implementation. Stay in the lead.
 
-1. Run **Issue intake** (`mf-playbooks issue-intake`) unless this session was already handed a linked issue.
+1. Run **Issue intake** (`mf playbooks issue-intake`) unless this session was already handed a linked issue.
 2. Trace the affected subsystem.
 3. `mf-mode-architect` for the shape.
 4. Write the throughput checkpoint as four todo items. A dimension that genuinely does not apply (single file, no fan-out) keeps its item with `n/a: <reason>` rather than being dropped:

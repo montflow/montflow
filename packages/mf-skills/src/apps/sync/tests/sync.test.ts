@@ -533,6 +533,26 @@ Vitest.describe('Sync.runSync', () => {
     ),
   );
 
+  Vitest.it.effect('does not list or copy a symlinked skill directory in the source', () =>
+    withSandbox((sandbox) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        yield* writeSkill(sandbox.checkout, 'real');
+        yield* fs.symlink(
+          yield* join(yield* store(sandbox.checkout), 'real'),
+          yield* join(yield* store(sandbox.checkout), 'alias'),
+        );
+
+        const result = yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
+
+        Vitest.expect(result.skills.map((skill) => skill.name)).toStrictEqual(['real']);
+        Vitest.expect(
+          yield* pathExists(yield* join(yield* store(sandbox.workspace), 'alias')),
+        ).toBe(false);
+      }),
+    ),
+  );
+
   Vitest.it.effect('resolves the package checkout when --source is omitted', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
@@ -1009,10 +1029,10 @@ Vitest.describe('Sync.runSync', () => {
         const binaryRefusal = yield* Sync.runSync({
           from: absent,
           dir: sandbox.workspace,
-          invocation: 'mf-skills sync',
+          invocation: 'mf skills sync',
         }).pipe(Effect.flip);
 
-        Vitest.expect(binaryRefusal).toContain('mf-skills sync --source <checkout>');
+        Vitest.expect(binaryRefusal).toContain('mf skills sync --source <checkout>');
         Vitest.expect(binaryRefusal).not.toContain('/mf-skills sync');
       }),
     ),

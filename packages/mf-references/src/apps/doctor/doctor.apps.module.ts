@@ -6,6 +6,7 @@ import {
   loadManifest,
   nameAt,
   resolvePayload as resolveSharedPayload,
+  doctorPackageRoot,
   runPayloadDoctor,
 } from '@montflow/payload';
 import * as Git from '../../modules/git/index.js';
@@ -16,7 +17,7 @@ import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
 /**
- * `mf-references doctor` — the binary, and the `/mf-references` slash command of
+ * `mf references doctor` — the binary, and the `/mf-references` slash command of
  * the same name: verify the workspace scaffolding, the committed registry, and
  * the packaged skills, then repair what it can.
  *
@@ -112,7 +113,7 @@ const reasonOf = (cause: unknown): string =>
 
 /** Directory the package ships its skills in. Absent in a compiled binary. */
 export const shippedSkillsDir = (path: Path.Path): string =>
-  path.join(path.resolve(import.meta.dirname, '..', '..', '..'), 'skills');
+  path.join(path.resolve(doctorPackageRoot(import.meta.dirname)), 'skills');
 
 /** Directory `doctor` installs one skill into. */
 export const installedSkillDir = (path: Path.Path, root: string, name: string): string =>
@@ -491,7 +492,7 @@ export const runDoctor = (
     // 4-5. skills — the shared engine installs and compares every manifest entry.
     const payloadResult = yield* runPayloadDoctor(root, MANIFEST, {
       check: reportOnly,
-      packageRoot: `${import.meta.dirname}/../../..`,
+      packageRoot: doctorPackageRoot(import.meta.dirname),
       embedded: EMBEDDED_PAYLOAD,
       invocation,
       subject: 'reference skills',

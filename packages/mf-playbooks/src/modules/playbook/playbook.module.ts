@@ -349,7 +349,7 @@ export const formatForDisplay = (markdown: string): string => {
 
   if (principles.length > 0) {
     bullets.push(
-      `- principles: ${principles.join(', ')}\n  Run: mf-principles ${principles.join(',')}`,
+      `- principles: ${principles.join(', ')}\n  Run: mf principles ${principles.join(',')}`,
     );
   }
 
@@ -359,7 +359,7 @@ export const formatForDisplay = (markdown: string): string => {
 
   if (playbooks.length > 0) {
     bullets.push(
-      `- playbooks: ${playbooks.join(', ')}\n  Run: mf-playbooks ${playbooks.join(',')}`,
+      `- playbooks: ${playbooks.join(', ')}\n  Run: mf playbooks ${playbooks.join(',')}`,
     );
   }
 

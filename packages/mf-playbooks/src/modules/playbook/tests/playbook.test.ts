@@ -234,10 +234,10 @@ Vitest.describe('Playbook.formatForDisplay', () => {
         '---',
         'Make sure you have in context:',
         '- principles: p1, p2',
-        '  Run: mf-principles p1,p2',
+        '  Run: mf principles p1,p2',
         '- skills: s1, s2',
         '- playbooks: pb1, pb2',
-        '  Run: mf-playbooks pb1,pb2',
+        '  Run: mf playbooks pb1,pb2',
         '',
       ].join('\n'),
     );

@@ -23,21 +23,21 @@ import type * as Engines from './engines.apps.module.js';
  */
 
 /** One-line usage summary. */
-export const USAGE = `mf-prompts — inspect, verify, and execute stored prompt templates.
+export const USAGE = `mf prompts — inspect, verify, and execute stored prompt templates.
 
 Usage:
-  mf-prompts doctor [--check] [--verbose]
-  mf-prompts list [--verbose] [--dir <path>]
-  mf-prompts inspect <name> [key=value ...] [--dir <path>]
-  mf-prompts execute <name> --model <provider/model-id> [key=value ...] [--dir <path>]
-  mf-prompts show <name> [--dir <path>]
-  mf-prompts verify <name>|--all [--strict] [--dir <path>]
-  mf-prompts render <name> [key=value ...] [--dir <path>]
-  mf-prompts create <name> --template <text> [--description <d>] [--model <p/m>]
+  mf prompts doctor [--check] [--verbose]
+  mf prompts list [--verbose] [--dir <path>]
+  mf prompts inspect <name> [key=value ...] [--dir <path>]
+  mf prompts execute <name> --model <provider/model-id> [key=value ...] [--dir <path>]
+  mf prompts show <name> [--dir <path>]
+  mf prompts verify <name>|--all [--strict] [--dir <path>]
+  mf prompts render <name> [key=value ...] [--dir <path>]
+  mf prompts create <name> --template <text> [--description <d>] [--model <p/m>]
                     [--skills a,b] [--variable name[:flags]] [--dir <path>]
-  mf-prompts modify <name> [--template <text>] [--description <d>] [--model <p/m>]
+  mf prompts modify <name> [--template <text>] [--description <d>] [--model <p/m>]
                     [--skills a,b] [--variable name[:flags]] [--dir <path>]
-  mf-prompts delete <name> [--dir <path>]
+  mf prompts delete <name> [--dir <path>]
 
 Variable specs for --variable: name, name:o (optional), name:d=<text> (default).
 Values are key=value pairs; every required variable must be supplied.`;
@@ -73,7 +73,7 @@ export const list = (
 ): string => {
   if (entries.length === 0) {
     return options.status === undefined
-      ? 'No prompts yet. Create one with: mf-prompts create <name> --template "…"'
+      ? 'No prompts yet. Create one with: mf prompts create <name> --template "…"'
       : `No prompts with status '${options.status}'.`;
   }
 

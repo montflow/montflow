@@ -3,7 +3,7 @@ import { Clock, Data, Effect, FileSystem, Layer, Path, Result, Schema } from 'ef
 import * as Skill from '../../modules/skill/index.js';
 
 /**
- * `mf-skills sync` — copy this checkout's public skills into a workspace
+ * `mf skills sync` — copy this checkout's public skills into a workspace
  * `.agents/skills/` store.
  *
  * Structured options in, data out: the binary and the `/mf-skills sync` slash
@@ -163,7 +163,7 @@ export interface SyncOptions {
   readonly cwd?: string | undefined;
   /**
    * How the caller reaches `sync`, used in refusals so the fix is typeable.
-   * The binary passes `mf-skills sync`; the slash command keeps the default.
+   * The binary passes `mf skills sync`; the slash command keeps the default.
    */
   readonly invocation?: string | undefined;
 }
@@ -211,10 +211,19 @@ const entriesUnder = (
     Effect.mapError((cause) => `sync: cannot read '${dir}': ${reasonOf(cause)}`),
     Effect.flatMap((entries) =>
       Effect.forEach(entries, (entry) =>
-        fs.stat(path.join(dir, entry)).pipe(
-          Effect.map((info) => (info.type === options.type ? entry : undefined)),
-          Effect.orElseSucceed(() => undefined),
-        ),
+        Effect.gen(function* () {
+          const isLink = yield* fs.readLink(path.join(dir, entry)).pipe(
+            Effect.as(true),
+            Effect.orElseSucceed(() => false),
+          );
+
+          if (isLink) return undefined;
+
+          return yield* fs.stat(path.join(dir, entry)).pipe(
+            Effect.map((info) => (info.type === options.type ? entry : undefined)),
+            Effect.orElseSucceed(() => undefined),
+          );
+        }),
       ),
     ),
     Effect.map((entries) =>
@@ -322,33 +331,6 @@ interface StoreRoot {
 }
 
 /**
- * The canonical location of a path that may not exist yet: its nearest
- * existing ancestor, resolved, with the missing components rejoined. The store
- * created later resolves to exactly this path, so containment stays comparable.
- */
-const canonicalOfAbsent = (
-  fs: FileSystem.FileSystem,
-  path: Path.Path,
-  target: string,
-): Effect.Effect<string> =>
-  Effect.gen(function* () {
-    const missing: Array<string> = [];
-    let current = path.resolve(target);
-
-    while (true) {
-      const resolved = yield* resolvePathIfPresent(fs, current);
-
-      if (ResolvedPath.$is('present')(resolved)) return path.join(resolved.real, ...missing);
-
-      const parent = path.dirname(current);
-
-      if (parent === current) return path.resolve(target);
-      missing.unshift(path.basename(current));
-      current = parent;
-    }
-  });
-
-/**
  * The canonical store root: a symlinked store is allowed, and its real path
  * becomes the containment root for every target beneath it. A store that does
  * not exist yet is canonicalized through its nearest existing ancestor, so a
@@ -361,21 +343,27 @@ const storeRootOf = (
   target: string,
 ): Effect.Effect<StoreRoot, string> =>
   Effect.gen(function* () {
-    const resolved = yield* resolvePathIfPresent(fs, target);
+    const store = path.resolve(target);
+    let current = store;
 
-    if (ResolvedPath.$is('present')(resolved))
-      return { path: path.resolve(target), real: resolved.real };
+    while (true) {
+      const resolved = yield* resolvePathIfPresent(fs, current);
 
-    if (ResolvedPath.$is('dangling')(resolved)) {
-      return yield* Effect.fail(
-        `sync: target store '${target}' is a symbolic link that does not resolve`,
-      );
+      if (ResolvedPath.$is('present')(resolved)) {
+        return { path: store, real: path.join(resolved.real, path.relative(current, store)) };
+      }
+
+      if (ResolvedPath.$is('dangling')(resolved)) {
+        return yield* Effect.fail(
+          `sync: target store path '${current}' is a symbolic link that does not resolve`,
+        );
+      }
+
+      const parent = path.dirname(current);
+
+      if (parent === current) return { path: store, real: store };
+      current = parent;
     }
-
-    return {
-      path: path.resolve(target),
-      real: yield* canonicalOfAbsent(fs, path, target),
-    };
   });
 
 /**

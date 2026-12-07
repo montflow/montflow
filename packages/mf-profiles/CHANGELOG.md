@@ -17,7 +17,7 @@
 - Updated dependencies [[`f499e05`](https://github.com/montflow/montflow/commit/f499e05787abf1154d411836d68073c258ff8a49)]:
   - @montflow/skills@0.0.2
 
-Releases: this package is versioned and tagged by changesets but never published to npm; run the CLIs from a git checkout.
+Releases: published to npm via changesets in the fixed @montflow/cli release group.
 
 ## Unreleased
 
@@ -36,7 +36,6 @@ Releases: this package is versioned and tagged by changesets but never published
 ### Changed
 
 - The official gate has one owner: the worker runs scoped checks and records them, and the orchestrator runs `mf-specs gate run` once per task at completion and the repo-wide gate once per phase boundary; any `GATES.md` stage is the orchestrator's to execute
-- The orchestrator starts a phase review with the `review_create` tool in the host, or `mf-reviews create <name> [--round <NNN>]` to scaffold outside it, and `mf-reviews resume <name>` picks it back up; the nonexistent `mf-reviews start` is gone
 - Steering reaches a worker through the dispatch and its receipt; the worker also reads the phase `BOARD.md` and its own `MAILBOX.md` at start and again before the receipt, while `mail` remains orchestrator-only
 - The execution orchestrator dispatches the full ready set in one concurrent pass, bounded by `depends-on` and the workspace in-flight limit, and runs phase-shared verification once through the scheduler instead of once per worker
 - The appraiser and creation orchestrator name each phase's independent tasks and shared checks, so a serial phase is stated with a reason instead of being the default

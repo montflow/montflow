@@ -1,9 +1,9 @@
 ---
 name: mf-mode-report
-description: "Render an mf-mode-observe trace with mf-mode report into a self-contained HTML report, a PNG of its summary and a PDF: headline numbers, a timeline with a lane for the lead, each worker and CI, a paths diagram of the playbook, its steps, the workers and what each produced, per-worker stats, friction, checks, decisions and what is left for the operator. Turned on by /mf-mode --report."
+description: "Render an mf-mode-observe trace with mf mode report into a self-contained HTML report, a PNG of its summary and a PDF: headline numbers, a timeline with a lane for the lead, each worker and CI, a paths diagram of the playbook, its steps, the workers and what each produced, per-worker stats, friction, checks, decisions and what is left for the operator. Turned on by /mf-mode --report."
 id: 539c2ab2c30be200
 author: Daniel Montilla
-version: 1.0.0
+version: 1.0.1
 license: MIT
 disable-model-invocation: true
 ---
@@ -15,10 +15,10 @@ Turn the run's trace into a page the operator reads in a minute, and a picture o
 ## Render
 
 1. Append `run.end` to the trace, per the **mf-mode-observe** skill.
-2. Run `mf-mode report <trace>` (the **mf-mode** skill says how to run `mf-mode` when it is not on your PATH). It writes `<name>.report.html` next to the trace, and with a Chromium-family browser also `<name>.report.png` (the summary: headline numbers, timeline, paths) and `<name>.report.pdf` (the whole page). `--out <dir>` moves them, `--title` sets the title, and `--browser <path>` picks the browser.
+2. Run `mf mode report <trace>` (the **mf-mode** skill says how to run `mf` when it is not on your PATH). It writes `<name>.report.html` next to the trace, and with a Chromium-family browser also `<name>.report.png` (the summary: headline numbers, timeline, paths) and `<name>.report.pdf` (the whole page). `--out <dir>` moves them, `--title` sets the title, and `--browser <path>` picks the browser.
 3. Exit 1 means there was nothing to render. A missing browser is not a failure: the output says `images=skipped` and why, and the HTML is still written. The run never waits on the report.
 4. Read the `problem` lines, also listed under Trace health in the page. Fix how you append next time. Never edit the trace.
-5. When the run opened a PR, the report goes in last, so it covers the PR and its CI. Reference the PNG under `## Proof` in the body file by its path relative to that file, run `mf-mode pr check` on it, then `gh pr edit <number> --body-file <file> --attach <png>`. GitHub refuses PDF uploads, so keep the PDF local and name its path in the reply.
+5. When the run opened a PR, the report goes in last, so it covers the PR and its CI. Reference the PNG under `## Proof` in the body file by its path relative to that file, run `mf mode pr check` on it, then `gh pr edit <number> --body-file <file> --attach <png>`. GitHub refuses PDF uploads, so keep the PDF local and name its path in the reply.
 6. Reply with the report path, the trace path and the headline numbers.
 
 ## What it shows

@@ -5,7 +5,7 @@ import { FileSystem } from 'effect/FileSystem';
 import * as Pr from '../../../modules/pr/index.js';
 
 Vitest.describe('PR template', () => {
-  Vitest.it.effect('the repository PR template is the standard mf-mode pr template prints', () =>
+  Vitest.it.effect('the repository PR template is the standard mf mode pr template prints', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path.Path;
