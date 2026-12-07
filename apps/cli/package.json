@@ -1,0 +1,72 @@
+{
+  "name": "@montflow/cli",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Unified Montflow CLI (`mf`) with runtime lazy-loaded domain packages",
+  "keywords": [
+    "cli",
+    "effect",
+    "montflow"
+  ],
+  "bugs": {
+    "url": "https://github.com/montflow/montflow/issues"
+  },
+  "license": "MIT",
+  "author": "Daniel Montilla",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/montflow/montflow.git",
+    "directory": "apps/cli"
+  },
+  "bin": {
+    "mf": "./dist/mf.js"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "cli": "bun run src/main.ts",
+    "build": "bun build src/main.ts --target=bun --outfile dist/mf.js --external @montflow/skills --external @montflow/prompts --external @montflow/profiles --external @montflow/reviews --external @montflow/references --external @montflow/principles --external @montflow/playbooks --external @montflow/mode --external @montflow/model-fallback",
+    "build:cli": "bun build src/main.ts --compile --outfile dist/mf --external @montflow/skills --external @montflow/prompts --external @montflow/profiles --external @montflow/reviews --external @montflow/references --external @montflow/principles --external @montflow/playbooks --external @montflow/mode --external @montflow/model-fallback",
+    "format:check": "oxfmt --check .",
+    "format:fix": "oxfmt .",
+    "lint:check": "oxlint --deny-warnings .",
+    "lint:fix": "oxlint . --fix",
+    "test": "vitest run --typecheck",
+    "ts:check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.0.1",
+    "@montflow/version": "workspace:*",
+    "effect": "4.0.1"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.0.1",
+    "@montflow/mode": "workspace:*",
+    "@montflow/model-fallback": "workspace:*",
+    "@montflow/playbooks": "workspace:*",
+    "@montflow/principles": "workspace:*",
+    "@montflow/profiles": "workspace:*",
+    "@montflow/prompts": "workspace:*",
+    "@montflow/references": "workspace:*",
+    "@montflow/reviews": "workspace:*",
+    "@montflow/skills": "workspace:*",
+    "@types/node": "^26.1.2",
+    "oxfmt": "0.63.0",
+    "oxlint": "1.78.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.4"
+  },
+  "peerDependencies": {
+    "effect": "4.0.1"
+  }
+}
