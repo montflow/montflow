@@ -146,9 +146,14 @@ const HEADING = /^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
 const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const TOP_BULLET = /^ ?(?:[-*+]|\d+[.)])\s+/;
 const TOKEN = /\b(TODO|TBD|FIXME)\b/;
-/** A tool's byline: the robot footer, "Generated with/by <tool>", or a co-author trailer. */
-const ATTRIBUTION =
-  /^\s*🤖|\bgenerated (?:with|by)\b.*\b(?:claude|codex|cursor|copilot|chatgpt|gemini|opencode|devin|aider)\b|^\s*co-authored-by:/iu;
+/** A tool's byline: the robot footer or "Generated with/by <tool>". */
+const BYLINE =
+  /^\s*🤖|\bgenerated (?:with|by)\b.*\b(?:claude|codex|cursor|copilot|chatgpt|gemini|opencode|devin|aider)\b/iu;
+/**
+ * A `Co-authored-by:` trailer line, any case, leading whitespace allowed. A PR
+ * body and a commit message carry none; `commit/` shares this rule.
+ */
+export const CO_AUTHOR = /^\s*co-authored-by:/iu;
 const INLINE_CODE = /`[^`]+`/;
 const INLINE_CODES = /`[^`]+`/g;
 const LINK = /\[[^\]]*\]\([^)]+\)|<https?:\/\/[^>\s]+>|https?:\/\/\S+/;
@@ -529,7 +534,11 @@ const placeholderToken = (body: Body): ReadonlyArray<Finding> =>
 
 const attribution = (body: Body): ReadonlyArray<Finding> =>
   body.blocks
-    .filter((block) => block.lines.some((line) => !line.fenced && ATTRIBUTION.test(line.text)))
+    .filter((block) =>
+      block.lines.some(
+        (line) => !line.fenced && (BYLINE.test(line.text) || CO_AUTHOR.test(line.text)),
+      ),
+    )
     .map((block) =>
       finding(
         'attribution',
