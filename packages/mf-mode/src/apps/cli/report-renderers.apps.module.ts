@@ -30,11 +30,11 @@ export const report = (result: ReportEngines.ReportResult): string => {
     result.png !== undefined && result.pdf !== undefined
       ? 'next=' +
           quote(
-            'mf-mode pr attach ' +
+            'reference ' +
               result.png +
-              ' ' +
-              result.pdf +
-              ', then paste its lines under ## Proof',
+              ' under ## Proof, then gh pr edit <number> --body-file <file> --attach ' +
+              result.png +
+              '; keep the PDF local',
           )
       : 'next=' + quote('link the HTML in your reply; pass --browser to get the PNG and PDF'),
   );

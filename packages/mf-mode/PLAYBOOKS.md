@@ -360,7 +360,7 @@ Reply must contain: the worktree path, branch name, base commit, bootstrap statu
 
 **The last step of nearly every other playbook.**
 
-Work from a worktree off trunk → rebase into small landable commits → run `/mf-mode-deslop` → conventional-commits title → a body from `mf-mode pr template` (Summary, What changed, Decisions, Proof, Blast Radius, Verification, Follow-ups), proof attached with `mf-mode pr attach`, no error from `mf-mode pr check` → open the PR ready, not draft.
+Work from a worktree off trunk → rebase into small landable commits → run `/mf-mode-deslop` → conventional-commits title → a body from `mf-mode pr template` (Summary, What changed, Decisions, Proof, Blast Radius, Verification, Follow-ups), proof attached with `gh pr edit --attach` (images and videos only, never an `assets/*` branch), no error from `mf-mode pr check` → open the PR ready, not draft.
 
 Opening a PR does not start a babysit.
 

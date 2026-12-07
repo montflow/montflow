@@ -25,7 +25,7 @@ The remaining triggers live only here:
 - A fork you could settle by running something → prototype it per `mf-playbooks prototype` instead of asking.
 - Code → name the data shape first. Across a function boundary → **mf-mode-architect**. Fan-out → **mf-mode-swarm**. Bakeoff → **mf-mode-arena**. Contested design → **mf-mode-interrogate**.
 - Prose, your reply included → **mf-mode-unslop**. Docs, PR descriptions, commit messages → **mf-mode-technical-writing**.
-- PR body → start from `mf-mode pr template`, and publish only when `mf-mode pr check` shows no error. Screenshots and report images → `mf-mode pr attach`, under `## Proof`.
+- PR body → start from `mf-mode pr template`, and publish only when `mf-mode pr check` shows no error. Screenshots and report images → `gh pr create` or `gh pr edit` with `--attach`, under `## Proof`, per the **Opening a PR** playbook. Never push proof to a branch.
 - Workspaces and issue tracking → always call `mf-mode workspace` (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`) and `mf-mode issue` (`create`, `view`, `resolve`), never hardcoded terminal-multiplexer or issue-tracker CLIs. If `mf-mode` halts with `HALT:` because no `workspace.json` exists, stop and recommend configuring it using **mf-mode-workspace-configuration-setup** (and **mf-mode-workspace-provider** for custom scripts).
 - Before commit → **mf-mode-deslop**. Before review → **mf-mode-no-comments**.
 - Shipping UI / IDE / CLI → `control-ui` or `control-cli` from `cursor-team-kit`.

@@ -87,7 +87,7 @@ The default answer is `/mf-mode`, which runs most of the others when its steps n
 | Strip AI slop from the code a diff adds, before commit, in any harness | [`/mf-mode-deslop`](../mf-mode-deslop/SKILL.md) |
 | Clean AI tells out of prose | [`/mf-mode-unslop`](../mf-mode-unslop/SKILL.md) |
 | Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`/mf-mode-technical-writing`](../mf-mode-technical-writing/SKILL.md) |
-| Write a PR body a reviewer reads at a glance, with screenshots, and check it before publishing | `mf-mode pr template`, `mf-mode pr attach`, `mf-mode pr check` |
+| Write a PR body a reviewer reads at a glance, with screenshots, and check it before publishing | `mf-mode pr template`, `mf-mode pr check`, `gh pr edit --attach` |
 | Hear the last reply again in plain words | [`/mf-mode-bro`](../mf-mode-bro/SKILL.md) |
 | Give agents a scripted way to drive the app and prove behavior | [`/mf-mode-create-verification-skill`](../mf-mode-create-verification-skill/SKILL.md) |
 | Bring a verification skill and its feature map back in line with the app | [`/mf-mode-maintain-verification-skill`](../mf-mode-maintain-verification-skill/SKILL.md) |
