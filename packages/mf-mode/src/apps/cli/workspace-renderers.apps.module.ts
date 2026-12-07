@@ -183,6 +183,7 @@ export const workspaceAction = (result: Workspace.WorkspaceActionResult): string
     `slot=${result.slot}`,
     `provider=${token(result.provider)}`,
     `label=${token(result.providerLabel)}`,
+    ...(result.harness !== undefined ? [`harness=${result.harness}`] : []),
     ...(result.name !== undefined ? [`name=${token(result.name)}`] : []),
     ...(result.cwd !== undefined ? [`cwd=${token(result.cwd)}`] : []),
     ...(result.branch !== undefined ? [`branch=${token(result.branch)}`] : []),

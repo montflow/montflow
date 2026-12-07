@@ -6,7 +6,7 @@ import { Cause, Effect, Exit, Layer } from 'effect';
 import { NodeFileSystem, NodePath as EffectNodePath } from '@effect/platform-node';
 import * as Workspace from '../../../modules/workspace/index.js';
 import { Host } from '../../../services/index.js';
-import { WorkspaceEngines, WorkspaceRenderers } from '../index.js';
+import { Engines, WorkspaceEngines, WorkspaceRenderers } from '../index.js';
 
 const PlatformLive = Layer.mergeAll(NodeFileSystem.layer, EffectNodePath.layer);
 
@@ -721,6 +721,161 @@ Vitest.describe('workspace and issue engines', () => {
         Fs.rmSync(root, { recursive: true, force: true });
         Fs.rmSync(home, { recursive: true, force: true });
       }
+    }),
+  );
+});
+
+interface SpawnCase {
+  readonly preset: 'herdr-app' | 'herdr-tui';
+  /** herdr-app only: stage `herdr-app.sock` so the local topology is used. */
+  readonly local?: boolean;
+  readonly env?: Readonly<Record<string, string>>;
+  readonly installed?: ReadonlyArray<string>;
+  /** The `orchestrator` role's seat spec, when set. */
+  readonly orchestrator?: string;
+  readonly spawn?: Partial<WorkspaceEngines.WorkspaceSpawnOptions>;
+}
+
+/** Dry-run `workspace spawn` against a staged preset and roles file. */
+const spawnDry = (
+  spec: SpawnCase,
+): Effect.Effect<Exit.Exit<Workspace.WorkspaceActionResult, string>> => {
+  const root = freshDir();
+  const home = freshDir('mf-mode-home-');
+  writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+    version: 1,
+    extends: spec.preset,
+  });
+  if (spec.local === true) {
+    const sock = NodePath.join(home, '.config/herdr-app/herdr-app.sock');
+    Fs.mkdirSync(NodePath.dirname(sock), { recursive: true });
+    Fs.writeFileSync(sock, '');
+  }
+  const testLayer = layer({
+    env: { HOME: home, ...spec.env },
+    installed: [
+      spec.preset === 'herdr-tui' ? 'herdr' : 'hc',
+      'herdr-app',
+      ...(spec.installed ?? []),
+    ],
+  });
+  return Effect.gen(function* () {
+    if (spec.orchestrator !== undefined) {
+      yield* Engines.set(root, 'orchestrator', [spec.orchestrator]);
+    }
+    return yield* Effect.exit(
+      WorkspaceEngines.workspaceSpawn(root, {
+        cwd: '/wt/probe',
+        name: '63/probe',
+        args: [],
+        prompt: 'hello there',
+        focus: false,
+        dryRun: true,
+        ...spec.spawn,
+      }),
+    );
+  }).pipe(
+    Effect.provide(testLayer),
+    Effect.orDie,
+    Effect.ensuring(
+      Effect.sync(() => {
+        Fs.rmSync(root, { recursive: true, force: true });
+        Fs.rmSync(home, { recursive: true, force: true });
+      }),
+    ),
+  );
+};
+
+const commandOf = (exit: Exit.Exit<Workspace.WorkspaceActionResult, string>): string =>
+  Exit.isSuccess(exit) ? exit.value.command : `failed: ${failure(exit)}`;
+
+const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
+
+Vitest.describe('workspace spawn launches the orchestrator harness', () => {
+  Vitest.it.effect('herdr-app launches the detected harness with the prompt inside argv', () =>
+    Effect.gen(function* () {
+      const remote = yield* spawnDry({ preset: 'herdr-app', env: { CLAUDECODE: '1' } });
+      const command = commandOf(remote);
+      Vitest.expect(command).toContain('env MF_MODE_HARNESS=claude-code claude "hello there"');
+      Vitest.expect(occurrences(command, 'hello there')).toBe(1);
+      Vitest.expect(Exit.isSuccess(remote) && remote.value.harness).toBe('claude-code');
+      Vitest.expect(
+        Exit.isSuccess(remote) && WorkspaceRenderers.workspaceAction(remote.value),
+      ).toContain('harness=claude-code');
+
+      const local = commandOf(
+        yield* spawnDry({ preset: 'herdr-app', local: true, env: { MF_MODE_HARNESS: 'codex' } }),
+      );
+      Vitest.expect(local).toContain('herdr-app do space.new --name 63/probe');
+      Vitest.expect(local).toContain('MF_MODE_HARNESS=codex');
+      Vitest.expect(local).toContain('codex');
+      Vitest.expect(occurrences(local, 'hello there')).toBe(1);
+      Vitest.expect(local).not.toContain('--task');
+    }),
+  );
+
+  Vitest.it.effect('herdr-tui runs the harness argv in the new pane', () =>
+    Effect.gen(function* () {
+      const command = commandOf(yield* spawnDry({ preset: 'herdr-tui', env: { CLAUDECODE: '1' } }));
+      Vitest.expect(command).toContain(
+        'herdr pane run "<pane-id>" env MF_MODE_HARNESS=claude-code claude "hello there"',
+      );
+      Vitest.expect(occurrences(command, 'hello there')).toBe(1);
+    }),
+  );
+
+  Vitest.it.effect('a set orchestrator role picks the harness, model and effort', () =>
+    Effect.gen(function* () {
+      const exit = yield* spawnDry({
+        preset: 'herdr-app',
+        env: { CLAUDECODE: '1' },
+        installed: ['codex'],
+        orchestrator: 'codex:gpt-5.5:high',
+      });
+      Vitest.expect(commandOf(exit)).toContain(
+        'env MF_MODE_HARNESS=codex codex --model gpt-5.5 --config "model_reasoning_effort=\\"high\\"" "hello there"',
+      );
+      Vitest.expect(Exit.isSuccess(exit) && exit.value.harness).toBe('codex');
+    }),
+  );
+
+  Vitest.it.effect('refuses an orchestrator role whose only harness is not installed', () =>
+    Effect.gen(function* () {
+      const exit = yield* spawnDry({
+        preset: 'herdr-app',
+        env: { CLAUDECODE: '1' },
+        orchestrator: 'pi:openai/gpt-5.5',
+      });
+      Vitest.expect(failure(exit)).toContain('pi:openai/gpt-5.5 (pi not installed)');
+      Vitest.expect(failure(exit)).toContain('mf-mode roles set orchestrator');
+    }),
+  );
+
+  Vitest.it.effect('asks for --harness when the harness cannot be detected', () =>
+    Effect.gen(function* () {
+      const exit = yield* spawnDry({ preset: 'herdr-app' });
+      Vitest.expect(failure(exit)).toContain('Pass --harness');
+      const flagged = yield* spawnDry({ preset: 'herdr-app', spawn: { harness: 'opencode' } });
+      Vitest.expect(commandOf(flagged)).toContain(
+        'env MF_MODE_HARNESS=opencode opencode --prompt "hello there"',
+      );
+    }),
+  );
+
+  Vitest.it.effect('--command keeps the raw launch, and --arg needs it', () =>
+    Effect.gen(function* () {
+      const raw = yield* spawnDry({
+        preset: 'herdr-app',
+        spawn: { command: 'foo', args: ['--bar'], prompt: 'p' },
+      });
+      Vitest.expect(commandOf(raw)).toMatch(/--label workspace=63\/probe foo --bar p$/);
+      Vitest.expect(Exit.isSuccess(raw) && raw.value.harness).toBeUndefined();
+      const stray = yield* spawnDry({
+        preset: 'herdr-app',
+        env: { CLAUDECODE: '1' },
+        spawn: { args: ['--bar'] },
+      });
+      Vitest.expect(failure(stray)).toContain('--arg applies only with --command');
     }),
   );
 });

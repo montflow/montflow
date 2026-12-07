@@ -133,10 +133,13 @@ const option = (flag: string, value: string | undefined): ReadonlyArray<string> 
  * @param prompt - the kickoff, omitted when undefined or empty
  * @returns argv, starting with `env`
  */
-export const launch = (target: Target, prompt: string | undefined): ReadonlyArray<string> => {
+export const launch = (
+  target: Target,
+  prompt: string | undefined,
+): readonly [string, ...ReadonlyArray<string>] => {
   const { harness, model, effort } = target;
   const text = prompt === undefined || prompt.length === 0 ? [] : [prompt];
-  const head = ['env', `${Roles.HARNESS_ENV}=${harness}`, Roles.BINARIES[harness]];
+  const head = ['env', `${Roles.HARNESS_ENV}=${harness}`, Roles.BINARIES[harness]] as const;
   switch (harness) {
     case 'claude-code':
     case 'antigravity':

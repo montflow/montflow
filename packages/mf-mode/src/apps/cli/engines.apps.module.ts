@@ -223,6 +223,34 @@ export const resolve = (
     return Roles.resolve(file, checked, current, (candidate) => installed.has(candidate));
   });
 
+/** The candidates a seat passed over, with why. */
+const skippedOf = (seat: Roles.ResolvedSeat): string =>
+  seat.skipped
+    .map((entry) => `${Roles.formatCandidate(entry.candidate)} (${entry.reason})`)
+    .join(', ');
+
+/**
+ * Who `workspace spawn` launches: the `orchestrator` role's seat, else the
+ * harness the caller runs in.
+ * @param root - workspace root
+ * @param harness - `--harness`, else detected
+ */
+export const orchestrator = (
+  root: string,
+  harness: string | undefined,
+): Effect.Effect<Dispatch.Target, string, Services> =>
+  Effect.gen(function* () {
+    const resolution = yield* resolve(root, 'orchestrator', harness);
+    const [seat] = resolution.seats;
+    if (seat === undefined || seat.run === 'dropped') {
+      const skipped = seat === undefined ? '' : skippedOf(seat);
+      return yield* Effect.fail(
+        `The orchestrator role has no available harness${skipped.length > 0 ? ` (${skipped})` : ''}. Install one of those CLIs, or run \`${INVOCATION} roles set orchestrator --seat <harness:model[:effort]>\` with a harness you have.`,
+      );
+    }
+    return seat.candidate ?? { harness: resolution.current };
+  });
+
 // ---------------------------------------------------------------------------
 // dispatch
 // ---------------------------------------------------------------------------

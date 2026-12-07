@@ -1,4 +1,5 @@
 import { Result, Schema } from 'effect';
+import type * as Roles from '../roles/index.js';
 
 /**
  * Backend-agnostic workspace and issue-tracker providers.
@@ -820,6 +821,8 @@ export interface WorkspaceActionResult {
   readonly branch?: string | undefined;
   readonly worktreeCreated?: boolean | undefined;
   readonly topology?: HerdrAppTopology | undefined;
+  /** The harness `agent.spawn` launched; absent for a raw `--command`. */
+  readonly harness?: Roles.Harness | undefined;
   readonly id?: string | undefined;
   readonly space?: string | undefined;
   readonly output?: string | undefined;

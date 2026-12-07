@@ -1,7 +1,10 @@
 import { Effect, FileSystem, Layer, Path } from 'effect';
 import { NodeFileSystem, NodePath } from '@effect/platform-node';
+import * as Dispatch from '../../modules/dispatch/index.js';
+import type * as Roles from '../../modules/roles/index.js';
 import * as Workspace from '../../modules/workspace/index.js';
-import { Host, WorkspaceStore } from '../../services/index.js';
+import { Host, RolesStore, WorkspaceStore } from '../../services/index.js';
+import * as Engines from './engines.apps.module.js';
 
 /**
  * Headless engines for `mf-mode workspace` and `mf-mode issue`.
@@ -14,10 +17,14 @@ import { Host, WorkspaceStore } from '../../services/index.js';
 
 const PlatformLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 
-export const StoreLive = WorkspaceStore.Default.pipe(Layer.provide(PlatformLive));
+export const StoreLive = Layer.mergeAll(
+  WorkspaceStore.Default.pipe(Layer.provide(PlatformLive)),
+  Engines.StoreLive,
+);
 
 export type Services =
   | WorkspaceStore.WorkspaceStore
+  | RolesStore.RolesStore
   | Host.Host
   | FileSystem.FileSystem
   | Path.Path;
@@ -885,10 +892,46 @@ export const workspaceOpen = (
   });
 
 export interface WorkspaceSpawnOptions extends WorkspaceOpenOptions {
+  /** Raw command to launch instead of the orchestrator harness. */
   readonly command?: string | undefined;
+  /** Arguments for `command`; refused without it. */
   readonly args: ReadonlyArray<string>;
   readonly prompt?: string | undefined;
+  /** The harness the caller runs in, when it cannot be detected. */
+  readonly harness?: string | undefined;
 }
+
+/** What spawn launches: the orchestrator's argv with the prompt inside, or the raw `--command`. */
+interface Launch {
+  readonly command: string;
+  readonly args: ReadonlyArray<string>;
+  /** Appended by the provider; undefined when the prompt already sits in `args`. */
+  readonly prompt: string | undefined;
+  readonly harness: Roles.Harness | undefined;
+}
+
+const launchOf = (
+  root: string,
+  options: WorkspaceSpawnOptions,
+): Effect.Effect<Launch, string, Services> =>
+  Effect.gen(function* () {
+    if (options.command !== undefined) {
+      return {
+        command: options.command,
+        args: options.args,
+        prompt: options.prompt,
+        harness: undefined,
+      };
+    }
+    if (options.args.length > 0) {
+      return yield* Effect.fail(
+        '--arg applies only with --command. Drop it: spawn launches the orchestrator harness with its own flags.',
+      );
+    }
+    const target = yield* Engines.orchestrator(root, options.harness);
+    const [command, ...args] = Dispatch.launch(target, options.prompt);
+    return { command, args, prompt: undefined, harness: target.harness };
+  });
 
 export const workspaceSpawn = (
   root: string,
@@ -908,6 +951,7 @@ export const workspaceSpawn = (
     if (slot === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('agent.spawn', loaded.paths));
     }
+    const launch = yield* launchOf(root, options);
 
     const target = yield* ensureWorktreeTarget(root, name, options);
     const cwd = target.cwd;
@@ -931,9 +975,9 @@ export const workspaceSpawn = (
       name,
       focus: options.focus,
       space: options.space,
-      command: options.command,
-      args: options.args,
-      prompt: options.prompt,
+      command: launch.command,
+      args: launch.args,
+      prompt: launch.prompt,
     };
 
     if (slot.kind === 'script') {
@@ -946,16 +990,17 @@ export const workspaceSpawn = (
         extraEnv: definedEnv([
           ['MF_MODE_CWD', cwd],
           ['MF_MODE_FOCUS', options.focus ? '1' : '0'],
-          ['MF_MODE_ARGS_JSON', JSON.stringify(options.args)],
+          ['MF_MODE_ARGS_JSON', JSON.stringify(launch.args)],
           ['MF_MODE_NAME', name],
           ['MF_MODE_LABEL', name],
           ['MF_MODE_FOLDER_SLUG', Workspace.workspaceFolderSlug(name)],
           ['MF_MODE_BRANCH', target.branch],
           ['MF_MODE_SPACE', options.space],
-          ['MF_MODE_COMMAND', options.command],
-          ['MF_MODE_PROMPT', options.prompt],
+          ['MF_MODE_COMMAND', launch.command],
+          ['MF_MODE_PROMPT', launch.prompt],
+          ['MF_MODE_HARNESS', launch.harness],
         ]),
-        extraArgs: options.command !== undefined ? [options.command, ...options.args] : [],
+        extraArgs: [launch.command, ...launch.args],
       });
       const command = prefixCommand(Workspace.describePlan(plan));
       if (options.dryRun) {
@@ -963,6 +1008,7 @@ export const workspaceSpawn = (
           slot: 'agent.spawn',
           provider: domain.name,
           providerLabel: domain.label,
+          harness: launch.harness,
           name,
           cwd,
           branch: target.branch,
@@ -977,6 +1023,7 @@ export const workspaceSpawn = (
         slot: 'agent.spawn',
         provider: domain.name,
         providerLabel: domain.label,
+        harness: launch.harness,
         name,
         cwd,
         branch: target.branch,
@@ -990,9 +1037,9 @@ export const workspaceSpawn = (
     }
 
     if (slot.preset === 'herdr-app') {
-      if (options.command === undefined || options.command.trim().length === 0) {
+      if (launch.command.trim().length === 0) {
         return yield* Effect.fail(
-          "workspace spawn requires --command <cmd> when using preset 'herdr-app'.",
+          "workspace spawn got an empty --command; preset 'herdr-app' needs a command to launch. Drop --command to launch the orchestrator harness.",
         );
       }
       const topology = yield* detectHerdrAppTopology();
@@ -1004,6 +1051,7 @@ export const workspaceSpawn = (
             slot: 'agent.spawn',
             provider: domain.name,
             providerLabel: domain.label,
+            harness: launch.harness,
             name,
             cwd,
             branch: target.branch,
@@ -1019,6 +1067,7 @@ export const workspaceSpawn = (
           slot: 'agent.spawn',
           provider: domain.name,
           providerLabel: domain.label,
+          harness: launch.harness,
           name,
           cwd,
           branch: target.branch,
@@ -1040,6 +1089,7 @@ export const workspaceSpawn = (
           slot: 'agent.spawn',
           provider: domain.name,
           providerLabel: domain.label,
+          harness: launch.harness,
           name,
           cwd,
           branch: target.branch,
@@ -1055,6 +1105,7 @@ export const workspaceSpawn = (
         slot: 'agent.spawn',
         provider: domain.name,
         providerLabel: domain.label,
+        harness: launch.harness,
         name,
         cwd,
         branch: target.branch,
@@ -1070,14 +1121,12 @@ export const workspaceSpawn = (
     const createPlan = Workspace.herdrTuiOpenPlan(request, slot.env);
     const command = prefixCommand(Workspace.describePlan(createPlan));
     if (options.dryRun) {
-      const follow =
-        options.command !== undefined
-          ? ` && ${Workspace.describePlan(Workspace.herdrTuiPaneRunPlan('<pane-id>', options.command, options.args, options.prompt, slot.env))}`
-          : '';
+      const follow = ` && ${Workspace.describePlan(Workspace.herdrTuiPaneRunPlan('<pane-id>', launch.command, launch.args, launch.prompt, slot.env))}`;
       return {
         slot: 'agent.spawn',
         provider: domain.name,
         providerLabel: domain.label,
+        harness: launch.harness,
         name,
         cwd,
         branch: target.branch,
@@ -1088,12 +1137,12 @@ export const workspaceSpawn = (
     }
     const created = yield* executePlan(createPlan, cwd);
     const parsed = Workspace.parseHerdrTuiCreateOutput(created.stdout);
-    if (options.command !== undefined && parsed.paneId !== undefined) {
+    if (parsed.paneId !== undefined) {
       const runPlan = Workspace.herdrTuiPaneRunPlan(
         parsed.paneId,
-        options.command,
-        options.args,
-        options.prompt,
+        launch.command,
+        launch.args,
+        launch.prompt,
         slot.env,
       );
       const ran = yield* executePlan(runPlan, cwd);
@@ -1101,6 +1150,7 @@ export const workspaceSpawn = (
         slot: 'agent.spawn',
         provider: domain.name,
         providerLabel: domain.label,
+        harness: launch.harness,
         name,
         cwd,
         branch: target.branch,
@@ -1115,6 +1165,7 @@ export const workspaceSpawn = (
       slot: 'agent.spawn',
       provider: domain.name,
       providerLabel: domain.label,
+      harness: launch.harness,
       name,
       cwd,
       branch: target.branch,

@@ -527,9 +527,16 @@ const workspaceSpawnCommand = Command.make(
       'cwd',
       'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
     ),
-    command: optionalString('command', 'Interactive agent or command to launch.'),
+    harness: optionalString(
+      'harness',
+      `The harness you run in, when it cannot be detected (${Roles.HARNESSES.join(', ')}).`,
+    ),
+    command: optionalString(
+      'command',
+      'Raw command to launch instead of the orchestrator harness (escape hatch).',
+    ),
     arg: Flag.String('arg').pipe(
-      Flag.withDescription('Argument forwarded to the launched command. Repeatable.'),
+      Flag.withDescription('Argument forwarded to --command. Repeatable; needs --command.'),
       Flag.between(0, 64),
     ),
     prompt: optionalString('prompt', 'Optional initial prompt passed to the launched agent.'),
@@ -554,6 +561,7 @@ const workspaceSpawnCommand = Command.make(
       command: Option.getOrUndefined(config.command),
       args: config.arg,
       prompt: Option.getOrUndefined(config.prompt),
+      harness: Option.getOrUndefined(config.harness),
       focus: config.focus,
       space: Option.getOrUndefined(config.space),
       noBootstrap: config.noBootstrap,
