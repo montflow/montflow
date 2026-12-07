@@ -55,7 +55,7 @@ Vitest.describe('mf-references binary', () => {
     try {
       const drift = await runCli(['doctor', '--check', '--dir', root]);
       Vitest.expect(drift.code).toBe(1);
-      Vitest.expect(drift.stdout).toContain('summary checks=8 failed=7 repaired=0');
+      Vitest.expect(drift.stdout).toContain('summary checks=6 failed=5 repaired=0');
       const repair = await runCli(['doctor', '--dir', root]);
       Vitest.expect(repair.code).toBe(0);
       const after = await runCli(['doctor', '--check', '--dir', root]);

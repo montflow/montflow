@@ -11,6 +11,7 @@
 
 ### Changed
 
+- **Breaking:** the clone now lives at `.agents/@montflow/references/<slug>/source`; `doctor` no longer creates `.agents/references` or its `.gitkeep`, and the ignore rule is `.agents/@montflow/references/*/source`. `remove --keep-clone` keeps that directory and drops only `REFERENCE.md`, so it is no longer a registered entry.
 - Skills renamed after the CLI: `mf-add-reference` → `mf-references-add`, `mf-find-reference` → `mf-references-find`
 
 ### Added

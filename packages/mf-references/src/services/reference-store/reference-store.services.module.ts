@@ -120,7 +120,20 @@ const make = Effect.gen(function* () {
           () => new StoreError({ operation: 'names', reason: `Cannot read '${dir}'.` }),
         ),
       );
-    return found.filter((name) => !name.startsWith('.')).toSorted();
+    const occupied: Array<string> = [];
+    for (const name of found) {
+      if (name.startsWith('.')) continue;
+      const target = path.join(dir, name);
+      const info = yield* fs.stat(target).pipe(Effect.orElseSucceed(() => undefined));
+      if (info?.type === 'Directory') {
+        const empty: ReadonlyArray<string> = [];
+        const files = yield* fs.readDirectory(target).pipe(Effect.orElseSucceed(() => empty));
+        // A clone kept by `remove --keep-clone` is not an occupied entry.
+        if (!files.includes(Reference.ENTRY_FILE) && files.includes(Reference.SOURCE_DIR)) continue;
+      }
+      occupied.push(name);
+    }
+    return occupied.toSorted();
   });
 
   /** True when one entry directory itself exists (decoding is irrelevant). */
@@ -160,6 +173,9 @@ const make = Effect.gen(function* () {
           return empty;
         }),
       );
+      // A directory with a clone but no entry is a clone kept by
+      // `remove --keep-clone`; it is not a registered reference.
+      if (!files.includes(Reference.ENTRY_FILE) && files.includes(Reference.SOURCE_DIR)) continue;
       const raw = files.includes(Reference.ENTRY_FILE)
         ? yield* fs.readFileString(path.join(oneDir, Reference.ENTRY_FILE)).pipe(
             Effect.mapError(
@@ -172,7 +188,10 @@ const make = Effect.gen(function* () {
           )
         : undefined;
       const extraFiles = files
-        .filter((file) => file !== Reference.ENTRY_FILE && !file.startsWith('.'))
+        .filter(
+          (file) =>
+            file !== Reference.ENTRY_FILE && file !== Reference.SOURCE_DIR && !file.startsWith('.'),
+        )
         .toSorted();
       entries.push({ slug: name, raw, extraFiles });
     }
@@ -250,7 +269,11 @@ const make = Effect.gen(function* () {
   });
 
   /** Remove one entry directory; a missing entry is a failure. */
-  const remove = Effect.fn('ReferenceStore.remove')(function* (root: string, slug: string) {
+  const remove = Effect.fn('ReferenceStore.remove')(function* (
+    root: string,
+    slug: string,
+    options: { readonly keepClone?: boolean | undefined } = {},
+  ) {
     const dir = yield* requireEntryDir(path, root, slug, 'remove');
     if (yield* isSymlink(fs, dir)) {
       return yield* Effect.fail(
@@ -273,6 +296,30 @@ const make = Effect.gen(function* () {
           reason: `Reference '${slug}' is not a directory; refusing to remove it.`,
         }),
       );
+    }
+    if (options.keepClone === true) {
+      const children = yield* fs.readDirectory(dir).pipe(
+        Effect.mapError(
+          (cause) =>
+            new StoreError({
+              operation: 'remove',
+              reason: `Cannot read '${dir}': ${cause.message}`,
+            }),
+        ),
+      );
+      for (const child of children) {
+        if (child === Reference.SOURCE_DIR) continue;
+        yield* fs.remove(path.join(dir, child), { recursive: true }).pipe(
+          Effect.mapError(
+            (cause) =>
+              new StoreError({
+                operation: 'remove',
+                reason: `Cannot remove '${path.join(dir, child)}': ${cause.message}`,
+              }),
+          ),
+        );
+      }
+      return;
     }
     yield* fs.remove(dir, { recursive: true }).pipe(
       Effect.mapError(

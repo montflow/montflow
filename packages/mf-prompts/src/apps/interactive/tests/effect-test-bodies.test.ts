@@ -23,10 +23,7 @@ const REPO_ROOT = resolve(
 );
 
 /** Directories whose suites must use `it.effect` for Effect bodies. */
-const GUARDED_DIRS = [
-  resolve(REPO_ROOT, 'packages', 'mf-prompts', 'src'),
-  resolve(REPO_ROOT, 'apps', 'workspace', 'src', 'services', 'prompts'),
-] as const;
+const GUARDED_DIRS = [resolve(REPO_ROOT, 'packages', 'mf-prompts', 'src')] as const;
 
 /** An `it` registration whose body returns an `Effect`, i.e. never runs. */
 const PLAIN_IT_WITH_EFFECT_BODY =

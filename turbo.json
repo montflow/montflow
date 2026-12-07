@@ -13,12 +13,6 @@
         "^build"
       ]
     },
-    "test:tui": {
-      "cache": true,
-      "dependsOn": [
-        "^build"
-      ]
-    },
     "ts:check": {
       "cache": true,
       "dependsOn": [

@@ -12,8 +12,6 @@ skills:
   - mf-profiles-modify
   - contributing-to-wiki
   - adding-to-changelog
-  - mf-reviews-adversarial
-  - mf-reviews-address
   - mf-references-add
   - mf-references-find
   - authoring-rules
@@ -30,16 +28,15 @@ You keep the repository's **non-code artifacts** — the markdown, JSON, and rec
 
 Know every store, its expected layout, its verifier, and its repair skill. Load the repair skill before editing that artifact.
 
-| Artifact    | Location                                           | Expected layout                                                                                                                                      | Verifier                      | Repair skill                                   |
-| ----------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------- |
-| Skills      | `.agents/skills/<name>/SKILL.md`                   | frontmatter (`name`, `description`, `id`, `author`, `version`, `license`, `dependencies`, `groups`) + `# When To Use` / `# Pipeline` / `# Reference` | `bun run mf:check:skills`     | `mf-skills-create`, `mf-skills-modify`         |
-| Prompts     | `.agents/@montflow/prompts/<name>.json`            | JSON with `name`, `description`, `template`, `variables`, `skills`, `model`                                                                          | `bun run mf:check:prompts`    | `mf-prompts-create`                            |
-| Profiles    | `.agents/@montflow/profiles/<name>/PROFILE.md`     | frontmatter (`name`, `description`, `model`, `skills`) + `# Title` / `## Instructions` / `## Review Checklist`                                       | `bun run mf:check:profiles`   | `mf-profiles-create`, `mf-profiles-modify`     |
-| Wiki        | `wiki/<page>.md`                                   | value-statement opener + `See also`; no plans or decision logs                                                                                       | manual structure check        | `contributing-to-wiki`                         |
-| Changelogs  | `CHANGELOG.md` per package                         | Keep a Changelog + SemVer, unreleased-first                                                                                                          | manual structure check        | `adding-to-changelog`                          |
-| Reviews     | `.agents/@montflow/reviews/<name>/`                | `REVIEW.md` ledger + one directory per round (`<NNN>/REVIEW.md`)                                                                                     | `bun run mf:check:reviews`    | `mf-reviews-adversarial`, `mf-reviews-address` |
-| References  | `.agents/@montflow/references/<slug>/REFERENCE.md` | committed entry (`name`, `url`, `purpose`, `added`, optional `ref`) + `# Notes`; the clone lives in the gitignored `.agents/references/<slug>`       | `bun run mf:check:references` | `mf-references-add`, `mf-references-find`      |
-| Agent rules | `AGENTS.md`                                        | minimal contract: language, package manager, commands, verification                                                                                  | manual structure check        | `authoring-rules`                              |
+| Artifact    | Location                                           | Expected layout                                                                                                                                      | Verifier                      | Repair skill                               |
+| ----------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------ |
+| Skills      | `.agents/skills/<name>/SKILL.md`                   | frontmatter (`name`, `description`, `id`, `author`, `version`, `license`, `dependencies`, `groups`) + `# When To Use` / `# Pipeline` / `# Reference` | `bun run mf:check:skills`     | `mf-skills-create`, `mf-skills-modify`     |
+| Prompts     | `.agents/@montflow/prompts/<name>.json`            | JSON with `name`, `description`, `template`, `variables`, `skills`, `model`                                                                          | `bun run mf:check:prompts`    | `mf-prompts-create`                        |
+| Profiles    | `.agents/@montflow/profiles/<name>/PROFILE.md`     | frontmatter (`name`, `description`, `model`, `skills`) + `# Title` / `## Instructions` / `## Review Checklist`                                       | `bun run mf:check:profiles`   | `mf-profiles-create`, `mf-profiles-modify` |
+| Wiki        | `wiki/<page>.md`                                   | value-statement opener + `See also`; no plans or decision logs                                                                                       | manual structure check        | `contributing-to-wiki`                     |
+| Changelogs  | `CHANGELOG.md` per package                         | Keep a Changelog + SemVer, unreleased-first                                                                                                          | manual structure check        | `adding-to-changelog`                      |
+| References  | `.agents/@montflow/references/<slug>/REFERENCE.md` | committed entry (`name`, `url`, `purpose`, `added`, optional `ref`) + `# Notes`; the clone lives in the gitignored `<slug>/source`                   | `bun run mf:check:references` | `mf-references-add`, `mf-references-find`  |
+| Agent rules | `AGENTS.md`                                        | minimal contract: language, package manager, commands, verification                                                                                  | manual structure check        | `authoring-rules`                          |
 
 ### Verify mechanically, never by eye
 

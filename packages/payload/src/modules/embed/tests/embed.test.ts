@@ -11,7 +11,6 @@ const PACKAGES = [
   'mf-skills',
   'mf-prompts',
   'mf-profiles',
-  'mf-reviews',
   'mf-references',
   'mf-model-fallback',
   'mf-mode',

@@ -26,7 +26,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGINS: ReadonlyArray<{ readonly package: string; readonly name: string }> = [
   { package: 'packages/mf-prompts', name: 'mf-prompts' },
   { package: 'packages/mf-profiles', name: 'mf-profiles' },
-  { package: 'packages/mf-reviews', name: 'mf-reviews' },
   { package: 'packages/mf-skills', name: 'mf-skills' },
 ];
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Doctor from '../index.js';
-import { git, makeWorkspace, realLive } from '../../cli/tests/fixtures.js';
+import { realLive } from '../../cli/tests/fixtures.js';
 
 /**
  * `doctor` is the only writer of the workspace scaffolding and the installed
@@ -171,18 +171,16 @@ Vitest.describe('Doctor.runDoctor skills', () => {
 });
 
 Vitest.describe('Doctor.runDoctor workspace', () => {
-  Vitest.it.effect('creates the store root, clone root, .gitkeep, and ignore rule', () =>
+  Vitest.it.effect('creates the store root and ignore rule', () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       const result = yield* run(root);
       Vitest.expect(result.healthy).toBe(true);
       Vitest.expect(checkNamed(result, 'store-root')?.status).toBe('repaired');
-      Vitest.expect(checkNamed(result, 'clone-root')?.status).toBe('repaired');
-      Vitest.expect(checkNamed(result, 'gitkeep')?.status).toBe('repaired');
       Vitest.expect(checkNamed(result, 'gitignore')?.status).toBe('repaired');
-      Vitest.expect(yield* exists(join(root, '.agents', 'references', '.gitkeep'))).toBe(true);
+      Vitest.expect(yield* exists(join(root, '.agents', '@montflow', 'references'))).toBe(true);
       Vitest.expect(yield* Effect.promise(() => readFile(join(root, '.gitignore'), 'utf8'))).toBe(
-        '.agents/references\n',
+        '.agents/@montflow/references/*/source\n',
       );
       yield* Effect.promise(() => cleanup(root));
     }),
@@ -201,22 +199,8 @@ Vitest.describe('Doctor.runDoctor workspace', () => {
       const repaired = yield* run(root);
       Vitest.expect(checkNamed(repaired, 'gitignore')?.status).toBe('repaired');
       Vitest.expect(yield* Effect.promise(() => readFile(join(root, '.gitignore'), 'utf8'))).toBe(
-        'node_modules\n.agents/references\n',
+        'node_modules\n.agents/@montflow/references/*/source\n',
       );
-      yield* Effect.promise(() => cleanup(root));
-    }),
-  );
-
-  Vitest.it.effect('a missing .gitkeep is recreated and staged in a git work tree', () =>
-    Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
-      yield* run(root);
-      yield* Effect.promise(() => rm(join(root, '.agents', 'references', '.gitkeep')));
-      const repaired = yield* run(root);
-      Vitest.expect(checkNamed(repaired, 'gitkeep')?.status).toBe('repaired');
-      Vitest.expect(
-        yield* Effect.promise(() => git(root, ['ls-files', '.agents/references'])),
-      ).toContain('.agents/references/.gitkeep');
       yield* Effect.promise(() => cleanup(root));
     }),
   );
@@ -227,7 +211,7 @@ Vitest.describe('Doctor.runDoctor workspace', () => {
       const result = yield* run(root);
       Vitest.expect(result.healthy).toBe(true);
       Vitest.expect(checkNamed(result, 'registry')?.detail).toContain('issues=0');
-      Vitest.expect(yield* exists(join(root, '.agents', 'references'))).toBe(true);
+      Vitest.expect(yield* exists(join(root, '.agents', '@montflow', 'references'))).toBe(true);
       yield* Effect.promise(() => cleanup(root));
     }),
   );

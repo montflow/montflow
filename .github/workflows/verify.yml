@@ -14,8 +14,7 @@
 #                   Runs off `workspace-installed` right after `install`.
 #   verify   -> matrix of built checks (`Typecheck`, `Montflow checks`).
 #   testing  -> sharded matrix of all test suites (`1/3`, `2/3`, `3/3` Vitest
-#               shards plus `tui & plugin` for Bun-native workspace TUI `.test.tsx`
-#               and `@opencode/plugin` loader tests). Vitest shards disable
+#               shards plus `plugin` for `@opencode/plugin` loader tests). Vitest shards disable
 #               vitest typechecking (`--typecheck.enabled=false`) because
 #               `Typecheck` already runs `turbo ts:check`.
 #
@@ -208,8 +207,8 @@ jobs:
             command: bun run test:shard --shard=2/3
           - label: "3/3"
             command: bun run test:shard --shard=3/3
-          - label: "tui & plugin"
-            command: bun run test:tui && bun run smoke
+          - label: "plugin"
+            command: bun run smoke
     steps:
       - uses: actions/checkout@v4
 

@@ -33,7 +33,7 @@ const reference = (ref?: string): Reference.Reference => {
   return Reference.Reference.make({ ...fields, ref });
 };
 
-/** Create `<root>/.agents/references/effect` as a git work tree with one commit. */
+/** Create `<root>/.agents/@montflow/references/effect/source` as a git work tree with one commit. */
 const makeClone = async (root: string): Promise<{ dir: string; first: string }> => {
   const dir = Reference.clonePath(root, 'effect');
   await mkdir(dir, { recursive: true });

@@ -135,10 +135,12 @@ Vitest.describe('verifyReferenceFile', () => {
 
   Vitest.it('rejects a forbidden path key and warns on an unknown key', () => {
     const forbidden = verify(
-      render(VALID_FIELDS, '\n# Notes\n', ['path: .agents/references/alpha']),
+      render(VALID_FIELDS, '\n# Notes\n', ['path: .agents/@montflow/references/alpha/source']),
     );
     oneIssue(forbidden, 'path');
-    Vitest.expect(forbidden.issues[0]?.message).toContain('.agents/references/alpha');
+    Vitest.expect(forbidden.issues[0]?.message).toContain(
+      '.agents/@montflow/references/alpha/source',
+    );
 
     const unknown = verify(render(VALID_FIELDS, '\n# Notes\n', ['status: active']));
     Vitest.expect(unknown.valid).toBe(true);
@@ -150,7 +152,12 @@ Vitest.describe('verifyReferenceFile', () => {
     oneIssue(verify(render(VALID_FIELDS, '\nNo heading\n')), 'body');
     oneIssue(verify(render(VALID_FIELDS, '\n# Notes\n\n# Setup\n')), 'body');
     oneIssue(
-      verify(render(VALID_FIELDS, '\n# Notes\n\nCloned into .agents/references/alpha.\n')),
+      verify(
+        render(
+          VALID_FIELDS,
+          '\n# Notes\n\nCloned into .agents/@montflow/references/alpha/source.\n',
+        ),
+      ),
       'body',
     );
   });
@@ -300,7 +307,7 @@ Vitest.describe('verifyStore', () => {
 
 /** Fabricate one clone observation for the pure clone-scope mapping. */
 const observation = (overrides: Partial<CloneObservation>): CloneObservation => ({
-  path: '/tmp/workspace/.agents/references/alpha',
+  path: '/tmp/workspace/.agents/@montflow/references/alpha/source',
   state: 'present',
   present: true,
   isDirectory: true,

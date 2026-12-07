@@ -10,29 +10,30 @@ repositories, plain git clones kept out of every commit, the `mf-references` CLI
 ```typescript
 import { Reference, Verifier } from '@montflow/references';
 
-// The two trees the package derives from a workspace root.
+// The store and the clone directory inside each entry.
 Reference.STORE_DIR; // '.agents/@montflow/references'
-Reference.CLONE_DIR; // '.agents/references'
+Reference.SOURCE_DIR; // 'source'
+Reference.IGNORE_RULE; // '.agents/@montflow/references/*/source'
 ```
 
 ## Store and clones
 
-Two directories, three characters apart, owned by different rules:
+One directory per reference, with two paths inside it:
 
 ```
 .agents/@montflow/references/<slug>/REFERENCE.md   # committed registry entry
-.agents/references/<slug>                          # gitignored plain git clone
+.agents/@montflow/references/<slug>/source/        # gitignored plain git clone
 ```
 
 - **The store is committed.** One directory per reference, named by its `slug`.
   `REFERENCE.md` carries `name`, `url`, `purpose`, `added`, and an optional
   `ref` (branch, tag, or commit); the body holds provenance notes. The slug is
-  the directory name, the frontmatter `name`, and the clone directory name — one
-  identity, no second copy.
+  the directory name and the frontmatter `name`; the clone sits in `source/`
+  inside that same directory — one identity, one tree.
 - **The clone path is derived, never stored.** `add` clones, `update` refreshes,
   `sync` materializes a missing clone, `status` reports local state, and
-  `remove` unregisters. `doctor` creates the clone root and its `.gitkeep` and
-  keeps `.gitignore` ignoring `.agents/references`.
+  `remove` unregisters. `doctor` creates the store root and keeps `.gitignore`
+  ignoring `.agents/@montflow/references/*/source`.
 - **`url` is always `https://`.** ssh, scp-style, `file://`, and local-path
   arguments are refused before any clone, so a registered entry can never
   disagree with the one transport the verifier accepts.
@@ -75,7 +76,7 @@ Inside OpenCode, the slash form is `/mf-references …`; from a shell it is
 - `reference_find` — read-only lookup over the store: exact slug, exact URL,
   then substring; reports purpose, URL, ref, and where to read the code.
 - `mf-references doctor` — installs both skills and repairs the workspace
-  scaffolding (store root, clone root, `.gitkeep`, the ignore rule).
+  scaffolding (store root, the ignore rule).
 
 Both tools are deterministic git and store operations; neither dispatches a
 session. The TUI entry mounts nothing, matching every other plugin package.

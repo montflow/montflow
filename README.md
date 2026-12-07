@@ -5,7 +5,7 @@ Skills, stores and CLIs for agentic development, checked by machines.
 ## Setup
 
 Everything montflow installs is project-local: a git-ignored checkout at
-`.agents/references/montflow`, and stores under `.agents/` that you commit.
+`.agents/@montflow/references/montflow/source`, and stores under `.agents/` that you commit.
 
 ### Prerequisites
 
@@ -25,30 +25,29 @@ root. Stop at the first failure and show me its output; never work around it.
 
 1. Check that `git` and `bun` are installed and that this is a git
    repository.
-2. If `.agents/references/montflow` does not exist, clone montflow there:
-   git clone https://github.com/montflow/montflow.git .agents/references/montflow
+2. If `.agents/@montflow/references/montflow/source` does not exist, clone montflow there:
+   git clone https://github.com/montflow/montflow.git .agents/@montflow/references/montflow/source
 3. Install its dependencies without its git hooks:
-   bun install --cwd .agents/references/montflow --ignore-scripts
+   bun install --cwd .agents/@montflow/references/montflow/source --ignore-scripts
 4. Run the setup script. It registers the checkout (pinned at its commit),
-   git-ignores .agents/references, then installs and verifies every montflow
+   git-ignores the clone, then installs and verifies every montflow
    utility:
-   bun run .agents/references/montflow/scripts/setup.ts
+   bun run .agents/@montflow/references/montflow/source/scripts/setup.ts
    To install only some utilities, add --only with a comma-separated list
-   from: skills, mode, profiles, prompts, reviews, references,
-   model-fallback. Without --only, install all of them.
+   from: skills, mode, profiles, prompts, references, model-fallback. Without --only, install all of them.
 5. Read the summary line. It must say failed=0.
 6. Add this section to AGENTS.md (create the file if it has none):
 
    ## montflow
-   - CLIs: `bun run --cwd .agents/references/montflow/packages/<pkg> cli <verb> --dir "$PWD"` (mf-skills, mf-mode, mf-profiles, mf-prompts, mf-reviews, mf-references).
+   - CLIs: `bun run --cwd .agents/@montflow/references/montflow/source/packages/<pkg> cli <verb> --dir "$PWD"` (mf-skills, mf-mode, mf-profiles, mf-prompts, mf-references).
    - Start rigorous work with `/mf-mode <task>`. Before spawning any subagent, run `mf-mode roles resolve <role>` and follow each seat's `next=`.
    - Re-run or repair the install with the `mf-setup` skill.
 
 7. Show me `git status`, then commit `.gitignore`, `AGENTS.md` and the new
    `.agents/` files in one commit: "chore: set up montflow". Never commit
-   `.agents/references/`.
+   the gitignored source clone.
 8. Tell me I can choose a harness and model per role with
-   `mf-mode roles set` (see .agents/references/montflow/packages/mf-mode/README.md),
+   `mf-mode roles set` (see .agents/@montflow/references/montflow/source/packages/mf-mode/README.md),
    or leave every role on its default.
 ````
 
@@ -60,10 +59,10 @@ up a fresh clone of your repository.
 
 ```mermaid
 flowchart TD
-    clone[".agents/references/montflow<br/>(git-ignored clone)"] --> setup["scripts/setup.ts [--only …] [--check]"]
+    clone[".agents/@montflow/references/montflow/source<br/>(git-ignored clone)"] --> setup["scripts/setup.ts [--only …] [--check]"]
     setup --> reg["mf-references add montflow<br/>adopts the clone, pinned at HEAD<br/>mf-references doctor: .gitignore"]
     reg --> sync["mf-skills sync<br/>standalone skills → .agents/skills"]
-    sync --> doctors["each utility's doctor<br/>mode, profiles, prompts,<br/>reviews, references, model-fallback"]
+    sync --> doctors["each utility's doctor<br/>mode, profiles, prompts,<br/>references, model-fallback"]
     doctors --> verify["each utility's verify"]
     verify --> summary(["summary … failed=0"])
 ```
@@ -74,12 +73,11 @@ flowchart TD
 | `mode` | the `mf-mode` and `mf-mode-*` skills, the `mf-mode-generic-worker` and `mf-mode-comment-sicko` profiles, 24 principles, 22 playbooks | `.agents/skills/`, `.agents/@montflow/profiles/`, `.agents/@montflow/principles/`, `.agents/@montflow/playbooks/` |
 | `profiles` | six reviewer profiles (`mf-profiles-bookkeeper`, `mf-profiles-effect-reviewer`, …), `mf-profiles-create`, `mf-profiles-modify` | `.agents/@montflow/profiles/`, `.agents/skills/` |
 | `prompts` | `mf-prompts-create`, `mf-prompts-execute` | `.agents/skills/` |
-| `reviews` | `mf-reviews-adversarial`, `mf-reviews-address` | `.agents/skills/` |
 | `references` | `mf-references-add`, `mf-references-find` (montflow itself is always registered) | `.agents/skills/` |
 | `model-fallback` | the `mf-model-fallback-setup` prompt (the plugin itself is OpenCode-only) | `.agents/@montflow/prompts/` |
 
 The `mf-*` names are not on your `PATH`. Run each CLI as
-`bun run --cwd .agents/references/montflow/packages/<pkg> cli <verb> --dir "$PWD"`,
+`bun run --cwd .agents/@montflow/references/montflow/source/packages/<pkg> cli <verb> --dir "$PWD"`,
 and wrap the ones you use in `package.json` scripts. To update montflow, see
 [guides/updating.md](guides/updating.md), then run the setup script again.
 
@@ -139,7 +137,6 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | `mf-skills` | `.agents/skills` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete`, `sync`, `version` |
 | `mf-prompts` | `.agents/@montflow/prompts` | `doctor`, `list`, `inspect`, `execute`, `show`, `verify`, `render`, `create`, `modify`, `delete`, `version` |
 | `mf-profiles` | `.agents/@montflow/profiles` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete`, `version` |
-| `mf-reviews` | `.agents/@montflow/reviews` | `doctor`, `list`, `show`, `verify`, `create` (`new`), `resume`, `version` |
 | `mf-references` | `.agents/@montflow/references` | `doctor`, `list`, `show`, `verify`, `add`, `update`, `sync`, `status`, `remove`, `version` |
 | `mf-principles` | `.agents/@montflow/principles`, `.agents/@montflow/principles/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify`, `version` |
 | `mf-playbooks` | `.agents/@montflow/playbooks`, `.agents/@montflow/playbooks/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify`, `version` |
