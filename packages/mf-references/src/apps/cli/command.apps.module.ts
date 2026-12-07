@@ -1,14 +1,11 @@
-import { Console, Effect, Option } from 'effect';
+import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
-import {
-  exitFailed,
-  optionalBoolean,
-  optionalString,
-  reportCommandResult,
-} from '@montflow/version/cli';
+import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import { Stdio } from 'effect/Stdio';
+import * as Doctor from '../doctor/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
+import * as Outputs from './outputs.apps.module.js';
 import * as UpdateWizard from './update-wizard/index.js';
 
 const INVOCATION = 'mf references';
@@ -17,215 +14,306 @@ const isInteractiveCli = (): boolean => process.stdin.isTTY ?? false;
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
-const humanFlag = optionalBoolean('human', 'Render readable tables and prose.');
-
-const verboseFlag = optionalBoolean('verbose', 'Add detail to the same lines.');
-
-const renderMode = (config: {
-  readonly human: boolean;
-  readonly verbose: boolean;
-}): Renderers.RenderOptions => ({
-  human: config.human,
-  verbose: config.verbose,
-});
-
-const usage = (message: string): Effect.Effect<void> =>
-  Console.log(message).pipe(Effect.andThen(exitFailed));
-
-const refuse = (message: string): Effect.Effect<void> =>
-  Console.log(message).pipe(Effect.andThen(exitFailed));
-
-const writeRaw = (text: string): Effect.Effect<void> =>
-  Effect.sync(() => {
-    process.stdout.write(text);
-  });
-
-const reportRaw = <R>(self: Effect.Effect<string, string, R>): Effect.Effect<void, never, R> =>
-  self.pipe(
-    Effect.matchEffect({
-      onFailure: refuse,
-      onSuccess: writeRaw,
-    }),
-  );
+/** `show` prints file bytes, not records: it declares no output fields. */
+const RAW_OUTPUT = defineOutput({});
 
 const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
   cwd: process.cwd(),
   dir: Option.getOrUndefined(dir),
 });
 
+/** One shell word, single-quoted when it holds spaces or quotes. */
+const quoted = (word: string): string =>
+  /^[^\s"']+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
+
+/**
+ * One exact `mf references` command line, keeping the caller's `--dir`.
+ * @param dir - the `--dir` the caller passed, if any
+ * @param words - the verb and its arguments
+ * @returns the command line
+ */
+const commandLine = (dir: Option.Option<string>, ...words: ReadonlyArray<string>): string =>
+  [
+    INVOCATION,
+    ...words.filter((word) => word !== ''),
+    ...Option.match(dir, { onNone: () => [], onSome: (value) => ['--dir', quoted(value)] }),
+  ].join(' ');
+
+/**
+ * The fix for an engine message: the command the message names after
+ * `run '…'`, or `fallback`.
+ * @param message - the engine's refusal or failure text
+ * @param dir - the `--dir` the caller passed, if any
+ * @param fallback - verb and arguments to suggest when the message names none
+ * @returns the exact next command
+ */
+const fixFor = (
+  message: string,
+  dir: Option.Option<string>,
+  fallback: ReadonlyArray<string>,
+): string => {
+  const named = /run '([^']+)'/.exec(message)?.[1];
+
+  if (named?.startsWith(`${INVOCATION} `) === true) {
+    return commandLine(dir, ...named.slice(INVOCATION.length + 1).split(' '));
+  }
+
+  return commandLine(dir, ...fallback);
+};
+
+/** Maps an engine's displayable failure to a `checkFailed` with its fix. */
+const engineFailure =
+  (dir: Option.Option<string>, fallback: ReadonlyArray<string>) =>
+  <A, R>(self: Effect.Effect<A, string, R>) =>
+    self.pipe(Effect.mapError((message) => checkFailed(message, fixFor(message, dir, fallback))));
+
 export const makeCommand = () => {
-  const doctorCommand = Command.make(
+  const doctorCommand = defineCommand(
     'doctor',
     {
-      check: optionalBoolean('check', 'Report only; write nothing. Non-zero when unhealthy.'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description:
+        'Verify the workspace scaffolding, registry, and packaged skills; repair what it can.',
+      output: Outputs.DOCTOR_OUTPUT,
+      config: {
+        check: optionalBoolean('check', 'Report only; write nothing. Non-zero when unhealthy.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const root = yield* Engines.rootOf(scope(config.dir));
+        const root = yield* Engines.rootOf(scope(input.dir));
 
         const result = yield* Engines.doctor(root, {
-          check: config.check,
+          check: input.check,
           invocation: INVOCATION,
-        });
+        }).pipe(engineFailure(input.dir, ['doctor']));
 
-        yield* Console.log(Renderers.doctor(result, renderMode(config)));
+        yield* respond(Outputs.DOCTOR_OUTPUT, Outputs.doctorRows(result), input.output);
 
-        if (!result.healthy) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Verify the workspace scaffolding, registry, and packaged skills; repair what it can.',
-    ),
+        if (!result.healthy) {
+          const gate = Doctor.doctorGateMessage(result, INVOCATION).split('\n')[0] ?? '';
+
+          return yield* Effect.fail(checkFailed(gate, commandLine(input.dir, 'doctor')));
+        }
+      }),
   );
 
-  const listCommand = Command.make(
+  const listCommand = defineCommand(
     'list',
     {
-      status: optionalString('status', 'Only installed or missing clones: installed|missing.'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description: 'List every reference with its clone presence and purpose.',
+      output: Outputs.LIST_OUTPUT,
+      config: {
+        status: optionalString('status', 'Only installed or missing clones: installed|missing.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      reportCommandResult(
-        Engines.list(scope(config.dir), {
-          status: Option.getOrUndefined(config.status),
+    (input) =>
+      Effect.gen(function* () {
+        const rows = yield* Engines.list(scope(input.dir), {
+          status: Option.getOrUndefined(input.status),
           invocation: INVOCATION,
-        }),
-        (rows) => Renderers.list(rows, renderMode(config)),
-      ),
-  ).pipe(Command.withDescription('List every reference with its clone presence and purpose.'));
+        }).pipe(engineFailure(input.dir, ['list']));
 
-  const showCommand = Command.make(
+        yield* respond(Outputs.LIST_OUTPUT, Outputs.listRows(rows), input.output);
+      }),
+  );
+
+  const showCommand = defineCommand(
     'show',
     {
-      name: Argument.String('name').pipe(
-        Argument.withDescription('Reference slug (the entry directory name).'),
-      ),
-      dir: dirFlag,
+      description: 'Print one entry’s REFERENCE.md bytes.',
+      output: RAW_OUTPUT,
+      config: {
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Reference slug (the entry directory name).'),
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) => reportRaw(Engines.show(scope(config.dir), config.name, INVOCATION)),
-  ).pipe(Command.withDescription('Print one entry’s REFERENCE.md bytes.'));
+    (input) =>
+      Engines.show(scope(input.dir), input.name, INVOCATION).pipe(
+        engineFailure(input.dir, ['list']),
+        Effect.flatMap((text) =>
+          Effect.sync(() => {
+            process.stdout.write(text);
+          }),
+        ),
+      ),
+  );
 
-  const verifyCommand = Command.make(
+  const verifyCommand = defineCommand(
     'verify',
     {
-      name: Argument.String('name').pipe(
-        Argument.withDescription('Reference slug. Omit to verify the whole store.'),
-        Argument.optional,
-      ),
-      all: optionalBoolean('all', 'Verify every entry in the store.'),
-      clones: optionalBoolean('clones', 'Also check local clones (CI-safe; never the network).'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description:
+        'Verify committed store bytes, optionally with local clone state. Non-zero on any issue.',
+      output: Outputs.VERIFY_OUTPUT,
+      config: {
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Reference slug. Omit to verify the whole store.'),
+          Argument.optional,
+        ),
+        all: optionalBoolean('all', 'Verify every entry in the store.'),
+        clones: optionalBoolean('clones', 'Also check local clones (CI-safe; never the network).'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const reportValue = yield* Engines.verify(scope(config.dir), {
-          name: Option.getOrUndefined(config.name),
-          all: config.all,
-          clones: config.clones,
+        const name = Option.getOrUndefined(input.name);
+
+        const report = yield* Engines.verify(scope(input.dir), {
+          name,
+          all: input.all,
+          clones: input.clones,
           invocation: INVOCATION,
-        });
+        }).pipe(engineFailure(input.dir, ['list']));
 
-        yield* Console.log(Renderers.verify(reportValue, renderMode(config)));
+        yield* respond(Outputs.VERIFY_OUTPUT, Outputs.verifyRows(report), input.output);
 
-        if (reportValue.issueCount > 0) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Verify committed store bytes, optionally with local clone state. Non-zero on any issue.',
-    ),
+        if (report.issueCount > 0) {
+          const rerun = [
+            'verify',
+            ...(name === undefined ? [] : [name]),
+            ...(input.clones ? ['--clones'] : []),
+          ];
+
+          return yield* Effect.fail(
+            checkFailed(
+              `verify found ${report.issueCount} issue${report.issueCount === 1 ? '' : 's'}`,
+              commandLine(input.dir, ...rerun),
+            ),
+          );
+        }
+      }),
   );
 
-  const addCommand = Command.make(
+  const addCommand = defineCommand(
     'add',
     {
-      url: Argument.String('url').pipe(Argument.withDescription('https repository URL to clone.')),
-      name: optionalString('name', 'Slug to register as. Defaults to the URL’s final segment.'),
-      ref: optionalString('ref', 'Branch, tag, or commit pin.'),
-      purpose: optionalString('purpose', 'One sentence explaining why the reference exists.'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description: 'Register and clone one https URL. A registered URL routes to update.',
+      output: Outputs.ADD_OUTPUT,
+      config: {
+        url: Argument.String('url').pipe(
+          Argument.withDescription('https repository URL to clone.'),
+        ),
+        name: optionalString('name', 'Slug to register as. Defaults to the URL’s final segment.'),
+        ref: optionalString('ref', 'Branch, tag, or commit pin.'),
+        purpose: optionalString('purpose', 'One sentence explaining why the reference exists.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.add(scope(config.dir), config.url, {
-          name: Option.getOrUndefined(config.name),
-          ref: Option.getOrUndefined(config.ref),
-          purpose: Option.getOrUndefined(config.purpose),
+        const result = yield* Engines.add(scope(input.dir), input.url, {
+          name: Option.getOrUndefined(input.name),
+          ref: Option.getOrUndefined(input.ref),
+          purpose: Option.getOrUndefined(input.purpose),
           invocation: INVOCATION,
-        });
+        }).pipe(engineFailure(input.dir, ['add', '--help']));
 
-        yield* Console.log(Renderers.added(result, renderMode(config)));
+        if (Engines.isFailure(result)) {
+          return yield* Effect.fail(
+            checkFailed(result.message, fixFor(result.message, input.dir, ['add', '--help'])),
+          );
+        }
 
-        if (result.kind === 'refused' || result.kind === 'failed') yield* exitFailed;
+        if (result.kind === 'routed' && Engines.isFailure(result.update)) {
+          const message = `${result.notice}; ${result.update.message}`;
 
-        if (result.kind === 'routed' && Renderers.updateFailed(result.update)) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription('Register and clone one https URL. A registered URL routes to update.'),
+          return yield* Effect.fail(
+            checkFailed(message, fixFor(message, input.dir, ['status', result.slug])),
+          );
+        }
+
+        yield* respond(Outputs.ADD_OUTPUT, [Outputs.addRow(result)], input.output);
+      }),
   );
 
-  const updateCommand = Command.make(
+  const updateCommand = defineCommand(
     'update',
     {
-      target: Argument.String('target').pipe(
-        Argument.withDescription('Reference slug or https URL. Omit when using --all.'),
-        Argument.optional,
-      ),
-      all: optionalBoolean('all', 'Update every entry, sequentially in slug order.'),
-      force: optionalBoolean('force', 'Discard local changes in a proven clone.'),
-      ref: optionalString('ref', 'Pin <commit|tag|branch>, write it, then refresh.'),
-      latest: optionalBoolean('latest', 'Remove the ref pin and follow the tracked branch.'),
-      wizard: optionalBoolean('wizard', 'Prompt interactively for the update target.'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description:
+        'Refresh one entry, or --all, by name or URL; pin a ref with --ref, follow latest with --latest, or prompt with --wizard.',
+      output: Outputs.UPDATE_OUTPUT,
+      config: {
+        target: Argument.String('target').pipe(
+          Argument.withDescription('Reference slug or https URL. Omit when using --all.'),
+          Argument.optional,
+        ),
+        all: optionalBoolean('all', 'Update every entry, sequentially in slug order.'),
+        force: optionalBoolean('force', 'Discard local changes in a proven clone.'),
+        ref: optionalString('ref', 'Pin <commit|tag|branch>, write it, then refresh.'),
+        latest: optionalBoolean('latest', 'Remove the ref pin and follow the tracked branch.'),
+        wizard: optionalBoolean('wizard', 'Prompt interactively for the update target.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const target = Option.getOrUndefined(config.target);
+        const target = Option.getOrUndefined(input.target);
+        const ref = Option.getOrUndefined(input.ref);
         const stdio = yield* Stdio;
 
-        if (config.all && target !== undefined) {
-          return yield* usage('usage: pass either <name|url> or --all, not both');
-        }
-
-        if (!config.all && target === undefined) {
-          return yield* usage(
-            `usage: ${INVOCATION} update <name|url> (or ${INVOCATION} update --all)`,
+        if (input.all && target !== undefined) {
+          return yield* Effect.fail(
+            usage(
+              'pass either <name|url> or --all, not both',
+              commandLine(input.dir, 'update', target),
+            ),
           );
         }
 
-        const targetFlags = [config.ref, config.latest, config.wizard].filter(Boolean).length;
+        if (!input.all && target === undefined) {
+          return yield* Effect.fail(
+            usage(
+              `${INVOCATION} update <name|url> (or ${INVOCATION} update --all)`,
+              commandLine(input.dir, 'update', '--all'),
+            ),
+          );
+        }
+
+        const targetFlags = [ref, input.latest, input.wizard].filter(Boolean).length;
 
         if (targetFlags > 1) {
-          return yield* usage(
-            'usage: --ref, --latest, and --wizard are mutually exclusive; pass one target',
+          return yield* Effect.fail(
+            usage(
+              '--ref, --latest, and --wizard are mutually exclusive; pass one target',
+              commandLine(input.dir, 'update', '--help'),
+            ),
           );
         }
 
-        if (config.wizard && config.all) {
-          return yield* usage('usage: --wizard prompts for one entry; pass <name>, not --all');
+        if (input.wizard && input.all) {
+          return yield* Effect.fail(
+            usage(
+              '--wizard prompts for one entry; pass <name>, not --all',
+              commandLine(input.dir, 'update', '--all'),
+            ),
+          );
         }
 
-        if (config.all) {
-          const reportValue = yield* Engines.updateAll(scope(config.dir), {
-            force: config.force,
-            ref: Option.getOrUndefined(config.ref),
-            latest: config.latest,
+        if (input.all) {
+          const report = yield* Engines.updateAll(scope(input.dir), {
+            force: input.force,
+            ref,
+            latest: input.latest,
             invocation: INVOCATION,
-          });
+          }).pipe(engineFailure(input.dir, ['doctor']));
 
-          yield* Console.log(Renderers.updatedAll(reportValue, renderMode(config)));
+          yield* respond(Outputs.UPDATE_OUTPUT, Outputs.updateAllRows(report), input.output);
 
-          if (reportValue.failed) yield* exitFailed;
+          if (report.failed) {
+            const failed = report.entries.filter((entry) => Engines.isFailure(entry.result));
+            const first = failed[0];
+
+            return yield* Effect.fail(
+              checkFailed(
+                `update failed for ${failed.map((entry) => entry.slug).join(', ')}`,
+                fixFor(first?.result.message ?? '', input.dir, ['status', first?.slug ?? '']),
+              ),
+            );
+          }
 
           return;
         }
@@ -233,120 +321,159 @@ export const makeCommand = () => {
         if (target === undefined) return;
 
         const result =
-          config.wizard ||
-          (Option.getOrUndefined(config.ref) === undefined && !config.latest && isInteractiveCli())
-            ? yield* Engines.updateWizard(scope(config.dir), target, {
-                force: config.force,
+          input.wizard || (ref === undefined && !input.latest && isInteractiveCli())
+            ? yield* Engines.updateWizard(scope(input.dir), target, {
+                force: input.force,
                 invocation: INVOCATION,
                 readLine: (prompt) => UpdateWizard.readStdinLine(stdio, prompt),
-              })
-            : yield* Engines.update(scope(config.dir), target, {
-                force: config.force,
-                ref: Option.getOrUndefined(config.ref),
-                latest: config.latest,
+              }).pipe(engineFailure(input.dir, ['update', target]))
+            : yield* Engines.update(scope(input.dir), target, {
+                force: input.force,
+                ref,
+                latest: input.latest,
                 invocation: INVOCATION,
-              });
+              }).pipe(engineFailure(input.dir, ['update', target]));
 
-        yield* Console.log(Renderers.updated(result, renderMode(config)));
+        if (Engines.isFailure(result)) {
+          return yield* Effect.fail(
+            checkFailed(result.message, fixFor(result.message, input.dir, ['status', target])),
+          );
+        }
 
-        if (Renderers.updateFailed(result)) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Refresh one entry, or --all, by name or URL; pin a ref with --ref, follow latest with --latest, or prompt with --wizard.',
-    ),
+        yield* respond(Outputs.UPDATE_OUTPUT, [Outputs.updateRow(result, target)], input.output);
+      }),
   );
 
-  const syncCommand = Command.make(
+  const syncCommand = defineCommand(
     'sync',
     {
-      name: Argument.String('name').pipe(
-        Argument.withDescription('Reference slug. Omit when using --all.'),
-        Argument.optional,
-      ),
-      all: optionalBoolean('all', 'Materialize or repair every entry.'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description: 'Materialize missing clones or repair local checkouts. Never writes the store.',
+      output: Outputs.SYNC_OUTPUT,
+      config: {
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Reference slug. Omit when using --all.'),
+          Argument.optional,
+        ),
+        all: optionalBoolean('all', 'Materialize or repair every entry.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.sync(scope(config.dir), {
-          name: Option.getOrUndefined(config.name),
-          all: config.all,
+        const result = yield* Engines.sync(scope(input.dir), {
+          name: Option.getOrUndefined(input.name),
+          all: input.all,
           invocation: INVOCATION,
-        });
+        }).pipe(engineFailure(input.dir, ['sync', '--all']));
 
         if ('kind' in result) {
-          return yield* refuse(result.message);
+          return yield* Effect.fail(
+            checkFailed(result.message, fixFor(result.message, input.dir, ['sync', '--help'])),
+          );
         }
 
-        yield* Console.log(Renderers.synced(result, renderMode(config)));
+        yield* respond(Outputs.SYNC_OUTPUT, Outputs.syncRows(result), input.output);
 
-        if (result.failed) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Materialize missing clones or repair local checkouts. Never writes the store.',
-    ),
+        if (result.failed) {
+          const failed = result.entries.filter((entry) => entry.kind === 'failed');
+          const first = failed[0];
+
+          return yield* Effect.fail(
+            checkFailed(
+              `sync failed for ${failed.map((entry) => entry.slug).join(', ')}`,
+              fixFor(first?.message ?? '', input.dir, ['status', first?.slug ?? '']),
+            ),
+          );
+        }
+      }),
   );
 
-  const statusCommand = Command.make(
+  const statusCommand = defineCommand(
     'status',
     {
-      name: Argument.String('name').pipe(
-        Argument.withDescription('Reference slug. Omit to report every entry.'),
-        Argument.optional,
-      ),
-      fetch: optionalBoolean('fetch', 'Fetch origin first to report behind/ahead and moved tags.'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description: 'Report local clone state for one entry or every entry. Reports never gate.',
+      output: Outputs.STATUS_OUTPUT,
+      config: {
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Reference slug. Omit to report every entry.'),
+          Argument.optional,
+        ),
+        fetch: optionalBoolean(
+          'fetch',
+          'Fetch origin first to report behind/ahead and moved tags.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.status(scope(config.dir), {
-          name: Option.getOrUndefined(config.name),
-          fetch: config.fetch,
+        const result = yield* Engines.status(scope(input.dir), {
+          name: Option.getOrUndefined(input.name),
+          fetch: input.fetch,
           invocation: INVOCATION,
-        });
+        }).pipe(engineFailure(input.dir, ['list']));
 
         if ('kind' in result) {
-          return yield* refuse(result.message);
+          return yield* Effect.fail(
+            checkFailed(result.message, fixFor(result.message, input.dir, ['list'])),
+          );
         }
 
-        yield* Console.log(Renderers.status(result, renderMode(config)));
+        yield* respond(Outputs.STATUS_OUTPUT, Outputs.statusRows(result), input.output);
 
-        if (result.refused) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Report local clone state for one entry or every entry. Reports never gate.',
-    ),
+        if (result.refused) {
+          const refused = result.rows.filter((row) => row.refused);
+          const first = refused[0];
+          const message = first?.failure?.message ?? first?.message ?? result.summary;
+
+          return yield* Effect.fail(
+            checkFailed(
+              `status refused for ${refused.map((row) => row.slug).join(', ')}: ${message}`,
+              fixFor(message, input.dir, ['verify', first?.slug ?? '', '--clones']),
+            ),
+          );
+        }
+      }),
   );
 
-  const removeCommand = Command.make(
+  const removeCommand = defineCommand(
     'remove',
     {
-      name: Argument.String('name').pipe(Argument.withDescription('Reference slug to unregister.')),
-      'keep-clone': optionalBoolean(
-        'keep-clone',
-        'Unregister the entry but keep its clone directory.',
-      ),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description: 'Unregister one entry and, unless --keep-clone, its clean clone.',
+      output: Outputs.REMOVE_OUTPUT,
+      config: {
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Reference slug to unregister.'),
+        ),
+        'keep-clone': optionalBoolean(
+          'keep-clone',
+          'Unregister the entry but keep its clone directory.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      reportCommandResult(
-        Engines.remove(scope(config.dir), config.name, {
-          keepClone: config['keep-clone'],
+    (input) =>
+      Effect.gen(function* () {
+        const result = yield* Engines.remove(scope(input.dir), input.name, {
+          keepClone: input['keep-clone'],
           invocation: INVOCATION,
-        }),
-        (result) => Renderers.removed(result, renderMode(config)),
-      ),
-  ).pipe(
-    Command.withDescription('Unregister one entry and, unless --keep-clone, its clean clone.'),
+        }).pipe(
+          Effect.mapError((message) =>
+            checkFailed(
+              message,
+              fixFor(
+                message,
+                input.dir,
+                message.includes('--keep-clone')
+                  ? ['remove', input.name, '--keep-clone']
+                  : ['list'],
+              ),
+            ),
+          ),
+        );
+
+        yield* respond(Outputs.REMOVE_OUTPUT, [Outputs.removeRow(result)], input.output);
+      }),
   );
 
   return Command.make('references').pipe(

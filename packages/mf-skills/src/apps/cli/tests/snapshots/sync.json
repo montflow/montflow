@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "sync",
+      "--source",
+      "node_modules/.cache/mf-skills-conformance/sync/checkout",
+      "--target",
+      "node_modules/.cache/mf-skills-conformance/sync/workspace",
+      "--check"
+    ],
+    "exitCode": 1,
+    "stdout": "name=alpha outcome=added reason=\"\"\nname=beta outcome=updated reason=\"\"\nname=secret outcome=skipped reason=internal\n",
+    "stderr": "error: drift: 2 skills would change: alpha, beta\nfix: mf skills sync --source node_modules/.cache/mf-skills-conformance/sync/checkout --target node_modules/.cache/mf-skills-conformance/sync/workspace\n"
+  },
+  "verbose": {
+    "args": [
+      "sync",
+      "--source",
+      "node_modules/.cache/mf-skills-conformance/sync/checkout",
+      "--target",
+      "node_modules/.cache/mf-skills-conformance/sync/workspace",
+      "--check",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "name=alpha outcome=added reason=\"\" files=SKILL.md:added source=node_modules/.cache/mf-skills-conformance/sync/checkout/.agents/skills/alpha target=node_modules/.cache/mf-skills-conformance/sync/workspace/.agents/skills/alpha\nname=beta outcome=updated reason=\"\" files=CHANGELOG.md:unchanged,SKILL.md:updated source=node_modules/.cache/mf-skills-conformance/sync/checkout/.agents/skills/beta target=node_modules/.cache/mf-skills-conformance/sync/workspace/.agents/skills/beta\nname=secret outcome=skipped reason=internal files=\"\" source=node_modules/.cache/mf-skills-conformance/sync/checkout/.agents/skills/secret target=node_modules/.cache/mf-skills-conformance/sync/workspace/.agents/skills/secret\n",
+    "stderr": "error: drift: 2 skills would change: alpha, beta\nfix: mf skills sync --source node_modules/.cache/mf-skills-conformance/sync/checkout --target node_modules/.cache/mf-skills-conformance/sync/workspace\n"
+  },
+  "json": {
+    "args": [
+      "sync",
+      "--source",
+      "node_modules/.cache/mf-skills-conformance/sync/checkout",
+      "--target",
+      "node_modules/.cache/mf-skills-conformance/sync/workspace",
+      "--check",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"alpha\",\"outcome\":\"added\",\"reason\":\"\"},{\"name\":\"beta\",\"outcome\":\"updated\",\"reason\":\"\"},{\"name\":\"secret\",\"outcome\":\"skipped\",\"reason\":\"internal\"}]\n",
+    "stderr": "error: drift: 2 skills would change: alpha, beta\nfix: mf skills sync --source node_modules/.cache/mf-skills-conformance/sync/checkout --target node_modules/.cache/mf-skills-conformance/sync/workspace\n"
+  },
+  "human": {
+    "args": [
+      "sync",
+      "--source",
+      "node_modules/.cache/mf-skills-conformance/sync/checkout",
+      "--target",
+      "node_modules/.cache/mf-skills-conformance/sync/workspace",
+      "--check",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME    OUTCOME  REASON\n------  -------  --------\nalpha   added\nbeta    updated\nsecret  skipped  internal\n3 rows\n",
+    "stderr": "error: drift: 2 skills would change: alpha, beta\nfix: mf skills sync --source node_modules/.cache/mf-skills-conformance/sync/checkout --target node_modules/.cache/mf-skills-conformance/sync/workspace\n"
+  },
+  "count": {
+    "args": [
+      "sync",
+      "--source",
+      "node_modules/.cache/mf-skills-conformance/sync/checkout",
+      "--target",
+      "node_modules/.cache/mf-skills-conformance/sync/workspace",
+      "--check",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "3\n",
+    "stderr": "error: drift: 2 skills would change: alpha, beta\nfix: mf skills sync --source node_modules/.cache/mf-skills-conformance/sync/checkout --target node_modules/.cache/mf-skills-conformance/sync/workspace\n"
+  }
+}

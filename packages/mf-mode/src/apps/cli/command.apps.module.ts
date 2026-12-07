@@ -1,18 +1,25 @@
-import { Console, Effect, Option } from 'effect';
+import { Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 import { FileSystem } from 'effect/FileSystem';
 import { Path } from 'effect/Path';
 import { ChildProcessSpawner } from 'effect/process';
-import { exitFailed, optionalBoolean, optionalString } from '@montflow/version/cli';
-import { Pr } from '../../modules/index.js';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  respond,
+  type CommandFailure,
+  type OutputFlags,
+  type Row,
+} from '@montflow/cli';
+import { optionalBoolean, optionalString } from '@montflow/version/cli';
+import { Pr, type Workspace } from '../../modules/index.js';
 import { Roles } from '../../modules/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as PrEngines from './pr-engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
+import * as Records from './records.apps.module.js';
 import * as ReportEngines from './report-engines.apps.module.js';
-import * as ReportRenderers from './report-renderers.apps.module.js';
 import * as WorkspaceEngines from './workspace-engines.apps.module.js';
-import * as WorkspaceRenderers from './workspace-renderers.apps.module.js';
 
 const exitWith = (code: number) =>
   Effect.sync(() => {
@@ -21,14 +28,13 @@ const exitWith = (code: number) =>
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
-const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');
-
-const verboseFlag = optionalBoolean('verbose', 'Add detail to the same output.');
-
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
-const refuse = (message: string): Effect.Effect<void> =>
-  Console.log(message).pipe(Effect.andThen(exitFailed));
+/** An engine refusal (a displayable string) as a failed check, with the exact next command. */
+const failWith =
+  (fix: string) =>
+  (message: string): CommandFailure =>
+    checkFailed(message, fix);
 
 /** Preserve the template bytes so the output can be redirected into a PR body file. */
 const writeRaw = (text: string): Effect.Effect<void> =>
@@ -36,7 +42,19 @@ const writeRaw = (text: string): Effect.Effect<void> =>
     process.stdout.write(text);
   });
 
-const showConfig = { human: humanFlag, verbose: verboseFlag, dir: dirFlag };
+const ROLES_DESCRIPTION =
+  'Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`.';
+
+const showRoles = (dir: Option.Option<string>, output: OutputFlags) =>
+  Engines.show(rootOf(dir)).pipe(
+    Effect.mapError(failWith('mf mode roles verify')),
+    Effect.flatMap((rows) => respond(Records.ROLES_OUTPUT, Records.roleRows(rows), output)),
+  );
+
+const failIfErrors = (errors: number, subject: string, fix: string) =>
+  errors > 0
+    ? Effect.fail(checkFailed(`${subject} has ${errors} error${errors === 1 ? '' : 's'}`, fix))
+    : Effect.void;
 
 const workspaceNameFlag = Flag.String('name').pipe(
   Flag.withDescription(
@@ -54,6 +72,12 @@ const worktreeBaseFlag = optionalString(
   'Base git ref when auto-creating the canonical worktree. Defaults to origin/main.',
 );
 
+const printAction = (output: OutputFlags) => (result: Workspace.WorkspaceActionResult) =>
+  respond(Records.ACTION_OUTPUT, [Records.actionRow(result)], output);
+
+const printIssue = (output: OutputFlags) => (result: WorkspaceEngines.IssueCommandResult) =>
+  respond(Records.ISSUE_OUTPUT, [Records.issueRow(result)], output);
+
 export const makeCommand = () => {
   const harnessFlag = optionalString(
     'harness',
@@ -64,139 +88,163 @@ export const makeCommand = () => {
     Argument.withDescription(`Role name: ${Roles.ROLES.join(', ')}.`),
   );
 
-  const showHandler = (config: {
-    readonly dir: Option.Option<string>;
-    readonly human: boolean;
-    readonly verbose: boolean;
-  }) =>
-    Engines.show(rootOf(config.dir)).pipe(
-      Effect.matchEffect({
-        onFailure: refuse,
-        onSuccess: (rows) => Console.log(Renderers.show(rows, config)),
-      }),
-    );
-
-  const showCommand = Command.make('show', showConfig, showHandler).pipe(
-    Command.withDescription('Print every role: its seats as specs, or `default`.'),
+  const showCommand = defineCommand(
+    'show',
+    {
+      description: 'Print every role: its seats as specs, or `default`.',
+      output: Records.ROLES_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) => showRoles(input.dir, input.output),
   );
 
-  const setCommand = Command.make(
+  const setCommand = defineCommand(
     'set',
     {
-      role: roleArgument,
-      seat: Flag.String('seat').pipe(
-        Flag.withDescription(
-          'One seat: candidates in preference order, `harness:model[:effort]`, comma-separated. Repeat for each seat of a panel.',
+      description: 'Set one role’s seats. Refuses a combination its harness rejects.',
+      output: Records.CHANGED_OUTPUT,
+      config: {
+        role: roleArgument,
+        seat: Flag.String('seat').pipe(
+          Flag.withDescription(
+            'One seat: candidates in preference order, `harness:model[:effort]`, comma-separated. Repeat for each seat of a panel.',
+          ),
+          Flag.atLeast(1),
         ),
-        Flag.atLeast(1),
-      ),
-      dir: dirFlag,
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      Engines.set(rootOf(config.dir), config.role, config.seat).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (row) => Console.log(Renderers.changed(row)),
-        }),
+    (input) =>
+      Engines.set(rootOf(input.dir), input.role, input.seat).pipe(
+        Effect.mapError(failWith('mf mode roles set --help')),
+        Effect.flatMap((row) =>
+          respond(Records.CHANGED_OUTPUT, [Records.changedRow(row)], input.output),
+        ),
       ),
-  ).pipe(
-    Command.withDescription('Set one role’s seats. Refuses a combination its harness rejects.'),
   );
 
-  const unsetCommand = Command.make('unset', { role: roleArgument, dir: dirFlag }, (config) =>
-    Engines.unset(rootOf(config.dir), config.role).pipe(
-      Effect.matchEffect({
-        onFailure: refuse,
-        onSuccess: (row) => Console.log(Renderers.changed(row)),
-      }),
-    ),
-  ).pipe(Command.withDescription('Remove one role, so it resolves to the mf mode defaults.'));
+  const unsetCommand = defineCommand(
+    'unset',
+    {
+      description: 'Remove one role, so it resolves to the mf mode defaults.',
+      output: Records.CHANGED_OUTPUT,
+      config: { role: roleArgument, dir: dirFlag },
+    },
+    (input) =>
+      Engines.unset(rootOf(input.dir), input.role).pipe(
+        Effect.mapError(failWith('mf mode roles verify')),
+        Effect.flatMap((row) =>
+          respond(Records.CHANGED_OUTPUT, [Records.changedRow(row)], input.output),
+        ),
+      ),
+  );
 
   // Principles and playbooks have their own verify commands. This checks roles and workspace config.
-  const verifyCommand = Command.make(
+  const verifyCommand = defineCommand(
     'verify',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    (config) =>
+    {
+      description:
+        'Check every candidate against what its harness accepts: one record per finding, or one `ok` record. Non-zero on any error.',
+      output: Records.VERIFY_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) =>
       Effect.gen(function* () {
-        const report = yield* Engines.verify(rootOf(config.dir));
-        yield* Console.log(Renderers.verify(report, config));
+        const report = yield* Engines.verify(rootOf(input.dir)).pipe(
+          Effect.mapError(failWith('mf mode roles verify')),
+        );
 
-        if (report.errorCount > 0) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Check every candidate against what its harness accepts. Non-zero on any error.',
-    ),
+        yield* respond(Records.VERIFY_OUTPUT, Records.rolesVerifyRows(report), input.output);
+        yield* failIfErrors(report.errorCount, 'the roles file', 'mf mode roles verify');
+      }),
   );
 
-  const resolveCommand = Command.make(
+  const resolveCommand = defineCommand(
     'resolve',
     {
-      role: roleArgument,
-      harness: harnessFlag,
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description:
+        'Resolve a role’s seats from this harness: each is `native` (spawn it here), `dispatch` (run `mf mode dispatch`), or `dropped`.',
+      output: Records.RESOLVE_OUTPUT,
+      config: { role: roleArgument, harness: harnessFlag, dir: dirFlag },
     },
-    (config) =>
-      Engines.resolve(rootOf(config.dir), config.role, Option.getOrUndefined(config.harness)).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (resolution) => Console.log(Renderers.resolve(resolution, config)),
-        }),
+    (input) =>
+      Engines.resolve(rootOf(input.dir), input.role, Option.getOrUndefined(input.harness)).pipe(
+        Effect.mapError(
+          failWith(`mf mode roles resolve ${input.role} --harness <${Roles.HARNESSES.join('|')}>`),
+        ),
+        Effect.flatMap((resolution) =>
+          respond(Records.RESOLVE_OUTPUT, Records.resolveRows(resolution), input.output),
+        ),
       ),
-  ).pipe(
-    Command.withDescription(
-      'Resolve a role’s seats from this harness: each is `native` (spawn it here), `dispatch` (run `mf mode dispatch`), or `dropped`.',
-    ),
   );
 
-  const rolesCommand = Command.make('roles', showConfig, showHandler).pipe(
-    Command.withDescription(
-      'Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`.',
-    ),
+  const rolesCommand = defineCommand(
+    'roles',
+    { description: ROLES_DESCRIPTION, output: Records.ROLES_OUTPUT, config: { dir: dirFlag } },
+    (input) => showRoles(input.dir, input.output),
+  ).pipe(
     Command.withSubcommands([showCommand, setCommand, unsetCommand, verifyCommand, resolveCommand]),
   );
 
-  const doctorCommand = Command.make(
+  const doctorCommand = defineCommand(
     'doctor',
     {
-      check: optionalBoolean('check', 'Report only; write nothing. Non-zero when unhealthy.'),
-      dir: dirFlag,
+      description:
+        'Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact.',
+      output: Records.DOCTOR_OUTPUT,
+      config: {
+        check: optionalBoolean('check', 'Report only; write nothing. Non-zero when unhealthy.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.doctor(rootOf(config.dir), config.check);
-        yield* Console.log(result.message);
+        const result = yield* Engines.doctor(rootOf(input.dir), input.check);
+        const rows = Records.doctorRows(result);
+        yield* respond(Records.DOCTOR_OUTPUT, rows, input.output);
 
-        if (!result.healthy) yield* exitFailed;
+        if (!result.healthy) {
+          const blocked = result.installs.find((install) => install.failure !== undefined);
+
+          return yield* Effect.fail(
+            checkFailed(
+              `mf-mode skills, profiles, principles and playbooks are not usable (status=${result.status})`,
+              blocked?.failure?.fix ?? `${Engines.INVOCATION} doctor`,
+            ),
+          );
+        }
       }),
-  ).pipe(
-    Command.withDescription(
-      'Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks).',
-    ),
   );
 
-  const verifyAllCommand = Command.make(
+  const verifyAllCommand = defineCommand(
     'verify',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    (config) =>
+    {
+      description:
+        'Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.',
+      output: Records.VERIFY_ALL_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) =>
       Effect.gen(function* () {
-        const root = rootOf(config.dir);
+        const root = rootOf(input.dir);
+
+        type Finding = Omit<Row<typeof Records.VERIFY_ALL_OUTPUT>, 'section'>;
 
         const sections: ReadonlyArray<{
           readonly name: string;
+          readonly fix: string;
           readonly run: Effect.Effect<
-            { readonly text: string; readonly errors: number },
+            { readonly rows: ReadonlyArray<Finding>; readonly errors: number },
             string,
             FileSystem | Path | ChildProcessSpawner.ChildProcessSpawner
           >;
         }> = [
           {
             name: 'roles',
+            fix: 'mf mode roles verify',
             run: Engines.verify(root).pipe(
               Effect.map((report) => ({
-                text: Renderers.verify(report, config),
+                rows: Records.rolesVerifyRows(report),
                 errors: report.errorCount,
               })),
               Effect.provide(Engines.StoreLive),
@@ -204,9 +252,10 @@ export const makeCommand = () => {
           },
           {
             name: 'workspace',
+            fix: 'mf mode workspace verify',
             run: WorkspaceEngines.verify(root, { allowUnconfigured: true }).pipe(
               Effect.map((report) => ({
-                text: WorkspaceRenderers.verify(report, config),
+                rows: Records.workspaceVerifyRows(report),
                 errors: report.errorCount,
               })),
               Effect.provide(Engines.Live),
@@ -214,135 +263,156 @@ export const makeCommand = () => {
           },
         ];
 
-        let failed = false;
+        const rows: Array<Row<typeof Records.VERIFY_ALL_OUTPUT>> = [];
+        const failed: Array<{ readonly name: string; readonly fix: string }> = [];
 
         for (const section of sections) {
-          yield* Console.log(`section=${section.name}`);
-
           const outcome = yield* section.run.pipe(
-            Effect.catch((message) => Effect.succeed({ text: message, errors: 1 })),
+            Effect.catch((message) =>
+              Effect.succeed({
+                rows: [{ level: 'error', path: '', message, fix: section.fix }],
+                errors: 1,
+              }),
+            ),
           );
 
-          yield* Console.log(outcome.text);
+          rows.push(...outcome.rows.map((row) => ({ section: section.name, ...row })));
 
-          if (outcome.errors > 0) failed = true;
+          if (outcome.errors > 0) failed.push(section);
         }
 
-        if (failed) yield* exitFailed;
+        yield* respond(Records.VERIFY_ALL_OUTPUT, rows, input.output);
+
+        const [first] = failed;
+
+        if (first !== undefined) {
+          return yield* Effect.fail(
+            checkFailed(
+              `verify failed in ${failed.map((section) => section.name).join(', ')}`,
+              first.fix,
+            ),
+          );
+        }
       }),
-  ).pipe(
-    Command.withDescription(
-      'Verify everything mf mode owns: roles and workspace config. Non-zero on any error.',
-    ),
   );
 
-  const dispatchCommand = Command.make(
+  const dispatchCommand = defineCommand(
     'dispatch',
     {
-      role: roleArgument,
-      seat: Flag.Int('seat').pipe(
-        Flag.withDescription('The seat number from `mf mode roles resolve`.'),
-        Flag.withDefault(1),
-      ),
-      brief: Flag.String('brief').pipe(Flag.withDescription('File holding the kickoff brief.')),
-      profile: Flag.String('profile').pipe(
-        Flag.withDescription('Profile the worker runs as, or `none`.'),
-        Flag.withDefault(Engines.DEFAULT_PROFILE),
-      ),
-      readOnly: optionalBoolean('read-only', 'The worker may read and run read-only tools only.'),
-      harness: harnessFlag,
-      dryRun: optionalBoolean('dry-run', 'Print the seat and the exact command; run nothing.'),
-      dir: dirFlag,
+      description:
+        'Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat.',
+      output: Records.DISPATCH_OUTPUT,
+      config: {
+        role: roleArgument,
+        seat: Flag.Int('seat').pipe(
+          Flag.withDescription('The seat number from `mf mode roles resolve`.'),
+          Flag.withDefault(1),
+        ),
+        brief: Flag.String('brief').pipe(Flag.withDescription('File holding the kickoff brief.')),
+        profile: Flag.String('profile').pipe(
+          Flag.withDescription('Profile the worker runs as, or `none`.'),
+          Flag.withDefault(Engines.DEFAULT_PROFILE),
+        ),
+        readOnly: optionalBoolean('read-only', 'The worker may read and run read-only tools only.'),
+        harness: harnessFlag,
+        dryRun: optionalBoolean('dry-run', 'Print the seat and the exact command; run nothing.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      Engines.dispatch(rootOf(config.dir), {
-        role: config.role,
-        seat: config.seat,
-        brief: config.brief,
-        profile: config.profile,
-        access: config.readOnly ? 'read-only' : 'write',
-        harness: Option.getOrUndefined(config.harness),
-        dryRun: config.dryRun,
+    (input) =>
+      Engines.dispatch(rootOf(input.dir), {
+        role: input.role,
+        seat: input.seat,
+        brief: input.brief,
+        profile: input.profile,
+        access: input.readOnly ? 'read-only' : 'write',
+        harness: Option.getOrUndefined(input.harness),
+        dryRun: input.dryRun,
       }).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (result) =>
-            result.exitCode === undefined
-              ? Console.log(Renderers.dispatchPlan(result))
-              : result.exitCode === 0
-                ? Effect.void
-                : exitWith(result.exitCode),
-        }),
+        Effect.mapError(failWith(`mf mode roles resolve ${input.role}`)),
+        Effect.flatMap((result) =>
+          result.exitCode === undefined
+            ? respond(Records.DISPATCH_OUTPUT, [Records.dispatchRow(result)], input.output)
+            : result.exitCode === 0
+              ? Effect.void
+              : exitWith(result.exitCode),
+        ),
       ),
-  ).pipe(
-    Command.withDescription(
-      'Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout. Refuses a native or dropped seat.',
-    ),
   );
 
-  const reportCommand = Command.make(
+  const reportCommand = defineCommand(
     'report',
     {
-      trace: Argument.String('trace').pipe(
-        Argument.withDescription('The mf-mode-observe trace: one JSON event per line.'),
-      ),
-      out: optionalString('out', 'Directory for the files. Defaults to the trace’s directory.'),
-      title: optionalString('title', 'Report title. Defaults to the run.start summary.'),
-      browser: optionalString(
-        'browser',
-        'Chromium-family browser for the PNG and PDF. Found when omitted: MF_MODE_BROWSER, PATH, a Playwright headless shell, then /Applications.',
-      ),
-      noImages: optionalBoolean('no-images', 'Write the HTML only.'),
-      dir: dirFlag,
+      description:
+        'Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0.',
+      output: Records.REPORT_OUTPUT,
+      config: {
+        trace: Argument.String('trace').pipe(
+          Argument.withDescription('The mf-mode-observe trace: one JSON event per line.'),
+        ),
+        out: optionalString('out', 'Directory for the files. Defaults to the trace’s directory.'),
+        title: optionalString('title', 'Report title. Defaults to the run.start summary.'),
+        browser: optionalString(
+          'browser',
+          'Chromium-family browser for the PNG and PDF. Found when omitted: MF_MODE_BROWSER, PATH, a Playwright headless shell, then /Applications.',
+        ),
+        noImages: optionalBoolean('no-images', 'Write the HTML only.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       ReportEngines.report({
-        root: rootOf(config.dir),
-        trace: config.trace,
-        out: Option.getOrUndefined(config.out),
-        title: Option.getOrUndefined(config.title),
-        browser: Option.getOrUndefined(config.browser),
-        images: !config.noImages,
+        root: rootOf(input.dir),
+        trace: input.trace,
+        out: Option.getOrUndefined(input.out),
+        title: Option.getOrUndefined(input.title),
+        browser: Option.getOrUndefined(input.browser),
+        images: !input.noImages,
       }).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (result) => Console.log(ReportRenderers.report(result)),
-        }),
+        Effect.mapError(failWith(`mf mode report ${input.trace} --no-images`)),
+        Effect.flatMap((result) =>
+          respond(Records.REPORT_OUTPUT, [Records.reportRow(result)], input.output),
+        ),
       ),
-  ).pipe(
-    Command.withDescription(
-      'Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. A missing browser skips the images and still exits 0.',
-    ),
   );
 
-  const prTemplateCommand = Command.make('template', {}, () => writeRaw(Pr.template())).pipe(
-    Command.withDescription('Print the PR body skeleton: every section of the standard, in order.'),
+  const prTemplateCommand = defineCommand(
+    'template',
+    {
+      description:
+        'Print the PR body skeleton: every section of the standard, in order. Raw Markdown: ignores --json, --fields, and --count.',
+      output: defineOutput({}),
+      config: {},
+    },
+    () => writeRaw(Pr.template()),
   );
 
-  const prCheckCommand = Command.make(
+  const prCheckCommand = defineCommand(
     'check',
     {
-      bodyFile: Flag.String('body-file').pipe(Flag.withDescription('File holding the PR body.')),
-      title: optionalString('title', 'The PR title, checked as Conventional Commits.'),
-      human: humanFlag,
-      dir: dirFlag,
+      description:
+        'Hold a PR body to the standard before publishing: one record per error (non-zero exit) or hint, each with its fix.',
+      output: Records.PR_CHECK_OUTPUT,
+      config: {
+        bodyFile: Flag.String('body-file').pipe(Flag.withDescription('File holding the PR body.')),
+        title: optionalString('title', 'The PR title, checked as Conventional Commits.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
+        const title = Option.getOrUndefined(input.title);
+        const again = `mf mode pr check --body-file ${input.bodyFile}${title === undefined ? '' : ' --title <title>'}`;
+
         const report = yield* PrEngines.check({
-          root: rootOf(config.dir),
-          bodyFile: config.bodyFile,
-          title: Option.getOrUndefined(config.title),
-        });
+          root: rootOf(input.dir),
+          bodyFile: input.bodyFile,
+          title,
+        }).pipe(Effect.mapError(failWith(again)));
 
-        yield* Console.log(Pr.render(report, { human: config.human }));
-
-        if (report.errors > 0) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Hold a PR body to the standard before publishing: errors (non-zero exit) and hints, each with its fix.',
-    ),
+        yield* respond(Records.PR_CHECK_OUTPUT, Records.prCheckRows(report), input.output);
+        yield* failIfErrors(report.errors, 'the PR body', again);
+      }),
   );
 
   const prCommand = Command.make('pr').pipe(
@@ -352,202 +422,214 @@ export const makeCommand = () => {
     Command.withSubcommands([prTemplateCommand, prCheckCommand]),
   );
 
-  const workspaceResolveHandler = (config: {
-    readonly dir: Option.Option<string>;
-    readonly human: boolean;
-    readonly verbose: boolean;
-  }) =>
-    WorkspaceEngines.resolveWorkspace(rootOf(config.dir)).pipe(
-      Effect.matchEffect({
-        onFailure: refuse,
-        onSuccess: (resolution) =>
-          Console.log(WorkspaceRenderers.resolveWorkspace(resolution, config)),
-      }),
+  const WORKSPACE_FIX = 'mf mode workspace verify';
+  const ISSUE_FIX = 'mf mode issue resolve';
+
+  const resolveWorkspace = (dir: Option.Option<string>, output: OutputFlags) =>
+    WorkspaceEngines.resolveWorkspace(rootOf(dir)).pipe(
+      Effect.mapError(failWith(WORKSPACE_FIX)),
+      Effect.flatMap((resolution) =>
+        respond(Records.SLOTS_OUTPUT, Records.slotRows('workspace', resolution), output),
+      ),
     );
 
-  const workspaceResolveCommand = Command.make(
+  const workspaceResolveCommand = defineCommand(
     'resolve',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    workspaceResolveHandler,
-  ).pipe(
-    Command.withDescription(
-      'Show the active workspace provider, label, source scope, and slot readiness. Halts loudly when unconfigured.',
-    ),
+    {
+      description:
+        'Show the active workspace provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.',
+      output: Records.SLOTS_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) => resolveWorkspace(input.dir, input.output),
   );
 
-  const workspaceVerifyCommand = Command.make(
+  const workspaceVerifyCommand = defineCommand(
     'verify',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    (config) =>
+    {
+      description:
+        'Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured.',
+      output: Records.VERIFY_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) =>
       Effect.gen(function* () {
-        const report = yield* WorkspaceEngines.verify(rootOf(config.dir));
-        yield* Console.log(WorkspaceRenderers.verify(report, config));
+        const report = yield* WorkspaceEngines.verify(rootOf(input.dir)).pipe(
+          Effect.mapError(failWith(WORKSPACE_FIX)),
+        );
 
-        if (report.errorCount > 0) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. Halts when unconfigured.',
-    ),
+        yield* respond(Records.VERIFY_OUTPUT, Records.workspaceVerifyRows(report), input.output);
+        yield* failIfErrors(report.errorCount, 'the workspace config', WORKSPACE_FIX);
+      }),
   );
 
-  const workspaceOpenCommand = Command.make(
+  const workspaceOpenCommand = defineCommand(
     'open',
     {
-      name: workspaceNameFlag,
-      type: worktreeTypeFlag,
-      base: worktreeBaseFlag,
-      cwd: optionalString(
-        'cwd',
-        'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
-      ),
-      focus: optionalBoolean('focus', 'Focus the opened workspace (default: keep current focus).'),
-      space: optionalString(
-        'space',
-        'Optional existing space id to join (default: create a new space).',
-      ),
-      noBootstrap: optionalBoolean(
-        'no-bootstrap',
-        'Skip configured worktree.bootstrap steps after creating a new worktree.',
-      ),
-      dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
-      dir: dirFlag,
+      description:
+        'Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
+      output: Records.ACTION_OUTPUT,
+      config: {
+        name: workspaceNameFlag,
+        type: worktreeTypeFlag,
+        base: worktreeBaseFlag,
+        cwd: optionalString(
+          'cwd',
+          'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
+        ),
+        focus: optionalBoolean(
+          'focus',
+          'Focus the opened workspace (default: keep current focus).',
+        ),
+        space: optionalString(
+          'space',
+          'Optional existing space id to join (default: create a new space).',
+        ),
+        noBootstrap: optionalBoolean(
+          'no-bootstrap',
+          'Skip configured worktree.bootstrap steps after creating a new worktree.',
+        ),
+        dryRun: optionalBoolean(
+          'dry-run',
+          'Print the resolved provider command without running it.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      WorkspaceEngines.workspaceOpen(rootOf(config.dir), {
-        cwd: Option.getOrUndefined(config.cwd),
-        name: config.name,
-        type: Option.getOrUndefined(config.type),
-        base: Option.getOrUndefined(config.base),
-        focus: config.focus,
-        space: Option.getOrUndefined(config.space),
-        noBootstrap: config.noBootstrap,
-        dryRun: config.dryRun,
-      }).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
-        }),
-      ),
-  ).pipe(
-    Command.withDescription(
-      'Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
-    ),
+    (input) =>
+      WorkspaceEngines.workspaceOpen(rootOf(input.dir), {
+        cwd: Option.getOrUndefined(input.cwd),
+        name: input.name,
+        type: Option.getOrUndefined(input.type),
+        base: Option.getOrUndefined(input.base),
+        focus: input.focus,
+        space: Option.getOrUndefined(input.space),
+        noBootstrap: input.noBootstrap,
+        dryRun: input.dryRun,
+      }).pipe(Effect.mapError(failWith(WORKSPACE_FIX)), Effect.flatMap(printAction(input.output))),
   );
 
-  const workspaceSpawnCommand = Command.make(
+  const workspaceSpawnCommand = defineCommand(
     'spawn',
     {
-      name: workspaceNameFlag,
-      type: worktreeTypeFlag,
-      base: worktreeBaseFlag,
-      cwd: optionalString(
-        'cwd',
-        'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
-      ),
-      harness: optionalString(
-        'harness',
-        `The harness you run in, when it cannot be detected (${Roles.HARNESSES.join(', ')}).`,
-      ),
-      command: optionalString(
-        'command',
-        'Raw command to launch instead of the orchestrator harness (escape hatch).',
-      ),
-      arg: Flag.String('arg').pipe(
-        Flag.withDescription('Argument forwarded to --command. Repeatable; needs --command.'),
-        Flag.between(0, 64),
-      ),
-      prompt: optionalString('prompt', 'Optional initial prompt passed to the launched agent.'),
-      focus: optionalBoolean('focus', 'Focus the spawned terminal/workspace.'),
-      space: optionalString(
-        'space',
-        'Optional existing space id to join (default: create a new space).',
-      ),
-      noBootstrap: optionalBoolean(
-        'no-bootstrap',
-        'Skip configured worktree.bootstrap steps after creating a new worktree.',
-      ),
-      dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
-      dir: dirFlag,
+      description:
+        'Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
+      output: Records.ACTION_OUTPUT,
+      config: {
+        name: workspaceNameFlag,
+        type: worktreeTypeFlag,
+        base: worktreeBaseFlag,
+        cwd: optionalString(
+          'cwd',
+          'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
+        ),
+        harness: optionalString(
+          'harness',
+          `The harness you run in, when it cannot be detected (${Roles.HARNESSES.join(', ')}).`,
+        ),
+        command: optionalString(
+          'command',
+          'Raw command to launch instead of the orchestrator harness (escape hatch).',
+        ),
+        arg: Flag.String('arg').pipe(
+          Flag.withDescription('Argument forwarded to --command. Repeatable; needs --command.'),
+          Flag.between(0, 64),
+        ),
+        prompt: optionalString('prompt', 'Optional initial prompt passed to the launched agent.'),
+        focus: optionalBoolean('focus', 'Focus the spawned terminal/workspace.'),
+        space: optionalString(
+          'space',
+          'Optional existing space id to join (default: create a new space).',
+        ),
+        noBootstrap: optionalBoolean(
+          'no-bootstrap',
+          'Skip configured worktree.bootstrap steps after creating a new worktree.',
+        ),
+        dryRun: optionalBoolean(
+          'dry-run',
+          'Print the resolved provider command without running it.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      WorkspaceEngines.workspaceSpawn(rootOf(config.dir), {
-        cwd: Option.getOrUndefined(config.cwd),
-        name: config.name,
-        type: Option.getOrUndefined(config.type),
-        base: Option.getOrUndefined(config.base),
-        command: Option.getOrUndefined(config.command),
-        args: config.arg,
-        prompt: Option.getOrUndefined(config.prompt),
-        harness: Option.getOrUndefined(config.harness),
-        focus: config.focus,
-        space: Option.getOrUndefined(config.space),
-        noBootstrap: config.noBootstrap,
-        dryRun: config.dryRun,
-      }).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
-        }),
-      ),
-  ).pipe(
-    Command.withDescription(
-      'Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
-    ),
+    (input) =>
+      WorkspaceEngines.workspaceSpawn(rootOf(input.dir), {
+        cwd: Option.getOrUndefined(input.cwd),
+        name: input.name,
+        type: Option.getOrUndefined(input.type),
+        base: Option.getOrUndefined(input.base),
+        command: Option.getOrUndefined(input.command),
+        args: input.arg,
+        prompt: Option.getOrUndefined(input.prompt),
+        harness: Option.getOrUndefined(input.harness),
+        focus: input.focus,
+        space: Option.getOrUndefined(input.space),
+        noBootstrap: input.noBootstrap,
+        dryRun: input.dryRun,
+      }).pipe(Effect.mapError(failWith(WORKSPACE_FIX)), Effect.flatMap(printAction(input.output))),
   );
 
-  const workspaceCloseCommand = Command.make(
+  const workspaceCloseCommand = defineCommand(
     'close',
     {
-      cwd: optionalString('cwd', 'Target worktree or directory path to match and close.'),
-      id: optionalString('id', 'Explicit workspace or terminal id to close.'),
-      dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
-      dir: dirFlag,
+      description:
+        'Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).',
+      output: Records.ACTION_OUTPUT,
+      config: {
+        cwd: optionalString('cwd', 'Target worktree or directory path to match and close.'),
+        id: optionalString('id', 'Explicit workspace or terminal id to close.'),
+        dryRun: optionalBoolean(
+          'dry-run',
+          'Print the resolved provider command without running it.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      WorkspaceEngines.workspaceClose(rootOf(config.dir), {
-        cwd: Option.getOrUndefined(config.cwd),
-        id: Option.getOrUndefined(config.id),
-        dryRun: config.dryRun,
-      }).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
-        }),
-      ),
-  ).pipe(
-    Command.withDescription(
-      'Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).',
-    ),
+    (input) =>
+      WorkspaceEngines.workspaceClose(rootOf(input.dir), {
+        cwd: Option.getOrUndefined(input.cwd),
+        id: Option.getOrUndefined(input.id),
+        dryRun: input.dryRun,
+      }).pipe(Effect.mapError(failWith(WORKSPACE_FIX)), Effect.flatMap(printAction(input.output))),
   );
 
-  const workspaceBootstrapCommand = Command.make(
+  const workspaceBootstrapCommand = defineCommand(
     'bootstrap',
     {
-      cwd: optionalString('cwd', 'Target worktree directory. Defaults to workspace root.'),
-      dryRun: optionalBoolean('dry-run', 'Print planned bootstrap commands without running them.'),
-      dir: dirFlag,
+      description:
+        'Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree: one record per step; no steps prints nothing.',
+      output: Records.BOOTSTRAP_OUTPUT,
+      config: {
+        cwd: optionalString('cwd', 'Target worktree directory. Defaults to workspace root.'),
+        dryRun: optionalBoolean(
+          'dry-run',
+          'Print planned bootstrap commands without running them.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      WorkspaceEngines.workspaceBootstrap(rootOf(config.dir), {
-        cwd: Option.getOrUndefined(config.cwd),
-        dryRun: config.dryRun,
+    (input) =>
+      WorkspaceEngines.workspaceBootstrap(rootOf(input.dir), {
+        cwd: Option.getOrUndefined(input.cwd),
+        dryRun: input.dryRun,
       }).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceBootstrap(result)),
-        }),
+        Effect.mapError(failWith(WORKSPACE_FIX)),
+        Effect.flatMap((result) =>
+          respond(Records.BOOTSTRAP_OUTPUT, Records.bootstrapRows(result), input.output),
+        ),
       ),
-  ).pipe(
-    Command.withDescription(
-      'Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree.',
-    ),
   );
 
-  const workspaceCommand = Command.make('workspace', showConfig, workspaceResolveHandler).pipe(
-    Command.withDescription(
-      'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json.',
-    ),
+  const workspaceCommand = defineCommand(
+    'workspace',
+    {
+      description:
+        'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json. Bare `workspace` is `workspace resolve`.',
+      output: Records.SLOTS_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) => resolveWorkspace(input.dir, input.output),
+  ).pipe(
     Command.withSubcommands([
       workspaceOpenCommand,
       workspaceSpawnCommand,
@@ -558,118 +640,99 @@ export const makeCommand = () => {
     ]),
   );
 
-  const issueResolveHandler = (config: {
-    readonly dir: Option.Option<string>;
-    readonly human: boolean;
-    readonly verbose: boolean;
-  }) =>
-    WorkspaceEngines.resolveIssue(rootOf(config.dir)).pipe(
-      Effect.matchEffect({
-        onFailure: refuse,
-        onSuccess: (resolution) => Console.log(WorkspaceRenderers.resolveIssue(resolution, config)),
-      }),
+  const resolveIssue = (dir: Option.Option<string>, output: OutputFlags) =>
+    WorkspaceEngines.resolveIssue(rootOf(dir)).pipe(
+      Effect.mapError(failWith(WORKSPACE_FIX)),
+      Effect.flatMap((resolution) =>
+        respond(Records.SLOTS_OUTPUT, Records.slotRows('issue', resolution), output),
+      ),
     );
 
-  const issueResolveCommand = Command.make(
+  const issueResolveCommand = defineCommand(
     'resolve',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    issueResolveHandler,
-  ).pipe(
-    Command.withDescription(
-      'Show the active issue-tracker provider, label, source scope, and slot readiness. Halts loudly when unconfigured.',
-    ),
+    {
+      description:
+        'Show the active issue-tracker provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.',
+      output: Records.SLOTS_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) => resolveIssue(input.dir, input.output),
   );
 
-  const issueCreateCommand = Command.make(
+  const issueCreateCommand = defineCommand(
     'create',
     {
-      title: Flag.String('title').pipe(Flag.withDescription('Issue title.')),
-      body: optionalString('body', 'Issue description/body text.'),
-      bodyFile: optionalString('body-file', 'Read issue body text from a file.'),
-      label: Flag.String('label').pipe(
-        Flag.withDescription('Issue label. Repeatable.'),
-        Flag.between(0, 32),
-      ),
-      assignee: Flag.String('assignee').pipe(
-        Flag.withDescription('Issue assignee. Repeatable.'),
-        Flag.between(0, 32),
-      ),
-      repo: optionalString('repo', 'Optional repository slug (for example owner/name).'),
-      team: optionalString('team', 'Optional issue-tracker team key (for example ENG).'),
-      json: optionalBoolean('json', 'Print the created issue as JSON.'),
-      human: humanFlag,
-      dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
-      dir: dirFlag,
+      description:
+        'Create a tracking issue through the configured issue-tracker provider (`issue.create`). Halts loudly when unconfigured.',
+      output: Records.ISSUE_OUTPUT,
+      config: {
+        title: Flag.String('title').pipe(Flag.withDescription('Issue title.')),
+        body: optionalString('body', 'Issue description/body text.'),
+        bodyFile: optionalString('body-file', 'Read issue body text from a file.'),
+        label: Flag.String('label').pipe(
+          Flag.withDescription('Issue label. Repeatable.'),
+          Flag.between(0, 32),
+        ),
+        assignee: Flag.String('assignee').pipe(
+          Flag.withDescription('Issue assignee. Repeatable.'),
+          Flag.between(0, 32),
+        ),
+        repo: optionalString('repo', 'Optional repository slug (for example owner/name).'),
+        team: optionalString('team', 'Optional issue-tracker team key (for example ENG).'),
+        dryRun: optionalBoolean(
+          'dry-run',
+          'Print the resolved provider command without running it.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      WorkspaceEngines.issueCreate(rootOf(config.dir), {
-        title: config.title,
-        body: Option.getOrUndefined(config.body),
-        bodyFile: Option.getOrUndefined(config.bodyFile),
-        labels: config.label,
-        assignees: config.assignee,
-        repo: Option.getOrUndefined(config.repo),
-        team: Option.getOrUndefined(config.team),
-        dryRun: config.dryRun,
-      }).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (result) =>
-            Console.log(
-              WorkspaceRenderers.issueResult(result, {
-                human: config.human,
-                verbose: false,
-                json: config.json,
-              }),
-            ),
-        }),
-      ),
-  ).pipe(
-    Command.withDescription(
-      'Create a tracking issue through the configured issue-tracker provider (`issue.create`). Halts loudly when unconfigured.',
-    ),
+    (input) =>
+      WorkspaceEngines.issueCreate(rootOf(input.dir), {
+        title: input.title,
+        body: Option.getOrUndefined(input.body),
+        bodyFile: Option.getOrUndefined(input.bodyFile),
+        labels: input.label,
+        assignees: input.assignee,
+        repo: Option.getOrUndefined(input.repo),
+        team: Option.getOrUndefined(input.team),
+        dryRun: input.dryRun,
+      }).pipe(Effect.mapError(failWith(ISSUE_FIX)), Effect.flatMap(printIssue(input.output))),
   );
 
-  const issueViewCommand = Command.make(
+  const issueViewCommand = defineCommand(
     'view',
     {
-      id: Argument.String('id').pipe(Argument.withDescription('Issue id, number, or URL.')),
-      repo: optionalString('repo', 'Optional repository slug (for example owner/name).'),
-      json: optionalBoolean('json', 'Print the issue record as JSON.'),
-      human: humanFlag,
-      dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
-      dir: dirFlag,
+      description:
+        'Read or resolve an existing issue through the configured issue-tracker provider (`issue.view`).',
+      output: Records.ISSUE_OUTPUT,
+      config: {
+        id: Argument.String('id').pipe(Argument.withDescription('Issue id, number, or URL.')),
+        repo: optionalString('repo', 'Optional repository slug (for example owner/name).'),
+        dryRun: optionalBoolean(
+          'dry-run',
+          'Print the resolved provider command without running it.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      WorkspaceEngines.issueView(rootOf(config.dir), {
-        id: config.id,
-        repo: Option.getOrUndefined(config.repo),
-        dryRun: config.dryRun,
-      }).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (result) =>
-            Console.log(
-              WorkspaceRenderers.issueResult(result, {
-                human: config.human,
-                verbose: false,
-                json: config.json,
-              }),
-            ),
-        }),
-      ),
-  ).pipe(
-    Command.withDescription(
-      'Read or resolve an existing issue through the configured issue-tracker provider (`issue.view`).',
-    ),
+    (input) =>
+      WorkspaceEngines.issueView(rootOf(input.dir), {
+        id: input.id,
+        repo: Option.getOrUndefined(input.repo),
+        dryRun: input.dryRun,
+      }).pipe(Effect.mapError(failWith(ISSUE_FIX)), Effect.flatMap(printIssue(input.output))),
   );
 
-  const issueCommand = Command.make('issue', showConfig, issueResolveHandler).pipe(
-    Command.withDescription(
-      'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json.',
-    ),
-    Command.withSubcommands([issueCreateCommand, issueViewCommand, issueResolveCommand]),
-  );
+  const issueCommand = defineCommand(
+    'issue',
+    {
+      description:
+        'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json. Bare `issue` is `issue resolve`.',
+      output: Records.SLOTS_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) => resolveIssue(input.dir, input.output),
+  ).pipe(Command.withSubcommands([issueCreateCommand, issueViewCommand, issueResolveCommand]));
 
   return Command.make('mode').pipe(
     Command.withDescription(

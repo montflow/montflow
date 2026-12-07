@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["doctor", "--check", "--dir", "node_modules/.cache/mf-references-conformance/doctor"],
+    "exitCode": 0,
+    "stdout": "check=store-root status=ok detail=\"present .agents/@montflow/references\"\ncheck=registry status=ok detail=\"issues=0\"\ncheck=gitignore status=ok detail=\"present .agents/@montflow/references/*/source\"\ncheck=skills-installed status=ok detail=\"installed=2 origin=package\"\ncheck=skills-current status=ok detail=\"skills=2 origin=package\"\ncheck=retired-skills status=ok detail=none\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "doctor",
+      "--check",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/doctor",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "check=store-root status=ok detail=\"present .agents/@montflow/references\"\ncheck=registry status=ok detail=\"issues=0\"\ncheck=gitignore status=ok detail=\"present .agents/@montflow/references/*/source\"\ncheck=skills-installed status=ok detail=\"installed=2 origin=package\"\ncheck=skills-current status=ok detail=\"skills=2 origin=package\"\ncheck=retired-skills status=ok detail=none\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/doctor",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"check\":\"store-root\",\"status\":\"ok\",\"detail\":\"present .agents/@montflow/references\"},{\"check\":\"registry\",\"status\":\"ok\",\"detail\":\"issues=0\"},{\"check\":\"gitignore\",\"status\":\"ok\",\"detail\":\"present .agents/@montflow/references/*/source\"},{\"check\":\"skills-installed\",\"status\":\"ok\",\"detail\":\"installed=2 origin=package\"},{\"check\":\"skills-current\",\"status\":\"ok\",\"detail\":\"skills=2 origin=package\"},{\"check\":\"retired-skills\",\"status\":\"ok\",\"detail\":\"none\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/doctor",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "CHECK             STATUS  DETAIL\n----------------  ------  ---------------------------------------------\nstore-root        ok      present .agents/@montflow/references\nregistry          ok      issues=0\ngitignore         ok      present .agents/@montflow/references/*/source\nskills-installed  ok      installed=2 origin=package\nskills-current    ok      skills=2 origin=package\nretired-skills    ok      none\n6 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/doctor",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "6\n",
+    "stderr": ""
+  }
+}

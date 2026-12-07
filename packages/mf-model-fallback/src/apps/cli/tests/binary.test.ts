@@ -50,7 +50,7 @@ const runBinary = (args: ReadonlyArray<string>) =>
   }).pipe(Effect.scoped);
 
 Vitest.layer(NodeServices.layer)('mf model-fallback through the CLI status', (it) => {
-  it.effect('serializes the chain as provider/model labels in JSON', () =>
+  it.effect('prints the chain as provider/model rows in JSON', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"version":1,"chain":["a/one","b/two"],"triggers":["auth"]}\n');
@@ -59,12 +59,16 @@ Vitest.layer(NodeServices.layer)('mf model-fallback through the CLI status', (it
 
         Vitest.expect(result.status).toBe(0);
 
-        // The binary prints the `status` engine result as JSON; only `chain` is read.
-        const parsed = Schema.decodeUnknownSync(
-          Schema.fromJsonString(Schema.Struct({ chain: Schema.Array(Schema.String) })),
+        // The binary prints the entry rows as one JSON array; only model rows are read.
+        const rows = Schema.decodeUnknownSync(
+          Schema.fromJsonString(
+            Schema.Array(Schema.Struct({ kind: Schema.String, name: Schema.String })),
+          ),
         )(result.stdout);
 
-        Vitest.expect(parsed.chain).toStrictEqual(['a/one', 'b/two']);
+        Vitest.expect(
+          rows.filter((row) => row.kind === 'model').map((row) => row.name),
+        ).toStrictEqual(['a/one', 'b/two']);
       }),
     ),
   );
@@ -75,7 +79,7 @@ Vitest.layer(NodeServices.layer)('mf model-fallback through the CLI status', (it
         const unconfigured = yield* runBinary(['status', '--check', '--dir', root]);
 
         Vitest.expect(unconfigured.status).toBe(1);
-        Vitest.expect(unconfigured.output).toContain('No chain configured');
+        Vitest.expect(unconfigured.output).toContain('no chain configured');
 
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
 

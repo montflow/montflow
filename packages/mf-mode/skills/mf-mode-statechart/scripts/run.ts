@@ -257,6 +257,9 @@ const hex = (bytes: Uint8Array) =>
 
 const optional = (value: Option.Option<string>) => Option.getOrUndefined(value);
 
+const mise = (cwd: string, ...args: string[]) =>
+  runChild("mise", args, { cwd, env: { MISE_CEILING_PATHS: cwd } });
+
 const findTlc = (cwd: string) =>
   Effect.gen(function* () {
     const path = yield* Path;
@@ -265,18 +268,15 @@ const findTlc = (cwd: string) =>
 
     if (tla2tools) return { jar: tla2tools, java: javaOverride || "java" };
 
-    const mise = (...args: string[]) =>
-      runChild("mise", args, { cwd, env: { MISE_CEILING_PATHS: cwd } });
-
     const where = Effect.all(
-      [mise("where", TLC_TOOL), mise("which", "java", "--tool", JAVA_TOOL)],
+      [mise(cwd, "where", TLC_TOOL), mise(cwd, "which", "java", "--tool", JAVA_TOOL)],
       { concurrency: "unbounded" },
     );
 
     let found = yield* where;
 
     if (found.some((r) => r.status !== 0)) {
-      const r = yield* mise("install", JAVA_TOOL, TLC_TOOL);
+      const r = yield* mise(cwd, "install", JAVA_TOOL, TLC_TOOL);
 
       if (r.status !== 0)
         yield* Effect.fail(

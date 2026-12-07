@@ -1,21 +1,16 @@
-import { Console, Effect, Option } from 'effect';
+import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
-import { exitFailed, optionalBoolean, optionalString } from '@montflow/version/cli';
+import { checkFailed, defineCommand, defineOutput, respond, usage, type Row } from '@montflow/cli';
+import { optionalBoolean, optionalString } from '@montflow/version/cli';
+import * as Extension from '../../modules/extension/index.js';
+import * as Principle from '../../modules/principle/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
 
 const INVOCATION = 'mf principles';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
-const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');
-
-const verboseFlag = optionalBoolean('verbose', 'Add detail to the same output.');
-
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
-
-const refuse = (message: string): Effect.Effect<void> =>
-  Console.log(message).pipe(Effect.andThen(exitFailed));
 
 const writeRaw = (text: string): Effect.Effect<void> =>
   Effect.sync(() => {
@@ -26,87 +21,172 @@ const namesArgument = Argument.String('names').pipe(
   Argument.withDescription('One principle slug or comma-separated slugs (e.g. a,b,c).'),
 );
 
+const LIST_OUTPUT = defineOutput({
+  name: { type: 'string', description: 'Principle name.' },
+  source: { type: 'string', description: 'shipped or extension.' },
+  mode: {
+    type: 'string',
+    description: 'How an extension applies: adds, replaces, or extends. Empty when shipped.',
+  },
+  extends: { type: 'string', description: 'The principle an extending extension targets.' },
+  description: { type: 'string', description: 'The principle trigger line.' },
+  path: { type: 'string', description: 'Workspace-relative principle file.', verbose: true },
+});
+
+const VERIFY_OUTPUT = defineOutput({
+  level: { type: 'string', description: 'error or warn.' },
+  name: { type: 'string', description: 'Principle name, or extension/<name>.' },
+  field: { type: 'string', description: 'The field the finding is about.' },
+  message: { type: 'string', description: 'What is wrong.' },
+});
+
+/** Raw document output: a Markdown body, not records. */
+const RAW_OUTPUT = defineOutput({});
+
+/** Workspace-relative path of one principle file: the extension store's for an extension. */
+const pathOf = (row: Engines.ListRow): string =>
+  `${(row.source.kind === 'shipped' ? Principle.STORE_DIR : Principle.EXTENSION_DIR).join('/')}/${row.name}/${Principle.FILE}`;
+
+const listRow = (row: Engines.ListRow): Row<typeof LIST_OUTPUT> => ({
+  name: row.name,
+  source: row.source.kind,
+  mode: row.source.kind === 'shipped' ? '' : row.source.mode,
+  extends:
+    row.source.kind === 'extension' && row.source.mode === 'extends' ? row.source.target : '',
+  description: row.description,
+  path: pathOf(row),
+});
+
+/**
+ * Body-only text for one or more principles. A single principle prints its
+ * body with a trailing newline; several are divided with a provenance header
+ * comment and a `---` line.
+ */
+const renderShow = (entries: ReadonlyArray<Engines.ShowEntry>): string => {
+  if (entries.length === 0) return '';
+
+  if (entries.length === 1) return `${entries[0]?.body ?? ''}\n`;
+
+  const sections = entries.map(
+    (entry) =>
+      `<!-- principle: ${entry.name} (${Extension.provenance(entry.source, entry.name)}) -->\n${entry.body}`,
+  );
+
+  return `${sections.join('\n\n---\n\n')}\n`;
+};
+
+const runShow = (root: string, names: string) =>
+  Engines.show(root, names, INVOCATION).pipe(
+    Effect.mapError((message) => checkFailed(message, `${INVOCATION} list`)),
+    Effect.flatMap((entries) => writeRaw(renderShow(entries))),
+  );
+
 export const makeCommand = () => {
-  const runShow = (root: string, names: string) =>
-    Engines.show(root, names, INVOCATION).pipe(
-      Effect.matchEffect({
-        onFailure: refuse,
-        onSuccess: (entries) => writeRaw(Renderers.show(entries)),
-      }),
-    );
-
-  const listCommand = Command.make(
+  const listCommand = defineCommand(
     'list',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    (config) =>
-      Engines.list(rootOf(config.dir)).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (rows) => Console.log(Renderers.list(rows, config)),
-        }),
+    {
+      description:
+        'Print the index: one record per principle. A row from the extension store names its source, mode and target.',
+      output: LIST_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) =>
+      Engines.list(rootOf(input.dir)).pipe(
+        Effect.mapError((message) => checkFailed(message, `${INVOCATION} verify`)),
+        Effect.flatMap((rows) => respond(LIST_OUTPUT, rows.map(listRow), input.output)),
       ),
-  ).pipe(
-    Command.withDescription(
-      'Print the index: one `<name>: <description>` line per principle. A row from the extension store ends in its `source=`.',
-    ),
   );
 
-  const showCommand = Command.make('show', { names: namesArgument, dir: dirFlag }, (config) =>
-    runShow(rootOf(config.dir), config.names),
-  ).pipe(
-    Command.withDescription(
-      'Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs.',
-    ),
+  const showCommand = defineCommand(
+    'show',
+    {
+      description:
+        'Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. Raw Markdown: ignores --json, --fields, and --count.',
+      output: RAW_OUTPUT,
+      config: { names: namesArgument, dir: dirFlag },
+    },
+    (input) => runShow(rootOf(input.dir), input.names),
   );
 
-  const verifyCommand = Command.make(
+  const verifyCommand = defineCommand(
     'verify',
     {
-      name: Argument.String('name').pipe(
-        Argument.withDescription('Principle name. Omit to verify the whole store.'),
-        Argument.optional,
-      ),
-      all: optionalBoolean('all', 'Verify every principle, shipped and extension.'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description:
+        'Mechanically verify principle files, shipped and extension. One row per error or warning; passing entries print nothing. Non-zero on any error.',
+      output: VERIFY_OUTPUT,
+      config: {
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Principle name. Omit to verify the whole store.'),
+          Argument.optional,
+        ),
+        all: optionalBoolean('all', 'Verify every principle, shipped and extension.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const report = yield* Engines.verify(rootOf(config.dir), {
-          name: Option.getOrUndefined(config.name),
-          all: config.all,
+        const name = Option.getOrUndefined(input.name);
+
+        if (input.all && name !== undefined) {
+          return yield* Effect.fail(
+            usage(
+              `pass either <name> or --all, not both (${INVOCATION} verify <name>)`,
+              `${INVOCATION} verify ${name}`,
+            ),
+          );
+        }
+
+        const report = yield* Engines.verify(rootOf(input.dir), {
+          name,
+          all: input.all,
           invocation: INVOCATION,
-        });
+        }).pipe(Effect.mapError((message) => checkFailed(message, `${INVOCATION} list`)));
 
-        yield* Console.log(Renderers.verify(report, config));
+        const rows = report.entries.flatMap((entry) =>
+          entry.result.issues.map((issue): Row<typeof VERIFY_OUTPUT> => ({
+            level: Principle.isError(issue) ? 'error' : 'warn',
+            name: entry.name,
+            field: issue.field,
+            message: issue.message,
+          })),
+        );
 
-        if (report.issueCount > 0) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Mechanically verify principle files, shipped and extension. Non-zero on any error.',
-    ),
+        yield* respond(VERIFY_OUTPUT, rows, input.output);
+
+        if (report.issueCount > 0) {
+          return yield* Effect.fail(
+            checkFailed(
+              `${report.issueCount} principle ${report.issueCount === 1 ? 'error' : 'errors'}`,
+              `${INVOCATION} verify --all`,
+            ),
+          );
+        }
+      }),
   );
 
-  return Command.make(
+  return defineCommand(
     'principles',
     {
-      names: namesArgument.pipe(Argument.optional),
-      dir: dirFlag,
+      description:
+        'Inspect, batch-read, and verify principles in .agents/@montflow/principles and extensions in .agents/@montflow/principles/extensions.',
+      output: RAW_OUTPUT,
+      config: {
+        names: namesArgument.pipe(Argument.optional),
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      Option.match(config.names, {
+    (input) =>
+      Option.match(input.names, {
         onNone: () =>
-          refuse(
-            `usage: ${INVOCATION} <names> | list | show <names> | verify [name] (run \`${INVOCATION} --help\` for details)`,
+          Effect.fail(
+            usage(
+              `usage: ${INVOCATION} <names> | list | show <names> | verify [name]`,
+              `${INVOCATION} --help`,
+            ),
           ),
-        onSome: (names) => runShow(rootOf(config.dir), names),
+        onSome: (names) => runShow(rootOf(input.dir), names),
       }),
   ).pipe(
-    Command.withDescription(
-      'Inspect, batch-read, and verify principles in .agents/@montflow/principles and extensions in .agents/@montflow/principles/extensions.',
-    ),
     Command.withSubcommands([listCommand, showCommand, verifyCommand]),
     Command.provide(Engines.Live),
   );

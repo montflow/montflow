@@ -89,7 +89,11 @@ Vitest.describe('mf references through the CLI', () => {
 
       const drift = yield* runCli(['doctor', '--check', '--dir', root]);
       Vitest.expect(drift.code).toBe(1);
-      Vitest.expect(drift.stdout).toContain('summary checks=6 failed=5 repaired=0');
+      Vitest.expect(
+        drift.stdout.split('\n').filter((line) => line.includes('status=failed')),
+      ).toHaveLength(5);
+      Vitest.expect(drift.stdout).toContain('check=store-root status=failed');
+      Vitest.expect(drift.stderr).toContain('Reference workspace is not ready');
       const repair = yield* runCli(['doctor', '--dir', root]);
       Vitest.expect(repair.code).toBe(0);
       const after = yield* runCli(['doctor', '--check', '--dir', root]);
@@ -136,7 +140,7 @@ Vitest.describe('mf references through the CLI end to end', () => {
 
       const result = yield* runCli(['remove', '../victim', '--dir', root]);
       Vitest.expect(result.code).toBe(1);
-      Vitest.expect(result.stdout).toContain(
+      Vitest.expect(result.stderr).toContain(
         "refused: invalid name '../victim': must match ^[a-z0-9]+(-[a-z0-9]+)*$",
       );
       Vitest.expect(yield* readText(paths.join(victim, Reference.ENTRY_FILE))).toBe('outside\n');
@@ -157,8 +161,8 @@ Vitest.describe('mf references through the CLI end to end', () => {
       ]);
 
       Vitest.expect(result.code).toBe(1);
-      Vitest.expect(result.stdout).toContain('refused: invalid purpose');
-      Vitest.expect(result.stdout).toContain('must not be empty');
+      Vitest.expect(result.stderr).toContain('refused: invalid purpose');
+      Vitest.expect(result.stderr).toContain('must not be empty');
 
       yield* removeTree(root);
     }).pipe(Effect.provide(nodeLive)),

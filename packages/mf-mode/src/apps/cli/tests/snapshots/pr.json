@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "pr",
+      "check",
+      "--body-file",
+      "body.md",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/pr"
+    ],
+    "exitCode": 1,
+    "stdout": "severity=error rule=missing-section section=\"What changed\" message=\"## What changed is missing.\" fix=\"Add a ## What changed section with one bullet per change a reviewer would look for, at most six.\"\nseverity=error rule=missing-section section=\"Blast Radius\" message=\"## Blast Radius is missing.\" fix=\"Add a ## Blast Radius section with what else this touches or could break, and how to back it out.\"\nseverity=error rule=missing-section section=Verification message=\"## Verification is missing.\" fix=\"Add a ## Verification section with the commands you ran and their results, as code.\"\nseverity=hint rule=no-decisions section=Decisions message=\"The body records no decisions.\" fix=\"Add a ## Decisions section when a reviewer would question a choice, and skip it when none would.\"\nseverity=hint rule=no-proof section=Proof message=\"The body shows no proof.\" fix=\"If the change is visible (UI, CLI output, a report), attach a screenshot under ## Proof.\"\n",
+    "stderr": "error: the PR body has 3 errors\nfix: mf mode pr check --body-file body.md\n"
+  },
+  "verbose": {
+    "args": [
+      "pr",
+      "check",
+      "--body-file",
+      "body.md",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/pr",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "severity=error rule=missing-section section=\"What changed\" message=\"## What changed is missing.\" fix=\"Add a ## What changed section with one bullet per change a reviewer would look for, at most six.\"\nseverity=error rule=missing-section section=\"Blast Radius\" message=\"## Blast Radius is missing.\" fix=\"Add a ## Blast Radius section with what else this touches or could break, and how to back it out.\"\nseverity=error rule=missing-section section=Verification message=\"## Verification is missing.\" fix=\"Add a ## Verification section with the commands you ran and their results, as code.\"\nseverity=hint rule=no-decisions section=Decisions message=\"The body records no decisions.\" fix=\"Add a ## Decisions section when a reviewer would question a choice, and skip it when none would.\"\nseverity=hint rule=no-proof section=Proof message=\"The body shows no proof.\" fix=\"If the change is visible (UI, CLI output, a report), attach a screenshot under ## Proof.\"\n",
+    "stderr": "error: the PR body has 3 errors\nfix: mf mode pr check --body-file body.md\n"
+  },
+  "json": {
+    "args": [
+      "pr",
+      "check",
+      "--body-file",
+      "body.md",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/pr",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"severity\":\"error\",\"rule\":\"missing-section\",\"section\":\"What changed\",\"message\":\"## What changed is missing.\",\"fix\":\"Add a ## What changed section with one bullet per change a reviewer would look for, at most six.\"},{\"severity\":\"error\",\"rule\":\"missing-section\",\"section\":\"Blast Radius\",\"message\":\"## Blast Radius is missing.\",\"fix\":\"Add a ## Blast Radius section with what else this touches or could break, and how to back it out.\"},{\"severity\":\"error\",\"rule\":\"missing-section\",\"section\":\"Verification\",\"message\":\"## Verification is missing.\",\"fix\":\"Add a ## Verification section with the commands you ran and their results, as code.\"},{\"severity\":\"hint\",\"rule\":\"no-decisions\",\"section\":\"Decisions\",\"message\":\"The body records no decisions.\",\"fix\":\"Add a ## Decisions section when a reviewer would question a choice, and skip it when none would.\"},{\"severity\":\"hint\",\"rule\":\"no-proof\",\"section\":\"Proof\",\"message\":\"The body shows no proof.\",\"fix\":\"If the change is visible (UI, CLI output, a report), attach a screenshot under ## Proof.\"}]\n",
+    "stderr": "error: the PR body has 3 errors\nfix: mf mode pr check --body-file body.md\n"
+  },
+  "human": {
+    "args": [
+      "pr",
+      "check",
+      "--body-file",
+      "body.md",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/pr",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "SEVERITY  RULE             SECTION       MESSAGE             FIX\n--------  ---------------  ------------  ------------------  -------------------\nerror     missing-section  What changed  ## What changed i…  Add a ## What chan…\nerror     missing-section  Blast Radius  ## Blast Radius i…  Add a ## Blast Rad…\nerror     missing-section  Verification  ## Verification i…  Add a ## Verificat…\nhint      no-decisions     Decisions     The body records …  Add a ## Decisions…\nhint      no-proof         Proof         The body shows no…  If the change is v…\n5 rows\n",
+    "stderr": "error: the PR body has 3 errors\nfix: mf mode pr check --body-file body.md\n"
+  },
+  "count": {
+    "args": [
+      "pr",
+      "check",
+      "--body-file",
+      "body.md",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/pr",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "5\n",
+    "stderr": "error: the PR body has 3 errors\nfix: mf mode pr check --body-file body.md\n"
+  }
+}

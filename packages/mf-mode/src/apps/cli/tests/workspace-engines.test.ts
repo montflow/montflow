@@ -4,7 +4,7 @@ import { Cause, Effect, Exit, Layer, Path, Schema } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import * as Workspace from '../../../modules/workspace/index.js';
 import { Host } from '../../../services/index.js';
-import { Engines, WorkspaceEngines, WorkspaceRenderers } from '../index.js';
+import { Engines, Records, WorkspaceEngines } from '../index.js';
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
@@ -31,6 +31,12 @@ const writeJson = Effect.fnUntraced(function* (
 
 const failure = <A>(exit: Exit.Exit<A, string>): string =>
   Exit.isFailure(exit) ? String(Cause.squash(exit.cause)) : '';
+
+/** Every finding's message and fix, one per line, from the verify records. */
+const messagesOf = (report: WorkspaceEngines.WorkspaceVerifyReport): string =>
+  Records.workspaceVerifyRows(report)
+    .map((row) => `${row.message} ${row.fix}`)
+    .join('\n');
 
 Vitest.describe('workspace and issue engines', () => {
   Vitest.it.effect('halts loudly when neither global nor repo config exists', () =>
@@ -67,7 +73,9 @@ Vitest.describe('workspace and issue engines', () => {
 
       Vitest.expect(agg.configured).toBe(false);
       Vitest.expect(agg.errorCount).toBe(0);
-      Vitest.expect(WorkspaceRenderers.verify(agg)).toContain('no-file');
+      Vitest.expect(Records.workspaceVerifyRows(agg)).toEqual([
+        Vitest.expect.objectContaining({ level: 'info', path: agg.paths.repoPath }),
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -158,7 +166,7 @@ Vitest.describe('workspace and issue engines', () => {
         );
 
         Vitest.expect(cycleReport.errorCount).toBeGreaterThan(0);
-        Vitest.expect(WorkspaceRenderers.verify(cycleReport)).toContain('Cycle detected');
+        Vitest.expect(messagesOf(cycleReport)).toContain('Cycle detected');
 
         // 2. Missing file target + unknown preset.
         yield* writeJson(repoPath, { version: 1, extends: ['./missing.json', 'bogus-preset'] });
@@ -168,7 +176,7 @@ Vitest.describe('workspace and issue engines', () => {
         );
 
         Vitest.expect(brokenExtends.errorCount).toBe(2);
-        const renderedBroken = WorkspaceRenderers.verify(brokenExtends);
+        const renderedBroken = messagesOf(brokenExtends);
         Vitest.expect(renderedBroken).toContain("Extended config './missing.json' not found");
         Vitest.expect(renderedBroken).toContain("Unknown preset 'bogus-preset'");
 
@@ -191,7 +199,7 @@ Vitest.describe('workspace and issue engines', () => {
         );
 
         Vitest.expect(availabilityReport.errorCount).toBe(4);
-        const renderedAvail = WorkspaceRenderers.verify(availabilityReport);
+        const renderedAvail = messagesOf(availabilityReport);
         Vitest.expect(renderedAvail).toContain('is not executable');
         Vitest.expect(renderedAvail).toContain('chmod +x');
         Vitest.expect(renderedAvail).toContain("Script './missing.sh' not found");
@@ -659,7 +667,11 @@ Vitest.describe('workspace and issue engines', () => {
       }).pipe(Effect.provide(ghLayer));
 
       Vitest.expect(ghCreated.issue?.id).toBe('#99');
-      Vitest.expect(WorkspaceRenderers.issueResult(ghCreated)).toContain('provider=github');
+      Vitest.expect(Records.issueRow(ghCreated)).toMatchObject({
+        provider: 'github',
+        id: '#99',
+        'dry-run': false,
+      });
 
       const ghViewed = yield* WorkspaceEngines.issueView(root, { id: '99', dryRun: false }).pipe(
         Effect.provide(ghLayer),
@@ -837,9 +849,9 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
       Vitest.expect(command).toContain('env MF_MODE_HARNESS=claude-code claude "hello there"');
       Vitest.expect(occurrences(command, 'hello there')).toBe(1);
       Vitest.expect(Exit.isSuccess(remote) && remote.value.harness).toBe('claude-code');
-      Vitest.expect(
-        Exit.isSuccess(remote) && WorkspaceRenderers.workspaceAction(remote.value),
-      ).toContain('harness=claude-code');
+      Vitest.expect(Exit.isSuccess(remote) && Records.actionRow(remote.value).harness).toBe(
+        'claude-code',
+      );
 
       const local = commandOf(
         yield* spawnDry({ preset: 'herdr-app', local: true, env: { MF_MODE_HARNESS: 'codex' } }),

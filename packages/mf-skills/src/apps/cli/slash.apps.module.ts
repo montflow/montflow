@@ -1,9 +1,10 @@
 import { Effect, Path, Schema } from 'effect';
+import { defaultFields, record, type OutputSchema, type Scalar } from '@montflow/cli';
 import * as Doctor from '../doctor/index.js';
 import * as Sync from '../sync/index.js';
 import type { StoreServices as SkillStoreServices } from '../../modules/skill-store/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
+import * as Rows from './rows.apps.module.js';
 
 /**
  * The `/mf-skills` slash-command front end: a hand-rolled parser over the
@@ -504,6 +505,21 @@ export const parseCliArgs = (args: string): CliAction => {
   }
 };
 
+/**
+ * The same `key=value` records the binary prints in its default mode, one per
+ * line; `verbose` adds the verbose-only fields.
+ */
+const records = (
+  schema: OutputSchema,
+  rows: ReadonlyArray<Readonly<Record<string, Scalar>>>,
+  verbose: boolean,
+): string =>
+  rows
+    .map((row) =>
+      record(defaultFields(schema, verbose).map((name) => [name, row[name] ?? ''] as const)),
+    )
+    .join('\n');
+
 /** Notify-only UI: the surface a slash command may use. */
 export type CliUi = {
   readonly notify: (message: string, type?: 'info' | 'warning' | 'error') => void;
@@ -568,9 +584,9 @@ export const run = (
           invocation: '/mf-skills doctor',
         });
 
-        yield* say(Renderers.doctor(result));
+        yield* say(records(Rows.DOCTOR_OUTPUT, Rows.doctorRows(result), false));
 
-        if (!result.healthy) return yield* Effect.fail(Renderers.doctor(result));
+        if (!result.healthy) return yield* Effect.fail(Doctor.doctorMessage(result));
 
         return;
       }
@@ -588,10 +604,10 @@ export const run = (
 
         // Notified once here; the failure below names the fix rather than
         // repeating the report, so the reader does not read it twice.
-        yield* say(Renderers.sync(result, { verbose: action.verbose }));
+        yield* say(records(Rows.SYNC_OUTPUT, Rows.syncRows(result), action.verbose));
 
         if (result.check && result.drifted) {
-          return yield* Effect.fail(Renderers.syncRefusal(result));
+          return yield* Effect.fail(`Re-run without --check to apply: ${result.invocation}`);
         }
 
         return;
@@ -601,24 +617,33 @@ export const run = (
         const status = yield* Engines.resolveListStatus(action.status);
         const skills = yield* Engines.list({ cwd, dir: paths.dir }, { status });
 
-        return yield* say(
-          Renderers.list(skills, { verbose: action.verbose, status: action.status }),
-        );
+        if (skills.length === 0) {
+          return yield* say(
+            action.status === undefined
+              ? 'No skills.'
+              : `No skills with status '${action.status}'.`,
+          );
+        }
+
+        return yield* say(records(Rows.LIST_OUTPUT, Rows.listRows(skills), action.verbose));
       }
 
       case 'Show': {
         const raw = yield* Engines.load({ cwd, dir: paths.dir }, action.name);
 
-        return yield* say(Renderers.show(raw));
+        return yield* say(raw);
       }
 
       case 'Verify': {
         const report = yield* Engines.verify({ cwd, dir: paths.dir }, action.name);
-        yield* say(Renderers.verify(report, { verbose: action.verbose }));
+        const findings = records(Rows.VERIFY_OUTPUT, Rows.verifyRows(report), action.verbose);
+        const count = report.entries.length;
 
-        if (!report.valid) {
-          return yield* Effect.fail(`Verification failed:\n${Renderers.verify(report)}`);
-        }
+        yield* say(
+          findings === '' ? `No findings in ${count} skill${count === 1 ? '' : 's'}.` : findings,
+        );
+
+        if (!report.valid) return yield* Effect.fail(`Verification failed:\n${findings}`);
 
         return;
       }
@@ -642,7 +667,7 @@ export const run = (
           },
         );
 
-        return yield* say(Renderers.created(skill));
+        return yield* say(records(Rows.MUTATION_OUTPUT, [Rows.createdRow(skill)], false));
       }
 
       case 'Modify': {
@@ -660,13 +685,13 @@ export const run = (
           },
         );
 
-        return yield* say(Renderers.saved(skill));
+        return yield* say(records(Rows.MUTATION_OUTPUT, [Rows.savedRow(skill)], false));
       }
 
       case 'Delete': {
         yield* Engines.remove({ cwd, dir: paths.dir }, action.name);
 
-        return yield* say(Renderers.deleted(action.name));
+        return yield* say(records(Rows.MUTATION_OUTPUT, [Rows.deletedRow(action.name)], false));
       }
     }
   });

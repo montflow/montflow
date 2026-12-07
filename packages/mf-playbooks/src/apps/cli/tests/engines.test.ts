@@ -1,7 +1,7 @@
 import { NodeFileSystem, NodePath as PlatformPath } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Layer, Path } from 'effect';
-import { Engines, Renderers } from '../index.js';
+import { Engines } from '../index.js';
 
 const TestLive = Layer.provideMerge(
   Engines.Live,
@@ -37,24 +37,14 @@ const extend = (root: string, name: string, text: string) =>
 const GOOD = (name: string): string =>
   `---\nname: ${name}\ndescription: Run ${name}.\n---\n\n# ${name}\n\n1. Step for ${name}.\n`;
 
-const HUMAN: Renderers.RenderOptions = { human: true, verbose: false };
-
-const VERBOSE: Renderers.RenderOptions = { human: false, verbose: true };
-
-Vitest.describe('engines and renderers', () => {
+Vitest.describe('engines', () => {
   Vitest.it.effect('list renders one index line per playbook', () =>
     Effect.gen(function* () {
       const root = yield* freshRoot;
       yield* write(root, 'beta', GOOD('beta'));
       yield* write(root, 'alpha', GOOD('alpha'));
       const rows = yield* Engines.list(root);
-      Vitest.expect(Renderers.list(rows)).toBe('alpha: Run alpha.\nbeta: Run beta.');
-      Vitest.expect(Renderers.list(rows, VERBOSE)).toContain(
-        'path=.agents/@montflow/playbooks/alpha/PLAYBOOK.md',
-      );
-      Vitest.expect(Renderers.list(rows, HUMAN)).toMatch(/^NAME {2,}DESCRIPTION {2,}SOURCE\n/);
-      Vitest.expect(Renderers.list(rows, HUMAN)).toMatch(/^alpha {2,}Run alpha\. {2,}shipped$/m);
-      Vitest.expect(Renderers.list([])).toBe('No playbooks.');
+      Vitest.expect(rows.map((row) => row.name)).toEqual(['alpha', 'beta']);
     }).pipe(Effect.provide(TestLive)),
   );
 
@@ -144,9 +134,9 @@ Vitest.describe('engines and renderers', () => {
         const lazy = yield* Engines.verify(root);
         Vitest.expect(lazy.issueCount).toBe(0);
         Vitest.expect(lazy.warningCount).toBe(1);
-        Vitest.expect(Renderers.verify(lazy)).toBe(
-          'warn needs-principle [principles] Principles store not installed (.agents/@montflow/principles); skipping principle reference resolution.\nsummary entries=2 issues=0 warnings=1',
-        );
+        Vitest.expect(
+          lazy.entries.flatMap((entry) => entry.result.issues.map((issue) => issue.field)),
+        ).toEqual(['principles']);
 
         // Once .agents/@montflow/principles exists, missing principle becomes an error.
         yield* fs.makeDirectory(path.join(root, '.agents', '@montflow', 'principles'), {
@@ -154,11 +144,10 @@ Vitest.describe('engines and renderers', () => {
         });
         const all = yield* Engines.verify(root);
         Vitest.expect(all.issueCount).toBe(1);
-        Vitest.expect(Renderers.verify(all)).toBe(
-          `error needs-principle [principles] Principle 'ghost' does not exist at ${root}/.agents/@montflow/principles/ghost/PRINCIPLE.md.\nsummary entries=2 issues=1 warnings=0`,
-        );
-        Vitest.expect(Renderers.verify(all, { human: true, verbose: true })).toBe(
-          `✓ alpha\n✗ needs-principle [principles] Principle 'ghost' does not exist at ${root}/.agents/@montflow/principles/ghost/PRINCIPLE.md.\nentries 2 · errors 1 · warnings 0`,
+        Vitest.expect(
+          all.entries.flatMap((entry) => entry.result.issues.map((issue) => issue.message)),
+        ).toContain(
+          `Principle 'ghost' does not exist at ${root}/.agents/@montflow/principles/ghost/PRINCIPLE.md.`,
         );
 
         // Creating the principle resolves it.
@@ -179,9 +168,9 @@ Vitest.describe('engines and renderers', () => {
         );
         const cyclic = yield* Engines.verify(root, { name: 'cyc-a' });
         Vitest.expect(cyclic.issueCount).toBe(1);
-        Vitest.expect(Renderers.verify(cyclic)).toContain(
-          'error cyc-a [playbooks] Circular playbook reference: cyc-a -> cyc-b -> cyc-a.',
-        );
+        Vitest.expect(
+          cyclic.entries.flatMap((entry) => entry.result.issues.map((issue) => issue.message)),
+        ).toContain('Circular playbook reference: cyc-a -> cyc-b -> cyc-a.');
 
         const missing = yield* Engines.verify(root, { name: 'nope' });
         Vitest.expect(missing.issueCount).toBe(1);
@@ -213,20 +202,13 @@ Vitest.describe('engines and renderers', () => {
         );
 
         const rows = yield* Engines.list(root);
-        Vitest.expect(Renderers.list(rows)).toBe(
-          [
-            'alpha: Run alpha. source=extension extends=alpha',
-            'beta: Ours. source=extension replaces=beta',
-            'gamma: Run gamma. source=extension',
-            'kept: Run kept.',
-          ].join('\n'),
-        );
-        Vitest.expect(Renderers.list(rows, VERBOSE)).toContain(
-          'gamma: Run gamma. source=extension path=.agents/@montflow/playbooks/extensions/gamma/PLAYBOOK.md',
-        );
-        Vitest.expect(Renderers.list(rows, HUMAN)).toMatch(
-          /^beta {2,}Ours\. {2,}extension replaces=beta$/m,
-        );
+        Vitest.expect(rows.map((row) => row.name)).toEqual(['alpha', 'beta', 'gamma', 'kept']);
+        Vitest.expect(rows.map((row) => row.source.kind)).toEqual([
+          'extension',
+          'extension',
+          'extension',
+          'shipped',
+        ]);
 
         Vitest.expect(yield* Engines.show(root, 'alpha')).toBe(
           [
@@ -259,9 +241,11 @@ Vitest.describe('engines and renderers', () => {
 
         yield* extend(root, 'delta', '---\nname: delta\nextends: ghost\n---\n');
         const broken = yield* Engines.verify(root);
-        Vitest.expect(Renderers.verify(broken)).toContain(
-          "error extension/delta [extends] Must name a shipped playbook; 'ghost' is not one.",
-        );
+        Vitest.expect(
+          broken.entries.flatMap((entry) =>
+            entry.result.issues.map((issue) => `${entry.name} [${issue.field}] ${issue.message}`),
+          ),
+        ).toContain("extension/delta [extends] Must name a shipped playbook; 'ghost' is not one.");
       }).pipe(Effect.provide(TestLive)),
   );
 });

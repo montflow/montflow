@@ -1,18 +1,28 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import {
-  exitFailed,
-  optionalBoolean,
-  optionalString,
-  reportCommandResult,
-} from '@montflow/version/cli';
+import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import { optionalBoolean, optionalString } from '@montflow/version/cli';
+import { Skill } from '../../modules/index.js';
 import * as Doctor from '../doctor/index.js';
 import * as Sync from '../sync/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
+import * as Rows from './rows.apps.module.js';
+
+const PROGRAM = 'mf skills';
 
 const firstGiven = (...values: ReadonlyArray<string | undefined>): string | undefined =>
   values.find((value) => value !== undefined && value !== '');
+
+/** A shell word: bare when it is safe, single-quoted otherwise. */
+const word = (value: string): string =>
+  /^[\w./@:,+-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+
+/** `command`, plus `--dir <dir>` when the caller named one. */
+const withDir = (command: string, dir: Option.Option<string>): string =>
+  Option.match(dir, {
+    onNone: () => command,
+    onSome: (value) => `${command} --dir ${word(value)}`,
+  });
 
 const dirFlag = optionalString(
   'dir',
@@ -32,8 +42,6 @@ const targetFlag = optionalString(
 );
 
 const targetAliasFlag = optionalString('dir', 'Alias for --target.');
-
-const verboseFlag = optionalBoolean('verbose', 'Show per-item detail. Default is token-lean.');
 
 const nameArg = Argument.String('name').pipe(
   Argument.withDescription('Skill name (the directory slug).'),
@@ -58,178 +66,295 @@ const editFlags = {
   dependencies: optionalString('dependencies', 'Comma-separated skill names to load first.'),
 };
 
+/** `show` prints a raw SKILL.md, not records, so it declares no fields. */
+const SHOW_OUTPUT = defineOutput({});
+
 const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
   cwd: process.cwd(),
   dir: Option.getOrUndefined(dir),
 });
 
 export const makeCommand = () => {
-  const doctorCommand = Command.make(
+  const doctorCommand = defineCommand(
     'doctor',
     {
-      check: optionalBoolean('check', 'Report only; never write.'),
-      dir: dirFlag,
-      verbose: verboseFlag,
+      description:
+        'Install or verify the packaged skill-authoring skills. One record per shipped skill; exits 1 when any is not usable.',
+      output: Rows.DOCTOR_OUTPUT,
+      config: {
+        check: optionalBoolean('check', 'Report only; never write.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const root = Option.getOrUndefined(config.dir) ?? process.cwd();
+        const root = Option.getOrUndefined(input.dir) ?? process.cwd();
 
         const result = yield* Doctor.runDoctor(root, {
-          check: config.check,
-          invocation: 'mf skills doctor',
+          check: input.check,
+          invocation: `${PROGRAM} doctor`,
         });
 
-        yield* Console.log(Renderers.doctor(result));
+        yield* respond(Rows.DOCTOR_OUTPUT, Rows.doctorRows(result), input.output);
 
-        if (!result.healthy) yield* exitFailed;
+        if (result.healthy) return;
 
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(Command.withDescription('Install or verify the packaged skill-authoring skills.'));
+        const unhealthy = result.skills.filter(
+          (skill) => !['ok', 'present', 'installed', 'repaired'].includes(skill.status),
+        );
 
-  const listCommand = Command.make(
+        const blockedFix = result.skills.find((skill) => skill.failure?.fix !== undefined)?.failure
+          ?.fix;
+
+        return yield* Effect.fail(
+          checkFailed(
+            unhealthy.length === 0
+              ? 'skills are not usable'
+              : `skills are not usable: ${unhealthy.map((skill) => `${skill.name} ${skill.status}`).join(', ')}`,
+            blockedFix ?? withDir(`${PROGRAM} doctor`, input.dir),
+          ),
+        );
+      }),
+  );
+
+  const listCommand = defineCommand(
     'list',
     {
-      dir: dirFlag,
-      status: optionalString(
-        'status',
-        'Keep only skills whose file verifies (valid) or fails verification (invalid).',
-      ),
-      verbose: verboseFlag,
+      description: 'List stored skills: one record per skill.',
+      output: Rows.LIST_OUTPUT,
+      config: {
+        dir: dirFlag,
+        status: optionalString(
+          'status',
+          'Keep only skills whose file verifies (valid) or fails verification (invalid).',
+        ),
+      },
     },
-    (config) =>
-      reportCommandResult(
-        Effect.gen(function* () {
-          const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
-
-          return yield* Engines.list(scope(config.dir), { status });
-        }),
-        (skills) =>
-          Renderers.list(skills, {
-            verbose: config.verbose,
-            status: Option.getOrUndefined(config.status),
-          }),
+    (input) =>
+      Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
+        Effect.mapError((message) =>
+          usage(message, withDir(`${PROGRAM} list --status valid`, input.dir)),
+        ),
+        Effect.flatMap((status) => Engines.list(scope(input.dir), { status })),
+        Effect.flatMap((skills) => respond(Rows.LIST_OUTPUT, Rows.listRows(skills), input.output)),
       ),
-  ).pipe(Command.withDescription('List stored skill names.'));
+  );
 
-  const showCommand = Command.make('show', { dir: dirFlag, name: nameArg }, (config) =>
-    reportCommandResult(Engines.load(scope(config.dir), config.name), Renderers.show),
-  ).pipe(Command.withDescription('Print a skill raw SKILL.md.'));
+  const showCommand = defineCommand(
+    'show',
+    {
+      description:
+        'Print a skill raw SKILL.md. Raw document text: ignores --json, --fields, and --count.',
+      output: SHOW_OUTPUT,
+      config: { dir: dirFlag, name: nameArg },
+    },
+    (input) =>
+      Engines.load(scope(input.dir), input.name).pipe(
+        Effect.mapError((message) => checkFailed(message, withDir(`${PROGRAM} list`, input.dir))),
+        Effect.flatMap((raw) => Console.log(raw)),
+      ),
+  );
 
-  const verifyCommand = Command.make(
+  const verifyCommand = defineCommand(
     'verify',
     {
-      dir: dirFlag,
-      name: Argument.String('name').pipe(
-        Argument.withDescription('Skill name; omit to verify every skill.'),
-        Argument.optional,
-      ),
-      verbose: verboseFlag,
+      description:
+        'Mechanically verify skill files: one record per finding. Exits 1 when any skill fails.',
+      output: Rows.VERIFY_OUTPUT,
+      config: {
+        dir: dirFlag,
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Skill name; omit to verify every skill.'),
+          Argument.optional,
+        ),
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.verify(scope(config.dir), Option.getOrUndefined(config.name));
-        yield* Console.log(Renderers.verify(result, { verbose: config.verbose }));
+        const report = yield* Engines.verify(
+          scope(input.dir),
+          Option.getOrUndefined(input.name),
+        ).pipe(
+          Effect.mapError((message) => checkFailed(message, withDir(`${PROGRAM} list`, input.dir))),
+        );
 
-        if (!result.valid) yield* exitFailed;
+        yield* respond(Rows.VERIFY_OUTPUT, Rows.verifyRows(report), input.output);
 
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(Command.withDescription('Mechanically verify skill files. Non-zero when any fails.'));
+        if (report.valid) return;
 
-  const createCommand = Command.make(
+        const failing = report.entries.filter((entry) => !entry.result.valid);
+        const first = failing[0]?.name ?? '';
+
+        return yield* Effect.fail(
+          checkFailed(
+            `${failing.length} of ${report.entries.length} skills failed verification (${report.issueCount} issues): ${failing.map((entry) => entry.name).join(', ')}`,
+            withDir(`${PROGRAM} verify ${word(first)}`, input.dir),
+          ),
+        );
+      }),
+  );
+
+  const createCommand = defineCommand(
     'create',
     {
-      ...editFlags,
-      name: nameArg,
-      description: Flag.String('description').pipe(
-        Flag.withDescription('One or two sentences saying when to use the skill.'),
-      ),
+      description: 'Create a skill file from flags.',
+      output: Rows.MUTATION_OUTPUT,
+      config: {
+        ...editFlags,
+        name: nameArg,
+        description: Flag.String('description').pipe(
+          Flag.withDescription('One or two sentences saying when to use the skill.'),
+        ),
+      },
     },
-    (config) =>
-      reportCommandResult(
-        Engines.create(scope(config.dir), {
-          name: config.name,
-          description: config.description,
-          body: Option.getOrUndefined(config.body) ?? '',
-          author: Option.getOrUndefined(config.author),
-          version: Option.getOrUndefined(config.version),
-          license: Option.getOrUndefined(config.license),
-          groups: csv(Option.getOrUndefined(config.groups)),
-          dependencies: csv(Option.getOrUndefined(config.dependencies)),
-        }),
-        Renderers.created,
+    (input) =>
+      Engines.create(scope(input.dir), {
+        name: input.name,
+        description: input.description,
+        body: Option.getOrUndefined(input.body) ?? '',
+        author: Option.getOrUndefined(input.author),
+        version: Option.getOrUndefined(input.version),
+        license: Option.getOrUndefined(input.license),
+        groups: csv(Option.getOrUndefined(input.groups)),
+        dependencies: csv(Option.getOrUndefined(input.dependencies)),
+      }).pipe(
+        Effect.mapError((message) =>
+          checkFailed(
+            message,
+            Skill.isValidName(input.name)
+              ? `${PROGRAM} create --help`
+              : withDir(
+                  `${PROGRAM} create ${word(Skill.slugify(input.name))} --description ${word(input.description)}`,
+                  input.dir,
+                ),
+          ),
+        ),
+        Effect.flatMap((skill) =>
+          respond(Rows.MUTATION_OUTPUT, [Rows.createdRow(skill)], input.output),
+        ),
       ),
-  ).pipe(Command.withDescription('Create a skill file from flags.'));
+  );
 
-  const modifyCommand = Command.make('modify', { ...editFlags, name: nameArg }, (config) =>
-    reportCommandResult(
-      Engines.modify(scope(config.dir), {
-        name: config.name,
-        description: Option.getOrUndefined(config.description),
-        body: Option.getOrUndefined(config.body),
-        author: Option.getOrUndefined(config.author),
-        version: Option.getOrUndefined(config.version),
-        license: Option.getOrUndefined(config.license),
-        groups: Option.match(config.groups, {
+  const modifyCommand = defineCommand(
+    'modify',
+    {
+      description: 'Update a skill file in place.',
+      output: Rows.MUTATION_OUTPUT,
+      config: { ...editFlags, name: nameArg },
+    },
+    (input) =>
+      Engines.modify(scope(input.dir), {
+        name: input.name,
+        description: Option.getOrUndefined(input.description),
+        body: Option.getOrUndefined(input.body),
+        author: Option.getOrUndefined(input.author),
+        version: Option.getOrUndefined(input.version),
+        license: Option.getOrUndefined(input.license),
+        groups: Option.match(input.groups, {
           onNone: () => undefined,
           onSome: (value) => csv(value),
         }),
-        dependencies: Option.match(config.dependencies, {
+        dependencies: Option.match(input.dependencies, {
           onNone: () => undefined,
           onSome: (value) => csv(value),
         }),
-      }),
-      Renderers.saved,
-    ),
-  ).pipe(Command.withDescription('Update a skill file in place.'));
+      }).pipe(
+        Effect.mapError((message) =>
+          checkFailed(
+            message,
+            message.startsWith('Unknown skill')
+              ? withDir(`${PROGRAM} list`, input.dir)
+              : `${PROGRAM} modify --help`,
+          ),
+        ),
+        Effect.flatMap((skill) =>
+          respond(Rows.MUTATION_OUTPUT, [Rows.savedRow(skill)], input.output),
+        ),
+      ),
+  );
 
-  const deleteCommand = Command.make('delete', { dir: dirFlag, name: nameArg }, (config) =>
-    reportCommandResult(Engines.remove(scope(config.dir), config.name), () =>
-      Renderers.deleted(config.name),
-    ),
-  ).pipe(Command.withDescription('Delete a skill directory.'));
+  const deleteCommand = defineCommand(
+    'delete',
+    {
+      description: 'Delete a skill directory.',
+      output: Rows.MUTATION_OUTPUT,
+      config: { dir: dirFlag, name: nameArg },
+    },
+    (input) =>
+      Engines.remove(scope(input.dir), input.name).pipe(
+        Effect.mapError((message) => checkFailed(message, withDir(`${PROGRAM} list`, input.dir))),
+        Effect.flatMap(() =>
+          respond(Rows.MUTATION_OUTPUT, [Rows.deletedRow(input.name)], input.output),
+        ),
+      ),
+  );
 
-  const syncCommand = Command.make(
+  const syncCommand = defineCommand(
     'sync',
     {
-      source: sourceFlag,
-      target: targetFlag,
-      check: optionalBoolean(
-        'check',
-        'Report only; never write. Non-zero when the target is behind.',
-      ),
-      verbose: verboseFlag,
-      from: fromFlag,
-      dir: targetAliasFlag,
+      description:
+        'Copy a checkout public skills into a workspace .agents/skills store: one record per skill. With --check, exits 1 when the target is behind.',
+      output: Rows.SYNC_OUTPUT,
+      config: {
+        source: sourceFlag,
+        target: targetFlag,
+        check: optionalBoolean(
+          'check',
+          'Report only; never write. Non-zero when the target is behind.',
+        ),
+        from: fromFlag,
+        dir: targetAliasFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const result = yield* Sync.runSync({
-          from: firstGiven(
-            Option.getOrUndefined(config.source),
-            Option.getOrUndefined(config.from),
-          ),
-          dir:
-            firstGiven(Option.getOrUndefined(config.target), Option.getOrUndefined(config.dir)) ??
-            process.cwd(),
-          check: config.check,
-          cwd: process.cwd(),
-          invocation: 'mf skills sync',
-        });
+        const source = firstGiven(
+          Option.getOrUndefined(input.source),
+          Option.getOrUndefined(input.from),
+        );
 
-        yield* Console.log(Renderers.sync(result, { verbose: config.verbose }));
+        const target = firstGiven(
+          Option.getOrUndefined(input.target),
+          Option.getOrUndefined(input.dir),
+        );
+
+        /** The write run for the same source and target. */
+        const apply = [
+          `${PROGRAM} sync`,
+          ...(source === undefined ? [] : [`--source ${word(source)}`]),
+          ...(target === undefined ? [] : [`--target ${word(target)}`]),
+        ].join(' ');
+
+        const result = yield* Sync.runSync({
+          from: source,
+          dir: target ?? process.cwd(),
+          check: input.check,
+          cwd: process.cwd(),
+          invocation: `${PROGRAM} sync`,
+        }).pipe(
+          Effect.mapError((message) =>
+            checkFailed(
+              message,
+              message.includes('--source <checkout>')
+                ? `${PROGRAM} sync --source <checkout>`
+                : apply,
+            ),
+          ),
+        );
+
+        yield* respond(Rows.SYNC_OUTPUT, Rows.syncRows(result), input.output);
 
         if (result.check && result.drifted) {
-          yield* Console.log(Renderers.syncRefusal(result));
-          yield* exitFailed;
-        }
+          const count = result.changed.length;
 
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(
-    Command.withDescription('Copy a checkout public skills into a workspace .agents/skills store.'),
+          return yield* Effect.fail(
+            checkFailed(
+              `drift: ${count} skill${count === 1 ? '' : 's'} would change: ${result.changed.join(', ')}`,
+              apply,
+            ),
+          );
+        }
+      }),
   );
 
   return Command.make('skills').pipe(

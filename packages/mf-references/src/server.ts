@@ -9,7 +9,7 @@ import { Git, Reference } from './modules/index.js';
  *
  * The slash command is `/mf-references`; the agent surface is the two
  * deterministic tools `reference_add` and `reference_find`. Both are thin
- * adapters over the same engines and renderers the CLI uses, and neither ever
+ * adapters over the same engines and output records the CLI uses, and neither ever
  * dispatches a session — every reference operation is a git or store call.
  */
 
@@ -67,7 +67,7 @@ const addTool = (ports: ServerPorts) =>
         if (result.kind === 'created') return addSuccessText(result);
 
         if (result.kind === 'routed') {
-          if (Cli.Renderers.updateFailed(result.update)) {
+          if (Cli.Engines.isFailure(result.update)) {
             return yield* Effect.fail(result.update.message);
           }
 

@@ -1,17 +1,16 @@
-import { Console, Effect, Option, Schema } from 'effect';
+import { Effect, Option } from 'effect';
 import { Command, Flag } from 'effect/cli';
 import {
-  exitFailed,
-  optionalBoolean,
-  optionalString,
-  reportCommandResult,
-} from '@montflow/version/cli';
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  respond,
+  type CommandFailure,
+  type Row,
+} from '@montflow/cli';
+import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import * as Engines from './engines.apps.module.js';
-import { ModelChain } from '../../modules/index.js';
-import * as Renderers from './renderers.apps.module.js';
-
-/** Pretty-printed JSON for CLI output; the value shape is the caller's, so it is typed unknown. */
-const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
+import { FallbackStore, ModelChain } from '../../modules/index.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
@@ -20,14 +19,82 @@ const serverFlag = optionalString(
   'OpenCode server URL. Defaults to the discovered local service.',
 );
 
-const jsonFlag = optionalBoolean('json', 'Print the result as JSON.');
+const SET_FIX = 'mf model-fallback set --chain <provider/model>,...';
 
-const reportModelResult = <A, R>(
-  self: Effect.Effect<A, string, R>,
-  render: (value: A) => string,
-  json: boolean,
-  serialize: (value: A) => string = (value) => toJson(value),
-) => reportCommandResult(self, json ? serialize : render);
+/** Entries of the store in force: the store file, chain models, triggers, issues, legacy options. */
+const ENTRIES = defineOutput({
+  kind: {
+    type: 'string',
+    description: 'Entry kind: store, model, trigger, issue, or legacy',
+  },
+  name: {
+    type: 'string',
+    description: 'Store path, provider/model, trigger, or issue field',
+  },
+  detail: {
+    type: 'string',
+    description: 'Source, chain position, or issue message',
+  },
+  fix: { type: 'string', description: 'Command or step that repairs the entry; empty when none' },
+});
+
+const MODELS = defineOutput({
+  rank: { type: 'number', description: 'Position in the ranked list, from 1' },
+  label: { type: 'string', description: 'provider/model reference' },
+  name: { type: 'string', description: 'Model display name' },
+  status: { type: 'string', description: 'Catalog status, e.g. active or deprecated' },
+  context: { type: 'number', description: 'Context window in tokens' },
+  cost: { type: 'number', description: 'USD per million output tokens' },
+  favorite: { type: 'boolean', description: 'Listed in the host favorites' },
+  recent: { type: 'boolean', description: 'Listed in the host recents' },
+  suggested: { type: 'boolean', description: 'In the suggested chain' },
+});
+
+const SET = defineOutput({
+  path: { type: 'string', description: 'Store file path' },
+  changed: { type: 'boolean', description: 'The store file changed' },
+  chain: { type: 'string', description: 'Comma-separated provider/model chain' },
+  triggers: { type: 'string', description: 'Comma-separated triggers' },
+  unknown: { type: 'string', description: 'Comma-separated models the catalog does not list' },
+  checked: { type: 'boolean', description: 'The live catalog confirmed the chain' },
+  legacy: { type: 'boolean', description: 'Legacy opencode.jsonc options are still present' },
+  note: { type: 'string', description: 'Why the catalog could not check; empty when checked' },
+});
+
+const MIGRATE = defineOutput({
+  path: { type: 'string', description: 'Store file path' },
+  changed: { type: 'boolean', description: 'The store file changed' },
+  chain: { type: 'string', description: 'Comma-separated provider/model chain' },
+  triggers: { type: 'string', description: 'Comma-separated triggers' },
+  cleared: { type: 'boolean', description: 'Legacy opencode.jsonc options were cleared' },
+});
+
+const VERIFY = defineOutput({
+  path: { type: 'string', description: 'Store file path' },
+  chain: { type: 'string', description: 'Comma-separated provider/model chain' },
+  triggers: { type: 'string', description: 'Comma-separated triggers' },
+  models: { type: 'number', description: 'Models in the chain, all resolved' },
+  catalog: { type: 'number', description: 'Models available in the live catalog' },
+});
+
+const REMOVE = defineOutput({
+  path: { type: 'string', description: 'Store file path' },
+  changed: { type: 'boolean', description: 'The store file was removed' },
+  cleared: { type: 'boolean', description: 'Legacy opencode.jsonc options were cleared' },
+  warning: {
+    type: 'string',
+    description: 'Why legacy options could not be cleared; empty when none',
+  },
+});
+
+const DOCTOR = defineOutput({
+  name: { type: 'string', description: 'Packaged prompt template name' },
+  status: { type: 'string', description: 'Install status of the template' },
+  detail: { type: 'string', description: 'What the status means for this template' },
+});
+
+const labels = (chain: ReadonlyArray<ModelChain.Ref>): string =>
+  chain.map((ref) => FallbackStore.plain(ModelChain.label(ref))).join(',');
 
 const scopeOf = (dir: Option.Option<string>, server: Option.Option<string>): Engines.Scope => {
   const cwd = Option.getOrUndefined(dir) ?? process.cwd();
@@ -36,149 +103,302 @@ const scopeOf = (dir: Option.Option<string>, server: Option.Option<string>): Eng
   return url === undefined ? { cwd } : { cwd, server: url };
 };
 
-const withLabels = <A extends { readonly chain: ReadonlyArray<ModelChain.Ref> }>(value: A) => ({
-  ...value,
-  chain: value.chain.map(ModelChain.label),
-});
+/** Engine failures are check failures: the engine text is the message. */
+const failed =
+  (fix: string) =>
+  <A, R>(self: Effect.Effect<A, string, R>): Effect.Effect<A, CommandFailure, R> =>
+    self.pipe(Effect.mapError((message) => checkFailed(message, fix)));
+
+const entryRows = (result: Engines.ShowResult): ReadonlyArray<Row<typeof ENTRIES>> => [
+  { kind: 'store', name: result.path, detail: result.source, fix: '' },
+  ...result.chain.map((ref, index) => ({
+    kind: 'model',
+    name: FallbackStore.plain(ModelChain.label(ref)),
+    detail: `position ${index + 1}`,
+    fix: '',
+  })),
+  ...result.triggers.map((trigger) => ({
+    kind: 'trigger',
+    name: trigger,
+    detail: '',
+    fix: '',
+  })),
+  ...result.issues.map((issue) => ({
+    kind: 'issue',
+    name: issue.field,
+    detail: issue.message,
+    fix: issue.fix ?? '',
+  })),
+  ...(result.legacy
+    ? [
+        {
+          kind: 'legacy',
+          name: 'opencode.jsonc',
+          detail: 'legacy options are ignored',
+          fix: 'mf model-fallback migrate',
+        },
+      ]
+    : []),
+];
+
+const splitList = (text: string): ReadonlyArray<string> =>
+  text
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '');
 
 export const makeCommand = () => {
-  const showCommand = Command.make('show', { dir: dirFlag, json: jsonFlag }, (config) =>
-    reportModelResult(
-      Engines.show(scopeOf(config.dir, Option.none())),
-      Renderers.show,
-      config.json,
-      (value) => toJson(withLabels(value)),
-    ),
+  const showCommand = defineCommand(
+    'show',
+    {
+      description: 'Show the fallback configuration in force and where it came from.',
+      output: ENTRIES,
+      config: { dir: dirFlag },
+    },
+    (input) =>
+      Engines.show(scopeOf(input.dir, Option.none())).pipe(
+        failed('mf model-fallback status'),
+        Effect.flatMap((result) => respond(ENTRIES, entryRows(result), input.output)),
+      ),
   );
 
-  const statusCommand = Command.make(
+  const statusCommand = defineCommand(
     'status',
     {
-      check: optionalBoolean('check', 'Fail when no chain is configured.'),
-      dir: dirFlag,
-      json: jsonFlag,
+      description:
+        'Validate the store offline. Exits 1 on a bad store, or with --check when no chain is configured.',
+      output: ENTRIES,
+      config: {
+        check: optionalBoolean('check', 'Fail when no chain is configured.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.status(scopeOf(config.dir, Option.none()));
-        yield* Console.log(config.json ? toJson(withLabels(result)) : Renderers.status(result));
+        const result = yield* Engines.status(scopeOf(input.dir, Option.none())).pipe(
+          failed('mf model-fallback status'),
+        );
 
-        if (!result.ok || (config.check && result.chain.length === 0)) {
-          if (config.check && result.chain.length === 0 && !config.json) {
-            yield* Console.log('No chain configured. Run `mf model-fallback set --chain ...`.');
-          }
+        yield* respond(ENTRIES, entryRows(result), input.output);
 
-          yield* exitFailed;
+        if (!result.ok) {
+          return yield* Effect.fail(
+            checkFailed(
+              `store at ${result.path} has ${result.issues.length} issue(s)`,
+              result.issues[0]?.fix ?? SET_FIX,
+            ),
+          );
         }
-      }).pipe(
-        Effect.catch((message) =>
-          Console.log(message).pipe(Effect.andThen(exitFailed), Effect.asVoid),
-        ),
-      ),
+
+        if (input.check && result.chain.length === 0) {
+          return yield* Effect.fail(checkFailed('no chain configured', SET_FIX));
+        }
+      }),
   );
 
-  const modelsCommand = Command.make(
+  const modelsCommand = defineCommand(
     'models',
     {
-      dir: dirFlag,
-      server: serverFlag,
-      json: jsonFlag,
-      limit: Flag.Int('limit').pipe(
-        Flag.withDescription('Maximum models to list. Defaults to 20.'),
-        Flag.withDefault(20),
-      ),
+      description: 'List the models the running host can use, ranked, with a suggested chain.',
+      output: MODELS,
+      config: {
+        dir: dirFlag,
+        server: serverFlag,
+        limit: Flag.Int('limit').pipe(
+          Flag.withDescription('Maximum models to list. Defaults to 20.'),
+          Flag.withDefault(20),
+        ),
+      },
     },
-    (config) =>
-      reportModelResult(
-        Engines.models(scopeOf(config.dir, config.server), config.limit),
-        Renderers.models,
-        config.json,
-      ),
-  );
-
-  const setCommand = Command.make(
-    'set',
-    {
-      chain: Flag.String('chain').pipe(
-        Flag.withDescription('Comma-separated chain: <provider/model>[,<provider/model>...].'),
-      ),
-      trigger: optionalString(
-        'trigger',
-        'Comma-separated triggers. Defaults to quota,rate-limit,auth.',
-      ),
-      allowUnknown: optionalBoolean(
-        'allow-unknown',
-        'Write models the live catalog does not list.',
-      ),
-      dir: dirFlag,
-      server: serverFlag,
-      json: jsonFlag,
-    },
-    (config) =>
-      reportModelResult(
-        Engines.set(scopeOf(config.dir, config.server), {
-          chain: config.chain
-            .split(',')
-            .map((entry) => entry.trim())
-            .filter((entry) => entry !== ''),
-          triggers:
-            Option.getOrUndefined(config.trigger) === undefined
-              ? undefined
-              : (Option.getOrUndefined(config.trigger) ?? '')
-                  .split(',')
-                  .map((entry) => entry.trim())
-                  .filter((entry) => entry !== ''),
-          allowUnknown: config.allowUnknown,
-        }),
-        Renderers.set,
-        config.json,
-        (value) => toJson(withLabels(value)),
-      ),
-  );
-
-  const migrateCommand = Command.make('migrate', { dir: dirFlag, json: jsonFlag }, (config) =>
-    reportModelResult(
-      Engines.migrate(scopeOf(config.dir, Option.none())),
-      Renderers.migrate,
-      config.json,
-      (value) => toJson(withLabels(value)),
-    ),
-  );
-
-  const verifyCommand = Command.make(
-    'verify',
-    { dir: dirFlag, server: serverFlag, json: jsonFlag },
-    (config) =>
-      reportModelResult(
-        Engines.verify(scopeOf(config.dir, config.server)),
-        Renderers.verify,
-        config.json,
-        (value) => toJson(withLabels(value)),
-      ),
-  );
-
-  const doctorCommand = Command.make(
-    'doctor',
-    { check: optionalBoolean('check', 'Report only; never write.'), dir: dirFlag, json: jsonFlag },
-    (config) =>
-      Effect.gen(function* () {
-        const result = yield* Engines.doctor(scopeOf(config.dir, Option.none()), config.check);
-        yield* Console.log(config.json ? toJson(result) : Renderers.doctor(result));
-
-        if (!result.healthy) yield* exitFailed;
-      }).pipe(
-        Effect.catch((message) =>
-          Console.log(message).pipe(Effect.andThen(exitFailed), Effect.asVoid),
+    (input) =>
+      Engines.models(scopeOf(input.dir, input.server), input.limit).pipe(
+        failed('mf model-fallback models --server <url>'),
+        Effect.flatMap((result) =>
+          respond(
+            MODELS,
+            result.available.map((candidate, index) => ({
+              rank: index + 1,
+              label: candidate.label,
+              name: candidate.name,
+              status: candidate.status,
+              context: candidate.context,
+              cost: candidate.outputCost,
+              favorite: candidate.favorite,
+              recent: candidate.recent,
+              suggested: result.suggested.includes(candidate.label),
+            })),
+            input.output,
+          ),
         ),
       ),
   );
 
-  const removeCommand = Command.make('remove', { dir: dirFlag, json: jsonFlag }, (config) =>
-    reportModelResult(
-      Engines.remove(scopeOf(config.dir, Option.none())),
-      Renderers.remove,
-      config.json,
-    ),
+  const setCommand = defineCommand(
+    'set',
+    {
+      description: 'Write the fallback chain to the store, checked against the live catalog.',
+      output: SET,
+      config: {
+        chain: Flag.String('chain').pipe(
+          Flag.withDescription('Comma-separated chain: <provider/model>[,<provider/model>...].'),
+        ),
+        trigger: optionalString(
+          'trigger',
+          'Comma-separated triggers. Defaults to quota,rate-limit,auth.',
+        ),
+        allowUnknown: optionalBoolean(
+          'allow-unknown',
+          'Write models the live catalog does not list.',
+        ),
+        dir: dirFlag,
+        server: serverFlag,
+      },
+    },
+    (input) =>
+      Engines.set(scopeOf(input.dir, input.server), {
+        chain: splitList(input.chain),
+        triggers: Option.match(input.trigger, {
+          onNone: () => undefined,
+          onSome: splitList,
+        }),
+        allowUnknown: input.allowUnknown,
+      }).pipe(
+        failed(SET_FIX),
+        Effect.flatMap((result) =>
+          respond(
+            SET,
+            [
+              {
+                path: result.path,
+                changed: result.changed,
+                chain: labels(result.chain),
+                triggers: result.triggers.join(','),
+                unknown: result.unknown.join(','),
+                checked: result.checked,
+                legacy: result.legacy,
+                note: result.note ?? '',
+              },
+            ],
+            input.output,
+          ),
+        ),
+      ),
+  );
+
+  const migrateCommand = defineCommand(
+    'migrate',
+    {
+      description: 'Move legacy opencode.jsonc options into the store and clear them.',
+      output: MIGRATE,
+      config: { dir: dirFlag },
+    },
+    (input) =>
+      Engines.migrate(scopeOf(input.dir, Option.none())).pipe(
+        failed('mf model-fallback status'),
+        Effect.flatMap((result) =>
+          respond(
+            MIGRATE,
+            [
+              {
+                path: result.path,
+                changed: result.changed,
+                chain: labels(result.chain),
+                triggers: result.triggers.join(','),
+                cleared: result.cleared,
+              },
+            ],
+            input.output,
+          ),
+        ),
+      ),
+  );
+
+  const verifyCommand = defineCommand(
+    'verify',
+    {
+      description: 'Check the configured chain against the live catalog. Needs a running host.',
+      output: VERIFY,
+      config: { dir: dirFlag, server: serverFlag },
+    },
+    (input) =>
+      Engines.verify(scopeOf(input.dir, input.server)).pipe(
+        failed('mf model-fallback models'),
+        Effect.flatMap((result) =>
+          respond(
+            VERIFY,
+            [
+              {
+                path: result.path,
+                chain: labels(result.chain),
+                triggers: result.triggers.join(','),
+                models: result.chain.length,
+                catalog: result.catalog,
+              },
+            ],
+            input.output,
+          ),
+        ),
+      ),
+  );
+
+  const doctorCommand = defineCommand(
+    'doctor',
+    {
+      description:
+        'Install or check the packaged prompt template. Exits 1 when the install is unhealthy.',
+      output: DOCTOR,
+      config: {
+        check: optionalBoolean('check', 'Report only; never write.'),
+        dir: dirFlag,
+      },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const result = yield* Engines.doctor(scopeOf(input.dir, Option.none()), input.check).pipe(
+          failed('mf model-fallback doctor'),
+        );
+
+        yield* respond(
+          DOCTOR,
+          result.artifacts.map((artifact) => ({
+            name: artifact.name,
+            status: artifact.status,
+            detail: artifact.detail ?? '',
+          })),
+          input.output,
+        );
+
+        if (!result.healthy) {
+          return yield* Effect.fail(checkFailed(result.message, 'mf model-fallback doctor'));
+        }
+      }),
+  );
+
+  const removeCommand = defineCommand(
+    'remove',
+    {
+      description: 'Remove the store file and clear legacy options, so no chain is in force.',
+      output: REMOVE,
+      config: { dir: dirFlag },
+    },
+    (input) =>
+      Engines.remove(scopeOf(input.dir, Option.none())).pipe(
+        failed('mf model-fallback status'),
+        Effect.flatMap((result) =>
+          respond(
+            REMOVE,
+            [
+              {
+                path: result.path,
+                changed: result.changed,
+                cleared: result.cleared,
+                warning: result.warning ?? '',
+              },
+            ],
+            input.output,
+          ),
+        ),
+      ),
   );
 
   return Command.make('model-fallback').pipe(

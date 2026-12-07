@@ -3,7 +3,6 @@ import { Effect, Layer } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import * as Vitest from '@effect/vitest';
 import * as Engines from '../engines.apps.module.js';
-import * as Renderers from '../renderers.apps.module.js';
 import * as SkillCheck from '../../../modules/skill-check/index.js';
 import { ProfileStore } from '../../../services/index.js';
 
@@ -35,26 +34,6 @@ Vitest.describe('Engines.verifyAll', () => {
       Vitest.expect(
         report.entries.filter((entry) => !entry.result.valid).map((entry) => entry.name),
       ).toStrictEqual(['broken']);
-
-      const text = Engines.renderVerifyAll(report);
-      Vitest.expect(text).toContain('broken:');
-      Vitest.expect(text).not.toContain('good:');
-      Vitest.expect(text).toContain('2 profiles');
-    }).pipe(Effect.provide(NodeLive), Effect.scoped),
-  );
-
-  Vitest.it.effect('prints a passing profile only under verbose', () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-profiles-verify-' });
-      const root = `${dir}/.agents/@montflow/profiles`;
-      yield* fs.makeDirectory(`${root}/good`, { recursive: true });
-      yield* fs.writeFileString(`${root}/good/PROFILE.md`, validProfile('good'));
-
-      const report = yield* Engines.verifyAll(dir).pipe(Effect.provide(TestLive));
-      Vitest.expect(report.issueCount).toBe(0);
-      Vitest.expect(Engines.renderVerifyAll(report)).not.toContain('good:');
-      Vitest.expect(Engines.renderVerifyAll(report, true)).toContain('good:');
     }).pipe(Effect.provide(NodeLive), Effect.scoped),
   );
 
@@ -121,9 +100,7 @@ Vitest.describe('Engines.verifyAll', () => {
       const report = yield* Engines.verifyAll(dir).pipe(Effect.provide(TestLive));
       Vitest.expect(report.issueCount).toBe(0);
       Vitest.expect(report.warningCount).toBe(1);
-      Vitest.expect(Engines.renderVerifyAll(report)).toContain(
-        '1 profile \u00b7 0 issues \u00b7 1 warning',
-      );
+      Vitest.expect(report.entries).toHaveLength(1);
     }).pipe(Effect.provide(NodeLive), Effect.scoped),
   );
 
@@ -235,15 +212,12 @@ Vitest.describe('Engines.filterByStatus', () => {
         'mf-profiles-effect-reviewer',
       ]);
       Vitest.expect(valid[0]?.warningCount).toBe(1);
-      // The list surface must show the warning, not present the entry as clean.
-      Vitest.expect(Renderers.list(valid)).toContain('mf-profiles-effect-reviewer');
-      Vitest.expect(Renderers.list(valid)).toContain('(1 warning)');
     }).pipe(Effect.provide(NodeLive), Effect.scoped),
   );
 });
 
-Vitest.describe('Engines.renderVerifyAll mixed verdict', () => {
-  Vitest.it.effect('counts one error apart from one warning in the per-entry line', () =>
+Vitest.describe('Engines.verifyAll mixed verdict', () => {
+  Vitest.it.effect('counts one error apart from one warning for one profile', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-profiles-mixed-' });
@@ -261,9 +235,6 @@ Vitest.describe('Engines.renderVerifyAll mixed verdict', () => {
       const report = yield* Engines.verifyAll(dir).pipe(Effect.provide(TestLive));
       Vitest.expect(report.issueCount).toBe(1);
       Vitest.expect(report.warningCount).toBe(1);
-      const text = Engines.renderVerifyAll(report);
-      Vitest.expect(text).toContain('broken: ✗ not verified — 1 issue · 1 warning');
-      Vitest.expect(text).not.toContain('broken: ✗ not verified — 2 issues');
     }).pipe(Effect.provide(NodeLive), Effect.scoped),
   );
 });

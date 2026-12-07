@@ -2,7 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, Layer, Path } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
-import { Engines, Renderers } from '../index.js';
+import { Engines } from '../index.js';
 
 const TestLive = Layer.provide(Engines.Live, NodeServices.layer);
 
@@ -32,25 +32,19 @@ const extend = (root: string, name: string, text: string) =>
 const GOOD = (name: string): string =>
   `---\nname: ${name}\ndescription: Apply when ${name}. Do it.\n---\n\n# ${name}\n\nBody for ${name}.\n`;
 
-const HUMAN: Renderers.RenderOptions = { human: true, verbose: false };
-
-const VERBOSE: Renderers.RenderOptions = { human: false, verbose: true };
-
-Vitest.describe('engines and renderers', () => {
-  Vitest.it.effect('list renders one index line per principle', () =>
+Vitest.describe('engines', () => {
+  Vitest.it.effect('list returns one row per principle, name-sorted', () =>
     withRoot((root) =>
       Effect.gen(function* () {
         yield* write(root, 'beta', GOOD('beta'));
         yield* write(root, 'alpha', GOOD('alpha'));
         const rows = yield* Engines.list(root);
-        Vitest.expect(Renderers.list(rows)).toBe(
-          'alpha: Apply when alpha. Do it.\nbeta: Apply when beta. Do it.',
-        );
-        Vitest.expect(Renderers.list(rows, VERBOSE)).toContain(
-          'path=.agents/@montflow/principles/alpha/PRINCIPLE.md',
-        );
-        Vitest.expect(Renderers.list(rows, HUMAN)).toMatch(/^NAME {2,}DESCRIPTION {2,}SOURCE\n/);
-        Vitest.expect(Renderers.list([])).toBe('No principles.');
+        Vitest.expect(
+          rows.map((row) => [row.name, row.description, row.source.kind]),
+        ).toStrictEqual([
+          ['alpha', 'Apply when alpha. Do it.', 'shipped'],
+          ['beta', 'Apply when beta. Do it.', 'shipped'],
+        ]);
       }).pipe(Effect.provide(TestLive)),
     ),
   );
@@ -64,26 +58,12 @@ Vitest.describe('engines and renderers', () => {
           yield* write(root, 'beta', GOOD('beta'));
 
           const single = yield* Engines.show(root, 'alpha');
-          Vitest.expect(Renderers.show(single)).toBe('# alpha\n\nBody for alpha.\n');
+          Vitest.expect(single.map((entry) => entry.body)).toStrictEqual([
+            '# alpha\n\nBody for alpha.',
+          ]);
 
           const batch = yield* Engines.show(root, ' beta , alpha , beta ');
           Vitest.expect(batch.map((entry) => entry.name)).toStrictEqual(['beta', 'alpha']);
-          Vitest.expect(Renderers.show(batch)).toBe(
-            [
-              '<!-- principle: beta (source=shipped) -->',
-              '# beta',
-              '',
-              'Body for beta.',
-              '',
-              '---',
-              '',
-              '<!-- principle: alpha (source=shipped) -->',
-              '# alpha',
-              '',
-              'Body for alpha.',
-              '',
-            ].join('\n'),
-          );
 
           const singleMissing = yield* Engines.show(root, 'nope').pipe(Effect.flip);
           Vitest.expect(singleMissing).toBe(
@@ -115,12 +95,12 @@ Vitest.describe('engines and renderers', () => {
         const all = yield* Engines.verify(root);
         Vitest.expect(all.entries.map((entry) => entry.name)).toStrictEqual(['alpha', 'broken']);
         Vitest.expect(all.issueCount).toBe(1);
-        Vitest.expect(Renderers.verify(all)).toBe(
-          "error broken [description] Must open with its trigger ('Apply when …', 'Apply before …').\nsummary entries=2 issues=1 warnings=0",
-        );
-        Vitest.expect(Renderers.verify(all, { human: true, verbose: true })).toBe(
-          "✓ alpha\n✗ broken [description] Must open with its trigger ('Apply when …', 'Apply before …').\nentries 2 · errors 1 · warnings 0",
-        );
+        Vitest.expect(all.entries[1]?.result.issues).toStrictEqual([
+          {
+            field: 'description',
+            message: "Must open with its trigger ('Apply when …', 'Apply before …').",
+          },
+        ]);
         const one = yield* Engines.verify(root, { name: 'alpha' });
         Vitest.expect(one.issueCount).toBe(0);
         const missing = yield* Engines.verify(root, { name: 'nope' });
@@ -143,24 +123,19 @@ Vitest.describe('engines and renderers', () => {
           yield* extend(root, 'mine', GOOD('mine'));
 
           const rows = yield* Engines.list(root);
-          Vitest.expect(Renderers.list(rows)).toBe(
-            [
-              'alpha: Apply when alpha. Do it. source=extension extends=alpha',
-              'beta: Apply when ours. Do it. source=extension replaces=beta',
-              'mine: Apply when mine. Do it. source=extension',
-            ].join('\n'),
-          );
-          Vitest.expect(Renderers.list(rows, VERBOSE)).toContain(
-            'path=.agents/@montflow/principles/extensions/mine/PRINCIPLE.md',
-          );
+          Vitest.expect(rows.map((row) => [row.name, row.source])).toStrictEqual([
+            ['alpha', { kind: 'extension', mode: 'extends', target: 'alpha' }],
+            ['beta', { kind: 'extension', mode: 'replaces' }],
+            ['mine', { kind: 'extension', mode: 'adds' }],
+          ]);
 
           const extended = yield* Engines.show(root, 'alpha');
-          Vitest.expect(Renderers.show(extended)).toBe(
-            '# alpha\n\nBody for alpha.\n\n## Local additions\n\n- Our rule.\n',
+          Vitest.expect(extended[0]?.body).toBe(
+            '# alpha\n\nBody for alpha.\n\n## Local additions\n\n- Our rule.',
           );
 
           const added = yield* Engines.show(root, 'mine');
-          Vitest.expect(Renderers.show(added)).toBe('# mine\n\nBody for mine.\n');
+          Vitest.expect(added[0]?.body).toBe('# mine\n\nBody for mine.');
 
           const clean = yield* Engines.verify(root);
           Vitest.expect(clean.issueCount).toBe(0);
@@ -178,13 +153,10 @@ Vitest.describe('engines and renderers', () => {
             '---\nname: wrong\ndescription: Fix it.\n---\n\n# B\n\nBody.\n',
           );
           const broken = yield* Engines.verify(root, { name: 'beta' });
-          Vitest.expect(Renderers.verify(broken)).toBe(
-            [
-              "error extension/beta [name] Must match the directory name 'beta'.",
-              "error extension/beta [description] Must open with its trigger ('Apply when …', 'Apply before …').",
-              'summary entries=2 issues=2 warnings=0',
-            ].join('\n'),
-          );
+          Vitest.expect(broken.issueCount).toBe(2);
+          Vitest.expect(
+            broken.entries.flatMap((entry) => entry.result.issues.map((i) => i.field)),
+          ).toStrictEqual(['name', 'description']);
         }).pipe(Effect.provide(TestLive)),
       ),
   );

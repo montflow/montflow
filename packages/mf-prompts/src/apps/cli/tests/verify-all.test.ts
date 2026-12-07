@@ -2,7 +2,6 @@ import { NodeServices } from '@effect/platform-node';
 import { Effect, Layer, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Engines from '../engines.apps.module.js';
-import * as Renderers from '../renderers.apps.module.js';
 import { PromptStore } from '../../../services/index.js';
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
@@ -76,24 +75,6 @@ Vitest.describe('Engines.verifyAll', () => {
         report.entries.filter((entry) => !entry.result.valid).map((entry) => entry.name),
       ).toStrictEqual(['broken', 'bad']);
       Vitest.expect(report.issueCount).toBeGreaterThan(0);
-    }),
-  );
-
-  Vitest.it.effect('renders a failing summary naming each bad prompt, not the passing one', () =>
-    Effect.gen(function* () {
-      const report = yield* run();
-      const text = Renderers.verifyAll(report);
-      Vitest.expect(text).toContain('broken:');
-      Vitest.expect(text).toContain('bad:');
-      Vitest.expect(text).not.toContain('good:');
-      Vitest.expect(text).toContain('3 prompts');
-    }),
-  );
-
-  Vitest.it.effect('prints a passing prompt only under verbose', () =>
-    Effect.gen(function* () {
-      const report = yield* run();
-      Vitest.expect(Renderers.verifyAll(report, { verbose: true })).toContain('good:');
     }),
   );
 });

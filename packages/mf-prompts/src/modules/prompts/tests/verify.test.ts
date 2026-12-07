@@ -252,17 +252,17 @@ Vitest.describe('Prompts.verifyPromptFile variables', () => {
   });
 });
 
-Vitest.describe('Prompts.verifyPromptFile confirm fields', () => {
-  const confirmFile = (rest: VariableOverride): string =>
-    promptFile({
-      name: 'audit',
-      template: 'Flag: {{flag}}{{#if child}} {{child}}{{/if}}',
-      variables: [
-        variableFile('flag', { type: 'confirm', ...rest }),
-        variableFile('child', { required: false, when: { controller: 'flag', truthy: true } }),
-      ],
-    });
+const confirmFile = (rest: VariableOverride): string =>
+  promptFile({
+    name: 'audit',
+    template: 'Flag: {{flag}}{{#if child}} {{child}}{{/if}}',
+    variables: [
+      variableFile('flag', { type: 'confirm', ...rest }),
+      variableFile('child', { required: false, when: { controller: 'flag', truthy: true } }),
+    ],
+  });
 
+Vitest.describe('Prompts.verifyPromptFile confirm fields', () => {
   Vitest.it('diagnoses every field a confirm cannot carry', () => {
     const result = Prompts.verifyPromptFile(
       'audit',

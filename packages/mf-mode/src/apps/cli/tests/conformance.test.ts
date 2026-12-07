@@ -1,0 +1,206 @@
+import { NodeServices } from '@effect/platform-node';
+import * as Vitest from '@effect/vitest';
+import { conform } from '@montflow/cli/testing';
+import { Effect, Layer, Path, Schema } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
+import { Engines, makeCommand } from '../index.js';
+
+/**
+ * Every top-level `mf mode` command that prints records, run through the
+ * output contract in each mode and compared to a stored snapshot.
+ *
+ * Roots are relative to the package directory (the test runner's working
+ * directory) and the environment is pinned, so the paths and slot states in
+ * the snapshots are the same on every machine.
+ */
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
+
+const BASE = 'node_modules/.cache/mf-mode-conformance';
+
+/** What the commands read from the environment, pinned for one case under its root. */
+const envOf = (root: string) => ({
+  PATH: `${root}/bin`,
+  XDG_CONFIG_HOME: `${root}/xdg`,
+  HOME: `${root}/home`,
+  MF_MODE_HARNESS: 'claude-code',
+  MF_MODE_WORKSPACE_CONFIG: '',
+  MF_MODE_BROWSER: '',
+  CLAUDECODE: '',
+  OPENCODE: '',
+  CODEX_THREAD_ID: '',
+  ANTIGRAVITY_AGENT: '',
+  ANTIGRAVITY_CONVERSATION_ID: '',
+});
+
+/** Pins the environment for the scope and restores the previous values after it. */
+const pinnedEnv = (pinned: Readonly<Record<string, string>>) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      // oxlint-disable-next-line montflow/no-process-env -- test fixture: the commands under test read the process environment; it is pinned here and restored on release.
+      const env = process.env;
+      const saved = Object.fromEntries(Object.keys(pinned).map((key) => [key, env[key]]));
+      Object.assign(env, pinned);
+
+      return saved;
+    }),
+    (saved) =>
+      Effect.sync(() => {
+        // oxlint-disable-next-line montflow/no-process-env -- restores what pinnedEnv replaced.
+        const env = process.env;
+
+        for (const [key, value] of Object.entries(saved)) {
+          if (value === undefined) delete env[key];
+          else env[key] = value;
+        }
+      }),
+  );
+
+/** A fresh relative root for one case, with a fake `codex` on its pinned PATH; removed afterwards. */
+const withRoot = <A, E, R>(name: string, use: (root: string) => Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = yield* Path.Path;
+    const root = `${BASE}/${name}`;
+    yield* Effect.acquireRelease(fs.remove(root, { recursive: true, force: true }), () =>
+      fs
+        .remove(root, { recursive: true, force: true })
+        .pipe(Effect.ignore({ log: 'Warn', message: 'Could not remove the conformance root' })),
+    );
+    const bin = path.join(root, 'bin');
+    yield* fs.makeDirectory(bin, { recursive: true });
+    yield* fs.writeFileString(path.join(bin, 'codex'), '#!/bin/sh\nexit 0\n');
+    yield* fs.chmod(path.join(bin, 'codex'), 0o755);
+    yield* pinnedEnv(envOf(root));
+
+    return yield* use(root);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(Engines.StoreLive.pipe(Layer.provideMerge(NodeServices.layer))),
+  );
+
+const snapshot = (name: string): string =>
+  new URL(`./snapshots/${name}.json`, import.meta.url).pathname;
+
+const conforms = (name: string, args: ReadonlyArray<string>) =>
+  Effect.promise(() =>
+    conform({ command: makeCommand(), args, snapshot: snapshot(name), program: 'mf mode' }),
+  );
+
+const writeFile = Effect.fnUntraced(function* (file: string, text: string) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+  yield* fs.writeFileString(file, text);
+});
+
+const EXAMPLE_TRACE = Effect.fnUntraced(function* () {
+  const path = yield* Path.Path;
+
+  return path.resolve(
+    import.meta.dirname,
+    '../../../../skills/mf-mode-observe/references/example.trace.jsonl',
+  );
+});
+
+Vitest.describe('mf mode conformance', () => {
+  Vitest.it.effect('doctor conforms', () =>
+    withRoot('doctor', (root) => conforms('doctor', ['doctor', '--check', '--dir', root])),
+  );
+
+  Vitest.it.effect('roles conforms', () =>
+    withRoot('roles', (root) =>
+      Effect.gen(function* () {
+        yield* Engines.set(root, 'feature', ['claude-code:opus:xhigh,codex:gpt-5.5:high']);
+        yield* Engines.set(root, 'arena-runners', ['claude-code:opus', 'codex:gpt-5.5:high']);
+        yield* conforms('roles', ['roles', '--dir', root]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('verify conforms', () =>
+    withRoot('verify', (root) =>
+      Effect.gen(function* () {
+        yield* writeFile(
+          `${root}/.agents/@montflow/mode/roles.json`,
+          toJson({ version: 1, roles: { feature: [[{ harness: 'codex', model: 'fable' }]] } }),
+        );
+        yield* conforms('verify', ['verify', '--dir', root]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('dispatch conforms', () =>
+    withRoot('dispatch', (root) =>
+      Effect.gen(function* () {
+        yield* Engines.set(root, 'arena-runners', ['claude-code:opus', 'codex:gpt-5.5:high']);
+        yield* writeFile(`${root}/brief.md`, 'Fix the bug.\n');
+        yield* conforms('dispatch', [
+          'dispatch',
+          'arena-runners',
+          '--seat',
+          '2',
+          '--brief',
+          `${root}/brief.md`,
+          '--profile',
+          'none',
+          '--dry-run',
+          '--dir',
+          root,
+        ]);
+      }),
+    ),
+  );
+
+  // The file paths are absolute (resolved against --dir), so this case prints the fields that are not paths.
+  Vitest.it.effect('report conforms', () =>
+    withRoot('report', (root) =>
+      Effect.gen(function* () {
+        yield* conforms('report', [
+          'report',
+          yield* EXAMPLE_TRACE(),
+          '--out',
+          root,
+          '--no-images',
+          '--fields',
+          'images,reason,events,problems,next',
+          '--dir',
+          root,
+        ]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('pr conforms', () =>
+    withRoot('pr', (root) =>
+      Effect.gen(function* () {
+        yield* writeFile(`${root}/body.md`, '## Summary\n\nShip it.\n');
+        yield* conforms('pr', ['pr', 'check', '--body-file', 'body.md', '--dir', root]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('workspace conforms', () =>
+    withRoot('workspace', (root) =>
+      Effect.gen(function* () {
+        yield* writeFile(
+          `${root}/.agents/@montflow/mode/workspace.json`,
+          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
+        );
+        yield* conforms('workspace', ['workspace', '--dir', root]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('issue conforms', () =>
+    withRoot('issue', (root) =>
+      Effect.gen(function* () {
+        yield* writeFile(
+          `${root}/.agents/@montflow/mode/workspace.json`,
+          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
+        );
+        yield* conforms('issue', ['issue', '--dir', root]);
+      }),
+    ),
+  );
+});
