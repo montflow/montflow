@@ -34,13 +34,12 @@ root. Stop at the first failure and show me its output; never work around it.
    utility:
    bun run .agents/references/montflow/scripts/setup.ts
    To install only some utilities, add --only with a comma-separated list
-   from: skills, mode, profiles, prompts, reviews, references,
-   model-fallback. Without --only, install all of them.
+   from: skills, mode, profiles, prompts, references, model-fallback. Without --only, install all of them.
 5. Read the summary line. It must say failed=0.
 6. Add this section to AGENTS.md (create the file if it has none):
 
    ## montflow
-   - CLIs: `bun run --cwd .agents/references/montflow/packages/<pkg> cli <verb> --dir "$PWD"` (mf-skills, mf-mode, mf-profiles, mf-prompts, mf-reviews, mf-references).
+   - CLIs: `bun run --cwd .agents/references/montflow/packages/<pkg> cli <verb> --dir "$PWD"` (mf-skills, mf-mode, mf-profiles, mf-prompts, mf-references).
    - Start rigorous work with `/mf-mode <task>`. Before spawning any subagent, run `mf-mode roles resolve <role>` and follow each seat's `next=`.
    - Re-run or repair the install with the `mf-setup` skill.
 
@@ -63,7 +62,7 @@ flowchart TD
     clone[".agents/references/montflow<br/>(git-ignored clone)"] --> setup["scripts/setup.ts [--only …] [--check]"]
     setup --> reg["mf-references add montflow<br/>adopts the clone, pinned at HEAD<br/>mf-references doctor: .gitignore"]
     reg --> sync["mf-skills sync<br/>standalone skills → .agents/skills"]
-    sync --> doctors["each utility's doctor<br/>mode, profiles, prompts,<br/>reviews, references, model-fallback"]
+    sync --> doctors["each utility's doctor<br/>mode, profiles, prompts,<br/>references, model-fallback"]
     doctors --> verify["each utility's verify"]
     verify --> summary(["summary … failed=0"])
 ```
@@ -74,7 +73,6 @@ flowchart TD
 | `mode` | the `mf-mode` and `mf-mode-*` skills, the `mf-mode-generic-worker` and `mf-mode-comment-sicko` profiles, 24 principles, 22 playbooks | `.agents/skills/`, `.agents/@montflow/profiles/`, `.agents/@montflow/principles/`, `.agents/@montflow/playbooks/` |
 | `profiles` | six reviewer profiles (`mf-profiles-bookkeeper`, `mf-profiles-effect-reviewer`, …), `mf-profiles-create`, `mf-profiles-modify` | `.agents/@montflow/profiles/`, `.agents/skills/` |
 | `prompts` | `mf-prompts-create`, `mf-prompts-execute` | `.agents/skills/` |
-| `reviews` | `mf-reviews-adversarial`, `mf-reviews-address` | `.agents/skills/` |
 | `references` | `mf-references-add`, `mf-references-find` (montflow itself is always registered) | `.agents/skills/` |
 | `model-fallback` | the `mf-model-fallback-setup` prompt (the plugin itself is OpenCode-only) | `.agents/@montflow/prompts/` |
 
@@ -139,7 +137,6 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | `mf-skills` | `.agents/skills` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete`, `sync`, `version` |
 | `mf-prompts` | `.agents/@montflow/prompts` | `doctor`, `list`, `inspect`, `execute`, `show`, `verify`, `render`, `create`, `modify`, `delete`, `version` |
 | `mf-profiles` | `.agents/@montflow/profiles` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete`, `version` |
-| `mf-reviews` | `.agents/@montflow/reviews` | `doctor`, `list`, `show`, `verify`, `create` (`new`), `resume`, `version` |
 | `mf-references` | `.agents/@montflow/references` | `doctor`, `list`, `show`, `verify`, `add`, `update`, `sync`, `status`, `remove`, `version` |
 | `mf-principles` | `.agents/@montflow/principles`, `.agents/@montflow/principles/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify`, `version` |
 | `mf-playbooks` | `.agents/@montflow/playbooks`, `.agents/@montflow/playbooks/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify`, `version` |

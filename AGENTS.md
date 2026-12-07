@@ -44,7 +44,6 @@ aliases for frozen records.
 | `mf-skills` | Skill store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf-prompts` | Prompt store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf-profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
-| `mf-reviews` | Review series truth: `verify`, `doctor`, `list`, `show`, `create`, and `resume`. |
 | `mf-references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
 | `mf-principles` | Principle store truth: `list`, `show` (and shorthand `mf-principles <a,b>`), and `verify`. |
 | `mf-playbooks` | Playbook store truth: `list`, `show` (and shorthand `mf-playbooks <a,b>` with required-context footer), and `verify`. |
@@ -109,12 +108,12 @@ aliases for frozen records.
   `bun run hooks:install`, bypass with `git push --no-verify` or `LEFTHOOK=0`.
 - Utility verifies, each runnable alone: `mf-release:check`,
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
-  `mf-model-fallback:check`, `mf-reviews:check`, `mf-references:check`,
+  `mf-model-fallback:check`, `mf-references:check`,
   `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`.
   They verify release metadata (CLI versions, fixed group, tags, changelogs)
   and this repo's own artifacts (`.agents/skills`, `.agents/@montflow/prompts`,
-  `.agents/@montflow/profiles`, `.agents/@montflow/reviews`,
-  `.agents/@montflow/references`, `.agents/@montflow/principles`,
+  `.agents/@montflow/profiles`, `.agents/@montflow/references`,
+  `.agents/@montflow/principles`,
   `.agents/@montflow/playbooks`) plus the `payload.json` manifest of every
   package that ships one. Each artifact family runs its `doctor --check`
   (report-only) and fails on drift; `bun run mf:doctor` is the repair path for
