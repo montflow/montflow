@@ -57,7 +57,8 @@
     "mf:gate:fast": "bun run lint:check && bun run fmt:check && bun run ts:check && bun run mf:check",
     "mf:gate": "bun run lint:check && bun run fmt:check && bun run ts:check && bun run test && bun run test:tui && bun run smoke && bun run mf:check",
     "hooks:install": "lefthook install",
-    "postinstall": "lefthook install && bun run mf:doctor >/dev/null",
+    "plugins:build": "bun scripts/build-opencode-plugins.ts",
+    "postinstall": "lefthook install && bun run mf:doctor >/dev/null && bun run plugins:build >/dev/null",
     "mf:ignore": "bun run scripts/payload-ignore.ts",
     "mf-ignore:check": "bun run scripts/payload-ignore.ts --check"
   },

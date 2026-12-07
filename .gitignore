@@ -275,6 +275,9 @@ tmp/
 .agents/@montflow/model-fallback/
 /opencode.jsonc
 /opencode.json
+# Bundled OpenCode plugin entries are built by `scripts/build-opencode-plugins.ts`
+# against the local bun store; they are machine-local and not committed.
+.opencode/plugins/
 
 # --- montflow session transcripts (local only) ---
 .agents/@montflow/sessions
