@@ -1,6 +1,6 @@
 ---
 name: mf-references-add
-description: Registers a third-party repository as a reference — an https URL, a one-sentence purpose, an optional branch/tag/commit pin, a committed `REFERENCE.md` entry, and a clone under `.agents/references/`. Use when the user asks to add, register, pin, or track reference source code, or when a task needs a dependency's source available locally. A URL that is already registered routes to `update`; that notice is not a completed add.
+description: Registers a third-party repository as a reference — an https URL, a one-sentence purpose, an optional branch/tag/commit pin, a committed `REFERENCE.md` entry, and a clone under `.agents/@montflow/references/<slug>/source`. Use when the user asks to add, register, pin, or track reference source code, or when a task needs a dependency's source available locally. A URL that is already registered routes to `update`; that notice is not a completed add.
 id: f9ecf21554e66e1b
 author: Daniel Montilla
 version: 1.1.0
@@ -42,7 +42,7 @@ mf-references add <url> --purpose "<one sentence>" [--name <slug>] [--ref <branc
 - `--purpose` is required for a URL that is not registered yet. It must be one sentence, 1–280 characters, end with `.`, and contain no `#` or `": "`.
 - `--ref` is a branch, tag, or 7–40 character commit id. Omit it to track the default branch.
 - Every verb is agent-first: the default output is compact and parseable. Pass `--human` for a readable table when a person will read the result, and `--verbose` for additive detail; `--human --verbose` composes. A routed add refuses a `--ref` it cannot apply rather than dropping it.
-- `add` creates `.agents/references/`, its `.gitkeep`, and the `.gitignore` entry itself. Never run `mkdir`, `touch`, `git clone`, or edit `.gitignore` for it.
+- `add` creates the entry directory, its `source/` clone, and the `.gitignore` entry itself. Never run `mkdir`, `touch`, `git clone`, or edit `.gitignore` for it.
 - When the binary is not on `PATH` but the montflow monorepo is the workspace, the equivalent local form is `bun run --cwd packages/mf-references cli add … --dir "$PWD"`.
 
 ## 3. Read the result
@@ -71,7 +71,7 @@ Two other outcomes must be read, not assumed:
 mf-references show <slug> --dir "$PWD"
 ```
 
-Confirm the frontmatter holds the URL, purpose, date, and optional ref the user asked for. The entry path is `.agents/@montflow/references/<slug>/REFERENCE.md`; the clone is `.agents/references/<slug>`.
+Confirm the frontmatter holds the URL, purpose, date, and optional ref the user asked for. The entry path is `.agents/@montflow/references/<slug>/REFERENCE.md`; the clone is `.agents/@montflow/references/<slug>/source`.
 
 ## 5. Never hand-edit the registry
 
@@ -96,6 +96,6 @@ Every verb takes `--dir <root>` (defaults to the working directory). The default
 
 - **Binary / slash command**: `mf-references add …` and `/mf-references add …` — the same engine, the same output.
 - **Store contract**: `.agents/@montflow/references/<slug>/REFERENCE.md` (`packages/mf-references/src/modules/reference/reference.module.ts`).
-- **Lifecycle**: `.agents/references/<slug>` is a plain clone; ownership, dirty state, and ref pins are `status`/`verify` jobs, not this skill's.
+- **Lifecycle**: `.agents/@montflow/references/<slug>/source` is a plain clone; ownership, dirty state, and ref pins are `status`/`verify` jobs, not this skill's.
 - **In-host tool**: `reference_add` performs the same registration; it returns the created/routed/refused lines plus the entry path, so read the first line and the outcome, not byte parity with the CLI.
 - **Changelog and migration**: [CHANGELOG.md](CHANGELOG.md).

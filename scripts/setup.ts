@@ -4,13 +4,13 @@
  *
  *   bun run <montflow>/scripts/setup.ts [--dir <repo>] [--only <a,b>] [--check]
  *
- * Expects this checkout at `<repo>/.agents/references/montflow` (the README's
+ * Expects this checkout at `<repo>/.agents/@montflow/references/montflow/source` (the README's
  * Setup Prompt clones it there). Every step is an existing `mf-*` command run
  * through `bun run --cwd <montflow>/packages/<pkg> cli`, so setup does nothing
  * the CLIs do not already do:
  *
  *   1. register the checkout: `mf-references add` adopts the clone, pinned at
- *      its HEAD, and `mf-references doctor` git-ignores `.agents/references`
+ *      its HEAD, and `mf-references doctor` git-ignores the clone
  *   2. install each selected utility (`mf-skills sync` for skills, `doctor`
  *      for the rest), skills first so playbook references resolve
  *   3. verify each selected utility
@@ -122,10 +122,10 @@ if (unknown.length > 0) {
 // Install order is the table's order, whatever order --only gave.
 const utilities = Object.keys(UTILITIES).filter((name) => selected.includes(name));
 
-const expected = Path.join(dir, '.agents', 'references', 'montflow');
+const expected = Path.join(dir, '.agents', '@montflow', 'references', 'montflow', 'source');
 if (!Fs.existsSync(expected) || Fs.realpathSync(expected) !== Fs.realpathSync(MONTFLOW)) {
   console.log(
-    `refused: this checkout must sit at ${expected}. Clone it there first: git clone ${URL} .agents/references/montflow`,
+    `refused: this checkout must sit at ${expected}. Clone it there first: git clone ${URL} .agents/@montflow/references/montflow/source`,
   );
   process.exit(1);
 }
@@ -182,7 +182,7 @@ console.log(
 );
 if (failures === 0 && !check) {
   console.log(
-    'next: commit .gitignore and the .agents/ files this run wrote (never .agents/references/); run `mf-mode roles set` to choose harnesses and models per role',
+    'next: commit .gitignore and the .agents/ files this run wrote (never the gitignored source clones); run `mf-mode roles set` to choose harnesses and models per role',
   );
 }
 process.exitCode = failures === 0 ? 0 : 1;

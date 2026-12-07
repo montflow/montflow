@@ -253,7 +253,7 @@ $RECYCLE.BIN/
 # End of https://www.toptal.com/developers/gitignore/api/node,macos,svelte,windows,obsidian,visualstudiocode,turbo
 # --- montflow skills workspace ---
 .agents/@montflow/workspace.json
-.agents/references
+.agents/@montflow/references/*/source
 
 
 # --- scratch / test ---
