@@ -12,7 +12,7 @@ description: "Create a clean git worktree and branch off trunk, bootstrap depend
 2. Create and surface the worktree in one step via `mf mode workspace open --name <name> --type <type>` (or `mf mode workspace spawn --name <name> --type <type>` to also launch the orchestrator harness). `mf-mode` creates `<repo>/<type>/<issue>-<slug>` off `origin/<trunk>`, runs configured `worktree.bootstrap` steps inside `worktree.shell` when set, and opens the workspace through the configured provider. Never invoke terminal-multiplexer CLIs directly.
    - Preview with `--dry-run` first when unsure of the target.
    - If the worktree already exists and needs setup re-run, execute `mf mode workspace bootstrap --cwd <path>`.
-   - If the command halts with `HALT:` because no workspace configuration exists, stop and recommend walking through setup with **mf-mode-workspace-configuration-setup**.
+   - If the command exits 1 with `error: HALT:` on stderr because no workspace configuration exists, stop and recommend walking through setup with **mf-mode-workspace-configuration-setup**.
 
 ## Reply
 

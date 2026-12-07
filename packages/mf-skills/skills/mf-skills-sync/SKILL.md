@@ -23,8 +23,7 @@ flow:
 1. Resolve the source checkout — a local clone, or a reference registered by
    `mf-references-add`
 2. Sync the public skills into the target workspace with `mf skills sync`
-3. Verify with `--check` (or update with `--force` when a skill diverged), then
-   report each skill's outcome
+3. Verify with `--check`, then report each skill's outcome
 
 > **Prerequisite**: Load the [executing-skills](../executing-skills/SKILL.md)
 > skill before running this pipeline. It governs how skills are loaded,
@@ -84,10 +83,19 @@ bun run --cwd "$S/apps/cli" cli skills sync --target "$PWD"
 bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD"
 ```
 
-Sync is idempotent and leaves unrelated skills untouched. The report groups
-skills as `Created`, `Updated`, `Unchanged`, `Refused` (diverged without
-`--force`), and `Skipped` (internal), with a
-count line beneath.
+Sync is idempotent and leaves unrelated skills untouched. It prints one
+record per source skill, `name=<skill> outcome=<outcome> reason=<reason>`:
+
+```text
+name=alpha outcome=added reason=""
+name=beta outcome=updated reason=""
+name=secret outcome=skipped reason=internal
+```
+
+`outcome` is `added`, `updated`, `unchanged`, or `skipped`; `reason` says why a
+skill was skipped (`internal`, `cli-owned`, or `diverged`) and is empty
+otherwise. `--verbose` adds `files` (`file:outcome` pairs), `source`, and
+`target`; `--count` prints only the number of records.
 
 ## 4. Verify
 
@@ -95,10 +103,12 @@ count line beneath.
 bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD" --check
 ```
 
-`--check` reports the same outcomes, writes nothing, and exits `1` on drift. A
-non-zero exit means the target is behind the source — re-run step 3. Each
-outcome is `current`, `stale`, `diverged`, or `unmanaged`; a `diverged` skill
-was edited locally, so review the named files before passing `--force`.
+`--check` prints the same records, writes nothing, and exits `1` on drift. A
+non-zero exit means the target is behind the source: stderr carries
+`error: drift: <n> skills would change: <names>` and a `fix:` line with the
+write command to re-run (step 3). A skill with `reason=diverged` was edited
+locally and carries `metadata.diverged: true`; sync leaves it alone, so review
+it by hand rather than expecting sync to overwrite it.
 
 Sync writes `.agents/skills/.montflow-sync.json` recording the source path,
 remote, commit, ref, version, and a version plus hash per skill. `mf version --dir <workspace>` reports it. The full update path, including

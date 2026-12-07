@@ -13,8 +13,10 @@ The interactive menu is a different command: `/mf-skills`,
 - `engines.apps.module.ts` — the operations (`list`, `load`, `verify`,
   `create`, `modify`, `remove`) plus `resolveListStatus` for
   `list --status valid|invalid`. Structured in, data out: no argv, no output.
-- `renderers.apps.module.ts` — pure `data -> text`, carrying the **token
-  contract** (lean by default, `--verbose` only adds, failures never suppressed)
+- `rows.apps.module.ts` — the output schemas (`defineOutput`) and pure
+  `data -> rows` builders; `respond` from `@montflow/cli` renders them under the
+  [output contract](../../../../mf-cli/CONTRACT.md) (`key=value` records by
+  default, `--verbose` only adds fields, failures go to stderr with a `fix:` line)
 - `command.apps.module.ts` — the domain command tree loaded by `apps/cli`
 - `slash.apps.module.ts` — the `/mf-skills` parser, `run`, and `register`
 
@@ -28,10 +30,9 @@ The interactive menu is a different command: `/mf-skills`,
 - **`--target` (alias `--dir`) overrides the workspace root**, not the skills
   directory: the store always reads `<root>/.agents/skills`. Default is the
   working directory.
-- **A non-zero exit is set inside the handler** via `exitFailed`, not by failing
-  the handler. Failing would make `Command.run` render a second error report on
-  top of ours. `process.exitCode` rather than `process.exit` leaves stdout to
-  flush when piped.
+- **A failure is `checkFailed(message, fix)` (exit 1) or `usage(message, fix)`
+  (exit 2).** The handler prints its records first, then fails; the contract
+  writes `error:` and `fix:` to stderr so stdout stays parseable.
 - **Verification is mechanical and pure.** `verify [name]` checks one skill or
   every skill under the root; a directory without a readable `SKILL.md` counts
   as invalid rather than aborting the run.

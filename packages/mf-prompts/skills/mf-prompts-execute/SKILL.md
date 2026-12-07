@@ -26,7 +26,7 @@ takes, supply what is required, run it on a model, and use the reply.
 Two ways in, over the same engines:
 
 ```bash
-mf prompts <subcommand> …      # the binary — scriptable, real exit codes
+mf prompts list                 # the binary — scriptable, real exit codes
 /mf-prompts <subcommand> …     # the same command in the OpenCode host
 ```
 
@@ -36,7 +36,7 @@ session, returning the reply. The `/mf-prompts` slash command does the same in
 the host. The **binary** has no model runtime, so its `execute` validates,
 renders, and stops there.
 
-From a Montflow checkout, run `bun run mf prompts <subcommand>`. Use `--dir`
+From a Montflow checkout, run `bun run mf prompts list`. Use `--dir`
 to point at another repository's `.agents/@montflow/prompts` store.
 
 ## 1. Ensure the Skills Are Installed
@@ -49,7 +49,7 @@ mf prompts doctor          # install or repair
 mf prompts doctor --check  # report only, change nothing
 ```
 
-`doctor` reports one line per skill:
+`doctor` prints one record per skill, `skill=<name> status=<status> detail=<why>`:
 
 | status       | meaning                                                  |
 | ------------ | -------------------------------------------------------- |
@@ -61,8 +61,9 @@ mf prompts doctor --check  # report only, change nothing
 | `repaired`   | doctor just rewrote it                                   |
 
 `installed`, `repaired`, and `ok` all count as usable. When anything else
-remains, the binary exits non-zero and the slash command reports an error
-notification. Run plain `doctor` and retry.
+remains, the binary exits 1 and writes `error: …` and `fix: mf prompts doctor`
+to stderr; the slash command reports an error notification. Run plain `doctor`
+and retry.
 
 If `execute` stops with _"Prompts skills are not ready"_, that is this step
 failing. Run `doctor`, then retry.
@@ -70,8 +71,8 @@ failing. Run `doctor`, then retry.
 ## 2. Find the Prompt
 
 ```bash
-mf prompts list                   # names only
-mf prompts list --verbose         # plus description, model, and variable count
+mf prompts list                   # name=<name> warnings=<n>, one record per prompt
+mf prompts list --verbose         # plus description, model, variables, and required
 mf prompts list --status valid    # only files that pass verification
 mf prompts list --status invalid  # only files that fail verification
 ```
@@ -88,29 +89,21 @@ mf prompts inspect <name> [key=value ...]
 
 Or call the `prompt_inspect` tool with `name` and optional `values`.
 
-For a prompt described _"Draft a commit message."_, pinned to model
-`opencode-go/deepseek-v4.1-flash`, loading skill `planning-git-commits`, with a
-required `files` and an optional `scope`:
+The binary prints one record per variable. For a prompt `commit-message` with a
+required `files` and an optional `scope`, before any value is supplied:
 
 <!-- verified-output:inspect -->
 
 ```
-commit-message — Draft a commit message.
-  model     opencode-go/deepseek-v4.1-flash
-  skills    planning-git-commits
-  variables 2 (1 required, 1 optional)
-
-  NAME   TYPE  REQUIRED  DEFAULT  VALUE
-  ─────  ────  ────────  ───────  ─────
-  files  text  yes       —        —
-  scope  text  no        —        —
-
-Missing required values: files
-  Supply them as key=value pairs, or set "required": false in the prompt file.
+variable=files type=text required=true default="" value="" missing=true
+variable=scope type=text required=false default="" value="" missing=false
 ```
 
-`DEFAULT` is what gets used when the field is left blank. `VALUE` is the
-effective value given whatever you have supplied so far. `—` means empty.
+`default` is what gets used when the field is left blank. `value` is the
+effective value given whatever you have supplied so far. `""` means empty.
+`missing=true` marks a required variable with no value: supply it as a
+`key=value` pair, or set `"required": false` in the prompt file. `--verbose`
+adds the prompt's `prompt`, `description`, `model`, and `skills` to each record.
 
 ## 4. Execute It
 
@@ -130,9 +123,10 @@ rendered prompt in a native session and returns the reply.
   prompt leaves it open.
 - **Every required variable must be supplied.** Optional and defaulted
   variables are not demanded.
-- The binary validates, renders, and prints what _would_ be sent, exiting
-  non-zero on any refusal. The slash command and `prompt_execute` actually run
-  it and report their own actionable refusals.
+- The binary validates, renders, and prints what _would_ be sent as raw text,
+  exiting 1 on any refusal with `error: <message>` and `fix: <command>` on
+  stderr. The slash command and `prompt_execute` actually run it and report
+  their own actionable refusals.
 
 ### When it refuses
 
@@ -166,9 +160,9 @@ same prompt.
 - **Engines** — `list`, `load`, `verify`, `inspect`, `render`, `plan`, `doctor`,
   `create`, `modify`, `remove` — plus the input grammars both front ends share:
   `packages/mf-prompts/src/apps/cli/engines.apps.module.ts`
-- **Renderers** and the token contract (lean by default, `--verbose` only adds,
-  failures never suppressed):
-  `packages/mf-prompts/src/apps/cli/renderers.apps.module.ts`
+- **Output contract** (`key=value` records by default, `--verbose` only adds,
+  `--json`, `--fields`, `--count`, `--human`; failures as `error:` + `fix:` on
+  stderr): `packages/mf-cli/CONTRACT.md`
 - **Terminal command tree** (`effect/cli`):
   `packages/mf-prompts/src/apps/cli/command.apps.module.ts`
 - **Slash parser** (registered as `/mf-prompts`):

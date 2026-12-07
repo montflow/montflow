@@ -53,10 +53,10 @@ skill names to load first).
 
 **Diverging from the standard.** A montflow skill that intentionally does not
 follow the full standard carries `metadata.diverged: true`. The verifier then
-exempts it: `mf skills verify` reports `✓ diverged` instead of checking the
-standard, and the interactive menu hides `Transform to standard`. On the target
-side, `mf skills sync` leaves a diverged skill alone (reported
-`Skipped (diverged)`), so the skill stops receiving upstream updates until the
+exempts it: `mf skills verify` prints no finding for it and exits 0 instead of
+checking the standard, and the interactive menu hides `Transform to standard`.
+On the target side, `mf skills sync` leaves a diverged skill alone (reported
+`outcome=skipped reason=diverged`), so the skill stops receiving upstream updates until the
 flag is removed. Use this only when a skill must keep a non-standard shape on
 purpose. Generic and vendored skills never need it — they are not held to the
 standard anyway.
@@ -93,13 +93,17 @@ Add only what the skill needs: `CHANGELOG.md` (dated entries), `references/`,
 - The directory name equals frontmatter `name`.
 - `id` is 16 lowercase hex chars; `version` is SemVer; `author` and `description` are non-empty.
 - The body has `# When To Use`, `# Pipeline`, and `# Reference`.
-- A diverged skill reports `✓ diverged`; every other montflow skill verifies clean.
+- A diverged skill prints no finding; every other montflow skill verifies clean.
 - Verify mechanically, then fix every issue it reports:
 
 ```bash
 mf skills verify <name>          # the binary, scriptable
 /mf-skills verify <name>         # the same command in the OpenCode host
 ```
+
+A clean skill prints nothing and exits 0. Each finding is one
+`name=<skill> field=<field> message="<what is wrong>"` record; exit 1 means
+at least one finding, and the `fix:` line on stderr is the next command.
 
 - Nothing outside `.agents/skills/` was touched.
 

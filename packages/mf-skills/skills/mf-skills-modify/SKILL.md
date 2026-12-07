@@ -33,7 +33,7 @@ Confirm which skill to change; if unspecified, ask. Locate it at
 Read `SKILL.md` and every supporting file. Note the frontmatter (`name`, `id`,
 `author`, `version`, `license`, `groups`, `dependencies`) and the body's three
 sections. Also note `metadata.diverged: true`: a skill carrying it is exempt
-from the standard, so `mf skills verify` reports `✓ diverged` rather than
+from the standard, so `mf skills verify` prints no finding for it rather than
 checking the shape.
 
 ## 3. Plan and Confirm the Change
@@ -50,7 +50,8 @@ entry. Present the plan before editing.
   `metadata.diverged: true` when the skill carries it.
 - Add `metadata.diverged: true` only when the skill must intentionally keep a
   non-standard shape; the verifier will stop holding it to the standard, and
-  `mf skills sync` will stop overwriting the skill (reported `Skipped (diverged)`)
+  `mf skills sync` will stop overwriting the skill (reported
+  `outcome=skipped reason=diverged`)
   so it stops receiving upstream updates.
 - Keep the description saying WHEN to use the skill.
 - Reference existing skills only; do not invent dependency names.
@@ -68,7 +69,11 @@ mf skills verify <name>          # the binary, scriptable
 /mf-skills verify <name>         # the same command in the OpenCode host
 ```
 
-- A diverged skill verifying as `✓ diverged` is a pass, not a failure.
+A clean skill prints nothing and exits 0. Each finding is one
+`name=<skill> field=<field> message="<what is wrong>"` record; exit 1 means
+at least one finding, and the `fix:` line on stderr is the next command.
+
+- A diverged skill printing no finding is a pass, not a failure.
 
 - Nothing outside the target skill directory was touched.
 

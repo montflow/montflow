@@ -20,7 +20,11 @@ From a shell, run the binary from the package:
 bun run --cwd apps/cli cli profiles list
 ```
 
-Both forms read the same store and return the same report text.
+Both forms read the same store. The slash command replies in plain sentences;
+the binary prints one `key=value` record per line (`name=<name>
+description=<text> warnings=<n>` for `list`), per the
+[output contract](../mf-cli/CONTRACT.md). `show` prints the profile document
+raw on both.
 
 ## Storage
 
@@ -54,7 +58,10 @@ One directory per profile, one file per profile:
   or more profiles to narrow the check; omit names for the whole store. A named
   profile with no file is reported as `Profile not found.` Fails with the issue
   list when anything is off. The binary form is
-  `mf profiles verify [--all] [<name>...] [--dir <path>]`.
+  `mf profiles verify [--all] [<name>...] [--dir <path>]`: one
+  `profile=<name> severity=error|warning field=<field> message=<text>` record
+  per finding, exit 1 with `error:` and `fix:` lines on stderr when any profile
+  fails.
 - On both, `--dir` is the **workspace root**; the store is
   `<root>/.agents/@montflow/profiles`.
 - `create` requires `--description`. Absent flags mean defaults (create), keep (modify).

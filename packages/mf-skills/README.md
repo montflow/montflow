@@ -11,7 +11,7 @@ this package only inspects and modifies them.
 ## Surfaces
 
 ```bash
-mf skills <subcommand> …      # the binary — scriptable, real exit codes
+mf skills list                 # the binary — scriptable, real exit codes
 /mf-skills <subcommand> …     # the same command in the OpenCode host
 ```
 
@@ -21,9 +21,10 @@ whose `SKILL.md` passes or fails verification. `verify` checks each `SKILL.md`
 against its ownership class (`Skill.verifySkillFile`): montflow skills
 (`mf-*`) must satisfy the full standard, while generic and vendored
 skills only have to exist. A montflow skill carrying `metadata.diverged: true`
-in its frontmatter is exempt from the standard — `verify` reports it as
-`✓ diverged`, and the interactive menu hides `Transform to standard`. The CLI
-exits non-zero when a skill fails. Store commands
+in its frontmatter is exempt from the standard — `verify` prints no finding for
+it, and the interactive menu hides `Transform to standard`. `verify` prints one
+`name=<skill> field=<field> message=<text>` record per finding and exits 1 when
+a skill fails. Store commands
 accept `--dir` to target a workspace root other than the working directory;
 `sync` instead takes `--source`/`--target` (see below).
 
@@ -38,7 +39,7 @@ result and reports the outcome. Agents call them through `skill_create` /
 `sync` copies every public skill from a montflow checkout into a workspace:
 
 ```bash
-mf skills sync --source <checkout> --target <workspace-root> [--check] [--verbose]
+mf skills sync --source <checkout> --target <workspace-root> [--check]
 ```
 
 - `--target` is the workspace root; skills land in `<root>/.agents/skills/<name>/`.
@@ -51,15 +52,16 @@ mf skills sync --source <checkout> --target <workspace-root> [--check] [--verbos
   `metadata.internal: true`. Internal skills (e.g. `mf-skills-sync`) are
   skipped, reported, and never copied.
 - A target skill carrying `metadata.diverged: true` is the workspace's own
-  copy: sync leaves it alone (reported `Skipped (diverged)`) and never counts
+  copy: sync leaves it alone (reported `outcome=skipped reason=diverged`) and never counts
   it as drift. It stops receiving upstream updates until the flag is removed.
 - Each skill directory is copied whole — `SKILL.md`, plus `CHANGELOG.md`,
   `GATES.md`, and any other file when present — and unrelated skills at the
   target are left untouched.
-- Outcomes are grouped as `Created`, `Updated`, `Unchanged`, and `Skipped`,
-  with a count line; `--check` adds `✓ current.` or a `✗ drift` line.
-- `--check` reports the same outcomes, writes nothing, and exits `1` on drift.
-- `--verbose` adds one line per file under the skill it came from.
+- Output is one `name=<skill> outcome=<outcome> reason=<reason>` record per
+  source skill; `outcome` is `added`, `updated`, `unchanged`, or `skipped`.
+- `--check` prints the same records, writes nothing, and exits `1` on drift,
+  with `error: drift: …` and a `fix:` line on stderr.
+- The global `--verbose` adds the `files`, `source`, and `target` fields.
 
 ## Packaged skills
 

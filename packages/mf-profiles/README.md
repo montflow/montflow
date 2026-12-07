@@ -18,7 +18,7 @@ const program = Effect.gen(function* () {
 ## Surfaces
 
 - `/mf-profiles <subcommand> …` — the slash command in the OpenCode host.
-- `mf profiles <subcommand> …` — the same command as a binary.
+- `mf profiles list` — the same command as a binary.
 - `profile_execute` — run a stored profile on a task in a native session.
 
 ## Payload

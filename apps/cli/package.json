@@ -36,6 +36,7 @@
   },
   "scripts": {
     "cli": "bun run src/main.ts",
+    "check:artifacts": "bun run scripts/artifacts-check.ts",
     "build": "bun build src/main.ts --target=bun --outfile dist/mf.js --external @montflow/skills --external @montflow/prompts --external @montflow/profiles --external @montflow/references --external @montflow/principles --external @montflow/playbooks --external @montflow/mode --external @montflow/model-fallback",
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt .",
