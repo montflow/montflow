@@ -6,39 +6,32 @@ import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 
 /**
- * The cross-package invariant: every listed `mf-*` binary reports
- * the version its own `package.json` declares, through both `--version` and
- * `version --json`.
- *
- * This spawns the real binaries on purpose. A unit test over the shared
- * renderer cannot catch a package that was never wired to it, and that is the
- * exact drift this task exists to prevent.
+ * The CLI identity invariant: `apps/cli` (`mf`) reports the version its
+ * `package.json` declares, through both `--version` and `version --json`,
+ * whether run from source (`src/main.ts`) or from the built bundle (`dist/mf.js`).
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../../..');
-const CLI_PACKAGES = ['mf-skills', 'mf-prompts', 'mf-profiles', 'mf-mode'] as const;
+const CLI_DIR = join(REPO_ROOT, 'apps', 'cli');
 
 interface Manifest {
   readonly name: string;
   readonly version: string;
 }
 
-const packageDir = (name: (typeof CLI_PACKAGES)[number]): string =>
-  join(REPO_ROOT, 'packages', name);
-
-const manifestOf = async (name: (typeof CLI_PACKAGES)[number]): Promise<Manifest> => {
-  const text = await readFile(join(packageDir(name), 'package.json'), 'utf8');
-  // SAFETY: every entry is a package.json this repository owns and the test
-  // compares the decoded fields the binary reports; a malformed one fails the
-  // assertions loudly rather than being trusted.
+const manifestOf = async (): Promise<Manifest> => {
+  const text = await readFile(join(CLI_DIR, 'package.json'), 'utf8');
+  // SAFETY: apps/cli/package.json is owned by this repository and the test
+  // compares the decoded fields the binary reports; a malformed one fails loudly.
   return JSON.parse(text) as Manifest;
 };
 
-const run = (name: (typeof CLI_PACKAGES)[number], args: ReadonlyArray<string>) => {
-  const main = join(packageDir(name), 'src/apps/cli/main.ts');
-  const result = spawnSync('bun', ['run', main, ...args], {
-    cwd: packageDir(name),
+const runEntry = (entry: string, args: ReadonlyArray<string>) => {
+  const result = spawnSync('bun', ['run', entry, ...args], {
+    cwd: CLI_DIR,
     encoding: 'utf8',
+    // oxlint-disable-next-line montflow/no-process-env -- the spawned CLI needs the runner's PATH; only the update check is disabled.
+    env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 };
@@ -46,38 +39,32 @@ const run = (name: (typeof CLI_PACKAGES)[number], args: ReadonlyArray<string>) =
 /** One throwaway workspace root. */
 const withWorkspace = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.acquireUseRelease(
-    Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-version-five-'))),
+    Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-version-cli-'))),
     use,
     (root) => Effect.promise(() => rm(root, { recursive: true, force: true })),
   );
 
-Vitest.describe('version across every listed CLI runtime', () => {
+Vitest.describe('version across mf CLI runtime', () => {
   Vitest.it(
-    'every binary reports the version in its own package.json',
+    'apps/cli/src/main.ts reports the version in apps/cli/package.json',
     async () => {
-      const reported = await Promise.all(
-        CLI_PACKAGES.map(async (name) => {
-          const manifest = await manifestOf(name);
-          const json = run(name, ['version', '--json']);
-          const flag = run(name, ['--version']);
-          return { name, manifest, json, flag };
-        }),
-      );
+      const manifest = await manifestOf();
+      const main = join(CLI_DIR, 'src', 'main.ts');
+      const json = runEntry(main, ['version', '--json']);
+      const flag = runEntry(main, ['--version']);
 
-      for (const { name, manifest, json, flag } of reported) {
-        Vitest.expect(json.status, `${name} version --json`).toBe(0);
-        Vitest.expect(json.stderr, `${name} stderr`).toBe('');
-        const lines = json.stdout.trim().split('\n');
-        Vitest.expect(lines, `${name} stdout is one JSON line`).toHaveLength(1);
-        const identity: unknown = JSON.parse(lines[0] ?? '');
-        Vitest.expect(identity).toMatchObject({
-          name: manifest.name,
-          version: manifest.version,
-          source: 'package',
-        });
-        Vitest.expect(flag.status, `${name} --version`).toBe(0);
-        Vitest.expect(flag.stdout.trim().endsWith(`v${manifest.version}`)).toBe(true);
-      }
+      Vitest.expect(json.status, 'mf version --json').toBe(0);
+      Vitest.expect(json.stderr, 'mf stderr').toBe('');
+      const lines = json.stdout.trim().split('\n');
+      Vitest.expect(lines, 'mf stdout is one JSON line').toHaveLength(1);
+      const identity: unknown = JSON.parse(lines[0] ?? '');
+      Vitest.expect(identity).toMatchObject({
+        name: manifest.name,
+        version: manifest.version,
+        source: 'package',
+      });
+      Vitest.expect(flag.status, 'mf --version').toBe(0);
+      Vitest.expect(flag.stdout.trim().endsWith(`v${manifest.version}`)).toBe(true);
     },
     120_000,
   );
@@ -85,10 +72,11 @@ Vitest.describe('version across every listed CLI runtime', () => {
   Vitest.it.effect('version --dir reports an unmanaged store and then the manifest version', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
+        const main = join(CLI_DIR, 'src', 'main.ts');
         const store = join(root, '.agents', 'skills');
         yield* Effect.promise(() => mkdir(store, { recursive: true }));
 
-        const unmanaged = run('mf-skills', ['version', '--json', '--dir', root]);
+        const unmanaged = runEntry(main, ['version', '--json', '--dir', root]);
         const unmanagedIdentity: unknown = JSON.parse(unmanaged.stdout.trim());
         Vitest.expect(unmanagedIdentity).toMatchObject({ store: { status: 'unmanaged' } });
 
@@ -104,7 +92,7 @@ Vitest.describe('version across every listed CLI runtime', () => {
           ),
         );
 
-        const managed = run('mf-skills', ['version', '--json', '--dir', root]);
+        const managed = runEntry(main, ['version', '--json', '--dir', root]);
         const managedIdentity: unknown = JSON.parse(managed.stdout.trim());
         Vitest.expect(managedIdentity).toMatchObject({
           store: { status: 'managed', version: '7.6.5', commit: 'd'.repeat(40) },
@@ -114,47 +102,31 @@ Vitest.describe('version across every listed CLI runtime', () => {
   );
 });
 
-Vitest.describe('compiled binary runtime', () => {
+Vitest.describe('built bundle runtime', () => {
   Vitest.it(
-    'a compiled CLI still answers --version, version, and its own commands',
+    'built apps/cli/dist/mf.js answers --version, version --json, and version --dir',
     async () => {
-      const root = await mkdtemp(join(tmpdir(), 'mf-version-compiled-'));
+      const root = await mkdtemp(join(tmpdir(), 'mf-version-bundle-'));
       try {
-        const manifest = await manifestOf('mf-profiles');
-        const artifact = join(root, 'mf-profiles');
-        const build = spawnSync(
-          'bun',
-          [
-            'build',
-            join(packageDir('mf-profiles'), 'src/apps/cli/main.ts'),
-            '--compile',
-            '--outfile',
-            artifact,
-          ],
-          { cwd: packageDir('mf-profiles'), encoding: 'utf8' },
-        );
+        const manifest = await manifestOf();
+        const build = spawnSync('bun', ['run', 'build'], {
+          cwd: CLI_DIR,
+          encoding: 'utf8',
+        });
         Vitest.expect(build.status, build.stderr).toBe(0);
 
-        const offline = {
-          encoding: 'utf8' as const,
-          env: { PATH: '/usr/bin:/bin', HOME: '/tmp/opencode', CI: 'true' },
-        };
-        const flag = spawnSync(artifact, ['--version'], offline);
-        Vitest.expect(flag.status).toBe(0);
+        const bundle = join(CLI_DIR, 'dist', 'mf.js');
+        const flag = runEntry(bundle, ['--version']);
+        Vitest.expect(flag.status, flag.stderr).toBe(0);
         Vitest.expect(flag.stdout.trim().endsWith(`v${manifest.version}`)).toBe(true);
 
-        const json = spawnSync(artifact, ['version', '--json', '--dir', root], offline);
+        const json = runEntry(bundle, ['version', '--json', '--dir', root]);
         Vitest.expect(json.status, json.stderr).toBe(0);
         const identity: unknown = JSON.parse(json.stdout.trim());
         Vitest.expect(identity).toMatchObject({
           name: manifest.name,
           version: manifest.version,
-          source: 'generated',
         });
-        Vitest.expect(identity).not.toHaveProperty('checkout');
-
-        const list = spawnSync(artifact, ['list', '--dir', root], offline);
-        Vitest.expect(list.status, list.stderr).toBe(0);
       } finally {
         await rm(root, { recursive: true, force: true });
       }

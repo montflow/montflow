@@ -115,9 +115,9 @@ export const json = (value: VersionReport): string =>
     store: value.store,
   });
 
-/** `mf-skills` from `@montflow/skills`; also the guide anchor. */
+/** `mf` for `@montflow/cli`, `mf-skills` from `@montflow/skills`; also the guide anchor. */
 export const cliName = (packageName: string) =>
-  `mf-${packageName.split('/').at(-1) ?? packageName}`;
+  packageName === '@montflow/cli' ? 'mf' : `mf-${packageName.split('/').at(-1) ?? packageName}`;
 
 /** The one-line stale notice, naming every fact the reader needs. */
 export const noticeLine = (

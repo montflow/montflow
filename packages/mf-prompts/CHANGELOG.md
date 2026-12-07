@@ -10,7 +10,7 @@
   together in one fixed group and are still never published to npm; the version
   exists so `mf-<cli> version` and the update check have something to compare.
 
-Releases: this package is versioned and tagged by changesets but never published to npm; run the CLIs from a git checkout.
+Releases: published to npm via changesets in the fixed @montflow/cli release group.
 
 ## Unreleased
 

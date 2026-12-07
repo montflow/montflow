@@ -3,7 +3,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { CLIS } from '../index.js';
+import { CLIS, packageDir } from '../index.js';
 
 /**
  * The release guard must fail on the drift it exists to catch, not merely pass
@@ -14,19 +14,17 @@ import { CLIS } from '../index.js';
 const PACKAGE_ROOT = resolve(import.meta.dirname, '../../../..');
 const SCRIPT = join(PACKAGE_ROOT, 'scripts/check-release.ts');
 
-const cliDir = (name: string): string => `packages/mf-${name.replace('@montflow/', '')}`;
-
 /** Copy the guarded files into a throwaway root. */
 const fixture = async (): Promise<string> => {
   const root = await mkdtemp(join(tmpdir(), 'mf-release-guard-'));
   const sources = CLIS.flatMap((name) => [
     {
-      from: join(PACKAGE_ROOT, '../../', cliDir(name), 'package.json'),
-      to: join(root, cliDir(name), 'package.json'),
+      from: join(PACKAGE_ROOT, '../../', packageDir(name), 'package.json'),
+      to: join(root, packageDir(name), 'package.json'),
     },
     {
-      from: join(PACKAGE_ROOT, '../../', cliDir(name), 'CHANGELOG.md'),
-      to: join(root, cliDir(name), 'CHANGELOG.md'),
+      from: join(PACKAGE_ROOT, '../../', packageDir(name), 'CHANGELOG.md'),
+      to: join(root, packageDir(name), 'CHANGELOG.md'),
     },
   ]);
   await Promise.all([
@@ -48,10 +46,14 @@ interface MutableManifest {
   name?: string;
   version?: string;
   private?: boolean;
+  publishConfig?: { access?: string };
+  scripts?: Record<string, string>;
+  files?: string[];
+  bin?: Record<string, string>;
 }
 
 const editManifest = async (root: string, name: string, edit: (value: MutableManifest) => void) => {
-  const file = join(root, cliDir(name), 'package.json');
+  const file = join(root, packageDir(name), 'package.json');
   const manifest: MutableManifest = JSON.parse(await readFile(file, 'utf8'));
   edit(manifest);
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`);
@@ -63,7 +65,7 @@ Vitest.describe('release guard runtime', () => {
     Vitest.expect(result.status, result.stderr).toBe(0);
   });
 
-  Vitest.it('fails when the five versions disagree', async () => {
+  Vitest.it('fails when the release-group versions disagree', async () => {
     const root = await fixture();
     try {
       await editManifest(root, '@montflow/prompts', (manifest) => {
@@ -77,15 +79,65 @@ Vitest.describe('release guard runtime', () => {
     }
   });
 
-  Vitest.it('fails when a CLI stops being private', async () => {
+  Vitest.it('fails when a package sets private: true', async () => {
     const root = await fixture();
     try {
       await editManifest(root, '@montflow/skills', (manifest) => {
-        manifest.private = false;
+        manifest.private = true;
       });
       const result = runGuard(root);
       Vitest.expect(result.status).toBe(1);
-      Vitest.expect(result.stderr).toContain('never publish to npm');
+      Vitest.expect(result.stderr).toContain('publishable package');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  Vitest.it('fails when publishConfig.access is not public', async () => {
+    const root = await fixture();
+    try {
+      await editManifest(root, '@montflow/cli', (manifest) => {
+        manifest.publishConfig = { access: 'restricted' };
+      });
+      const result = runGuard(root);
+      Vitest.expect(result.status).toBe(1);
+      Vitest.expect(result.stderr).toContain('publishConfig');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  Vitest.it('fails when scripts.build or files dist is missing', async () => {
+    const noBuild = await fixture();
+    const noDist = await fixture();
+    try {
+      await editManifest(noBuild, '@montflow/skills', (manifest) => {
+        if (manifest.scripts !== undefined) delete manifest.scripts.build;
+      });
+      await editManifest(noDist, '@montflow/skills', (manifest) => {
+        manifest.files = ['src'];
+      });
+      const buildResult = runGuard(noBuild);
+      const distResult = runGuard(noDist);
+      Vitest.expect(buildResult.status).toBe(1);
+      Vitest.expect(buildResult.stderr).toContain('scripts.build');
+      Vitest.expect(distResult.status).toBe(1);
+      Vitest.expect(distResult.stderr).toContain('"dist"');
+    } finally {
+      await rm(noBuild, { recursive: true, force: true });
+      await rm(noDist, { recursive: true, force: true });
+    }
+  });
+
+  Vitest.it('fails when @montflow/cli loses bin.mf', async () => {
+    const root = await fixture();
+    try {
+      await editManifest(root, '@montflow/cli', (manifest) => {
+        manifest.bin = { mf: './dist/other.js' };
+      });
+      const result = runGuard(root);
+      Vitest.expect(result.status).toBe(1);
+      Vitest.expect(result.stderr).toContain('./dist/mf.js');
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -94,10 +146,10 @@ Vitest.describe('release guard runtime', () => {
   Vitest.it('fails when a CHANGELOG loses the release model', async () => {
     const root = await fixture();
     try {
-      await writeFile(join(root, cliDir('@montflow/prompts'), 'CHANGELOG.md'), '# Changelog\n');
+      await writeFile(join(root, packageDir('@montflow/prompts'), 'CHANGELOG.md'), '# Changelog\n');
       const result = runGuard(root);
       Vitest.expect(result.status).toBe(1);
-      Vitest.expect(result.stderr).toContain('release-versus-checkout');
+      Vitest.expect(result.stderr).toContain('release model');
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -107,7 +159,7 @@ Vitest.describe('release guard runtime', () => {
 interface MutableConfig {
   fixed?: unknown;
   ignore?: string[];
-  privatePackages?: { version?: boolean; tag?: boolean };
+  access?: string;
 }
 
 const editConfig = async (root: string, edit: (value: MutableConfig) => void) => {
@@ -118,11 +170,11 @@ const editConfig = async (root: string, edit: (value: MutableConfig) => void) =>
 };
 
 Vitest.describe('release guard drift branches runtime', () => {
-  Vitest.it('fails when the fixed group loses a CLI', async () => {
+  Vitest.it('fails when the fixed group loses a package', async () => {
     const root = await fixture();
     try {
       await editConfig(root, (config) => {
-        config.fixed = [['@montflow/skills', '@montflow/prompts']];
+        config.fixed = [['@montflow/cli', '@montflow/skills']];
       });
       Vitest.expect(runGuard(root).status).toBe(1);
     } finally {
@@ -134,9 +186,7 @@ Vitest.describe('release guard drift branches runtime', () => {
     const root = await fixture();
     try {
       await editConfig(root, (config) => {
-        config.fixed = [
-          ['@montflow/skills', '@montflow/prompts', '@montflow/profiles', '@montflow/core'],
-        ];
+        config.fixed = [[...CLIS.slice(0, -1), '@montflow/core']];
       });
       const result = runGuard(root);
       Vitest.expect(result.status).toBe(1);
@@ -146,21 +196,21 @@ Vitest.describe('release guard drift branches runtime', () => {
     }
   });
 
-  Vitest.it('fails when a CLI is ignored or loses private tagging', async () => {
+  Vitest.it('fails when a package is ignored or changeset access is not public', async () => {
     const ignored = await fixture();
-    const untagged = await fixture();
+    const restricted = await fixture();
     try {
       await editConfig(ignored, (config) => {
         config.ignore = ['@montflow/skills'];
       });
-      await editConfig(untagged, (config) => {
-        config.privatePackages = { version: true, tag: false };
+      await editConfig(restricted, (config) => {
+        config.access = 'restricted';
       });
       Vitest.expect(runGuard(ignored).status).toBe(1);
-      Vitest.expect(runGuard(untagged).status).toBe(1);
+      Vitest.expect(runGuard(restricted).status).toBe(1);
     } finally {
       await rm(ignored, { recursive: true, force: true });
-      await rm(untagged, { recursive: true, force: true });
+      await rm(restricted, { recursive: true, force: true });
     }
   });
 
@@ -185,7 +235,7 @@ Vitest.describe('release guard drift branches runtime', () => {
   Vitest.it('fails when a CHANGELOG is absent', async () => {
     const root = await fixture();
     try {
-      await rm(join(root, cliDir('@montflow/mode'), 'CHANGELOG.md'));
+      await rm(join(root, packageDir('@montflow/mode'), 'CHANGELOG.md'));
       const result = runGuard(root);
       Vitest.expect(result.status).toBe(1);
       Vitest.expect(result.stderr).toContain('CHANGELOG.md is missing');
@@ -198,7 +248,7 @@ Vitest.describe('release guard drift branches runtime', () => {
     const root = await fixture();
     try {
       const result = spawnSync('bun', ['run', SCRIPT, `--root=${root}`], { encoding: 'utf8' });
-      Vitest.expect(result.status).toBe(0);
+      Vitest.expect(result.status, result.stderr).toBe(0);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -206,15 +256,15 @@ Vitest.describe('release guard drift branches runtime', () => {
 });
 
 Vitest.describe('release guard guide anchors runtime', () => {
-  Vitest.it('fails when a notice anchor has no matching heading', async () => {
+  Vitest.it('fails when the mf notice anchor has no matching heading', async () => {
     const root = await fixture();
     try {
       const guide = join(root, 'guides/updating.md');
       const text = await readFile(guide, 'utf8');
-      await writeFile(guide, text.replace('## mf-skills', '## skills-cli'));
+      await writeFile(guide, text.replace(/^## mf\s*$/m, '## cli-guide'));
       const result = runGuard(root);
       Vitest.expect(result.status).toBe(1);
-      Vitest.expect(result.stderr).toContain("no '## mf-skills' heading");
+      Vitest.expect(result.stderr).toContain("no '## mf' heading");
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -222,7 +272,7 @@ Vitest.describe('release guard guide anchors runtime', () => {
 });
 
 Vitest.describe('release guard fixed-group shape runtime', () => {
-  Vitest.it('fails when the five CLIs are split across five groups', async () => {
+  Vitest.it('fails when the packages are split across multiple groups', async () => {
     const root = await fixture();
     try {
       await editConfig(root, (config) => {
