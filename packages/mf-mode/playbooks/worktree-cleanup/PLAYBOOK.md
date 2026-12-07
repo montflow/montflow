@@ -18,7 +18,13 @@ Choose post-merge cleanup for the run's own worktree. Choose a disk-reclaim swee
 
 1. Record the checkout path, local branch, remote and PR base. Confirm the PR is merged into that base and fetch the base. Check the local and remote branch tips against the fetched base. For a squash or rebase merge, verify the merge result is on the base and the tips match the merged PR head. Hold any tip with work outside the merge. Require empty `git status --porcelain --untracked-files=all` in the worktree.
 2. Inspect the active workspace provider with `mf-mode workspace resolve` before removing the worktree. See **Close workspace last**. From a surviving checkout or the repository's common Git directory, run `git worktree remove <path>` without `--force`. If Git refuses, stop and investigate. Delete the verified local branch and its remote branch if present. If `git branch -d` refuses after a squash or rebase merge, recheck the exact tip against the merged PR before using `git branch -D`. Protect the remote deletion with `--force-with-lease=refs/heads/<branch>:<verified-oid>` so a later push blocks the deletion.
-3. Keep `assets/<branch>` while a merged PR body still links to it. Check links that name the branch or pin a commit in its history. If you confirm no merged PR body links to assets on the branch, delete it. Keep the branch if the reference check is inconclusive.
+3. A run owns no `assets/<branch>`: proof lives in GitHub's attachment store. `git ls-remote --heads origin 'assets/*'` lists nothing from the run. To retire a leftover assets branch, push its tip to `refs/archive/<branch>`, check the archive ref has the same oid, then delete the branch. Clones skip `refs/archive/*`, and commit-pinned links in merged PR bodies keep resolving.
+
+   ```bash
+   git push origin refs/remotes/origin/<branch>:refs/archive/<branch>
+   git ls-remote origin refs/archive/<branch>   # same oid as the branch, then:
+   git push origin --delete <branch>
+   ```
 4. Check `git worktree list`, the filesystem, the local refs, and `git ls-remote` for the remote refs. Confirm the checkout and intended branch refs are gone. If any check fails, report what remains and leave the workspace open. On retry, use the recorded checkout path and workspace ID, refresh the gates for remaining items, and verify items already absent. Close the surfaced workspace last.
 
 ## Disk-reclaim sweep
@@ -36,4 +42,4 @@ Choose post-merge cleanup for the run's own worktree. Choose a disk-reclaim swee
 
 ## Reply
 
-Name the path you ran, its scope, the audit and chat checks, and the verified removals. Include worktrees, branches, and closed workspaces where applicable. For a sweep, include `df -h /` before and after and the space reclaimed. Name every skipped step and its reason, including any narrowed scope, held candidates, and retained asset branches.
+Name the path you ran, its scope, the audit and chat checks, and the verified removals. Include worktrees, branches, and closed workspaces where applicable. For a sweep, include `df -h /` before and after and the space reclaimed. Name every skipped step and its reason, including any narrowed scope, held candidates, and archived asset branches.

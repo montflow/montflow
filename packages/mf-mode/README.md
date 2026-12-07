@@ -102,9 +102,9 @@ Every PR an mf-mode agent opens follows one standard, printed by
 `mf-mode pr check` holds a body to it before the agent publishes: errors
 (a missing section, a placeholder, over 40 lines, no command in Verification)
 exit non-zero, and hints (no proof, a wall of text) say what to fix.
-`mf-mode pr attach` hosts the proof: images go to GitHub's attachment store and
-render inline, and a PDF goes to an orphan `assets/<branch>` branch, where
-GitHub's viewer shows it. Nothing reaches the PR's own branch.
+Proof goes up with `gh pr create --attach` or `gh pr edit --attach`: images
+and videos land in GitHub's attachment store and render inline. GitHub refuses
+PDFs there, so the report PDF stays local. Proof never goes to a branch.
 
 ## Delegation: who runs each subagent
 
