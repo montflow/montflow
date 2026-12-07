@@ -1,5 +1,5 @@
 import type { ModelPort, SessionDispatchPort } from '@montflow/opencode';
-import { Effect, type Scope } from 'effect';
+import { Effect, Schema, type Scope } from 'effect';
 import * as SkillStore from '../../modules/skill-store/index.js';
 import { Skill } from '../../modules/index.js';
 import { Interactive } from '../index.js';
@@ -27,8 +27,11 @@ export type NotifyFn = (message: string, type?: 'info' | 'warning' | 'error') =>
  */
 export const buildSessionPrompt = (preprompt: string, prompt: string, postprompt: string): string =>
   [preprompt, prompt, postprompt]
-    .map((part) => part.trim())
-    .filter((part) => part !== '')
+    .flatMap((part) => {
+      const trimmed = part.trim();
+
+      return trimmed === '' ? [] : [trimmed];
+    })
     .join('\n\n');
 
 /**
@@ -37,10 +40,13 @@ export const buildSessionPrompt = (preprompt: string, prompt: string, postprompt
  * @param reply - final assistant text from the session, if any
  * @param fresh - skills added since the session was dispatched
  */
-export type AuthoredPick =
-  | { readonly kind: 'one'; readonly id: string }
-  | { readonly kind: 'ambiguous'; readonly ids: ReadonlyArray<string> }
-  | { readonly kind: 'none' };
+const AuthoredPickSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('one'), id: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal('ambiguous'), ids: Schema.Array(Schema.String) }),
+  Schema.Struct({ kind: Schema.Literal('none') }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type AuthoredPick = typeof AuthoredPickSchema.Type;
 
 /**
  * Resolve the skill a settled author session wrote. Prefers the name the session
@@ -57,14 +63,19 @@ export const pickAuthoredSkill = (
 ): AuthoredPick => {
   if (fresh.length === 0) return { kind: 'none' };
   const named = reply === undefined ? [] : fresh.filter((skill) => reply.includes(skill.name));
+
   if (named.length === 1) {
     const skill = named[0];
+
     if (skill !== undefined) return { kind: 'one', id: skill.id };
   }
+
   if (fresh.length === 1) {
     const skill = fresh[0];
+
     if (skill !== undefined) return { kind: 'one', id: skill.id };
   }
+
   return { kind: 'ambiguous', ids: fresh.map((skill) => skill.id) };
 };
 
@@ -157,40 +168,51 @@ export const makeSkillSessionPorts = (
     (): Effect.Effect<void> =>
       Effect.gen(function* () {
         const store = options.storeFor(root);
+
         const afterRaw = yield* store
           .readRaw(skillId)
           .pipe(Effect.match({ onFailure: () => undefined, onSuccess: (raw) => raw }));
+
         if (afterRaw === undefined || (beforeRaw !== undefined && afterRaw === beforeRaw)) {
           tell(
             root,
             `Session '${sessionId}' finished without updating skill '${skillId}' — try describing the change differently.`,
             'error',
           );
+
           return;
         }
+
         const skills = yield* store
           .list()
           .pipe(Effect.orElseSucceed((): ReadonlyArray<Skill.Skill> => []));
+
         const updated = skills.find((skill) => skill.id === skillId);
+
         if (updated === undefined) {
           tell(
             root,
             `Session '${sessionId}' wrote an unusable skill '${skillId}' — check its SKILL.md and retry.`,
             'error',
           );
+
           return;
         }
+
         const failure = yield* store
           .save(updated)
           .pipe(Effect.match({ onFailure: (error) => error, onSuccess: () => undefined }));
+
         if (failure !== undefined) {
           tell(
             root,
             `Session '${sessionId}' updated '${skillId}' but it could not be saved: ${failure}`,
             'error',
           );
+
           return;
         }
+
         tell(root, `Updated skill '${skillId}'.`);
       });
 
@@ -204,47 +226,60 @@ export const makeSkillSessionPorts = (
     (reply: string | undefined): Effect.Effect<void> =>
       Effect.gen(function* () {
         const store = options.storeFor(root);
+
         const skills = yield* store
           .list()
           .pipe(Effect.orElseSucceed((): ReadonlyArray<Skill.Skill> => []));
+
         const fresh = skills.filter((skill) => !beforeIds.includes(skill.id));
         const pick = pickAuthoredSkill(reply, fresh);
+
         if (pick.kind === 'none') {
           tell(
             root,
             `Session '${sessionId}' finished without creating a skill — try describing it differently.`,
             'error',
           );
+
           return;
         }
+
         if (pick.kind === 'ambiguous') {
           tell(
             root,
             `Session '${sessionId}' created several skills (${pick.ids.join(', ')}) — open the one you want.`,
             'error',
           );
+
           return;
         }
+
         const created = fresh.find((skill) => skill.id === pick.id);
+
         if (created === undefined) {
           tell(
             root,
             `Session '${sessionId}' created '${pick.id}' but it could not be read back.`,
             'error',
           );
+
           return;
         }
+
         const failure = yield* store
           .save(created)
           .pipe(Effect.match({ onFailure: (error) => error, onSuccess: () => undefined }));
+
         if (failure !== undefined) {
           tell(
             root,
             `Session '${sessionId}' created '${pick.id}' but it could not be saved: ${failure}`,
             'error',
           );
+
           return;
         }
+
         tell(root, `Created skill '${pick.id}'.`);
       });
 
@@ -273,21 +308,26 @@ export const makeSkillSessionPorts = (
   ): Effect.Effect<SessionId, string> =>
     Effect.gen(function* () {
       const label = request.modelLabel?.trim() ?? '';
+
       const model =
         label === ''
           ? undefined
           : yield* ports.model.resolve(label).pipe(Effect.mapError((error) => error.message));
+
       const title = request.title;
+
       const sessionId =
         model === undefined
           ? yield* ports.session.create({ title }).pipe(Effect.mapError((error) => error.message))
           : yield* ports.session
               .create({ title, model })
               .pipe(Effect.mapError((error) => error.message));
+
       yield* ports.session
         .prompt(sessionId, request.prompt)
         .pipe(Effect.mapError((error) => error.message));
       yield* Effect.forkIn(watch(request.root, sessionId, completionFor(sessionId)), options.scope);
+
       return sessionId;
     });
 
@@ -298,10 +338,13 @@ export const makeSkillSessionPorts = (
       Effect.gen(function* () {
         bind(cwd, notify);
         const store = options.storeFor(cwd);
+
         const before = yield* store
           .list()
           .pipe(Effect.orElseSucceed((): ReadonlyArray<Skill.Skill> => []));
+
         const beforeIds = before.map((skill) => skill.id);
+
         const id = yield* start(
           {
             root: cwd,
@@ -315,7 +358,9 @@ export const makeSkillSessionPorts = (
           },
           (sessionId) => authorCompletion(cwd, sessionId, beforeIds),
         );
+
         tell(cwd, `Session '${id}' is creating your skill.`);
+
         return yield* Effect.fail(Interactive.DISPATCHED);
       });
 
@@ -336,9 +381,11 @@ export const makeSkillSessionPorts = (
       Effect.gen(function* () {
         bind(cwd, notify);
         const store = options.storeFor(cwd);
+
         const beforeRaw = yield* store
           .readRaw(input.skill.id)
           .pipe(Effect.match({ onFailure: () => undefined, onSuccess: (raw) => raw }));
+
         const id = yield* start(
           {
             root: cwd,
@@ -352,7 +399,9 @@ export const makeSkillSessionPorts = (
           },
           (sessionId) => () => modifyCompletion(cwd, sessionId, input.skill.id, beforeRaw)(),
         );
+
         tell(cwd, `Session '${id}' is updating skill '${input.skill.id}'.`);
+
         return yield* Effect.fail(Interactive.DISPATCHED);
       });
 

@@ -48,10 +48,15 @@ export const from = (id: string): Trigger | undefined => all.find((trigger) => t
 
 const fromStatus = (status: number): Trigger | undefined => {
   if (status === 402) return 'quota';
+
   if (status === 429) return 'rate-limit';
+
   if (status === 401 || status === 403) return 'auth';
+
   if (status === 408 || status === 504) return 'timeout';
+
   if (status >= 500) return 'provider-internal';
+
   return undefined;
 };
 
@@ -63,5 +68,6 @@ export const classify = (failure: Failure): Trigger | undefined =>
 /** True when the failure classifies as one of the enabled triggers. */
 export const matches = (failure: Failure, enabled: ReadonlyArray<Trigger>): boolean => {
   const trigger = classify(failure);
+
   return trigger !== undefined && enabled.includes(trigger);
 };

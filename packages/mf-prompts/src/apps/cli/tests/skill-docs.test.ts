@@ -6,6 +6,8 @@ import * as Vitest from '@effect/vitest';
 import * as PromptExecute from '../../../modules/prompt-execute/index.js';
 import * as Prompts from '../../../modules/prompts/index.js';
 
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
+
 /**
  * The skills this package ships, mirrored into `.agents/skills/` by `doctor`.
  * They are the only place the package tells an agent what the rules are and
@@ -56,11 +58,14 @@ const documentedBlock = (name: string): string | undefined => {
   const markdown = executeSkill();
   const marker = `<!-- verified-output:${name} -->`;
   const after = markdown.indexOf(marker);
+
   if (after === -1) return undefined;
   const fence = markdown.indexOf('```', after + marker.length);
+
   if (fence === -1) return undefined;
   const start = fence + '```'.length;
   const body = markdown.startsWith('\n', start) ? start + 1 : start;
+
   return markdown.slice(body, markdown.indexOf('```', body)).trimEnd();
 };
 
@@ -138,6 +143,7 @@ Vitest.describe('mf-prompts-execute claims', () => {
       'delete',
       'help',
     ]);
+
     const menu = new Set([
       'browse',
       'create',
@@ -153,6 +159,7 @@ Vitest.describe('mf-prompts-execute claims', () => {
     ]);
 
     const markdown = executeSkill();
+
     // The menu is matched first and removed, so its actions never leak into the
     // CLI list — `/mf-prompts` would otherwise look like a CLI command.
     const withoutMenu = markdown
@@ -162,12 +169,15 @@ Vitest.describe('mf-prompts-execute claims', () => {
     const cliNames = [...withoutMenu.matchAll(/(?:^|[`/\s])mf-prompts ([a-z-]+)/gu)].map(
       (match) => match[1] ?? '',
     );
+
     const menuNames = [...markdown.matchAll(/(?<!packages)\/mf-prompts ([a-z-]+)/gu)].map(
       (match) => match[1] ?? '',
     );
 
     Vitest.expect(cliNames.length).toBeGreaterThan(0);
+
     for (const command of cliNames) Vitest.expect(cli.has(command)).toBe(true);
+
     for (const command of menuNames) Vitest.expect(menu.has(command)).toBe(true);
   });
 
@@ -199,7 +209,7 @@ Vitest.describe('mf-prompts-create claims', () => {
   const createSkill = (): string => read(PACKAGE_SKILLS_DIR, 'mf-prompts-create', 'SKILL.md');
 
   Vitest.it('works its own example: the prompt it teaches verifies clean', () => {
-    const raw = JSON.stringify({
+    const raw = toJson({
       name: 'commit-message',
       description: 'Draft a commit message.',
       template:
@@ -217,6 +227,7 @@ Vitest.describe('mf-prompts-create claims', () => {
       skills: [],
       model: '',
     });
+
     Vitest.expect(Prompts.verifyPromptFile('commit-message', raw)).toStrictEqual({
       valid: true,
       issues: [],

@@ -181,13 +181,16 @@ const error = (field: string, message: string): VerifyIssue => ({ field, message
 const proseLines = (body: string): ReadonlyArray<string> => {
   const lines: Array<string> = [];
   let fenced = false;
+
   for (const line of body.split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(line)) {
       fenced = !fenced;
       continue;
     }
+
     if (!fenced) lines.push(line);
   }
+
   return lines;
 };
 
@@ -226,9 +229,11 @@ export const hasListItem = (body: string): boolean =>
 export const replyOf = (body: string): string | undefined => {
   const lines = proseLines(body);
   const at = lines.findIndex((line) => new RegExp(`^##\\s+${REPLY_HEADING}\\s*$`).test(line));
+
   if (at === -1) return undefined;
   const rest = lines.slice(at + 1);
   const end = rest.findIndex((line) => /^#{1,2}\s/.test(line));
+
   return (end === -1 ? rest : rest.slice(0, end)).join('\n').trim();
 };
 
@@ -240,7 +245,9 @@ export const replyOf = (body: string): string | undefined => {
 const afterTitle = (body: string): string => {
   const lines = body.split(/\r?\n/);
   const at = lines.findIndex((line) => /^#\s+\S/.test(line));
+
   if (at === -1) return '';
+
   return lines
     .slice(at + 1)
     .join('\n')
@@ -259,8 +266,11 @@ export const referenceList = (
   key: ReferenceField,
 ): ReadonlyArray<string> | undefined => {
   const value = fields[key];
+
   if (value === undefined) return [];
+
   if (!Array.isArray(value)) return undefined;
+
   return value.filter((item) => item.trim() !== '');
 };
 
@@ -274,23 +284,32 @@ export const findCycle = (
   graph?: ReadonlyMap<string, ReadonlyArray<string>>,
 ): ReadonlyArray<string> | undefined => {
   if (directDeps.includes(start)) return [start, start];
+
   if (graph === undefined) return undefined;
   const visited = new Set<string>();
+
   const dfs = (node: string, path: ReadonlyArray<string>): ReadonlyArray<string> | undefined => {
     if (node === start) return [...path, start];
+
     if (visited.has(node)) return undefined;
     visited.add(node);
     const nextDeps = graph.get(node) ?? [];
+
     for (const next of nextDeps) {
       const found = dfs(next, [...path, node]);
+
       if (found !== undefined) return found;
     }
+
     return undefined;
   };
+
   for (const dep of directDeps) {
     const found = dfs(dep, [start]);
+
     if (found !== undefined) return found;
   }
+
   return undefined;
 };
 
@@ -300,7 +319,9 @@ export const findCycle = (
  */
 export const playbookRefsOf = (markdown: string): ReadonlyArray<string> => {
   const parsed = parseMarkdown(markdown);
+
   if (parsed === null) return [];
+
   return referenceList(parsed.fields, 'playbooks') ?? [];
 };
 
@@ -313,29 +334,37 @@ export const playbookRefsOf = (markdown: string): ReadonlyArray<string> => {
  */
 export const formatForDisplay = (markdown: string): string => {
   const parsed = parseMarkdown(markdown);
+
   if (parsed === null) {
     const trimmed = markdown.trim();
+
     return trimmed === '' ? '' : `${trimmed}\n`;
   }
+
   const body = parsed.body.trim();
   const principles = referenceList(parsed.fields, 'principles') ?? [];
   const skills = referenceList(parsed.fields, 'skills') ?? [];
   const playbooks = referenceList(parsed.fields, 'playbooks') ?? [];
   const bullets: Array<string> = [];
+
   if (principles.length > 0) {
     bullets.push(
       `- principles: ${principles.join(', ')}\n  Run: mf-principles ${principles.join(',')}`,
     );
   }
+
   if (skills.length > 0) {
     bullets.push(`- skills: ${skills.join(', ')}`);
   }
+
   if (playbooks.length > 0) {
     bullets.push(
       `- playbooks: ${playbooks.join(', ')}\n  Run: mf-playbooks ${playbooks.join(',')}`,
     );
   }
+
   if (bullets.length === 0) return `${body}\n`;
+
   return `${body}\n\n---\nMake sure you have in context:\n${bullets.join('\n')}\n`;
 };
 
@@ -373,46 +402,61 @@ export const verifyFile = (
   references?: References,
 ): VerifyResult => {
   const parsed = parseMarkdown(markdown);
+
   if (parsed === null) {
     return {
       valid: false,
       issues: [error('frontmatter', 'Missing or unterminated `---` frontmatter block.')],
     };
   }
+
   const issues: Array<VerifyIssue> = [];
+
   for (const line of parsed.invalidLines) {
     issues.push(error('frontmatter', `Line ${line} is not a \`key: value\` pair or list item.`));
   }
+
   const name = fieldString(parsed.fields, 'name') ?? '';
+
   if (name.trim() === '') {
     issues.push(error('name', 'Required frontmatter field is missing or empty.'));
   } else {
     if (!isValidName(name))
       issues.push(error('name', 'Must be lowercase alphanumeric groups joined by single hyphens.'));
+
     if (name !== dirName) issues.push(error('name', `Must match the directory name '${dirName}'.`));
   }
+
   const description = (fieldString(parsed.fields, 'description') ?? '').trim();
+
   if (description === '')
     issues.push(error('description', 'Required frontmatter field is missing or empty.'));
   const rawKind = parsed.fields['kind'];
+
   if (rawKind !== undefined) {
     if (Array.isArray(rawKind) || !isValidKind(rawKind)) {
       issues.push(error('kind', `Must be one of: ${KINDS.join(', ')}.`));
     }
   }
+
   for (const key of REFERENCE_FIELDS) {
     const names = referenceList(parsed.fields, key);
+
     if (names === undefined) {
       issues.push(error(key, 'Must be a YAML list of names.'));
       continue;
     }
+
     if (key === 'playbooks' && names.length > 0) {
       const cycle = findCycle(dirName, names, references?.playbookGraph);
+
       if (cycle !== undefined) {
         issues.push(error('playbooks', `Circular playbook reference: ${cycle.join(' -> ')}.`));
       }
     }
+
     if (references === undefined) continue;
+
     if (key === 'principles' && references.principles === undefined) {
       if (names.length > 0) {
         issues.push({
@@ -421,10 +465,14 @@ export const verifyFile = (
           severity: 'warning',
         });
       }
+
       continue;
     }
+
     const known = references[key];
+
     if (known === undefined) continue;
+
     for (const entry of names) {
       if (known.has(entry)) continue;
       issues.push(
@@ -435,6 +483,7 @@ export const verifyFile = (
       );
     }
   }
+
   for (const script of scriptPathsOf(parsed.body)) {
     if (!/^\.agents\/skills\/[^/]+\/scripts\//.test(script)) {
       issues.push(error('scripts', `Anchor '${script}' at .agents/skills/<skill>/scripts/.`));
@@ -444,20 +493,27 @@ export const verifyFile = (
       );
     }
   }
+
   const titles = titlesOf(parsed.body);
+
   if (titles.length === 0) issues.push(error('body', 'Missing `# Title` heading.'));
+
   if (titles.length > 1)
     issues.push(error('body', `Expected one \`# Title\` heading, found ${titles.length}.`));
+
   if (titles.length > 0 && afterTitle(parsed.body) === '')
     issues.push(error('body', 'Empty body after the `# Title` heading.'));
+
   if (replyOf(parsed.body) === '')
     issues.push(error('body', `Empty \`## ${REPLY_HEADING}\` section.`));
+
   if (titles.length > 0 && afterTitle(parsed.body) !== '' && !hasListItem(parsed.body))
     issues.push({
       field: 'body',
       message: 'No list item: number the steps (`1.`) or list the rules (`-`).',
       severity: 'warning',
     });
+
   return { valid: !issues.some(isError), issues };
 };
 
@@ -470,10 +526,12 @@ export const verifyFile = (
  */
 export const decodeFile = (dirName: string, markdown: string): Effect.Effect<Playbook, string> => {
   const parsed = parseMarkdown(markdown);
+
   if (parsed === null) return Effect.fail(`Malformed ${FILE} in '${dirName}'.`);
   const fields = parsed.fields;
   const rawName = fieldString(fields, 'name') ?? '';
   const rawKind = fieldString(fields, 'kind');
+
   return decodeUnknown({
     name: rawName === '' ? dirName : rawName,
     description: fieldString(fields, 'description') ?? '',

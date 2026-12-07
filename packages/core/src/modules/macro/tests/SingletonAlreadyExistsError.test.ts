@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.SingletonAlreadyExistsError', () => {
 Vitest.describe('[types] Macro.SingletonAlreadyExistsError', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.SingletonAlreadyExistsError;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

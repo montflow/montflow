@@ -83,22 +83,30 @@ export const defineTool = <A>(
 export const makeToolPort = (context: ToolContext): ToolPort => ({
   add: (tool) => {
     const domain = context.tool;
+
     if (domain === undefined) return Effect.die(unavailable());
+
     return Effect.asVoid(domain.transform((editor) => editor.add(tool)));
   },
   update: (id, update) => {
     const domain = context.tool;
+
     if (domain === undefined) return Effect.die(unavailable());
+
     return Effect.asVoid(domain.transform((editor) => editor.update(id, update)));
   },
   remove: (id) => {
     const domain = context.tool;
+
     if (domain === undefined) return Effect.die(unavailable());
+
     return Effect.asVoid(domain.transform((editor) => editor.remove(id)));
   },
   list: () => {
     const domain = context.tool;
+
     if (domain === undefined) return Effect.die(unavailable());
+
     return domain.list().pipe(Effect.orDie);
   },
 });

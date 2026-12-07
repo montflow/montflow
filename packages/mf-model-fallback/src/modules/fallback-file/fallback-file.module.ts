@@ -18,7 +18,9 @@ const PluginObject = Schema.Struct({
   package: Schema.String,
   options: Schema.optional(Schema.Unknown),
 });
+
 const PluginEntry = Schema.Union([Schema.String, PluginObject]);
+
 const Document = Schema.Struct({
   plugins: Schema.optional(Schema.Array(PluginEntry)),
 });
@@ -85,9 +87,11 @@ const readText = (file: string): Effect.Effect<string, FileError> =>
 const parseDocument = (text: string, file: string) => {
   const errors: ParseError[] = [];
   const parsed = parse(text, errors, { allowTrailingComma: true });
+
   if (errors.length > 0) {
     throw new Error(`${file} is not valid JSONC (${errors.length} parse errors).`);
   }
+
   return Schema.decodeUnknownSync(Document)(parsed ?? {});
 };
 
@@ -102,6 +106,7 @@ const entryConfig = (
   const index = entryIndex(plugins);
   const entry = index === -1 || plugins === undefined ? undefined : plugins[index];
   const options = entry === undefined || isString(entry) ? {} : (entry.options ?? {});
+
   return FallbackConfig.decode(options).pipe(
     Effect.catch((error) => Effect.fail(new FileError({ reason: error.reason }))),
   );
@@ -111,15 +116,20 @@ const entryConfig = (
 export const read = (cwd: string): Effect.Effect<Current, FileError> =>
   Effect.gen(function* () {
     const file = locate(cwd);
+
     if (!existsSync(file)) {
       return { path: file, present: false, config: FallbackConfig.idle };
     }
+
     const text = yield* readText(file);
+
     const document = yield* Effect.try({
       try: () => parseDocument(text, file),
       catch: (cause) => new FileError({ reason: reasonOf(cause) }),
     });
+
     const config = yield* entryConfig(document.plugins);
+
     return { path: file, present: true, config };
   });
 
@@ -138,22 +148,30 @@ const writeText = (file: string, text: string): Effect.Effect<void, FileError> =
 export const clearOptions = (cwd: string): Effect.Effect<Written, FileError> =>
   Effect.gen(function* () {
     const file = locate(cwd);
+
     if (!existsSync(file)) return { path: file, changed: false };
     const text = yield* readText(file);
+
     const document = yield* Effect.try({
       try: () => parseDocument(text, file),
       catch: (cause) => new FileError({ reason: reasonOf(cause) }),
     });
+
     const index = entryIndex(document.plugins);
+
     const entry =
       index === -1 || document.plugins === undefined ? undefined : document.plugins[index];
+
     if (index === -1 || entry === undefined || isString(entry) || entry.options === undefined) {
       return { path: file, changed: false };
     }
+
     const next = applyEdits(
       text,
       modify(text, ['plugins', index, 'options'], undefined, formatting),
     );
+
     yield* writeText(file, next);
+
     return { path: file, changed: true };
   });

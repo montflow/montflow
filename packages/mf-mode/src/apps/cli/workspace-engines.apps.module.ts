@@ -1,10 +1,12 @@
-import { Effect, FileSystem, Layer, Path } from 'effect';
+import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
 import { NodeFileSystem, NodePath } from '@effect/platform-node';
 import * as Dispatch from '../../modules/dispatch/index.js';
 import type * as Roles from '../../modules/roles/index.js';
 import * as Workspace from '../../modules/workspace/index.js';
 import { Host, RolesStore, WorkspaceStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
+
+const JsonStringList = Schema.fromJsonString(Schema.Array(Schema.String));
 
 /**
  * Headless engines for `mf-mode workspace` and `mf-mode issue`.
@@ -94,6 +96,7 @@ const loadFileRecursive = (
   Effect.gen(function* () {
     const store = yield* WorkspaceStore.WorkspaceStore;
     const host = yield* Host.Host;
+
     if (stack.includes(filePath)) {
       issues.push(
         Workspace.errorIssue(
@@ -102,9 +105,12 @@ const loadFileRecursive = (
           `Remove the circular extends reference in ${filePath}.`,
         ),
       );
+
       return {};
     }
+
     const raw = yield* store.readFile(filePath).pipe(Effect.mapError(storeMessage));
+
     if (!raw.exists) {
       issues.push(
         Workspace.errorIssue(
@@ -113,16 +119,21 @@ const loadFileRecursive = (
           `Create ${filePath} or update the extends target.`,
         ),
       );
+
       return {};
     }
+
     const decoded = Workspace.decode(raw.raw, filePath);
     issues.push(...decoded.issues);
+
     if (decoded.file === undefined) return {};
 
     let merged: Workspace.ResolvedConfig = {};
     const nextStack = [...stack, filePath];
+
     for (const spec of Workspace.normalizeExtends(decoded.file.extends)) {
       const target = Workspace.classifyExtends(spec);
+
       if (target.kind === 'preset') {
         merged = Workspace.mergeConfig(
           merged,
@@ -139,6 +150,7 @@ const loadFileRecursive = (
       } else {
         const resolved = store.resolveRelative(target.spec, filePath, host.env);
         const found = yield* store.exists(resolved);
+
         if (!found) {
           issues.push(
             Workspace.errorIssue(
@@ -149,6 +161,7 @@ const loadFileRecursive = (
           );
           continue;
         }
+
         const parent = yield* loadFileRecursive(resolved, nextStack, issues);
         merged = Workspace.mergeConfig(merged, parent);
       }
@@ -159,6 +172,7 @@ const loadFileRecursive = (
         ? store.resolveRelative(script, filePath, host.env)
         : undefined,
     );
+
     return Workspace.mergeConfig(merged, own);
   });
 
@@ -186,6 +200,7 @@ export const loadConfig = (
     if (hasGlobal && globalPath !== undefined) {
       merged = yield* loadFileRecursive(globalPath, [], issues);
     }
+
     if (hasRepo) {
       const repoConfig = yield* loadFileRecursive(repoPath, [], issues);
       merged = Workspace.mergeConfig(merged, repoConfig);
@@ -209,14 +224,19 @@ const checkSlot = (
       if (slot.preset === 'herdr-app') {
         const socketPath = store.herdrAppSocketOf(host.env);
         const hasLocalSocket = socketPath !== undefined && (yield* store.exists(socketPath));
+
         const requiredBinary =
           hasLocalSocket && slot.slot !== 'workspace.close' ? 'herdr-app' : 'hc';
+
         const ok = yield* host.installed(requiredBinary);
+
         if (ok) return { slot, status: 'ready' };
+
         const hint =
           requiredBinary === 'herdr-app'
             ? 'Install `herdr-app` on PATH (local herdr-app.sock detected) or check your PATH.'
             : Workspace.PRESET_REGISTRY[slot.preset].installHint;
+
         issues.push(
           Workspace.errorIssue(
             `${slot.slot}`,
@@ -224,9 +244,12 @@ const checkSlot = (
             hint,
           ),
         );
+
         return { slot, status: 'missing-binary', detail: `${requiredBinary} not on PATH` };
       }
+
       const ok = yield* host.installed(slot.requiredBinary);
+
       if (ok) return { slot, status: 'ready' };
       const hint = Workspace.PRESET_REGISTRY[slot.preset].installHint;
       issues.push(
@@ -236,11 +259,13 @@ const checkSlot = (
           hint,
         ),
       );
+
       return { slot, status: 'missing-binary', detail: `${slot.requiredBinary} not on PATH` };
     }
 
     if (slot.resolvedPath !== undefined) {
       const exists = yield* store.exists(slot.resolvedPath);
+
       if (!exists) {
         issues.push(
           Workspace.errorIssue(
@@ -249,9 +274,12 @@ const checkSlot = (
             `Create ${slot.resolvedPath} or update '${slot.slot}' in ${slot.source}.`,
           ),
         );
+
         return { slot, status: 'missing-script', detail: `${slot.resolvedPath} missing` };
       }
+
       const exec = yield* host.executable(slot.resolvedPath);
+
       if (!exec) {
         issues.push(
           Workspace.errorIssue(
@@ -260,12 +288,15 @@ const checkSlot = (
             `Run \`chmod +x ${slot.resolvedPath}\`.`,
           ),
         );
+
         return { slot, status: 'not-executable', detail: `${slot.resolvedPath} not executable` };
       }
+
       return { slot, status: 'ready' };
     }
 
     const ok = yield* host.installed(slot.script);
+
     if (!ok) {
       issues.push(
         Workspace.errorIssue(
@@ -274,8 +305,10 @@ const checkSlot = (
           `Install '${slot.script}' on PATH or point '${slot.slot}' at an executable script path.`,
         ),
       );
+
       return { slot, status: 'missing-binary', detail: `${slot.script} not on PATH` };
     }
+
     return { slot, status: 'ready' };
   });
 
@@ -314,6 +347,7 @@ export const verify = (
 ): Effect.Effect<WorkspaceVerifyReport, string, WorkspaceStore.WorkspaceStore | Host.Host> =>
   Effect.gen(function* () {
     const loaded = yield* loadConfig(root);
+
     if (!loaded.hasGlobal && !loaded.hasRepo) {
       if (options.allowUnconfigured === true) {
         return {
@@ -329,6 +363,7 @@ export const verify = (
           config: {},
         };
       }
+
       return yield* Effect.fail(Workspace.haltMessage('all', loaded.paths));
     }
 
@@ -339,15 +374,19 @@ export const verify = (
     for (const slot of collectWorkspaceSlots(loaded.config.workspace)) {
       workspaceSlots.push(yield* checkSlot(slot, issues));
     }
+
     for (const slot of collectIssueSlots(loaded.config.issue)) {
       issueSlots.push(yield* checkSlot(slot, issues));
     }
 
     const wt = loaded.config.worktree;
+
     if (wt !== undefined) {
       const host = yield* Host.Host;
+
       if (wt.shell !== undefined && wt.shell.length > 0) {
         const shellBin = wt.shell[0] ?? '';
+
         if (shellBin.length > 0 && !(yield* host.installed(shellBin))) {
           issues.push(
             Workspace.errorIssue(
@@ -360,7 +399,9 @@ export const verify = (
       } else {
         for (const [index, step] of wt.bootstrap.entries()) {
           const bin = step.cmd[0] ?? '';
+
           if (bin.length === 0) continue;
+
           if (!Workspace.isPathScript(bin) && !(yield* host.installed(bin))) {
             issues.push(
               Workspace.errorIssue(
@@ -408,10 +449,13 @@ const loadValid = (
 ): Effect.Effect<LoadedWorkspaceConfig, string, WorkspaceStore.WorkspaceStore | Host.Host> =>
   Effect.gen(function* () {
     const loaded = yield* loadConfig(root);
+
     if (!loaded.hasGlobal && !loaded.hasRepo) {
       return yield* Effect.fail(Workspace.haltMessage('all', loaded.paths));
     }
+
     const errors = Workspace.errorCount(loaded.issues);
+
     if (errors > 0) {
       const detail = loaded.issues
         .filter((issue) => issue.severity === 'error')
@@ -420,10 +464,12 @@ const loadValid = (
             `error [${issue.path}] ${issue.message}${issue.fix === undefined ? '' : ` Fix: ${issue.fix}`}`,
         )
         .join('\n');
+
       return yield* Effect.fail(
         `Workspace config has ${errors} error${errors === 1 ? '' : 's'}. Run \`mf-mode workspace verify\` and fix:\n${detail}`,
       );
     }
+
     return loaded;
   });
 
@@ -434,14 +480,18 @@ export const resolveWorkspace = (
   Effect.gen(function* () {
     const loaded = yield* loadValid(root);
     const domain = loaded.config.workspace;
+
     if (domain === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('workspace', loaded.paths));
     }
+
     const issues: Array<Workspace.Issue> = [];
     const slots: Array<CheckedSlot> = [];
+
     for (const slot of collectWorkspaceSlots(domain)) {
       slots.push(yield* checkSlot(slot, issues));
     }
+
     return { scope: loaded.scope, paths: loaded.paths, domain, slots };
   });
 
@@ -452,14 +502,18 @@ export const resolveIssue = (
   Effect.gen(function* () {
     const loaded = yield* loadValid(root);
     const domain = loaded.config.issue;
+
     if (domain === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('issue', loaded.paths));
     }
+
     const issues: Array<Workspace.Issue> = [];
     const slots: Array<CheckedSlot> = [];
+
     for (const slot of collectIssueSlots(domain)) {
       slots.push(yield* checkSlot(slot, issues));
     }
+
     return { scope: loaded.scope, paths: loaded.paths, domain, slots };
   });
 
@@ -473,17 +527,21 @@ const executePlan = (
 ): Effect.Effect<Host.Captured, string, Host.Host> =>
   Effect.gen(function* () {
     const host = yield* Host.Host;
+
     const result = yield* host.exec(plan.binary, plan.args, {
       cwd: plan.cwd ?? fallbackCwd,
       env: plan.env,
       stdin: plan.stdin,
     });
+
     if (result.code !== 0) {
       const detail = firstLine(result.stderr || result.stdout);
+
       return yield* Effect.fail(
         `Provider command failed (exit ${result.code}): ${Workspace.describePlan(plan)}${detail.length > 0 ? ` — ${detail}` : ''}`,
       );
     }
+
     return result;
   });
 
@@ -496,15 +554,19 @@ const detectHerdrAppTopology = (): Effect.Effect<
     const store = yield* WorkspaceStore.WorkspaceStore;
     const host = yield* Host.Host;
     const socketPath = store.herdrAppSocketOf(host.env);
+
     if (socketPath === undefined) return 'remote';
     const hasSocket = yield* store.exists(socketPath);
+
     if (!hasSocket) return 'remote';
     const hasBinary = yield* host.installed('herdr-app');
+
     if (!hasBinary) {
       return yield* Effect.fail(
         `Local Herdr desktop socket found at '${socketPath}', but 'herdr-app' was not found on PATH.`,
       );
     }
+
     return 'local';
   });
 
@@ -532,22 +594,30 @@ const detectGitLayout = (
     const store = yield* WorkspaceStore.WorkspaceStore;
     const path = yield* Path.Path;
     const common = yield* host.exec('git', ['rev-parse', '--git-common-dir'], { cwd: root });
+
     if (common.code !== 0) {
       const detail = firstLine(common.stderr || common.stdout);
+
       return yield* Effect.fail(
         `Cannot detect git repository from '${root}': ${detail || `git exited ${common.code}`}. Pass --cwd <path> explicitly or run inside a git repository.`,
       );
     }
+
     const commonDir = path.resolve(root, common.stdout.trim());
+
     if (path.basename(commonDir) === '.bare') {
       return { kind: 'bare', repoRoot: path.dirname(commonDir) };
     }
+
     const top = yield* host.exec('git', ['rev-parse', '--show-toplevel'], { cwd: root });
+
     const repoRoot =
       top.code === 0 ? path.resolve(root, top.stdout.trim()) : path.dirname(commonDir);
+
     const hasHidden = yield* store.exists(path.join(repoRoot, '.worktrees'));
     const hasPlain = yield* store.exists(path.join(repoRoot, 'worktrees'));
     const worktreesDir = hasHidden ? '.worktrees' : hasPlain ? 'worktrees' : '.worktrees';
+
     return { kind: 'plain', repoRoot, worktreesDir };
   });
 
@@ -563,11 +633,14 @@ const ensureWorktreeTarget = (
 ): Effect.Effect<ResolvedWorktreeTarget, string, Services> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
+
     if (options.cwd !== undefined) {
       return { cwd: path.resolve(root, options.cwd), created: false };
     }
+
     const rawType = options.type ?? Workspace.DEFAULT_WORKTREE_TYPE;
     const parsedType = Workspace.parseWorktreeType(rawType);
+
     if (!parsedType.ok) return yield* Effect.fail(parsedType.reason);
     const type = parsedType.value;
     const base = options.base ?? Workspace.DEFAULT_WORKTREE_BASE;
@@ -587,6 +660,7 @@ const ensureWorktreeTarget = (
       const ignored = yield* host.exec('git', ['check-ignore', '-q', layout.worktreesDir], {
         cwd: layout.repoRoot,
       });
+
       if (ignored.code !== 0) {
         return yield* Effect.fail(
           `Worktree directory '${layout.worktreesDir}' is not git-ignored in ${layout.repoRoot}. Add '${layout.worktreesDir}/' to .gitignore before creating worktrees.`,
@@ -599,10 +673,12 @@ const ensureWorktreeTarget = (
       ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`],
       { cwd: root },
     );
+
     const addArgs =
       existsBranch.code === 0
         ? ['worktree', 'add', cwd, branch]
         : ['worktree', 'add', cwd, '-b', branch, base];
+
     const worktreeCommand = Workspace.describePlan({ binary: 'git', args: addArgs });
 
     if (options.dryRun) {
@@ -612,17 +688,21 @@ const ensureWorktreeTarget = (
     if (base.startsWith('origin/')) {
       yield* host.exec('git', ['fetch', 'origin'], { cwd: root });
     }
+
     yield* fs
       .makeDirectory(path.dirname(cwd), { recursive: true })
       .pipe(Effect.mapError((err) => `Cannot create '${path.dirname(cwd)}': ${err.message}`));
 
     const added = yield* host.exec('git', addArgs, { cwd: root });
+
     if (added.code !== 0) {
       const detail = firstLine(added.stderr || added.stdout);
+
       return yield* Effect.fail(
         `Failed to create worktree at '${cwd}': ${detail || `git worktree add exited ${added.code}`}`,
       );
     }
+
     return { cwd, branch, created: true, worktreeCommand };
   });
 
@@ -646,21 +726,27 @@ const runBootstrapSteps = (
   Effect.gen(function* () {
     if (worktree === undefined || worktree.bootstrap.length === 0) return [];
     const results: Array<BootstrapStepResult> = [];
+
     for (const step of worktree.bootstrap) {
       const plan = Workspace.bootstrapStepPlan(step, worktree.shell, cwd);
       const command = Workspace.describePlan(plan);
+
       if (!dryRun) {
         const host = yield* Host.Host;
         const done = yield* host.exec(plan.binary, plan.args, { cwd, timeoutMs: 300_000 });
+
         if (done.code !== 0) {
           const detail = firstLine(done.stderr || done.stdout);
+
           return yield* Effect.fail(
             `Worktree bootstrap step '${step.name}' failed (exit ${done.code}): ${command}${detail.length > 0 ? ` — ${detail}` : ''}`,
           );
         }
       }
+
       results.push({ name: step.name, command, dryRun });
     }
+
     return results;
   });
 
@@ -679,6 +765,7 @@ export const workspaceBootstrap = (
     const loaded = yield* loadValid(root);
     const cwd = options.cwd === undefined ? root : path.resolve(root, options.cwd);
     const steps = yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun);
+
     return { cwd, dryRun: options.dryRun, steps };
   });
 
@@ -699,33 +786,43 @@ export const workspaceOpen = (
 ): Effect.Effect<Workspace.WorkspaceActionResult, string, Services> =>
   Effect.gen(function* () {
     const validatedName = Workspace.parseWorkspaceName(options.name);
+
     if (!validatedName.ok) return yield* Effect.fail(validatedName.reason);
     const name = validatedName.value;
 
     const loaded = yield* loadValid(root);
     const domain = loaded.config.workspace;
+
     if (domain === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('workspace', loaded.paths));
     }
+
     const slot = domain.open;
+
     if (slot === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('workspace.open', loaded.paths));
     }
 
     const target = yield* ensureWorktreeTarget(root, name, options);
     const cwd = target.cwd;
+
     const shouldBootstrap =
       options.noBootstrap !== true &&
       (target.created || (options.dryRun && target.worktreeCommand !== undefined));
+
     const bootstrapSteps = shouldBootstrap
       ? yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun)
       : [];
+
     const prefixCommand = (cmd: string): string => {
       if (!options.dryRun) return cmd;
       const parts: Array<string> = [];
+
       if (target.worktreeCommand !== undefined) parts.push(target.worktreeCommand);
+
       for (const step of bootstrapSteps) parts.push(step.command);
       parts.push(cmd);
+
       return parts.join(' && ');
     };
 
@@ -754,7 +851,9 @@ export const workspaceOpen = (
         ]),
         extraArgs: [],
       });
+
       const command = prefixCommand(Workspace.describePlan(plan));
+
       if (options.dryRun) {
         return {
           slot: 'workspace.open',
@@ -768,8 +867,10 @@ export const workspaceOpen = (
           dryRun: true,
         };
       }
+
       const res = yield* executePlan(plan, cwd);
       const parsed = Workspace.parseScriptWorkspaceOutput(res.stdout);
+
       return {
         slot: 'workspace.open',
         provider: domain.name,
@@ -788,9 +889,11 @@ export const workspaceOpen = (
 
     if (slot.preset === 'herdr-app') {
       const topology = yield* detectHerdrAppTopology();
+
       if (topology === 'local') {
         const plan = Workspace.herdrAppLocalOpenPlan(request, slot.env);
         const command = prefixCommand(Workspace.describePlan(plan));
+
         if (options.dryRun) {
           return {
             slot: 'workspace.open',
@@ -805,8 +908,10 @@ export const workspaceOpen = (
             dryRun: true,
           };
         }
+
         const res = yield* executePlan(plan, cwd);
         const created = Workspace.parseHerdrAppDoOutput(res.stdout);
+
         return {
           slot: 'workspace.open',
           provider: domain.name,
@@ -827,6 +932,7 @@ export const workspaceOpen = (
       const space = resolveRemoteHerdrSpace(options.space);
       const plan = Workspace.herdrAppRemoteOpenPlan(request, space, slot.env);
       const command = prefixCommand(Workspace.describePlan(plan));
+
       if (options.dryRun) {
         return {
           slot: 'workspace.open',
@@ -842,7 +948,9 @@ export const workspaceOpen = (
           space,
         };
       }
+
       const res = yield* executePlan(plan, cwd);
+
       return {
         slot: 'workspace.open',
         provider: domain.name,
@@ -861,6 +969,7 @@ export const workspaceOpen = (
 
     const plan = Workspace.herdrTuiOpenPlan(request, slot.env);
     const command = prefixCommand(Workspace.describePlan(plan));
+
     if (options.dryRun) {
       return {
         slot: 'workspace.open',
@@ -874,8 +983,10 @@ export const workspaceOpen = (
         dryRun: true,
       };
     }
+
     const res = yield* executePlan(plan, cwd);
     const parsed = Workspace.parseHerdrTuiCreateOutput(res.stdout);
+
     return {
       slot: 'workspace.open',
       provider: domain.name,
@@ -923,13 +1034,16 @@ const launchOf = (
         harness: undefined,
       };
     }
+
     if (options.args.length > 0) {
       return yield* Effect.fail(
         '--arg applies only with --command. Drop it: spawn launches the orchestrator harness with its own flags.',
       );
     }
+
     const target = yield* Engines.orchestrator(root, options.harness);
     const [command, ...args] = Dispatch.launch(target, options.prompt);
+
     return { command, args, prompt: undefined, harness: target.harness };
   });
 
@@ -939,34 +1053,45 @@ export const workspaceSpawn = (
 ): Effect.Effect<Workspace.WorkspaceActionResult, string, Services> =>
   Effect.gen(function* () {
     const validatedName = Workspace.parseWorkspaceName(options.name);
+
     if (!validatedName.ok) return yield* Effect.fail(validatedName.reason);
     const name = validatedName.value;
 
     const loaded = yield* loadValid(root);
     const domain = loaded.config.workspace;
+
     if (domain === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('workspace', loaded.paths));
     }
+
     const slot = domain.spawn;
+
     if (slot === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('agent.spawn', loaded.paths));
     }
+
     const launch = yield* launchOf(root, options);
 
     const target = yield* ensureWorktreeTarget(root, name, options);
     const cwd = target.cwd;
+
     const shouldBootstrap =
       options.noBootstrap !== true &&
       (target.created || (options.dryRun && target.worktreeCommand !== undefined));
+
     const bootstrapSteps = shouldBootstrap
       ? yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun)
       : [];
+
     const prefixCommand = (cmd: string): string => {
       if (!options.dryRun) return cmd;
       const parts: Array<string> = [];
+
       if (target.worktreeCommand !== undefined) parts.push(target.worktreeCommand);
+
       for (const step of bootstrapSteps) parts.push(step.command);
       parts.push(cmd);
+
       return parts.join(' && ');
     };
 
@@ -990,7 +1115,7 @@ export const workspaceSpawn = (
         extraEnv: definedEnv([
           ['MF_MODE_CWD', cwd],
           ['MF_MODE_FOCUS', options.focus ? '1' : '0'],
-          ['MF_MODE_ARGS_JSON', JSON.stringify(launch.args)],
+          ['MF_MODE_ARGS_JSON', Schema.encodeSync(JsonStringList)(launch.args)],
           ['MF_MODE_NAME', name],
           ['MF_MODE_LABEL', name],
           ['MF_MODE_FOLDER_SLUG', Workspace.workspaceFolderSlug(name)],
@@ -1002,7 +1127,9 @@ export const workspaceSpawn = (
         ]),
         extraArgs: [launch.command, ...launch.args],
       });
+
       const command = prefixCommand(Workspace.describePlan(plan));
+
       if (options.dryRun) {
         return {
           slot: 'agent.spawn',
@@ -1017,8 +1144,10 @@ export const workspaceSpawn = (
           dryRun: true,
         };
       }
+
       const res = yield* executePlan(plan, cwd);
       const parsed = Workspace.parseScriptWorkspaceOutput(res.stdout);
+
       return {
         slot: 'agent.spawn',
         provider: domain.name,
@@ -1042,10 +1171,13 @@ export const workspaceSpawn = (
           "workspace spawn got an empty --command; preset 'herdr-app' needs a command to launch. Drop --command to launch the orchestrator harness.",
         );
       }
+
       const topology = yield* detectHerdrAppTopology();
+
       if (topology === 'local') {
         const plan = Workspace.herdrAppLocalSpawnPlan(request, slot.env);
         const command = prefixCommand(Workspace.describePlan(plan));
+
         if (options.dryRun) {
           return {
             slot: 'agent.spawn',
@@ -1061,8 +1193,10 @@ export const workspaceSpawn = (
             dryRun: true,
           };
         }
+
         const res = yield* executePlan(plan, cwd);
         const created = Workspace.parseHerdrAppDoOutput(res.stdout);
+
         return {
           slot: 'agent.spawn',
           provider: domain.name,
@@ -1084,6 +1218,7 @@ export const workspaceSpawn = (
       const space = resolveRemoteHerdrSpace(options.space);
       const plan = Workspace.herdrAppRemoteSpawnPlan(request, space, slot.env);
       const command = prefixCommand(Workspace.describePlan(plan));
+
       if (options.dryRun) {
         return {
           slot: 'agent.spawn',
@@ -1100,7 +1235,9 @@ export const workspaceSpawn = (
           space,
         };
       }
+
       const res = yield* executePlan(plan, cwd);
+
       return {
         slot: 'agent.spawn',
         provider: domain.name,
@@ -1120,8 +1257,10 @@ export const workspaceSpawn = (
 
     const createPlan = Workspace.herdrTuiOpenPlan(request, slot.env);
     const command = prefixCommand(Workspace.describePlan(createPlan));
+
     if (options.dryRun) {
       const follow = ` && ${Workspace.describePlan(Workspace.herdrTuiPaneRunPlan('<pane-id>', launch.command, launch.args, launch.prompt, slot.env))}`;
+
       return {
         slot: 'agent.spawn',
         provider: domain.name,
@@ -1135,8 +1274,10 @@ export const workspaceSpawn = (
         dryRun: true,
       };
     }
+
     const created = yield* executePlan(createPlan, cwd);
     const parsed = Workspace.parseHerdrTuiCreateOutput(created.stdout);
+
     if (parsed.paneId !== undefined) {
       const runPlan = Workspace.herdrTuiPaneRunPlan(
         parsed.paneId,
@@ -1145,7 +1286,9 @@ export const workspaceSpawn = (
         launch.prompt,
         slot.env,
       );
+
       const ran = yield* executePlan(runPlan, cwd);
+
       return {
         slot: 'agent.spawn',
         provider: domain.name,
@@ -1161,6 +1304,7 @@ export const workspaceSpawn = (
         output: ran.stdout.trim() || created.stdout.trim(),
       };
     }
+
     return {
       slot: 'agent.spawn',
       provider: domain.name,
@@ -1192,10 +1336,13 @@ export const workspaceClose = (
     const host = yield* Host.Host;
     const loaded = yield* loadValid(root);
     const domain = loaded.config.workspace;
+
     if (domain === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('workspace', loaded.paths));
     }
+
     const slot = domain.close;
+
     if (slot === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('workspace.close', loaded.paths));
     }
@@ -1215,7 +1362,9 @@ export const workspaceClose = (
         ]),
         extraArgs: options.id !== undefined ? [options.id] : [],
       });
+
       const command = Workspace.describePlan(plan);
+
       if (options.dryRun) {
         return {
           slot: 'workspace.close',
@@ -1226,8 +1375,10 @@ export const workspaceClose = (
           id: options.id,
         };
       }
+
       const res = yield* executePlan(plan, root);
       const parsed = Workspace.parseScriptWorkspaceOutput(res.stdout);
+
       return {
         slot: 'workspace.close',
         provider: domain.name,
@@ -1241,9 +1392,11 @@ export const workspaceClose = (
 
     if (slot.preset === 'herdr-app') {
       const topology = yield* detectHerdrAppTopology();
+
       if (topology === 'local' && options.id !== undefined) {
         const plan = Workspace.herdrAppLocalClosePlan(options.id, slot.env);
         const command = Workspace.describePlan(plan);
+
         if (options.dryRun) {
           return {
             slot: 'workspace.close',
@@ -1255,7 +1408,9 @@ export const workspaceClose = (
             id: options.id,
           };
         }
+
         const res = yield* executePlan(plan, root);
+
         return {
           slot: 'workspace.close',
           provider: domain.name,
@@ -1267,6 +1422,7 @@ export const workspaceClose = (
           output: res.stdout.trim(),
         };
       }
+
       const targets: ReadonlyArray<string> =
         options.id !== undefined
           ? [options.id]
@@ -1275,12 +1431,14 @@ export const workspaceClose = (
                 { binary: 'hc', args: ['ls', '--json'], cwd: root, env: slot.env },
                 root,
               );
+
               return Workspace.parseHerdrTerminalsForCwd(
                 listed.stdout,
                 cwd,
                 host.env['HC_TERMINAL_ID'],
               );
             });
+
       if (targets.length === 0) {
         return {
           slot: 'workspace.close',
@@ -1292,8 +1450,10 @@ export const workspaceClose = (
           output: `No live herdr-app terminals matched ${cwd}.`,
         };
       }
+
       const plans = targets.map((id) => Workspace.herdrAppClosePlan(id, slot.env));
       const command = plans.map(Workspace.describePlan).join(' && ');
+
       if (options.dryRun) {
         return {
           slot: 'workspace.close',
@@ -1305,7 +1465,9 @@ export const workspaceClose = (
           id: targets.join(','),
         };
       }
+
       for (const plan of plans) yield* executePlan(plan, root);
+
       return {
         slot: 'workspace.close',
         provider: domain.name,
@@ -1323,8 +1485,10 @@ export const workspaceClose = (
         "workspace close requires --id <workspace-id> when using preset 'herdr-tui'.",
       );
     }
+
     const plan = Workspace.herdrTuiClosePlan(options.id, slot.env);
     const command = Workspace.describePlan(plan);
+
     if (options.dryRun) {
       return {
         slot: 'workspace.close',
@@ -1335,7 +1499,9 @@ export const workspaceClose = (
         id: options.id,
       };
     }
+
     const res = yield* executePlan(plan, root);
+
     return {
       slot: 'workspace.close',
       provider: domain.name,
@@ -1379,10 +1545,13 @@ export const issueCreate = (
     const path = yield* Path.Path;
     const loaded = yield* loadValid(root);
     const domain = loaded.config.issue;
+
     if (domain === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('issue', loaded.paths));
     }
+
     const slot = domain.create;
+
     if (slot === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('issue.create', loaded.paths));
     }
@@ -1429,10 +1598,13 @@ export const issueCreate = (
           : Workspace.linearCreatePlan(request, root, slot.env);
 
     const command = Workspace.describePlan(plan);
+
     if (options.dryRun) {
       return { dryRun: true, command, provider: domain.name, providerLabel: domain.label };
     }
+
     const res = yield* executePlan(plan, root);
+
     const issue =
       slot.kind === 'script'
         ? Workspace.parseScriptIssueOutput(res.stdout, domain.name, domain.label, '', request.title)
@@ -1456,10 +1628,13 @@ export const issueView = (
   Effect.gen(function* () {
     const loaded = yield* loadValid(root);
     const domain = loaded.config.issue;
+
     if (domain === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('issue', loaded.paths));
     }
+
     const slot = domain.view;
+
     if (slot === undefined) {
       return yield* Effect.fail(Workspace.haltMessage('issue.view', loaded.paths));
     }
@@ -1487,10 +1662,13 @@ export const issueView = (
           : Workspace.linearViewPlan(request, root, slot.env);
 
     const command = Workspace.describePlan(plan);
+
     if (options.dryRun) {
       return { dryRun: true, command, provider: domain.name, providerLabel: domain.label };
     }
+
     const res = yield* executePlan(plan, root);
+
     const issue =
       slot.kind === 'script'
         ? Workspace.parseScriptIssueOutput(res.stdout, domain.name, domain.label, request.id)

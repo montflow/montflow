@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Range.InvalidRangeError', () => {
 Vitest.describe('[types] Range.InvalidRangeError', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Range.InvalidRangeError;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

@@ -15,8 +15,10 @@ const git = (cwd: string, args: ReadonlyArray<string>): Promise<string> =>
     execFile('git', [...args], { cwd }, (error, stdout, stderr) => {
       if (error === null) {
         resolve(stdout.trim());
+
         return;
       }
+
       reject(new Error(stderr.trim() || error.message));
     });
   });
@@ -29,7 +31,9 @@ const reference = (ref?: string): Reference.Reference => {
     purpose: 'Effect source.',
     added: '2026-07-22',
   };
+
   if (ref === undefined) return Reference.Reference.make(fields);
+
   return Reference.Reference.make({ ...fields, ref });
 };
 
@@ -45,6 +49,7 @@ const makeClone = async (root: string): Promise<{ dir: string; first: string }> 
   await git(dir, ['add', 'file.txt']);
   await git(dir, ['commit', '-m', 'first']);
   const first = await git(dir, ['rev-parse', 'HEAD']);
+
   return { dir, first };
 };
 
@@ -53,6 +58,7 @@ const secondCommit = async (dir: string): Promise<string> => {
   await writeFile(join(dir, 'file.txt'), 'two\n');
   await git(dir, ['add', 'file.txt']);
   await git(dir, ['commit', '-m', 'second']);
+
   return git(dir, ['rev-parse', 'HEAD']);
 };
 

@@ -1,6 +1,7 @@
 import { Brand, Schema } from 'effect';
 
 export const Id = 'Color';
+
 export type Id = typeof Id;
 
 export type Color = string & Brand.Brand<Id>;
@@ -17,6 +18,7 @@ export const LABELS = [
   'white',
   'gray',
 ] as const;
+
 export type Label = (typeof LABELS)[number];
 
 const LABEL_SET: ReadonlySet<string> = new Set(LABELS);
@@ -24,6 +26,7 @@ const LABEL_SET: ReadonlySet<string> = new Set(LABELS);
 export const check = (str: string) => (LABEL_SET.has(str) ? true : 'Invalid Color');
 
 export const makeUnsafe = Brand.nominal<Color>();
+
 export const make = Brand.make<Color>(check);
 
 /** A branded `Color` or a plain `Label` — the accepted input wherever a color is needed. */

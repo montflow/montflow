@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.todoImpl', () => {
 Vitest.describe('[types] Macro.todoImpl', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.todoImpl;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

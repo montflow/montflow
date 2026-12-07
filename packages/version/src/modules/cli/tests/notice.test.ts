@@ -2,10 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as UpdateCheck from '../../update-check/index.js';
 import * as Cli from '../index.js';
+
+const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 /**
  * The notice at the binary boundary: one stderr line when stale, silence when
@@ -16,18 +20,25 @@ import * as Cli from '../index.js';
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../../..');
+
 const MAIN = join(REPO_ROOT, 'packages/mf-skills/src/apps/cli/main.ts');
+
 const TOPLEVEL = spawnSync('git', ['rev-parse', '--show-toplevel'], {
   cwd: REPO_ROOT,
   encoding: 'utf8',
 }).stdout.trim();
+
 const HEAD = spawnSync('git', ['rev-parse', 'HEAD'], {
   cwd: REPO_ROOT,
   encoding: 'utf8',
 }).stdout.trim();
-const VERSION: string = JSON.parse(
+
+const VERSION: string = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ version: Schema.String })),
+)(
   spawnSync('cat', [`${REPO_ROOT}/packages/mf-skills/package.json`], { encoding: 'utf8' }).stdout,
 ).version;
+
 const KEY = UpdateCheck.cacheKey(
   '@montflow/skills',
   TOPLEVEL,
@@ -35,6 +46,7 @@ const KEY = UpdateCheck.cacheKey(
   HEAD,
   UpdateCheck.DEFAULT_REMOTE,
 );
+
 const FAR_FUTURE = 4_102_444_800_000;
 
 interface VerdictSeed {
@@ -53,15 +65,17 @@ interface SeedEntry {
 const seedCache = async (home: string, seed: VerdictSeed): Promise<void> => {
   const dir = join(home, 'montflow');
   await mkdir(dir, { recursive: true });
+
   const entry: SeedEntry = {
     checkedAt: FAR_FUTURE - 1,
     expiresAt: FAR_FUTURE,
     verdict: seed.verdict,
   };
+
   if (seed.notifiedAt !== undefined) entry.notifiedAt = seed.notifiedAt;
   await writeFile(
     join(dir, 'version-check.json'),
-    `${JSON.stringify(
+    `${toJson(
       seed.notifiedAt === undefined
         ? { schemaVersion: 1, entries: { [KEY]: entry } }
         : {
@@ -101,11 +115,8 @@ const withSandbox = async <A>(
   const workspace = join(root, 'workspace');
   await mkdir(home, { recursive: true });
   await mkdir(workspace, { recursive: true });
-  try {
-    return await use({ home, workspace });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+
+  return use({ home, workspace }).finally(() => rm(root, { recursive: true, force: true }));
 };
 
 Vitest.describe('cli update notice runtime', () => {
@@ -177,9 +188,11 @@ Vitest.describe('cli update notice runtime', () => {
 
       Vitest.expect(first.stderr).toContain('is behind 9.9.9');
       Vitest.expect(second.stderr).toBe('');
-      const parsed: unknown = JSON.parse(
+
+      const parsed: unknown = fromJson(
         await readFile(join(home, 'montflow', 'version-check.json'), 'utf8'),
       );
+
       // SAFETY: the CLI wrote this file; the assertion below reads one field.
       const cache = parsed as { notices: Record<string, number> };
       Vitest.expect(
@@ -242,6 +255,7 @@ Vitest.describe('notice anchors runtime', () => {
       const guide = yield* Effect.promise(() =>
         readFile(join(REPO_ROOT, 'guides/updating.md'), 'utf8'),
       );
+
       for (const cli of ['mf-skills', 'mf-prompts', 'mf-profiles', 'mf-mode']) {
         Vitest.expect(guide, cli).toContain(`## ${cli}`);
       }
@@ -250,38 +264,36 @@ Vitest.describe('notice anchors runtime', () => {
 });
 
 Vitest.describe('version --check runtime', () => {
-  Vitest.it(
-    'exits 0 when current and 1 when the local remote has a newer tag',
-    async () => {
-      const repo = await mkdtemp(join(tmpdir(), 'mf-check-remote-'));
-      const home = await mkdtemp(join(tmpdir(), 'mf-check-home-'));
-      try {
-        await writeFile(join(repo, 'file.txt'), 'one\n');
-        const git = (args: ReadonlyArray<string>) => {
-          const result = spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
-          if (result.status !== 0) throw new Error(result.stderr);
-          return result.stdout.trim();
-        };
-        git(['init', '-b', 'main']);
-        git(['add', '.']);
-        git(['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-m', 'one']);
-        git(['tag', `@montflow/skills@${VERSION}`]);
+  Vitest.it('exits 0 when current and 1 when the local remote has a newer tag', async () => {
+    const repo = await mkdtemp(join(tmpdir(), 'mf-check-remote-'));
+    const home = await mkdtemp(join(tmpdir(), 'mf-check-home-'));
 
-        const current = runCli(home, ['version', '--check', '--remote', repo]);
-        Vitest.expect(current.status).toBe(0);
-        Vitest.expect(current.stdout).toContain('current');
+    Vitest.onTestFinished(() => rm(repo, { recursive: true, force: true }));
+    Vitest.onTestFinished(() => rm(home, { recursive: true, force: true }));
+    await writeFile(join(repo, 'file.txt'), 'one\n');
 
-        git(['tag', '@montflow/skills@9.9.9']);
-        const behind = runCli(home, ['version', '--check', '--remote', repo]);
-        Vitest.expect(behind.status).toBe(1);
-        Vitest.expect(behind.stdout).toContain('behind 9.9.9');
-      } finally {
-        await rm(repo, { recursive: true, force: true });
-        await rm(home, { recursive: true, force: true });
-      }
-    },
-    60_000,
-  );
+    const git = (args: ReadonlyArray<string>) => {
+      const result = spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
+
+      if (result.status !== 0) throw new Error(result.stderr);
+
+      return result.stdout.trim();
+    };
+
+    git(['init', '-b', 'main']);
+    git(['add', '.']);
+    git(['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-m', 'one']);
+    git(['tag', `@montflow/skills@${VERSION}`]);
+
+    const current = runCli(home, ['version', '--check', '--remote', repo]);
+    Vitest.expect(current.status).toBe(0);
+    Vitest.expect(current.stdout).toContain('current');
+
+    git(['tag', '@montflow/skills@9.9.9']);
+    const behind = runCli(home, ['version', '--check', '--remote', repo]);
+    Vitest.expect(behind.status).toBe(1);
+    Vitest.expect(behind.stdout).toContain('behind 9.9.9');
+  });
 });
 
 Vitest.describe('Cli.checkExit runtime', () => {

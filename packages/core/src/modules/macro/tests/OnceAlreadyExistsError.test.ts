@@ -21,6 +21,7 @@ Vitest.describe('[runtime] Macro.OnceAlreadyExistsError', () => {
 Vitest.describe('[types] Macro.OnceAlreadyExistsError', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.OnceAlreadyExistsError;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

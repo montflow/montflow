@@ -30,10 +30,10 @@ export const cast = <T>(x: unknown): T =>
   x as T;
 
 /** @internal */
-const _singletons: Struct<string, Constructor.Any | Function.Maker.Any> = {};
+const singletons: Struct<string, Constructor.Any | Function.Maker.Any> = {};
 
 /** @internal */
-const _onces: Struct<string, { hasRun: boolean; result: any; fn: Function.Callable }> = {};
+const onces: Struct<string, { hasRun: boolean; result: any; fn: Function.Callable }> = {};
 
 /**
  * @todo documentation
@@ -101,14 +101,14 @@ export const singleton: {
       ? Function.Maker.Args<TConstructor>
       : never
 ) => {
-  if (_singletons[id] !== undefined) {
+  if (singletons[id] !== undefined) {
     throw panic(new SingletonAlreadyExistsError(id));
   }
 
-  _singletons[id] = ctor;
+  singletons[id] = ctor;
 
   return () => {
-    const existing = _singletons[id];
+    const existing = singletons[id];
 
     // If the value is a constructor or function, instantiate it
     if (Constructor.isConstructor(existing) || Function.isCallable(existing)) {
@@ -123,7 +123,7 @@ export const singleton: {
         throw panic(new Error('Invalid singleton'));
       }
 
-      return (_singletons[id] = instance);
+      return (singletons[id] = instance);
     }
 
     return existing;
@@ -158,18 +158,19 @@ export const once: {
     ...args: Parameters<TFunction>
   ): () => ReturnType<TFunction>;
 } = <TFunction extends Function.Callable>(id: string, fn: TFunction, ...args: any[]): any => {
-  if (_onces[id]) {
+  if (onces[id]) {
     throw panic(new OnceAlreadyExistsError(id));
   }
 
-  _onces[id] = { hasRun: false, result: undefined, fn };
+  onces[id] = { hasRun: false, result: undefined, fn };
 
   return () => {
-    if (!_onces[id].hasRun) {
-      _onces[id].result = _onces[id].fn(...args);
-      _onces[id].hasRun = true;
+    if (!onces[id].hasRun) {
+      onces[id].result = onces[id].fn(...args);
+      onces[id].hasRun = true;
     }
-    return _onces[id].result;
+
+    return onces[id].result;
   };
 };
 
@@ -200,16 +201,16 @@ export const undefined = cast<undefined>(void 0);
  *
  * Value of type `void`. Just an `undefined` during runtime.
  */
-const _void = cast<void>(void 0);
+const voidValue = cast<void>(void 0);
 
-export { _void as void };
+export { voidValue as void };
 
 /**
  * @alias null
  */
-const _null = null;
+const nullValue = null;
 
-export { _null as null };
+export { nullValue as null };
 
 export const panic: {
   /**
@@ -369,6 +370,7 @@ export const dualify = <Explicit extends Function.Callable, Curried extends Func
 
         case arity + 1: {
           const first = args[0];
+
           return opts.isSelf(first) ? body(...args) : (self: unknown) => body(self, ...args);
         }
 

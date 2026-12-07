@@ -11,9 +11,11 @@ const scriptedUi = (answers: {
 }): Interactive.InteractiveUi => {
   let si = 0;
   let ii = 0;
+
   return {
     select: (_title, choices) => {
       answers.options?.push(choices);
+
       return Promise.resolve(answers.selects?.[si++]);
     },
     confirm: () => Promise.resolve(false),
@@ -28,6 +30,7 @@ const recordingLoading =
   (messages: Array<string>): Interactive.LoadingFn =>
   (message, self) => {
     messages.push(message);
+
     return self;
   };
 
@@ -64,15 +67,18 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
       const skill = yield* testSkillEffect;
       const messages: Array<string> = [];
       const received: Array<Interactive.GenerateInput> = [];
+
       const ui = scriptedUi({
         selects: ['Continue with checked skills'],
         inputs: ['Does X'],
       });
+
       const result = yield* Interactive.createAgentic(
         ui,
         [],
         (input) => {
           received.push(input);
+
           return Effect.succeed(skill);
         },
         memoryStore([]),
@@ -80,6 +86,7 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
         undefined,
         recordingLoading(messages),
       );
+
       Vitest.expect(result.id).toBe('test-skill');
       Vitest.expect(messages).toStrictEqual(['Generating skill with the session model…']);
       Vitest.expect(received).toStrictEqual([
@@ -94,15 +101,18 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
       const authoring = yield* authoringSkillEffect;
       const messages: Array<string> = [];
       const received: Array<Interactive.GenerateInput> = [];
+
       const ui = scriptedUi({
         selects: ['Continue with checked skills'],
         inputs: ['Does X'],
       });
+
       const result = yield* Interactive.createAgentic(
         ui,
         [{ label: 'a/m', current: true }],
         (input) => {
           received.push(input);
+
           return Effect.succeed(skill);
         },
         memoryStore([authoring]),
@@ -110,6 +120,7 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
         () => Promise.resolve('a/m'),
         recordingLoading(messages),
       );
+
       Vitest.expect(result.id).toBe('test-skill');
       Vitest.expect(messages).toStrictEqual(['Generating skill with a/m…']);
       Vitest.expect(received).toStrictEqual([
@@ -123,11 +134,13 @@ Vitest.describe('Interactive.createSkill menu', () => {
   Vitest.it.effect('offers the agentic path first', () =>
     Effect.gen(function* () {
       const options: Array<ReadonlyArray<string>> = [];
+
       const ui = scriptedUi({
         selects: ['Create manually'],
         inputs: ['manual-skill', 'Made by hand.'],
         options,
       });
+
       const result = yield* Interactive.createSkill(
         ui,
         [],
@@ -136,6 +149,7 @@ Vitest.describe('Interactive.createSkill menu', () => {
         noInstaller,
         undefined,
       );
+
       Vitest.expect(result.id).toBe('manual-skill');
       Vitest.expect(options[0]).toStrictEqual(['Create with agent', 'Create manually']);
     }),
@@ -150,11 +164,13 @@ Vitest.describe('Interactive.run create completion', () => {
       const messages: Array<string> = [];
       const notifies: Array<string> = [];
       const saved: Array<string> = [];
+
       const ui = scriptedUi({
         selects: ['Create with agent', 'Continue with checked skills', 'Back'],
         inputs: ['Does X'],
         notifies,
       });
+
       const store: Interactive.SkillStore = {
         list: () => Effect.succeed([authoring, skill]),
         save: (candidate) =>
@@ -164,6 +180,7 @@ Vitest.describe('Interactive.run create completion', () => {
         delete: () => Effect.fail('unused'),
         readRaw: () => Effect.fail('unused'),
       };
+
       yield* Interactive.run(
         'create',
         {

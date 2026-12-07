@@ -5,6 +5,7 @@ import * as Principle from '../index.js';
 const file = (frontmatter: string, body: string): string => `---\n${frontmatter}\n---\n\n${body}`;
 
 const GOOD_BODY = '# Demo\n\nStatement.\n\n- Rule one.\n';
+
 const GOOD_FM = 'name: demo\ndescription: "Apply when testing. Do the thing."';
 
 const messages = (result: Principle.VerifyResult): ReadonlyArray<string> =>
@@ -63,6 +64,7 @@ Vitest.describe('Principle.verifyFile', () => {
       'Demo_X',
       file('name: Demo_X\ndescription: Apply when x.', GOOD_BODY),
     );
+
     Vitest.expect(notSlug.issues.map((issue) => issue.field)).toStrictEqual(['name']);
     const mismatch = Principle.verifyFile('other', file(GOOD_FM, GOOD_BODY));
     Vitest.expect(messages(mismatch)).toStrictEqual([
@@ -79,10 +81,12 @@ Vitest.describe('Principle.verifyFile', () => {
     Vitest.expect(messages(empty)).toStrictEqual([
       'error description: Required frontmatter field is missing or empty.',
     ]);
+
     const unconditioned = Principle.verifyFile(
       'demo',
       file('name: demo\ndescription: Fix the fault.', GOOD_BODY),
     );
+
     Vitest.expect(messages(unconditioned)).toStrictEqual([
       "error description: Must open with its trigger ('Apply when …', 'Apply before …').",
     ]);
@@ -94,12 +98,15 @@ Vitest.describe('Principle.verifyFile', () => {
         'demo',
         file(`name: demo\ndescription: ${trigger}`, GOOD_BODY),
       );
+
       Vitest.expect(messages(result)).toStrictEqual([]);
     }
+
     const lookalike = Principle.verifyFile(
       'demo',
       file('name: demo\ndescription: Applying x.', GOOD_BODY),
     );
+
     Vitest.expect(messages(lookalike)).toHaveLength(1);
   });
 

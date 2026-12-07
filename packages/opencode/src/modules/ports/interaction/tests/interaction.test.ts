@@ -24,9 +24,11 @@ Vitest.describe('InteractionPort runtime', () => {
   Vitest.it.effect('notify shows a toast', () =>
     Effect.gen(function* () {
       const seen: Array<Interaction.ToastOptions> = [];
+
       const port = Interaction.makeInteractionPort(
         makeContext({ toast: { show: (options) => seen.push(options) } }),
       );
+
       yield* port.notify({ message: 'hello', variant: 'success' });
       Vitest.expect(seen).toStrictEqual([{ message: 'hello', variant: 'success' }]);
     }),
@@ -35,10 +37,12 @@ Vitest.describe('InteractionPort runtime', () => {
   Vitest.it.effect('select resolves the picked value', () =>
     Effect.gen(function* () {
       const port = Interaction.makeInteractionPort(makeContext());
+
       const picked = yield* port.select({
         title: 'pick',
         options: [{ title: 'Pick me', value: 'picked' }],
       });
+
       Vitest.expect(picked).toBe('picked');
     }),
   );
@@ -57,10 +61,12 @@ Vitest.describe('InteractionPort runtime', () => {
   Vitest.it.effect('fails at call time without a TUI context', () =>
     Effect.gen(function* () {
       const port = Interaction.makeInteractionPort({});
+
       const error = yield* port.notify({ message: 'hello' }).pipe(
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.flip,
       );
+
       Vitest.expect(error).toBeInstanceOf(Error);
     }),
   );

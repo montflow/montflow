@@ -50,6 +50,7 @@ const make = Effect.gen(function* () {
    */
   const resolve = Effect.fn('PlaybookStore.resolve')(function* (root: string) {
     const [shipped, extensions] = yield* Effect.all([readAllRaw(root), readExtensionsRaw(root)]);
+
     return Extension.resolve(shipped, extensions, Playbook.KIND);
   });
 
@@ -58,29 +59,37 @@ const make = Effect.gen(function* () {
   const scriptFiles = (dir: string): Effect.Effect<ReadonlyArray<string>> =>
     Effect.gen(function* () {
       const entries = yield* readDir(dir);
+
       const children = yield* Effect.forEach(
         entries.filter((entry) => entry !== 'node_modules'),
         Effect.fnUntraced(function* (entry) {
           const child = path.join(dir, entry);
+
           const type = yield* fs.stat(child).pipe(
             Effect.map((info) => info.type),
             Effect.orElseSucceed(() => undefined),
           );
+
           if (type === 'File') return [child];
+
           if (type !== 'Directory') return [];
           const isLink = yield* fs.readLink(child).pipe(Effect.isSuccess);
+
           return isLink ? [] : yield* scriptFiles(child);
         }),
       );
+
       return children.flat();
     });
 
   const installedScripts = Effect.fn('PlaybookStore.installedScripts')(function* (root: string) {
     const dir = path.join(root, ...Playbook.SKILLS_DIR);
     const skills = yield* readDir(dir);
+
     const files = yield* Effect.forEach(skills, (skill) =>
       scriptFiles(path.join(dir, skill, 'scripts')),
     );
+
     return new Set(files.flat().map((file) => path.relative(root, file).split(path.sep).join('/')));
   });
 
@@ -98,8 +107,10 @@ const make = Effect.gen(function* () {
         dirs.map((dir) => path.join(root, ...dir)),
         file,
       );
+
     const dirExists = (dir: ReadonlyArray<string>) =>
       fs.exists(path.join(root, ...dir)).pipe(Effect.orElseSucceed(() => false));
+
     const [skills, principlesExist, principleExtensionsExist, playbooks, scripts] =
       yield* Effect.all([
         under([Playbook.SKILLS_DIR], Playbook.SKILL_FILE),
@@ -108,6 +119,7 @@ const make = Effect.gen(function* () {
         under([Playbook.STORE_DIR, Playbook.EXTENSION_DIR], Playbook.FILE),
         installedScripts(root),
       ]);
+
     const principles =
       principlesExist || principleExtensionsExist
         ? yield* under(
@@ -115,7 +127,9 @@ const make = Effect.gen(function* () {
             Playbook.PRINCIPLE_FILE,
           )
         : undefined;
+
     const resolved: Playbook.References = { root, skills, principles, playbooks, scripts };
+
     return resolved;
   });
 
@@ -123,6 +137,7 @@ const make = Effect.gen(function* () {
 });
 
 export const Id = '@montflow/PlaybookStore';
+
 export type Id = typeof Id;
 
 export type Impl = Effect.Success<typeof make>;

@@ -1,4 +1,7 @@
-import { Duration, Effect } from 'effect';
+import { Data, Duration, Effect } from 'effect';
+
+/** A forwarded command the host rejected. */
+class ForwardFailed extends Data.TaggedError('ForwardFailed')<{ readonly cause: unknown }> {}
 
 /**
  * Shared TUI picker helper for montflow plugins.
@@ -137,16 +140,21 @@ export interface PickerContext {
 const insertText = async (context: PickerContext, text: string, attempt = 0): Promise<void> => {
   if (attempt > 0) await Effect.sleep(Duration.millis(40)).pipe(Effect.runPromise);
   const editor = context.renderer.currentFocusedEditor;
+
   if (editor?.insertText !== undefined) {
     editor.insertText(text);
     editor.gotoBufferEnd?.();
     context.renderer.requestRender?.();
+
     return;
   }
+
   if (attempt < 4) {
     await insertText(context, text, attempt + 1);
+
     return;
   }
+
   context.ui.toast.show({
     message: 'Could not reach the composer — focus the prompt and try again.',
     variant: 'warning',
@@ -158,7 +166,9 @@ const defaultSearch = <T>(
   items: ReadonlyArray<PickerItem<T>>,
 ): ReadonlyArray<PickerItem<T>> => {
   const needle = query.trim().toLowerCase();
+
   if (needle === '') return items;
+
   return items.filter(
     (entry) =>
       entry.title.toLowerCase().includes(needle) ||
@@ -170,64 +180,89 @@ export const registerPicker = <T>(context: PickerContext, config: PickerConfig<T
   const pick = async (): Promise<void> => {
     const directory = context.location?.directory ?? process.cwd();
     const items = await config.loadItems(directory);
+
     if (items.length === 0) {
       context.ui.toast.show({
         message: 'No items found.',
         variant: 'warning',
       });
+
       return;
     }
+
     const pickerItems = items.map((item) => config.formatItem(item));
     const searchFn = config.search ?? defaultSearch;
+
     const chosen = await context.ui.dialog.select<T>({
       title: config.title,
       placeholder: `Search ${config.title.toLowerCase()}`,
       options: pickerItems.map((item) => {
         const opt: DialogOption<T> = { title: item.title, value: item.value };
+
         if (item.description !== undefined) opt.description = item.description;
+
         return opt;
       }),
       search: (query, all) => {
         const mapped: ReadonlyArray<PickerItem<T>> = all.map((opt) => {
           const item: PickerItem<T> = { title: opt.title, value: opt.value };
+
           if (opt.description !== undefined) item.description = opt.description;
+
           return item;
         });
+
         return searchFn(query, mapped).map((item) => {
           const opt: DialogOption<T> = { title: item.title, value: item.value };
+
           if (item.description !== undefined) opt.description = item.description;
+
           return opt;
         });
       },
     });
+
     if (chosen === undefined) return;
+
     const text =
       config.resolveInsertText === undefined
         ? config.getInsertText(chosen)
         : await config.resolveInsertText(chosen, context);
+
     if (text !== undefined) insertText(context, text);
   };
 
   const forward = async (text: string): Promise<void> => {
     const route = context.ui.router.current();
+
     const sessionID =
       route.type === 'session' ? route.sessionID : context.data?.session.list()[0]?.id;
+
     if (sessionID === undefined) {
       context.ui.toast.show({ message: 'Open a session first', variant: 'warning' });
+
       return;
     }
-    await context.client.session
-      .command({
-        sessionID,
-        name: config.forwardCommandName ?? config.commandName,
-        text,
-      })
-      .catch((cause: unknown) =>
-        context.ui.toast.show({
-          message: cause instanceof Error ? cause.message : String(cause),
-          variant: 'error',
+
+    await Effect.tryPromise({
+      try: () =>
+        context.client.session.command({
+          sessionID,
+          name: config.forwardCommandName ?? config.commandName,
+          text,
         }),
-      );
+      catch: (cause) => new ForwardFailed({ cause }),
+    }).pipe(
+      Effect.catchTag('ForwardFailed', ({ cause }) =>
+        Effect.sync(() =>
+          context.ui.toast.show({
+            message: cause instanceof Error ? cause.message : String(cause),
+            variant: 'error',
+          }),
+        ),
+      ),
+      Effect.runPromise,
+    );
   };
 
   context.keymap.layer(() => ({
@@ -243,18 +278,24 @@ export const registerPicker = <T>(context: PickerContext, config: PickerConfig<T
         async run(input) {
           const args = (input ?? '').trim();
           const [verb] = args.split(/\s+/u);
+
           if (verb === undefined || verb === '' || verb === 'list') {
             await pick();
+
             return;
           }
+
           if (config.forwardNonListToServer) {
             const prepared =
               config.prepareForward === undefined
                 ? args
                 : await config.prepareForward(args, context);
+
             if (prepared !== undefined) await forward(prepared);
+
             return;
           }
+
           await pick();
         },
       },

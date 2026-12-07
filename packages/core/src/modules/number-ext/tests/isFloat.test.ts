@@ -5,6 +5,7 @@ import * as NumberExt from '../index.js';
 Vitest.describe('NumberExt.isFloat types', () => {
   Vitest.it('narrows unknown to number', () => {
     const thing: unknown = 1.5;
+
     if (NumberExt.isFloat(thing)) {
       Vitest.expectTypeOf(thing).toEqualTypeOf<number>();
     }

@@ -41,6 +41,7 @@ const loadPrompt = (cwd: string, name: string): Effect.Effect<Prompts.Prompt, st
     const store = yield* PromptStore.PromptStore;
     const prompts = yield* store.list(cwd).pipe(Effect.mapError((error) => error.message));
     const found = prompts.find((candidate) => candidate.name === name);
+
     return found === undefined
       ? yield* Effect.fail(
           `Unknown prompt '${name}'. Run \`/mf-prompts list\` to see the available names.`,
@@ -62,6 +63,7 @@ const inspectTool = (cwd: string) =>
       Effect.gen(function* () {
         const prompt = yield* loadPrompt(cwd, input.name);
         const summary = PromptExecute.inspect({ prompt, values: input.values });
+
         return PromptExecute.table(summary);
       }),
   });
@@ -80,13 +82,16 @@ const executeTool = (cwd: string, ports: ServerPorts) =>
     execute: (input) =>
       Effect.gen(function* () {
         const prompt = yield* loadPrompt(cwd, input.name);
+
         const plan = PromptExecute.execute({
           prompt,
           model: input.model,
           values: input.values,
           invocation: '/mf-prompts execute',
         });
+
         if (!plan.ok) return yield* Effect.fail(plan.message);
+
         return yield* makePromptExecutor(ports)({
           cwd,
           name: prompt.name,

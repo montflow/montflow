@@ -9,12 +9,14 @@ import { PROMPT_NAMES, installedPrompt, run, shippedPromptsDir } from '../index.
 const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.gen(function* () {
     const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+
     return yield* use(root).pipe(
       Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
     );
   });
 
 const promptName = PROMPT_NAMES[0];
+
 const shipped = join(shippedPromptsDir(), `${promptName}.json`);
 
 const readFileText = (file: string): Effect.Effect<string> =>

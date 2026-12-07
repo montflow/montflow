@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import { fieldString } from '../frontmatter/index.js';
 import type { FieldValue } from '../frontmatter/index.js';
 import * as Reference from '../reference/index.js';
@@ -116,16 +117,22 @@ export const warningCount = (issues: ReadonlyArray<Issue>): number =>
 export const noErrors = (issues: ReadonlyArray<Issue>): boolean => errorCount(issues) === 0;
 
 /** One required scalar field's parsed shape. */
-type ScalarField =
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'list'; readonly items: ReadonlyArray<string> }
-  | { readonly kind: 'value'; readonly value: string };
+const ScalarFieldSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('missing') }),
+  Schema.Struct({ kind: Schema.Literal('list'), items: Schema.Array(Schema.String) }),
+  Schema.Struct({ kind: Schema.Literal('value'), value: Schema.String }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+type ScalarField = typeof ScalarFieldSchema.Type;
 
 /** Classify one field so the verifier can name a wrong shape, not just absence. */
 const scalarField = (fields: Record<string, FieldValue>, key: string): ScalarField => {
   const value = fields[key];
+
   if (value === undefined) return { kind: 'missing' };
+
   if (Array.isArray(value)) return { kind: 'list', items: value };
+
   return { kind: 'value', value };
 };
 
@@ -134,13 +141,8 @@ const absentList = (field: ScalarField): boolean =>
   field.kind === 'list' && field.items.length === 0;
 
 /** True when a URL parses and uses the https scheme. */
-const hasHttpsScheme = (url: string): boolean => {
-  try {
-    return new URL(url).protocol === 'https:';
-  } catch {
-    return false;
-  }
-};
+const hasHttpsScheme = (url: string): boolean =>
+  URL.canParse(url) && new URL(url).protocol === 'https:';
 
 /** First seven characters of a commit id, or `(none)`. */
 const sha7 = (sha: string | undefined): string =>
@@ -165,28 +167,34 @@ export const verifyReferenceFile = (
 ): VerifyResult => {
   const issues: Array<Issue> = [];
   const parsed = Reference.parseReferenceFile(markdown);
+
   if (parsed === null) {
     return { valid: false, issues: [issue('frontmatter', 'Missing frontmatter block.')] };
   }
+
   const { fields, body } = parsed;
   const root = options.root ?? '<root>';
 
   const name = scalarField(fields, 'name');
+
   if (name.kind === 'missing' || absentList(name)) {
     issues.push(issue('name', 'Required frontmatter field is missing or empty.'));
   } else if (name.kind === 'list') {
     issues.push(issue('name', 'Must be lowercase alphanumeric groups joined by single hyphens.'));
   } else {
     if (name.value.length > 64) issues.push(issue('name', 'Must be 1-64 chars.'));
+
     if (!Reference.SLUG_PATTERN.test(name.value)) {
       issues.push(issue('name', 'Must be lowercase alphanumeric groups joined by single hyphens.'));
     }
+
     if (name.value !== slug) {
       issues.push(issue('name', `Must match the directory name '${slug}'.`));
     }
   }
 
   const url = scalarField(fields, 'url');
+
   if (url.kind === 'missing' || absentList(url)) {
     issues.push(issue('url', 'Required frontmatter field is missing or empty.'));
   } else if (url.kind === 'list' || !hasHttpsScheme(url.value)) {
@@ -201,6 +209,7 @@ export const verifyReferenceFile = (
   }
 
   const purpose = scalarField(fields, 'purpose');
+
   if (purpose.kind === 'missing' || absentList(purpose)) {
     issues.push(issue('purpose', 'Required frontmatter field is missing or empty.'));
   } else if (purpose.kind === 'list') {
@@ -209,15 +218,18 @@ export const verifyReferenceFile = (
     if (purpose.value.length < 1 || purpose.value.length > 280) {
       issues.push(issue('purpose', 'Must be 1-280 chars.'));
     }
+
     if (purpose.value.includes('#') || purpose.value.includes(': ')) {
       issues.push(issue('purpose', "Must be one sentence without '#' or ': '."));
     }
+
     if (!purpose.value.endsWith('.')) {
       issues.push(issue('purpose', "Must end with '.'."));
     }
   }
 
   const added = scalarField(fields, 'added');
+
   if (added.kind === 'missing' || absentList(added)) {
     issues.push(issue('added', 'Required frontmatter field is missing or empty.'));
   } else if (added.kind === 'list' || !Reference.ISO_DATE_PATTERN.test(added.value)) {
@@ -225,6 +237,7 @@ export const verifyReferenceFile = (
   }
 
   const rawRef = fields.ref;
+
   if (rawRef !== undefined) {
     if (Array.isArray(rawRef)) {
       if (rawRef.length === 0) {
@@ -245,6 +258,7 @@ export const verifyReferenceFile = (
 
   for (const key of Object.keys(fields)) {
     if (KNOWN_KEY_SET.has(key)) continue;
+
     if (FORBIDDEN_KEY_SET.has(key)) {
       issues.push(
         issue(
@@ -262,9 +276,11 @@ export const verifyReferenceFile = (
   if (!/^#\s+Notes\s*$/m.test(body)) {
     issues.push(issue('body', 'Missing `# Notes` section.'));
   }
+
   if (levelOneHeadings(body).length > 1) {
     issues.push(issue('body', "Must contain exactly one '# Notes' heading."));
   }
+
   if (body.includes(Reference.cloneRelativePath(slug))) {
     issues.push(
       issue('body', 'Body restates the derived clone path; clone state is derived at read time.'),
@@ -287,16 +303,20 @@ const applyDuplicates = (
   field: 'name' | 'url',
 ): void => {
   const groups = new Map<string, Array<string>>();
+
   for (const candidate of candidates) {
     const owners = groups.get(candidate.value) ?? [];
     owners.push(candidate.slug);
     groups.set(candidate.value, owners);
   }
+
   for (const owners of groups.values()) {
     if (owners.length < 2) continue;
     const first = owners[0] ?? '';
+
     for (const owner of owners.slice(1)) {
       const issues = results.get(owner);
+
       if (issues === undefined) continue;
       issues.push(
         issue(
@@ -364,12 +384,16 @@ export const verifyStore = (
     issues.push(...verified.issues);
 
     const parsed = Reference.parseReferenceFile(entry.raw);
+
     if (parsed !== null) {
       const name = fieldString(parsed.fields, 'name');
+
       if (name !== undefined && name.trim() !== '') {
         nameCandidates.push({ slug: entry.slug, value: name });
       }
+
       const url = fieldString(parsed.fields, 'url');
+
       if (url !== undefined && url.trim() !== '') {
         urlCandidates.push({ slug: entry.slug, value: Reference.normalizeUrl(url) });
       }
@@ -383,7 +407,9 @@ export const verifyStore = (
     entry: Reference.entryPath(entry.slug),
     issues: results.get(entry.slug) ?? [],
   }));
+
   const allIssues = verifiedEntries.flatMap((entry) => entry.issues);
+
   return { valid: noErrors(allIssues), entries: verifiedEntries };
 };
 
@@ -405,23 +431,30 @@ export const verifyClone = (
 
   if (!observation.present) {
     issues.push(issue('path', `Clone is missing; run '${invocation} sync ${reference.name}'.`));
+
     return { valid: false, issues };
   }
+
   if (!observation.isDirectory) {
     issues.push(
       issue('path', `Clone path '${observation.path}' is not a directory (file or symlink).`),
     );
+
     return { valid: false, issues };
   }
+
   if (!observation.gitWorkTree) {
     issues.push(issue('git', 'Not a git work tree.'));
+
     return { valid: false, issues };
   }
+
   if (observation.dirtyError !== undefined) {
     issues.push(issue('dirty', `Clone status could not be read: ${observation.dirtyError}.`));
   } else if (observation.dirtyPaths > 0) {
     issues.push(issue('dirty', `Clone has ${observation.dirtyPaths} changed paths.`));
   }
+
   if (!observation.matchesOrigin) {
     issues.push(
       issue(
@@ -430,9 +463,11 @@ export const verifyClone = (
       ),
     );
   }
+
   if (reference.ref !== undefined && reference.ref !== '') {
     const kind = classifyRefSpelling(reference.ref);
     const relationship = kind === 'branch' ? 'tracking' : 'pinned to';
+
     if (observation.refResolved === false) {
       issues.push(
         issue(
@@ -450,6 +485,7 @@ export const verifyClone = (
     }
   } else {
     const comparison = compareUnpinned(observation.currentRef, observation.defaultBranch);
+
     if (comparison.kind === 'no-upstream') {
       issues.push(
         issue(

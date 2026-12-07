@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.placeholder', () => {
 Vitest.describe('[types] Macro.placeholder', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.placeholder;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

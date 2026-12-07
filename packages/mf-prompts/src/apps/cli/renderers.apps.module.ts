@@ -76,15 +76,18 @@ export const list = (
       ? 'No prompts yet. Create one with: mf-prompts create <name> --template "…"'
       : `No prompts with status '${options.status}'.`;
   }
+
   if (!options.verbose) {
     return entries
       .map(({ prompt, warningCount }) => `${prompt.name}${warningMarker(warningCount)}`)
       .join('\n');
   }
+
   return entries
     .map(({ prompt, warningCount }) => {
       const required = prompt.variables.filter((variable) => variable.required).length;
       const model = prompt.model === '' ? 'model: (none)' : `model: ${prompt.model}`;
+
       return [
         `${prompt.name}${warningMarker(warningCount)}`,
         `  ${prompt.description === '' ? '(no description)' : prompt.description}`,
@@ -116,7 +119,9 @@ export const verify = (
   options: Verbosity = { verbose: false },
 ): string => {
   const report = Prompts.verifyReport(name, result);
+
   if (!options.verbose) return report;
+
   return `${report}\n  checked: .agents/@montflow/prompts/${name}.json`;
 };
 
@@ -133,16 +138,20 @@ export const verifyAll = (
   options: Verbosity = { verbose: false },
 ): string => {
   const lines: Array<string> = [];
+
   for (const entry of report.entries) {
     if (entry.result.valid && entry.result.issues.length === 0 && !options.verbose) continue;
     lines.push(`${entry.name}: ${Prompts.verifyInfoLine(entry.result)}`);
+
     for (const found of entry.result.issues) lines.push(`  ${found.field}: ${found.message}`);
   }
+
   if (report.entries.length === 0) lines.push('No prompts yet.');
   const prompts = report.entries.length;
   lines.push(
     `${prompts} prompt${prompts === 1 ? '' : 's'} \u00b7 ${report.issueCount} issue${report.issueCount === 1 ? '' : 's'} \u00b7 ${report.warningCount} warning${report.warningCount === 1 ? '' : 's'}`,
   );
+
   return lines.join('\n');
 };
 
@@ -178,5 +187,6 @@ export const blocked = (
   summary: PromptExecute.PromptSummary | undefined,
 ): string => {
   if (summary === undefined || plan.missing.length === 0) return plan.message;
+
   return `${plan.message}\n\n${PromptExecute.table(summary)}`;
 };

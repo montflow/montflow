@@ -34,12 +34,16 @@ const make = Effect.gen(function* () {
   const probe = Effect.fn('CloneProbe.probe')(function* (root: string, reference: Reference) {
     const clone = clonePath(root, reference.name);
     const link = yield* fs.readLink(clone).pipe(Effect.option);
+
     if (Option.isSome(link)) return unavailable(clone, true, false, reference);
     const info = yield* fs.stat(clone).pipe(Effect.orElseSucceed(() => undefined));
+
     if (info === undefined) return unavailable(clone, false, false, reference);
+
     if (info.type !== 'Directory') return unavailable(clone, true, false, reference);
 
     const repo = yield* git.isRepo(clone);
+
     if (!repo.workTree) return unavailable(clone, true, true, reference);
 
     const dirty = yield* git.isDirty(clone);
@@ -49,6 +53,7 @@ const make = Effect.gen(function* () {
     const defaultBranch = yield* git.defaultBranch(clone);
     const actualKey = origin === undefined ? undefined : normalizeOriginUrl(origin);
     const expectedKey = normalizeOriginUrl(reference.url);
+
     const matchesOrigin =
       actualKey !== undefined && expectedKey !== undefined && actualKey === expectedKey;
 
@@ -56,6 +61,7 @@ const make = Effect.gen(function* () {
     let refResolved: boolean | undefined;
     let resolvedRefHead: string | undefined;
     let matchesRef = true;
+
     if (recordedRef !== '') {
       const resolved = yield* git.resolveRef(clone, recordedRef);
       refResolved = resolved.resolved;
@@ -93,6 +99,7 @@ const make = Effect.gen(function* () {
 });
 
 export const Id = '@montflow/CloneProbe';
+
 export type Id = typeof Id;
 
 export type Impl = Effect.Success<typeof make>;

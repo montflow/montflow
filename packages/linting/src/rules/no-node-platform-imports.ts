@@ -1,6 +1,6 @@
 import { defineRule } from '@oxlint/plugins';
 
-import { isTestFile, platformSuggestion } from '../shared/effect-services.ts';
+import { isGlobalIdentifier, isTestFile, platformSuggestion } from '../shared/effect-services.ts';
 
 import type { ESTree } from '@oxlint/plugins';
 
@@ -15,6 +15,8 @@ export const noNodePlatformImportsRule = defineRule({
     messages: {
       platformImport:
         'Do not import "{{module}}" directly. Use {{suggestion}} and provide the platform layer at the composition root. Only the composition root may touch platform modules — suppress this rule there with a justification.',
+      bunGlobal:
+        'Do not call `Bun.{{member}}` directly. Use the Effect service that wraps it (FileSystem, ChildProcessSpawner, Config), provided by `BunServices` at the composition root.',
     },
   },
   create(context) {
@@ -22,6 +24,7 @@ export const noNodePlatformImportsRule = defineRule({
 
     const report = (source: ESTree.StringLiteral): void => {
       const suggestion = platformSuggestion(source.value);
+
       if (suggestion === null) return;
       context.report({
         node: source,
@@ -45,6 +48,14 @@ export const noNodePlatformImportsRule = defineRule({
         if (node.source.type === 'Literal' && typeof node.source.value === 'string') {
           report(node.source);
         }
+      },
+      MemberExpression(node) {
+        if (!isGlobalIdentifier(context.sourceCode, node.object, 'Bun')) return;
+
+        const member =
+          !node.computed && node.property.type === 'Identifier' ? node.property.name : '*';
+
+        context.report({ node, messageId: 'bunGlobal', data: { member } });
       },
     };
   },

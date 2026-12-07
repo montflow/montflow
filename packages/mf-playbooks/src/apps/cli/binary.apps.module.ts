@@ -45,7 +45,9 @@ const optionalBoolean = (name: string, description: string) =>
   Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
 const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');
+
 const verboseFlag = optionalBoolean('verbose', 'Add detail to the same output.');
 
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
@@ -102,7 +104,9 @@ const verifyCommand = Command.make(
         all: config.all,
         invocation: INVOCATION,
       });
+
       yield* Console.log(Renderers.verify(report, config));
+
       // Warnings do not fail: only an error-severity finding does.
       if (report.issueCount > 0) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),

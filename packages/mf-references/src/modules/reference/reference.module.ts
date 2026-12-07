@@ -1,4 +1,4 @@
-import { Schema } from 'effect';
+import { Option, Schema } from 'effect';
 import { fieldString, parseMarkdown } from '../frontmatter/index.js';
 import type { FieldValue } from '../frontmatter/index.js';
 
@@ -100,11 +100,15 @@ export interface EntryProblem {
 export const entryProblems = (reference: Reference): ReadonlyArray<EntryProblem> => {
   const problems: Array<EntryProblem> = [];
   const url = validateUrl(reference.url);
+
   if (!url.valid) problems.push({ field: 'url', reason: url.reason ?? 'invalid url' });
+
   if (!ISO_DATE_PATTERN.test(reference.added)) {
     problems.push({ field: 'added', reason: 'must be YYYY-MM-DD' });
   }
+
   const purpose = reference.purpose;
+
   if (purpose.trim() === '') problems.push({ field: 'purpose', reason: 'must not be empty' });
   else if (purpose.includes('\n') || purpose.includes('\r')) {
     problems.push({ field: 'purpose', reason: 'must be one line' });
@@ -115,17 +119,30 @@ export const entryProblems = (reference: Reference): ReadonlyArray<EntryProblem>
   } else if (!purpose.endsWith('.')) {
     problems.push({ field: 'purpose', reason: "must end with '.'" });
   }
+
   const ref = reference.ref?.trim() ?? '';
+
   if (ref !== '' && !isValidRef(ref)) {
     problems.push({ field: 'ref', reason: 'must be a branch, tag, or 7-40 char commit id' });
   }
+
   return problems;
 };
 
 /** A decoded entry, or the reason it is unusable. */
-export type ReferenceDecode =
-  | { readonly kind: 'valid'; readonly document: ReferenceDocument }
-  | { readonly kind: 'invalid'; readonly reason: string; readonly url?: string | undefined };
+const ReferenceDecodeSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal('valid'),
+    document: Schema.Struct({ reference: Reference, body: Schema.String }),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('invalid'),
+    reason: Schema.String,
+    url: Schema.optional(Schema.String),
+  }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type ReferenceDecode = typeof ReferenceDecodeSchema.Type;
 
 /**
  * Decode one entry and report *why* it is unusable, so the lifecycle verbs can
@@ -135,18 +152,22 @@ export type ReferenceDecode =
  */
 export const decodeReferenceFileDetailed = (markdown: string): ReferenceDecode => {
   const parsed = parseReferenceFile(markdown);
+
   if (parsed === null) return { kind: 'invalid', reason: 'frontmatter is unreadable' };
-  let reference: Reference;
-  try {
-    reference = Schema.decodeUnknownSync(Reference)(referenceInput(parsed.fields));
-  } catch {
+  const decoded = Schema.decodeUnknownOption(Reference)(referenceInput(parsed.fields));
+
+  if (Option.isNone(decoded)) {
     const declared = parsed.fields['url'];
     const url = Array.isArray(declared) ? undefined : declared;
+
     return url === undefined
       ? { kind: 'invalid', reason: 'frontmatter does not match the entry schema' }
       : { kind: 'invalid', reason: 'frontmatter does not match the entry schema', url };
   }
+
+  const reference = decoded.value;
   const problems = entryProblems(reference);
+
   if (problems.length > 0) {
     return {
       kind: 'invalid',
@@ -154,6 +175,7 @@ export const decodeReferenceFileDetailed = (markdown: string): ReferenceDecode =
       url: reference.url,
     };
   }
+
   return { kind: 'valid', document: { reference, body: parsed.body } };
 };
 
@@ -176,12 +198,19 @@ export const isValidName = (name: string): boolean => SLUG_PATTERN.test(name);
  */
 export const isValidRef = (ref: string): boolean => {
   if (!REF_PATTERN.test(ref)) return false;
+
   if (ref.startsWith('/') || ref.includes('//') || ref.includes('@{')) return false;
+
   if (ref.startsWith('.') || ref.startsWith('-')) return false;
+
   if (ref.endsWith('/') || ref.endsWith('.')) return false;
+
   if (ref.includes('..')) return false;
+
   if (ref.split('/').some((component) => component.endsWith('.lock'))) return false;
+
   if (/^[0-9a-f]+$/.test(ref) && !COMMIT_PATTERN.test(ref)) return false;
+
   return true;
 };
 
@@ -208,28 +237,35 @@ const SCP_PATTERN = /^[^@\s/]+@[^:\s]+:/;
  */
 export const validateUrl = (url: string): UrlValidation => {
   const trimmed = url.trim();
+
   if (trimmed === '') return { valid: false, reason: 'empty url' };
+
   if (/[\s\\]/.test(trimmed) || [...trimmed].some((char) => char.charCodeAt(0) < 0x20)) {
     return { valid: false, reason: 'invalid path' };
   }
 
   const scheme = SCHEME_PATTERN.exec(trimmed)?.[1]?.toLowerCase();
+
   if (scheme !== undefined) {
     if (scheme === 'ssh') {
       return { valid: false, reason: 'ssh URLs are not stored; use the https URL' };
     }
+
     if (scheme === 'http') {
       return { valid: false, reason: 'insecure scheme http; use https://' };
     }
+
     if (scheme === 'git') {
       return { valid: false, reason: 'insecure scheme git; use https://' };
     }
+
     if (scheme === 'file') {
       return {
         valid: false,
         reason: 'local paths and file:// are not accepted; use the https URL',
       };
     }
+
     if (scheme !== 'https') {
       return { valid: false, reason: `unsupported scheme ${scheme}; use https://` };
     }
@@ -257,32 +293,37 @@ export const validateUrl = (url: string): UrlValidation => {
   const pathStart = afterScheme.indexOf('/');
   const rawPath = pathStart === -1 ? '' : afterScheme.slice(pathStart);
   const segments = rawPath.split('/').filter((segment) => segment !== '');
+
   if (segments.length < 2) {
     return { valid: false, reason: 'missing repository path (expected <host>/<owner>/<repo>)' };
   }
+
   if (rawPath.includes('//')) return { valid: false, reason: 'invalid path' };
+
   if (segments.some((segment) => segment === '.' || segment === '..')) {
     return { valid: false, reason: 'invalid path' };
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { valid: false, reason: 'invalid url' };
-  }
+  if (!URL.canParse(trimmed)) return { valid: false, reason: 'invalid url' };
+
+  const parsed = new URL(trimmed);
+
   if (parsed.username !== '' || parsed.password !== '') {
     return { valid: false, reason: 'credentials are not allowed' };
   }
+
   if (!parsed.hostname.includes('.')) return { valid: false, reason: 'invalid host' };
 
   const last = segments.at(-1) ?? '';
+
   if (last.endsWith('.git')) {
     const withoutSuffix = last.slice(0, -4);
+
     if (withoutSuffix.endsWith('.git') || withoutSuffix === '') {
       return { valid: false, reason: 'invalid path' };
     }
   }
+
   return { valid: true };
 };
 
@@ -315,7 +356,9 @@ export interface MatchableReference {
  */
 export const matches = (reference: MatchableReference, query: string): boolean => {
   const needle = query.trim().toLowerCase();
+
   if (needle === '') return false;
+
   return [reference.name, reference.url, reference.purpose, reference.notes ?? ''].some((value) =>
     value.toLowerCase().includes(needle),
   );
@@ -355,18 +398,19 @@ const comparisonKey = (pathPart: string): string =>
  */
 export const normalizeOriginUrl = (url: string): string | undefined => {
   const trimmed = url.trim();
+
   if (trimmed === '') return undefined;
   const scheme = SCHEME_PATTERN.exec(trimmed)?.[1]?.toLowerCase();
   let host: string;
   let pathPart: string;
+
   if (scheme !== undefined) {
     if (scheme !== 'https' && scheme !== 'ssh') return undefined;
-    let parsed: URL;
-    try {
-      parsed = new URL(trimmed);
-    } catch {
-      return undefined;
-    }
+
+    if (!URL.canParse(trimmed)) return undefined;
+
+    const parsed = new URL(trimmed);
+
     host = parsed.hostname;
     pathPart = parsed.pathname;
   } else if (SCP_PATTERN.test(trimmed)) {
@@ -378,8 +422,11 @@ export const normalizeOriginUrl = (url: string): string | undefined => {
   } else {
     return undefined;
   }
+
   const key = comparisonKey(pathPart);
+
   if (host === '' || key === '') return undefined;
+
   return `${host.toLowerCase()}/${key}`;
 };
 
@@ -389,19 +436,19 @@ export const normalizeOriginUrl = (url: string): string | undefined => {
  * @returns the slug, or undefined when nothing usable remains
  */
 export const deriveSlug = (url: string): string | undefined => {
-  let pathname: string;
-  try {
-    pathname = new URL(url.trim()).pathname;
-  } catch {
-    return undefined;
-  }
+  if (!URL.canParse(url.trim())) return undefined;
+
+  const { pathname } = new URL(url.trim());
   const segments = pathname.split('/').filter((segment) => segment !== '');
   const last = segments.at(-1)?.replace(/\.git$/, '');
+
   if (last === undefined) return undefined;
+
   const slug = last
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+
   return slug.length <= 64 && isValidName(slug) ? slug : undefined;
 };
 
@@ -413,6 +460,7 @@ export const deriveSlug = (url: string): string | undefined => {
  */
 export const clonePath = (root: string, slug: string): string => {
   const trimmedRoot = root.replace(/\/+$/, '');
+
   return `${trimmedRoot}/${cloneRelativePath(slug)}`;
 };
 
@@ -448,13 +496,16 @@ interface ReferenceInput {
 /** Normalize parsed fields into the five-field schema input. */
 const referenceInput = (fields: Record<string, FieldValue>): ReferenceInput => {
   const ref = fieldString(fields, 'ref');
+
   const input: ReferenceInput = {
     name: fieldString(fields, 'name') ?? '',
     url: fieldString(fields, 'url') ?? '',
     purpose: fieldString(fields, 'purpose') ?? '',
     added: fieldString(fields, 'added') ?? '',
   };
+
   if (ref !== undefined) input.ref = ref;
+
   return input;
 };
 
@@ -465,6 +516,7 @@ const referenceInput = (fields: Record<string, FieldValue>): ReferenceInput => {
  */
 export const decodeReferenceFile = (markdown: string): ReferenceDocument | undefined => {
   const decoded = decodeReferenceFileDetailed(markdown);
+
   return decoded.kind === 'valid' ? decoded.document : undefined;
 };
 
@@ -487,11 +539,14 @@ export const withRef = (
     purpose: document.reference.purpose,
     added: document.reference.added,
   };
+
   const trimmed = ref?.trim();
+
   const reference =
     trimmed === undefined || trimmed === ''
       ? Reference.make(fields)
       : Reference.make({ ...fields, ref: trimmed });
+
   return { reference, body: document.body };
 };
 
@@ -503,6 +558,7 @@ export const withRef = (
  */
 export const encodeReferenceFile = (document: ReferenceDocument): string => {
   const { reference, body } = document;
+
   const lines = [
     '---',
     `name: ${reference.name}`,
@@ -510,7 +566,9 @@ export const encodeReferenceFile = (document: ReferenceDocument): string => {
     `purpose: ${reference.purpose}`,
     `added: ${reference.added}`,
   ];
+
   if (reference.ref !== undefined && reference.ref !== '') lines.push(`ref: ${reference.ref}`);
   lines.push('---');
+
   return `${lines.join('\n')}\n${body}`;
 };

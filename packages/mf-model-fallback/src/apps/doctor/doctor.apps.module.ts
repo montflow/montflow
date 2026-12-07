@@ -52,6 +52,7 @@ export interface DoctorOptions {
 /** Validate one packaged prompt template before it is installed. */
 const validatePrompt = (entry: PayloadEntry, text: string): string | undefined => {
   const verified = Prompts.verifyPromptFile(entry.name, text);
+
   return verified.valid ? undefined : Prompts.verifyReport(entry.name, verified);
 };
 
@@ -67,6 +68,7 @@ export const run = (
     if (!existsSync(root)) {
       return yield* Effect.fail(`Workspace root not found: ${root}`);
     }
+
     const result = yield* runPayloadDoctor(root, MANIFEST, {
       check: options.check === true,
       packageRoot: `${import.meta.dirname}/../../..`,
@@ -75,6 +77,7 @@ export const run = (
       subject: 'prompt templates',
       validate: validatePrompt,
     });
+
     return {
       status: result.status,
       healthy: result.healthy,

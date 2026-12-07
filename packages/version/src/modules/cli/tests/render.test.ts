@@ -2,11 +2,17 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NodeServices } from '@effect/platform-node';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as BuildInfo from '../../build-info/index.js';
 import * as Store from '../../store/index.js';
 import * as Cli from '../index.js';
+
+const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+const toPrettyJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
 
 /**
  * Rendering is the contract an agent parses: the human form must name every
@@ -45,22 +51,18 @@ const writeManifest = async (root: string): Promise<void> => {
   await mkdir(store, { recursive: true });
   await writeFile(
     join(store, '.montflow-sync.json'),
-    `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        source: {
-          path: '/checkout',
-          remote: 'https://github.com/montflow/montflow',
-          commit: 'b'.repeat(40),
-          ref: 'main',
-          version: '9.8.7',
-        },
-        syncedAt: '2026-10-28T00:00:00.000Z',
-        skills: [{ name: 'alpha', version: '1.0.0', sha256: 'c'.repeat(64) }],
+    `${toPrettyJson({
+      schemaVersion: 1,
+      source: {
+        path: '/checkout',
+        remote: 'https://github.com/montflow/montflow',
+        commit: 'b'.repeat(40),
+        ref: 'main',
+        version: '9.8.7',
       },
-      null,
-      2,
-    )}\n`,
+      syncedAt: '2026-10-28T00:00:00.000Z',
+      skills: [{ name: 'alpha', version: '1.0.0', sha256: 'c'.repeat(64) }],
+    })}\n`,
   );
 };
 
@@ -142,7 +144,7 @@ Vitest.describe('Cli.human runtime', () => {
         yield* Effect.promise(() =>
           writeFile(
             join(store, '.montflow-sync.json'),
-            JSON.stringify({
+            toJson({
               schemaVersion: 2,
               source: { path: '/checkout' },
               syncedAt: '2026-10-28T00:00:00.000Z',
@@ -185,7 +187,7 @@ Vitest.it.effect('reports a shape-changed future manifest as unsupported', () =>
       yield* Effect.promise(() =>
         writeFile(
           join(store, '.montflow-sync.json'),
-          JSON.stringify({
+          toJson({
             schemaVersion: 2,
             origin: { path: '/checkout' },
             syncedAt: '2026-10-28T00:00:00.000Z',
@@ -207,7 +209,7 @@ Vitest.it.effect('reports an older schema as unsupported', () =>
       const store = join(root, '.agents', 'skills');
       yield* Effect.promise(() => mkdir(store, { recursive: true }));
       yield* Effect.promise(() =>
-        writeFile(join(store, '.montflow-sync.json'), JSON.stringify({ schemaVersion: 0 })),
+        writeFile(join(store, '.montflow-sync.json'), toJson({ schemaVersion: 0 })),
       );
 
       const value = Cli.report(identity, yield* readStore(root));
@@ -224,7 +226,7 @@ Vitest.describe('Cli.json runtime', () => {
         yield* Effect.promise(() => writeManifest(root));
         const value = Cli.report(identity, yield* readStore(root));
 
-        const parsed: unknown = JSON.parse(Cli.json(value));
+        const parsed: unknown = fromJson(Cli.json(value));
 
         Vitest.expect(parsed).toStrictEqual({
           name: '@montflow/skills',
@@ -258,7 +260,7 @@ Vitest.describe('Cli.json runtime', () => {
           yield* readStore(root),
         );
 
-        const parsed: unknown = JSON.parse(Cli.json(value));
+        const parsed: unknown = fromJson(Cli.json(value));
 
         Vitest.expect(parsed).toStrictEqual({
           name: '@montflow/skills',
@@ -280,7 +282,7 @@ Vitest.describe('Cli.versionReport runtime', () => {
         yield* Effect.promise(() =>
           writeFile(
             join(packageRoot, 'package.json'),
-            JSON.stringify({ name: '@montflow/skills', version: '9.9.9' }),
+            toJson({ name: '@montflow/skills', version: '9.9.9' }),
           ),
         );
 
@@ -302,6 +304,7 @@ Vitest.describe('Cli.versionReport runtime', () => {
           packageRoot: join(root, 'missing'),
           dir: root,
         }).pipe(Effect.provide(NodeServices.layer), Effect.flip);
+
         Vitest.expect(error.message).toContain('cannot read a package.json');
       }),
     ),

@@ -1,3 +1,4 @@
+import { DateTime } from 'effect';
 import * as Vitest from 'vitest';
 
 import * as Async from '../index.js';
@@ -10,9 +11,9 @@ Vitest.describe.concurrent('[runtime] Async.wait', () => {
 
   Vitest.it.concurrent('should wait for at least the specified duration', async () => {
     const delay = 50; // ms
-    const startTime = Date.now();
+    const startTime = DateTime.toEpochMillis(DateTime.nowUnsafe());
     const result = await Async.wait(delay);
-    const endTime = Date.now();
+    const endTime = DateTime.toEpochMillis(DateTime.nowUnsafe());
     const elapsed = endTime - startTime;
 
     expectElapsedTimeWithTolerance(elapsed, delay);
@@ -36,6 +37,7 @@ Vitest.describe.concurrent('[runtime] Async.wait', () => {
 Vitest.describe('[types] Async.wait', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Async.wait;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 

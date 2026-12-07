@@ -36,6 +36,7 @@ const scriptedUi = (answers: {
 }): Interactive.InteractiveUi => {
   let si = 0;
   let ii = 0;
+
   return {
     select: (_title, _choices) => Promise.resolve(answers.selects?.[si++]),
     confirm: () => Promise.resolve(false),
@@ -77,8 +78,10 @@ const menuQueue = (
   answers: ReadonlyArray<string | undefined>,
 ): Interactive.MenuFn => {
   let mi = 0;
+
   return (title, info, options) => {
     seen.push({ title, info, options });
+
     return Effect.succeed(answers[mi++]);
   };
 };
@@ -126,6 +129,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['code-reviewer', 'Back'] });
       yield* Interactive.run(
         'browse',
@@ -148,11 +152,13 @@ Vitest.describe('Interactive.detail verify panel', () => {
   Vitest.it.effect('re-verify notifies the issue list and returns to the menu', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
+
       const seen: Array<{
         readonly title: string;
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['code-reviewer', 'Back'], notifies });
       yield* Interactive.run(
         'browse',
@@ -174,25 +180,30 @@ Vitest.describe('Interactive.detail verify panel', () => {
       const notifies: Array<string> = [];
       const saved: Array<string> = [];
       const received: Array<Interactive.ModifyInput> = [];
+
       const seen: Array<{
         readonly title: string;
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({
         selects: ['code-reviewer', 'Continue with checked skills', 'Back'],
         inputs: ['Also mention security.'],
         notifies,
       });
+
       const env: Interactive.CommandEnv = {
         ...envFor(ui, menuQueue(seen, ['Fix to standard', 'Back'])),
         models: [{ label: 'a/m', current: true }],
         modelPicker: () => Promise.resolve('a/m'),
         transform: (input) => {
           received.push(input);
+
           return Effect.succeed(input.profile);
         },
       };
+
       yield* Interactive.run(
         'browse',
         env,
@@ -225,6 +236,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
         { field: 'skills', message: 'Missing skill.', severity: 'warning' },
       ],
     };
+
     Vitest.expect(Profiles.verifyInfoLine(result)).toBe('✗ not verified — 1 issue · 1 warning');
   });
 
@@ -267,6 +279,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['code-reviewer', 'Back'] });
       const env: Interactive.CommandEnv = { ...envFor(ui, menuQueue(seen, ['Back'])), cwd: dir };
       yield* Interactive.run(

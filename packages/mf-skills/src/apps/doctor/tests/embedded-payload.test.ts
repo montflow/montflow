@@ -9,6 +9,7 @@ import { EMBEDDED_PAYLOAD } from '../embedded-payload.generated.js';
 
 /** Skills embedded in this package. */
 const EMBEDDED_SKILL_PAYLOAD = EMBEDDED_PAYLOAD.skill ?? {};
+
 import * as Doctor from '../index.js';
 
 /**
@@ -34,17 +35,20 @@ const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 const readFromDisk = (name: string) => {
   const dir = join(SKILLS_DIR, name);
   const files: Record<string, string> = {};
+
   for (const entry of readdirSync(dir)
     .filter((file) => !file.startsWith('.'))
     .toSorted()) {
     files[entry] = readFileSync(join(dir, entry), 'utf8');
   }
+
   return files;
 };
 
 /** A throwaway root whose `skills/` does not exist — what a bundle looks like. */
 const bareRoot = () => {
   const root = mkdtempSync(join(tmpdir(), 'mf-skills-bundle-'));
+
   return { root, skills: join(root, 'skills') };
 };
 
@@ -110,9 +114,11 @@ Vitest.describe('a skills tree installed from the embed', () => {
       const name = Doctor.SKILL_NAMES[0];
       const dir = join(root, '.agents', 'skills', name);
       mkdirSync(dir, { recursive: true });
+
       for (const [file, text] of Object.entries(EMBEDDED_SKILL_PAYLOAD[name] ?? {})) {
         writeFileSync(join(dir, file), text, 'utf8');
       }
+
       writeFileSync(join(dir, 'SKILL.md'), 'edited by hand\n', 'utf8');
 
       const check = yield* Doctor.runDoctor(root, { check: true });

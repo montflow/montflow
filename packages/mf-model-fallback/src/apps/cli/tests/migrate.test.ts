@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { FallbackStore, FallbackTrigger, ModelChain } from '../../../modules/index.js';
 import { migrate } from '../index.js';
 
@@ -11,6 +11,7 @@ import { migrate } from '../index.js';
 const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.gen(function* () {
     const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+
     return yield* use(root).pipe(
       Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
     );
@@ -27,7 +28,9 @@ const seedOptions = (root: string, options: string): Effect.Effect<void> =>
   );
 
 const readJson = (path: string): Effect.Effect<unknown> =>
-  Effect.promise(() => readFile(path, 'utf8')).pipe(Effect.map((text) => JSON.parse(text)));
+  Effect.promise(() => readFile(path, 'utf8')).pipe(
+    Effect.map((text) => Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(text)),
+  );
 
 const labels = (chain: ReadonlyArray<ModelChain.Ref>): ReadonlyArray<string> =>
   chain.map((ref) => ModelChain.label(ref));
@@ -127,6 +130,7 @@ Vitest.describe('Engines.migrate runtime', () => {
           triggers: ['auth'],
         });
         const storeBefore = yield* Effect.promise(() => readFile(FallbackStore.file(root), 'utf8'));
+
         const optionsBefore = yield* Effect.promise(() =>
           readFile(join(root, 'opencode.jsonc'), 'utf8'),
         );

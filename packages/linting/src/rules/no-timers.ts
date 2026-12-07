@@ -24,18 +24,22 @@ export const noTimersRule = defineRule({
 
         if (node.callee.type === 'Identifier') {
           if (!TIMER_FUNCTIONS.has(node.callee.name)) return;
+
           if (!isGlobalIdentifier(context.sourceCode, node.callee, node.callee.name)) return;
           context.report({
             node: node.callee,
             messageId: 'timers',
             data: { name: node.callee.name },
           });
+
           return;
         }
 
         if (node.callee.type === 'MemberExpression' && !node.callee.computed) {
           const { object, property } = node.callee;
+
           if (!isGlobalIdentifier(context.sourceCode, object, 'globalThis')) return;
+
           if (
             property.type !== 'Identifier' ||
             !('name' in property) ||
@@ -43,6 +47,7 @@ export const noTimersRule = defineRule({
           ) {
             return;
           }
+
           context.report({
             node: node.callee,
             messageId: 'timers',

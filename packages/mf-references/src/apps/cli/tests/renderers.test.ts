@@ -40,6 +40,7 @@ const update = (kind: 'present' | 'updated' | 'created' | 'refused'): Git.Update
   if (kind === 'refused') {
     return { kind: 'refused', code: 'dirty', message: 'refused: alpha is dirty (1 changed paths)' };
   }
+
   if (kind === 'created') {
     return {
       kind: 'created',
@@ -48,6 +49,7 @@ const update = (kind: 'present' | 'updated' | 'created' | 'refused'): Git.Update
       message: 'created alpha https://example.test/owner/alpha.git',
     };
   }
+
   if (kind === 'updated') {
     return {
       kind: 'updated',
@@ -56,6 +58,7 @@ const update = (kind: 'present' | 'updated' | 'created' | 'refused'): Git.Update
       message: 'updated alpha head=1234567',
     };
   }
+
   return { kind: 'present', slug: 'alpha', message: 'present alpha' };
 };
 
@@ -79,6 +82,7 @@ Vitest.describe('renderers agent default', () => {
         { name: 'registry', status: 'ok', detail: 'issues=0' },
       ],
     });
+
     Vitest.expect(doctor).toContain('repaired store-root: created .agents/@montflow/references');
     Vitest.expect(doctor).toContain('summary checks=2 failed=0 repaired=1');
     Vitest.expect(doctor).not.toContain('ok registry');
@@ -104,6 +108,7 @@ Vitest.describe('renderers agent default', () => {
       storeMissing: false,
       skills: [],
     });
+
     Vitest.expect(verify).toContain(
       'error .agents/@montflow/references/bad/REFERENCE.md has 1 issue. Fix each one and run verify again.',
     );
@@ -119,6 +124,7 @@ Vitest.describe('renderers agent default', () => {
       storeMissing: false,
       skills: [],
     });
+
     Vitest.expect(clean).toBe('summary entries=0 issues=0 warnings=0');
 
     const skills = ['mf-references-add', 'mf-references-find'].map((name) => ({
@@ -126,6 +132,7 @@ Vitest.describe('renderers agent default', () => {
       valid: true,
       issues: [],
     }));
+
     Vitest.expect(
       Renderers.verify({
         entries: [],
@@ -141,6 +148,7 @@ Vitest.describe('renderers agent default', () => {
       valid: true,
       issues: [],
     }));
+
     Vitest.expect(
       Renderers.verify({
         entries: fourteen,
@@ -157,6 +165,7 @@ Vitest.describe('renderers agent default', () => {
       url: 'https://example.test/owner/alpha.git',
       message: 'created alpha https://example.test/owner/alpha.git',
     });
+
     Vitest.expect(added).toBe('created alpha https://example.test/owner/alpha.git');
     assertAgentClean(added);
 
@@ -169,6 +178,7 @@ Vitest.describe('renderers agent default', () => {
       update: update('present'),
       message: 'routed',
     });
+
     Vitest.expect(routed.split('\n')).toEqual([
       'routed add -> update alpha: https://example.test/owner/alpha.git is already registered as alpha',
       'present alpha',
@@ -186,6 +196,7 @@ Vitest.describe('renderers agent default', () => {
       entryDiff: { old: 'main', new: '1234567abcdef' },
       message: 'updated alpha head=1234567',
     });
+
     Vitest.expect(pinnedWithDiff).toContain('updated alpha head=1234567');
     Vitest.expect(pinnedWithDiff).toContain('-ref: main');
     Vitest.expect(pinnedWithDiff).toContain('+ref: 1234567abcdef');
@@ -196,6 +207,7 @@ Vitest.describe('renderers agent default', () => {
       entryDiff: { old: '1234567abcdef', new: undefined },
       message: 'present alpha',
     });
+
     Vitest.expect(latestWithDiff).toContain('-ref: 1234567abcdef');
 
     const updatedAll = Renderers.updatedAll({
@@ -206,6 +218,7 @@ Vitest.describe('renderers agent default', () => {
       summary: 'summary total=2 present=1 failed=1',
       failed: true,
     });
+
     Vitest.expect(updatedAll).toContain('updated alpha head=1234567');
     Vitest.expect(updatedAll).toContain('summary total=2 present=1 failed=1');
     assertAgentClean(updatedAll);
@@ -221,6 +234,7 @@ Vitest.describe('renderers agent default', () => {
       ],
       failed: true,
     });
+
     Vitest.expect(synced).toContain('summary total=2 created=1 updated=0 ok=0 skipped=1 failed=0');
     assertAgentClean(synced);
 
@@ -234,6 +248,7 @@ Vitest.describe('renderers agent default', () => {
         statusRow({ slug: 'pi', state: 'present', message: 'present pi behind=1 ahead=2' }),
       ]),
     );
+
     Vitest.expect(status).toContain('ref-mismatch svelte ref=v1 expected=cd9a14a remote=7c1f0ab');
     const mismatch = status.split('\n')[0] ?? '';
     Vitest.expect(mismatch.indexOf('expected=')).toBeLessThan(mismatch.indexOf('remote='));
@@ -248,6 +263,7 @@ Vitest.describe('renderers agent default', () => {
       path: '.agents/@montflow/references/alpha/source',
       message: 'removed alpha clone=kept',
     });
+
     Vitest.expect(removed).toBe('removed alpha clone=kept');
     assertAgentClean(removed);
 
@@ -269,6 +285,7 @@ Vitest.describe('renderers agent default', () => {
         }),
       ]),
     );
+
     Vitest.expect(pinned).toContain('present alpha pinned to cd9a14a');
     Vitest.expect(pinned).toContain('present beta tracking main');
     assertAgentClean(pinned);
@@ -287,6 +304,7 @@ Vitest.describe('renderers agent default', () => {
       ]),
       { human: false, verbose: true },
     );
+
     Vitest.expect(status).toContain('pinned to cd9a14a6b688d4021bee381dfd39d2cef9c0f862');
 
     const list = Renderers.list(
@@ -300,6 +318,7 @@ Vitest.describe('renderers agent default', () => {
       ],
       { human: false, verbose: true },
     );
+
     Vitest.expect(list).toContain('ref=branch:main');
     Vitest.expect(list).toContain('ref=commit:cd9a14a6b688d4021bee381dfd39d2cef9c0f862');
   });
@@ -313,6 +332,7 @@ Vitest.describe('renderers agent default', () => {
       },
       { human: false, verbose: true },
     );
+
     Vitest.expect(doctor).toContain('ok registry: issues=0');
 
     const list = Renderers.list([row('alpha', true)], { human: false, verbose: true });
@@ -332,6 +352,7 @@ Vitest.describe('renderers agent default', () => {
       ]),
       { human: false, verbose: true },
     );
+
     Vitest.expect(status).toContain('present alpha path=.agents/@montflow/references/alpha/source');
     Vitest.expect(status).toContain('origin=https://example.test/owner/alpha.git');
     Vitest.expect(status).toContain('head=1234567');
@@ -362,6 +383,7 @@ Vitest.describe('renderers human mode', () => {
       },
       { human: true, verbose: false },
     );
+
     Vitest.expect(doctor).toContain('MARK');
     Vitest.expect(doctor).toContain('CHECK');
     Vitest.expect(doctor).toContain('✗');
@@ -371,6 +393,7 @@ Vitest.describe('renderers human mode', () => {
       human: true,
       verbose: false,
     });
+
     Vitest.expect(list).toContain('STATE');
     Vitest.expect(list).toContain('PURPOSE');
     Vitest.expect(list).toContain('✓');
@@ -400,6 +423,7 @@ Vitest.describe('renderers human mode', () => {
       },
       { human: true, verbose: false },
     );
+
     Vitest.expect(verify).toContain('✗');
     Vitest.expect(verify).toContain('⚠');
     Vitest.expect(verify).toContain('errors 1');
@@ -419,6 +443,7 @@ Vitest.describe('renderers human mode', () => {
       ]),
       { human: true, verbose: true },
     );
+
     Vitest.expect(status).toContain('MARK');
     Vitest.expect(status).toContain('UPSTREAM');
     Vitest.expect(status).toContain('✓');
@@ -452,6 +477,7 @@ Vitest.describe('renderers human mode', () => {
       },
       { human: true, verbose: false },
     );
+
     Vitest.expect(updatedAll).toContain('✓');
     Vitest.expect(updatedAll).toContain('✗');
 
@@ -469,6 +495,7 @@ Vitest.describe('renderers human mode', () => {
       },
       { human: true, verbose: true },
     );
+
     Vitest.expect(synced).toContain('KIND');
     Vitest.expect(synced).toContain('PATH');
     Vitest.expect(synced).toContain('✗');
@@ -492,8 +519,10 @@ Vitest.describe('renderers usage', () => {
   Vitest.it('lists the verbs in canonical order', () => {
     const verbs = ['doctor', 'list', 'show', 'verify', 'add', 'update', 'sync', 'status', 'remove'];
     const positions = verbs.map((verb) => Renderers.USAGE.indexOf(`mf-references ${verb}`));
+
     for (const [index, position] of positions.entries()) {
       Vitest.expect(position).toBeGreaterThan(-1);
+
       if (index > 0) Vitest.expect(position).toBeGreaterThan(positions[index - 1] ?? -1);
     }
   });
@@ -517,6 +546,7 @@ Vitest.describe('renderers review regressions', () => {
       warningCount: 1,
       storeMissing: false,
     });
+
     Vitest.expect(text).toContain(
       'error .agents/@montflow/references/alpha/REFERENCE.md has 2 issues.',
     );
@@ -539,6 +569,7 @@ Vitest.describe('renderers review regressions', () => {
         }),
       ]),
     );
+
     Vitest.expect(text.split('\n').slice(0, 2)).toEqual([
       'present alpha',
       'failed alpha fetch: Could not resolve host',
@@ -556,6 +587,7 @@ Vitest.describe('renderers review regressions', () => {
       },
       { human: false, verbose: true },
     );
+
     Vitest.expect(added).toBe(
       'created alpha https://example.test/owner/alpha.git path=.agents/@montflow/references/alpha/source head=1234567',
     );
@@ -570,6 +602,7 @@ Vitest.describe('renderers review regressions', () => {
       },
       { human: false, verbose: true },
     );
+
     Vitest.expect(updated).toBe(
       'updated alpha head=1234567 origin=https://example.test/owner/alpha.git upstream=origin/main path=.agents/@montflow/references/alpha/source',
     );
@@ -588,6 +621,7 @@ Vitest.describe('renderers review regressions', () => {
       },
       { human: false, verbose: true },
     );
+
     Vitest.expect(synced).toContain(
       'created alpha https://example.test/owner/alpha.git path=.agents/@montflow/references/alpha/source head=1234567',
     );

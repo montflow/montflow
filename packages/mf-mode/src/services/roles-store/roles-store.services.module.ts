@@ -17,6 +17,7 @@ export class StoreError extends Schema.TaggedError<StoreError>()('RolesStore.Sto
 export type Raw = { readonly exists: false } | { readonly exists: true; readonly raw: string };
 
 const ABSENT: Raw = { exists: false };
+
 const present = (raw: string): Raw => ({ exists: true, raw });
 
 const make = Effect.gen(function* () {
@@ -38,7 +39,9 @@ const make = Effect.gen(function* () {
   const readRaw = Effect.fn('RolesStore.readRaw')(function* (root: string) {
     const file = fileOf(root);
     const exists = yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+
     if (!exists) return ABSENT;
+
     const raw = yield* fs
       .readFileString(file)
       .pipe(
@@ -46,6 +49,7 @@ const make = Effect.gen(function* () {
           (cause) => new StoreError({ message: `Cannot read '${file}': ${cause.message}` }),
         ),
       );
+
     return present(raw);
   });
 
@@ -56,8 +60,10 @@ const make = Effect.gen(function* () {
    */
   const write = Effect.fn('RolesStore.write')(function* (root: string, file: Roles.RolesFile) {
     const dir = dirOf(root);
+
     const fail = (cause: { readonly message: string }) =>
       new StoreError({ message: `Cannot write '${dir}': ${cause.message}` });
+
     yield* fs.makeDirectory(dir, { recursive: true }).pipe(Effect.mapError(fail));
     yield* fs
       .writeFileString(path.join(dir, '.gitignore'), `${Roles.FILE}\n`)
@@ -72,6 +78,7 @@ const make = Effect.gen(function* () {
    */
   const readProfile = Effect.fn('RolesStore.readProfile')(function* (root: string, name: string) {
     const file = path.join(root, '.agents', '@montflow', 'profiles', name, 'PROFILE.md');
+
     return yield* fs.readFileString(file).pipe(
       Effect.mapError(
         () =>
@@ -96,6 +103,7 @@ const make = Effect.gen(function* () {
 });
 
 export const Id = '@montflow/RolesStore';
+
 export type Id = typeof Id;
 
 export type Impl = Effect.Success<typeof make>;

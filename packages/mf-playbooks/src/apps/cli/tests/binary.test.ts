@@ -3,6 +3,7 @@ import * as Fs from 'node:fs';
 import * as Os from 'node:os';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
+import { Effect } from 'effect';
 import { Binary } from '../index.js';
 
 /**
@@ -20,6 +21,7 @@ const run = (args: ReadonlyArray<string>) => {
     // oxlint-disable-next-line montflow/no-process-env -- the spawned binary needs the runner's PATH; only the update-check opt-out is added.
     env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
   });
+
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 };
 
@@ -29,52 +31,97 @@ const put = (root: string, parts: ReadonlyArray<string>, file: string, text: str
   Fs.writeFileSync(NodePath.join(dir, file), text);
 };
 
-Vitest.describe('mf-playbooks binary', () => {
-  Vitest.it('supports positional shorthand, 3-item batch show, extensions, and footer', () => {
-    const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-bin-'));
-    try {
-      put(
-        root,
-        ['.agents', '@montflow', 'playbooks', 'alpha'],
-        'PLAYBOOK.md',
-        [
-          '---',
-          'name: alpha',
-          'description: First playbook.',
-          'kind: entry',
-          'principles:',
-          '  - p1',
-          '  - p2',
-          'skills:',
-          '  - s1',
-          '---',
-          '',
-          '# Alpha',
-          '',
-          '1. Do alpha.',
-          '',
-        ].join('\n'),
-      );
-      put(
-        root,
-        ['.agents', '@montflow', 'playbooks', 'beta'],
-        'PLAYBOOK.md',
-        '---\nname: beta\ndescription: Second playbook.\nkind: primitive\n---\n\n# Beta\n\n1. Do beta.\n',
-      );
-      put(
-        root,
-        ['.agents', '@montflow', 'playbooks', 'gamma'],
-        'PLAYBOOK.md',
-        '---\nname: gamma\ndescription: Third playbook.\nkind: execution\nplaybooks:\n  - alpha\n  - beta\n---\n\n# Gamma\n\n1. Do gamma.\n',
-      );
-      put(
-        root,
-        ['.agents', '@montflow', 'playbooks', 'extensions', 'beta'],
-        'PLAYBOOK.md',
-        '---\nname: beta\nextends: beta\n---\n\n- Local beta rule.\n',
-      );
+/** Run `use` against a fresh temp root that is removed when the effect ends. */
+const withRoot = (prefix: string, use: (root: string) => void) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), prefix))),
+    (root) => Effect.sync(() => use(root)),
+    (root) => Effect.sync(() => Fs.rmSync(root, { recursive: true, force: true })),
+  );
 
-      // list
+const EXPECTED_ALPHA = [
+  '# Alpha',
+  '',
+  '1. Do alpha.',
+  '',
+  '---',
+  'Make sure you have in context:',
+  '- principles: p1, p2',
+  '  Run: mf-principles p1,p2',
+  '- skills: s1',
+  '',
+].join('\n');
+
+const EXPECTED_BATCH = [
+  EXPECTED_ALPHA,
+  '# Beta',
+  '',
+  '1. Do beta.',
+  '',
+  '## Local additions',
+  '',
+  '- Local beta rule.',
+  '',
+  '# Gamma',
+  '',
+  '1. Do gamma.',
+  '',
+  '---',
+  'Make sure you have in context:',
+  '- playbooks: alpha, beta',
+  '  Run: mf-playbooks alpha,beta',
+  '',
+].join('\n');
+
+/** The three shipped playbooks plus a `beta` extension, written under `root`. */
+const seed = (root: string): void => {
+  put(
+    root,
+    ['.agents', '@montflow', 'playbooks', 'alpha'],
+    'PLAYBOOK.md',
+    [
+      '---',
+      'name: alpha',
+      'description: First playbook.',
+      'kind: entry',
+      'principles:',
+      '  - p1',
+      '  - p2',
+      'skills:',
+      '  - s1',
+      '---',
+      '',
+      '# Alpha',
+      '',
+      '1. Do alpha.',
+      '',
+    ].join('\n'),
+  );
+  put(
+    root,
+    ['.agents', '@montflow', 'playbooks', 'beta'],
+    'PLAYBOOK.md',
+    '---\nname: beta\ndescription: Second playbook.\nkind: primitive\n---\n\n# Beta\n\n1. Do beta.\n',
+  );
+  put(
+    root,
+    ['.agents', '@montflow', 'playbooks', 'gamma'],
+    'PLAYBOOK.md',
+    '---\nname: gamma\ndescription: Third playbook.\nkind: execution\nplaybooks:\n  - alpha\n  - beta\n---\n\n# Gamma\n\n1. Do gamma.\n',
+  );
+  put(
+    root,
+    ['.agents', '@montflow', 'playbooks', 'extensions', 'beta'],
+    'PLAYBOOK.md',
+    '---\nname: beta\nextends: beta\n---\n\n- Local beta rule.\n',
+  );
+};
+
+Vitest.describe('mf-playbooks binary', () => {
+  Vitest.it.effect('lists shipped playbooks with extension source and extends', () =>
+    withRoot('mf-playbooks-list-', (root) => {
+      seed(root);
+
       const list = run(['list', '--dir', root]);
       Vitest.expect(list.status).toBe(0);
       Vitest.expect(list.stdout.trim()).toBe(
@@ -84,86 +131,58 @@ Vitest.describe('mf-playbooks binary', () => {
           'gamma: Third playbook.',
         ].join('\n'),
       );
+    }),
+  );
+
+  Vitest.it.effect('positional single shorthand strips frontmatter and prints the footer', () =>
+    withRoot('mf-playbooks-single-', (root) => {
+      seed(root);
 
       // positional single shorthand: mf-playbooks alpha --dir <root>
       const single = run(['alpha', '--dir', root]);
       Vitest.expect(single.status).toBe(0);
-      Vitest.expect(single.stdout).toBe(
-        [
-          '# Alpha',
-          '',
-          '1. Do alpha.',
-          '',
-          '---',
-          'Make sure you have in context:',
-          '- principles: p1, p2',
-          '  Run: mf-principles p1,p2',
-          '- skills: s1',
-          '',
-        ].join('\n'),
-      );
+      Vitest.expect(single.stdout).toBe(EXPECTED_ALPHA);
       // Must strip YAML frontmatter and not emit `source=`.
       Vitest.expect(single.stdout).not.toContain('name: alpha');
       Vitest.expect(single.stdout).not.toContain('source=');
+    }),
+  );
+
+  Vitest.it.effect('3-playbook batch matches between positional shorthand and explicit show', () =>
+    withRoot('mf-playbooks-batch-', (root) => {
+      seed(root);
 
       // positional 3-playbook batch: mf-playbooks alpha,beta,gamma --dir <root>
-      const expectedBatch = [
-        '# Alpha',
-        '',
-        '1. Do alpha.',
-        '',
-        '---',
-        'Make sure you have in context:',
-        '- principles: p1, p2',
-        '  Run: mf-principles p1,p2',
-        '- skills: s1',
-        '',
-        '# Beta',
-        '',
-        '1. Do beta.',
-        '',
-        '## Local additions',
-        '',
-        '- Local beta rule.',
-        '',
-        '# Gamma',
-        '',
-        '1. Do gamma.',
-        '',
-        '---',
-        'Make sure you have in context:',
-        '- playbooks: alpha, beta',
-        '  Run: mf-playbooks alpha,beta',
-        '',
-      ].join('\n');
-
       const posBatch = run(['alpha,beta,gamma', '--dir', root]);
       Vitest.expect(posBatch.status).toBe(0);
-      Vitest.expect(posBatch.stdout).toBe(expectedBatch);
+      Vitest.expect(posBatch.stdout).toBe(EXPECTED_BATCH);
 
       // explicit `show` 3-playbook batch matches positional shorthand byte for byte
       const showBatch = run(['show', 'alpha,beta,gamma', '--dir', root]);
       Vitest.expect(showBatch.status).toBe(0);
-      Vitest.expect(showBatch.stdout).toBe(expectedBatch);
+      Vitest.expect(showBatch.stdout).toBe(EXPECTED_BATCH);
+    }),
+  );
 
-      // unknown name fails with exit 1
+  Vitest.it.effect('unknown playbook names fail with exit 1', () =>
+    withRoot('mf-playbooks-unknown-', (root) => {
+      seed(root);
+
       Vitest.expect(run(['nope', '--dir', root]).status).toBe(1);
       Vitest.expect(run(['show', 'alpha,nope', '--dir', root]).status).toBe(1);
+    }),
+  );
 
-      // version works
-      const version = run(['version']);
-      Vitest.expect(version.status).toBe(0);
-      Vitest.expect(version.stdout).toContain(Binary.PACKAGE_IDENTITY.version);
-    } finally {
-      Fs.rmSync(root, { recursive: true, force: true });
-    }
+  Vitest.it('version reports the package version', () => {
+    const version = run(['version']);
+    Vitest.expect(version.status).toBe(0);
+    Vitest.expect(version.stdout).toContain(Binary.PACKAGE_IDENTITY.version);
   });
 
-  Vitest.it(
+  Vitest.it.effect(
     'verify handles lazy principles warning, strict principles error, kind, and cycles',
-    () => {
-      const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-verify-bin-'));
-      try {
+    () =>
+      withRoot('mf-playbooks-verify-bin-', (root) => {
         put(root, ['.agents', 'skills', 's1'], 'SKILL.md', 'x');
         put(
           root,
@@ -218,9 +237,6 @@ Vitest.describe('mf-playbooks binary', () => {
         const kindVerify = run(['verify', 'bad-kind', '--dir', root]);
         Vitest.expect(kindVerify.status).toBe(1);
         Vitest.expect(kindVerify.stdout).toContain('error bad-kind [kind]');
-      } finally {
-        Fs.rmSync(root, { recursive: true, force: true });
-      }
-    },
+      }),
   );
 });

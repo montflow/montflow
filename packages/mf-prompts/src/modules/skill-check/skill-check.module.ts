@@ -1,9 +1,15 @@
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 // eslint-disable-next-line montflow/no-node-platform-imports -- the skills store lives under `.agents/skills`; this module is its platform boundary.
 import { readdir, stat } from 'node:fs/promises';
 // eslint-disable-next-line montflow/no-node-platform-imports -- path join for the skills store directory.
 import { join } from 'node:path';
 import * as Prompts from '../prompts/index.js';
+
+/** A skill directory whose SKILL.md cannot be read; the skill is not counted as installed. */
+class SkillManifestUnreadable extends Schema.TaggedError<SkillManifestUnreadable>()(
+  'SkillCheck.SkillManifestUnreadable',
+  { cause: Schema.Unknown },
+) {}
 
 /**
  * Resolve the skills installed under `<root>/.agents/skills`, so a pure prompt
@@ -23,17 +29,24 @@ export const resolveSkills = (root: string): Effect.Effect<Prompts.SkillResoluti
     try: async (): Promise<Prompts.SkillResolution> => {
       const base = join(root, '.agents', 'skills');
       const entries = await readdir(base, { withFileTypes: true });
+
       const installed = await Promise.all(
         entries
           .filter((entry) => entry.isDirectory())
           .map((entry) =>
-            stat(join(base, entry.name, 'SKILL.md')).then(
-              () => entry.name,
-              () => undefined,
+            Effect.tryPromise({
+              try: () => stat(join(base, entry.name, 'SKILL.md')),
+              catch: (cause) => new SkillManifestUnreadable({ cause }),
+            }).pipe(
+              Effect.as(entry.name),
+              Effect.orElseSucceed(() => undefined),
+              Effect.runPromise,
             ),
           ),
       );
+
       const names = new Set(installed.filter((name): name is string => name !== undefined));
+
       return { root, names };
     },
     catch: () => 'no skills store',

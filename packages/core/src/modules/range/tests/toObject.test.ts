@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Range.toObject', () => {
 Vitest.describe('[types] Range.toObject', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Range.toObject;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

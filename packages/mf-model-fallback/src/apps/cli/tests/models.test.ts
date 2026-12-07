@@ -10,6 +10,7 @@ import { models } from '../index.js';
 const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.gen(function* () {
     const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+
     return yield* use(root).pipe(
       Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
     );

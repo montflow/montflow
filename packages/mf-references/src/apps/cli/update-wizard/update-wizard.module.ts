@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Data, Effect } from 'effect';
 import type { GitPortImpl } from '../../../modules/git/index.js';
 import { COMMIT_PATTERN } from '../../../modules/reference/index.js';
 
@@ -38,9 +38,12 @@ export interface WizardInput {
 }
 
 /** The target a wizard run chooses. */
-export type WizardTarget =
-  | { readonly kind: 'ref'; readonly ref: string }
-  | { readonly kind: 'latest' };
+export type WizardTarget = Data.TaggedEnum<{
+  ref: { readonly ref: string };
+  latest: {};
+}>;
+
+export const WizardTarget = Data.taggedEnum<WizardTarget>();
 
 /** True when stdin is a real terminal; injectable for headless tests. */
 export const isInteractive = (value?: boolean | undefined): boolean =>
@@ -52,7 +55,9 @@ export const describeCommit = (meta: CommitMeta): string => `${meta.subject} (${
 /** Normalize one entered hash/ref, or refuse when it is not a plausible id. */
 export const parseCommitCandidate = (raw: string): string | undefined => {
   const value = raw.trim();
+
   if (value === '' || !COMMIT_PATTERN.test(value)) return undefined;
+
   return value;
 };
 
@@ -87,34 +92,43 @@ export const runWizard = (deps: {
 
     if (answerKey(choice) === '2' || answerKey(choice) === 'latest') {
       const branch = yield* git.defaultBranch(clone);
+
       if (branch === undefined) {
         return yield* Effect.fail(
           new WizardCancel('unreadable', 'the clone has no default branch to track'),
         );
       }
+
       const head = yield* git.head(clone);
       yield* out.write(
         head === undefined ? `tracking ${branch}` : `tracking ${branch} (head ${head.slice(0, 7)})`,
       );
       const confirm = yield* input.readLine('follow the latest commit on this branch? [y/N]: ');
-      if (answerKey(confirm) === 'y' || answerKey(confirm) === 'yes') return { kind: 'latest' };
+
+      if (answerKey(confirm) === 'y' || answerKey(confirm) === 'yes') return WizardTarget.latest();
+
       return yield* Effect.fail(new WizardCancel('cancel'));
     }
 
     const raw = yield* input.readLine('commit hash (full or abbreviated): ');
     const candidate = parseCommitCandidate(raw);
+
     if (candidate === undefined) {
       return yield* Effect.fail(
         new WizardCancel('unreadable', 'refused: that is not a 7-40 char commit hash'),
       );
     }
+
     const fetched = yield* git.fetch(clone);
+
     if (!fetched.ok) {
       return yield* Effect.fail(
         new WizardCancel('unreadable', `failed: could not reach the remote: ${fetched.message}`),
       );
     }
+
     const resolution = yield* git.resolveRef(clone, candidate);
+
     if (!resolution.resolved || resolution.sha === undefined) {
       return yield* Effect.fail(
         new WizardCancel(
@@ -123,16 +137,21 @@ export const runWizard = (deps: {
         ),
       );
     }
+
     const meta = yield* git.commitMeta(clone, resolution.sha);
     const expanded = resolution.sha;
+
     if (meta === undefined) {
       yield* out.write(`commit ${expanded.slice(0, 7)}`);
     } else {
       yield* out.write(`commit ${expanded.slice(0, 7)}: ${describeCommit(meta)}`);
     }
+
     const confirm = yield* input.readLine('pin this commit? [y/N]: ');
+
     if (answerKey(confirm) === 'y' || answerKey(confirm) === 'yes') {
-      return { kind: 'ref', ref: expanded };
+      return WizardTarget.ref({ ref: expanded });
     }
+
     return yield* Effect.fail(new WizardCancel('cancel'));
   });

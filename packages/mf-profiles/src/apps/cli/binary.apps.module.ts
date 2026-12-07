@@ -111,15 +111,19 @@ const listCommand = Command.make(
       const cwd = scope(config.dir);
       const status = yield* Engines.resolveListStatus(opt(config.status));
       const profiles = yield* Engines.list(cwd);
+
       const shown =
         status === undefined
           ? profiles.map((profile) => ({ profile, warningCount: 0 }))
           : yield* Engines.filterByStatus(cwd, profiles, status);
+
       const text =
         shown.length === 0 && status !== undefined
           ? `No profiles with status '${status}'.`
           : Renderers.list(shown);
+
       yield* Console.log(text);
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(Command.withDescription('List stored profile names.'));
@@ -145,12 +149,16 @@ const verifyCommand = Command.make(
   (config) =>
     Effect.gen(function* () {
       const names = config.all || config.name.length === 0 ? undefined : config.name;
+
       const verdict = yield* Engines.verifyAll(scope(config.dir), names, {
         strict: config.strict,
       });
+
       yield* Console.log(Renderers.renderVerifyAll(verdict, config.verbose));
+
       // Warnings do not fail: only an issue that produced `valid: false` does.
       if (verdict.entries.some((entry) => !entry.result.valid)) yield* exitFailed;
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(
@@ -169,7 +177,9 @@ const doctorCommand = Command.make(
     Effect.gen(function* () {
       const result = yield* Engines.doctor(scope(config.dir), config.check);
       yield* Console.log(Renderers.doctor(result));
+
       if (!result.healthy) yield* exitFailed;
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(
@@ -220,6 +230,7 @@ export const PACKAGE_IDENTITY = {
   name: manifest.name,
   version: manifest.version,
 } satisfies BuildInfo.GeneratedIdentity;
+
 /** The root command the binary runs. */
 export const rootCommand = Command.make('mf-profiles').pipe(
   Command.withDescription(

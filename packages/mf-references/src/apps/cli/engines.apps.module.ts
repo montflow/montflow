@@ -75,8 +75,10 @@ const storeRootMissing = (invocation: string): string =>
 const installedAt = (fs: FileSystem.FileSystem, clone: string): Effect.Effect<boolean, never> =>
   Effect.gen(function* () {
     const link = yield* fs.readLink(clone).pipe(Effect.option);
+
     if (Option.isSome(link)) return true;
     const info = yield* fs.stat(clone).pipe(Effect.orElseSucceed(() => undefined));
+
     return info !== undefined;
   });
 
@@ -112,22 +114,28 @@ export const list = (
   Effect.gen(function* () {
     const invocation = options.invocation ?? DEFAULT_INVOCATION;
     const filter = options.status;
+
     if (filter !== undefined && filter !== 'installed' && filter !== 'missing') {
       return yield* Effect.fail(`refused: unknown status '${filter}'; use installed or missing`);
     }
+
     const store = yield* ReferenceStore.ReferenceStore;
     const fs = yield* FileSystem.FileSystem;
     const root = yield* rootOf(scope);
     const snapshot = yield* store.scan(root).pipe(Effect.mapError(storeError));
+
     if (!snapshot.present) return yield* Effect.fail(storeRootMissing(invocation));
 
     const rows: Array<ReferenceRow> = [];
+
     for (const entry of snapshot.entries) {
       const decoded =
         entry.raw === undefined
           ? ({ kind: 'missing' } as const)
           : Reference.decodeReferenceFileDetailed(entry.raw);
+
       const mismatched = decoded.kind === 'valid' && decoded.document.reference.name !== entry.slug;
+
       const purpose = mismatched
         ? `(invalid entry: name '${decoded.document.reference.name}' does not match directory '${entry.slug}')`
         : decoded.kind === 'valid'
@@ -135,9 +143,13 @@ export const list = (
           : decoded.kind === 'invalid'
             ? `(invalid entry: ${decoded.reason})`
             : '(no REFERENCE.md)';
+
       const installed = yield* installedAt(fs, Reference.clonePath(root, entry.slug));
+
       if (filter === 'installed' && !installed) continue;
+
       if (filter === 'missing' && installed) continue;
+
       const row: ReferenceRow = {
         slug: entry.slug,
         purpose,
@@ -146,6 +158,7 @@ export const list = (
         entryPath: Reference.entryPath(entry.slug),
         path: relativeClone(entry.slug),
       };
+
       rows.push(
         decoded.kind === 'valid' && !mismatched && decoded.document.reference.ref !== undefined
           ? {
@@ -156,6 +169,7 @@ export const list = (
           : row,
       );
     }
+
     return rows;
   });
 
@@ -173,11 +187,14 @@ export const show = (
 ): Effect.Effect<string, string, EngineDeps> =>
   Effect.gen(function* () {
     const bad = invalidName(name);
+
     if (bad !== undefined) return yield* Effect.fail(bad);
     const store = yield* ReferenceStore.ReferenceStore;
     const root = yield* rootOf(scope);
     const exists = yield* store.exists(root, name).pipe(Effect.mapError(storeError));
+
     if (!exists) return yield* Effect.fail(unknownReference(name, invocation));
+
     return yield* store
       .readRaw(root, name)
       .pipe(
@@ -230,53 +247,68 @@ export const verify = (
 ): Effect.Effect<VerifyReport, string, EngineDeps> =>
   Effect.gen(function* () {
     const invocation = options.invocation ?? DEFAULT_INVOCATION;
+
     if (options.name !== undefined && options.all === true) {
       return yield* Effect.fail('usage: pass either <name> or --all, not both');
     }
+
     if (options.name !== undefined) {
       const bad = invalidName(options.name);
+
       if (bad !== undefined) return yield* Effect.fail(bad);
     }
+
     const store = yield* ReferenceStore.ReferenceStore;
     const root = yield* rootOf(scope);
     const snapshot = yield* store.scan(root).pipe(Effect.mapError(storeError));
 
     let selected = snapshot;
+
     if (snapshot.present && options.name !== undefined) {
       const name = options.name;
       const entry = snapshot.entries.find((candidate) => candidate.slug === name);
+
       if (entry === undefined) return yield* Effect.fail(unknownReference(name, invocation));
       selected = { present: true, entries: [entry] };
     }
 
     const verified = Verifier.verifyStore(selected, { root, invocation });
+
     const issuesByPath = new Map<string, Array<Verifier.Issue>>(
       verified.entries.map((entry) => [entry.entry, [...entry.issues]]),
     );
 
     if (options.clones === true && selected.present) {
       const probe = yield* CloneProbe.CloneProbe;
+
       for (const source of selected.entries) {
         const document =
           source.raw === undefined ? undefined : Reference.decodeReferenceFile(source.raw);
+
         if (document === undefined) continue;
         const observation = yield* probe.probe(root, document.reference);
+
         const cloneResult = Verifier.verifyClone(observation, document.reference, {
           root,
           invocation,
         });
+
         issuesByPath.get(Reference.entryPath(source.slug))?.push(...cloneResult.issues);
       }
     }
 
     const entries: Array<VerifyEntryReport> = verified.entries.map((entry) => {
       const issues = issuesByPath.get(entry.entry) ?? [];
+
       return { path: entry.entry, valid: Verifier.noErrors(issues), issues };
     });
+
     const skills = yield* DoctorApp.verifyPackagedSkills(
       options.skillsDir === undefined ? {} : { skillsDir: options.skillsDir },
     );
+
     const allIssues = [...entries, ...skills].flatMap((entry) => entry.issues);
+
     return {
       entries,
       skills,
@@ -321,6 +353,7 @@ export const add = (
   Effect.gen(function* () {
     const lifecycle = yield* Git.GitLifecycle;
     const root = yield* rootOf(scope);
+
     return yield* lifecycle
       .add(root, {
         url,
@@ -357,6 +390,7 @@ export const update = (
   Effect.gen(function* () {
     const lifecycle = yield* Git.GitLifecycle;
     const root = yield* rootOf(scope);
+
     return yield* lifecycle
       .update(root, target, {
         force: options.force,
@@ -395,11 +429,14 @@ export const updateAll = (
     const lifecycle = yield* Git.GitLifecycle;
     const root = yield* rootOf(scope);
     const snapshot = yield* store.scan(root).pipe(Effect.mapError(storeError));
+
     if (!snapshot.present) {
       return yield* Effect.fail(storeRootMissing(options.invocation ?? DEFAULT_INVOCATION));
     }
+
     const slugs = snapshot.entries.map((entry) => entry.slug).toSorted();
     const entries: Array<UpdateAllEntry> = [];
+
     for (const slug of slugs) {
       const result = yield* lifecycle
         .update(root, slug, {
@@ -409,15 +446,19 @@ export const updateAll = (
           latest: options.latest,
         })
         .pipe(Effect.mapError(lifecycleError));
+
       entries.push({ slug, result });
     }
+
     const present = entries.filter(
       (entry) =>
         entry.result.kind === 'created' ||
         entry.result.kind === 'present' ||
         entry.result.kind === 'updated',
     ).length;
+
     const failed = entries.length - present;
+
     return {
       entries,
       summary: `summary total=${entries.length} present=${present} failed=${failed}`,
@@ -453,15 +494,19 @@ export const updateWizard = (
     const git = yield* Git.GitPort;
     const root = yield* rootOf(scope);
     const invocation = options.invocation ?? DEFAULT_INVOCATION;
+
     if (options.interactive === false) {
       return yield* Effect.fail(
         `usage: ${invocation} update <name|url> --wizard requires a terminal (stdin is not a TTY)`,
       );
     }
+
     const store = yield* ReferenceStore.ReferenceStore;
     const snapshot = yield* store.scan(root).pipe(Effect.mapError(storeError));
+
     if (!snapshot.present) return yield* Effect.fail(storeRootMissing(invocation));
     const entry = snapshot.entries.find((candidate) => candidate.slug === target);
+
     if (entry === undefined) return yield* Effect.fail(unknownReference(target, invocation));
     const clone = wizardClonePath(root, target);
     const dirty = yield* git.isDirty(clone);
@@ -470,11 +515,13 @@ export const updateWizard = (
     const out: UpdateWizard.WizardOutput = {
       write: options.write ?? ((text) => Effect.sync(() => process.stdout.write(`${text}\n`))),
     };
+
     if (options.readLine === undefined) {
       return yield* Effect.fail(
         `refused: no interactive line reader for ${invocation} update <name|url> --wizard`,
       );
     }
+
     const input: UpdateWizard.WizardInput = { readLine: options.readLine };
 
     const chosen = yield* UpdateWizard.runWizard({
@@ -485,22 +532,22 @@ export const updateWizard = (
       input,
     }).pipe(Effect.mapError((cancel) => `refused: ${cancel.message}`));
 
-    const result =
-      chosen.kind === 'latest'
-        ? yield* lifecycle
-            .update(root, target, {
-              force: options.force,
-              latest: true,
-              invocation,
-            })
-            .pipe(Effect.mapError(lifecycleError))
-        : yield* lifecycle
-            .update(root, target, {
-              force: options.force,
-              ref: chosen.ref,
-              invocation,
-            })
-            .pipe(Effect.mapError(lifecycleError));
+    const result = UpdateWizard.WizardTarget.$is('latest')(chosen)
+      ? yield* lifecycle
+          .update(root, target, {
+            force: options.force,
+            latest: true,
+            invocation,
+          })
+          .pipe(Effect.mapError(lifecycleError))
+      : yield* lifecycle
+          .update(root, target, {
+            force: options.force,
+            ref: chosen.ref,
+            invocation,
+          })
+          .pipe(Effect.mapError(lifecycleError));
+
     return result;
   });
 
@@ -524,6 +571,7 @@ export const sync = (
   Effect.gen(function* () {
     const lifecycle = yield* Git.GitLifecycle;
     const root = yield* rootOf(scope);
+
     return yield* lifecycle
       .sync(root, {
         name: options.name,
@@ -553,6 +601,7 @@ export const status = (
   Effect.gen(function* () {
     const lifecycle = yield* Git.GitLifecycle;
     const root = yield* rootOf(scope);
+
     return yield* lifecycle
       .status(root, {
         name: options.name,
@@ -592,18 +641,21 @@ export const remove = (
   Effect.gen(function* () {
     const invocation = options.invocation ?? DEFAULT_INVOCATION;
     const bad = invalidName(name);
+
     if (bad !== undefined) return yield* Effect.fail(bad);
     const root = yield* rootOf(scope);
     const store = yield* ReferenceStore.ReferenceStore;
     const probe = yield* CloneProbe.CloneProbe;
     const fs = yield* FileSystem.FileSystem;
     const exists = yield* store.exists(root, name).pipe(Effect.mapError(storeError));
+
     if (!exists) return yield* Effect.fail(unknownReference(name, invocation));
 
     const decoded = yield* store.readOne(root, name).pipe(
       Effect.mapError((error) => `failed: ${error.reason}`),
       Effect.option,
     );
+
     const read = Option.getOrUndefined(decoded);
     const reference = read !== undefined && read.name === name ? read : undefined;
     const clone = Reference.clonePath(root, name);
@@ -612,15 +664,18 @@ export const remove = (
 
     if (!keepClone && reference !== undefined) {
       const observation = yield* probe.probe(root, reference);
+
       if (observation.dirtyError !== undefined) {
         return yield* Effect.fail(`failed ${name} status: ${observation.dirtyError}`);
       }
+
       if (observation.present) {
         if (!observation.isDirectory || !observation.gitWorkTree || !observation.matchesOrigin) {
           return yield* Effect.fail(
             `refused: ${name} at ${relative} is not a clone of ${reference.url}; rerun with --keep-clone to unregister and keep it`,
           );
         }
+
         if (observation.dirtyPaths > 0) {
           return yield* Effect.fail(
             `refused: ${name} clone is dirty (${observation.dirtyPaths} changed paths); rerun with --keep-clone to unregister and keep it`,
@@ -671,6 +726,7 @@ export const doctor = (
 
 /** File-backed services with their platform dependencies hidden. */
 const NodeLive = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+
 const StoreLive = Layer.provide(ReferenceStore.Default, NodeLive);
 
 const GitLive = Git.Default;

@@ -36,6 +36,7 @@ const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effe
       const workspace = join(root, 'workspace');
       await mkdir(checkout, { recursive: true });
       await mkdir(workspace, { recursive: true });
+
       return { root, checkout, workspace };
     }),
     use,
@@ -48,6 +49,7 @@ const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effe
 /** Write one fixture file, creating its parent directories. */
 const write = (root: string, relative: string, contents: string | Uint8Array): Promise<void> => {
   const file = join(root, relative);
+
   return mkdir(dirname(file), { recursive: true }).then(() => writeFile(file, contents));
 };
 
@@ -68,6 +70,7 @@ const writeSkill = (
   } = {},
 ): Promise<void> => {
   const base = `.agents/skills/${name}`;
+
   return write(root, `${base}/SKILL.md`, skillFile(name, options.internal === true ? INTERNAL : ''))
     .then(() =>
       Promise.all(
@@ -81,38 +84,52 @@ const writeSkill = (
 
 /** One fixture file's text, or undefined when it is absent. */
 const readAt = (root: string, relative: string): Promise<string | undefined> =>
-  readFile(join(root, relative), 'utf8').then(
-    (text) => text,
-    () => undefined,
+  Effect.tryPromise({
+    try: () => readFile(join(root, relative), 'utf8'),
+    catch: (cause) => cause,
+  }).pipe(
+    Effect.match({ onFailure: (): string | undefined => undefined, onSuccess: (text) => text }),
+    Effect.runPromise,
   );
 
 /** True when a path exists. */
 const pathExists = (target: string): Promise<boolean> =>
-  stat(target).then(
-    () => true,
-    () => false,
+  Effect.tryPromise({ try: () => stat(target), catch: (cause) => cause }).pipe(
+    Effect.match({ onFailure: () => false, onSuccess: () => true }),
+    Effect.runPromise,
   );
 
 /** Every entry under a directory: base64 bytes per file, `<dir>` per directory. */
 const contentsUnder = async (root: string): Promise<Record<string, string>> => {
   const entries = (await readdir(root, { recursive: true })).toSorted();
+
   const pairs = await Promise.all(
     entries.map(async (entry) => {
-      const bytes = await readFile(join(root, entry)).catch(() => undefined);
+      const bytes = await Effect.tryPromise({
+        try: () => readFile(join(root, entry)),
+        catch: (cause) => cause,
+      }).pipe(
+        Effect.match({ onFailure: (): Buffer | undefined => undefined, onSuccess: (data) => data }),
+        Effect.runPromise,
+      );
+
       return [entry, bytes === undefined ? '<dir>' : bytes.toString('base64')] as const;
     }),
   );
+
   return Object.fromEntries(pairs);
 };
 
 /** Capture what a slash command notifies, in order. */
 const recorder = () => {
   const messages: string[] = [];
+
   const ui: Slash.CliUi = {
     notify: (message) => {
       messages.push(message);
     },
   };
+
   return { ui, messages };
 };
 
@@ -130,6 +147,7 @@ interface Spawned {
 const runBinary = (args: ReadonlyArray<string>, cwd = PACKAGE_ROOT): Spawned => {
   const main = resolve(PACKAGE_ROOT, 'src/apps/cli/main.ts');
   const result = spawnSync('bun', ['run', main, ...args], { cwd, encoding: 'utf8' });
+
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 };
 
@@ -237,6 +255,7 @@ Vitest.describe('Renderers.sync', () => {
           dir: sandbox.workspace,
           check: true,
         });
+
         Vitest.expect(Renderers.sync(current)).toBe(
           [
             `Checked ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
@@ -252,11 +271,13 @@ Vitest.describe('Renderers.sync', () => {
         yield* Effect.promise(() =>
           write(sandbox.workspace, '.agents/skills/alpha/SKILL.md', 'tampered\n'),
         );
+
         const drift = yield* Sync.runSync({
           from: sandbox.checkout,
           dir: sandbox.workspace,
           check: true,
         });
+
         Vitest.expect(Renderers.sync(drift)).toBe(
           [
             `Checked ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
@@ -382,6 +403,7 @@ Vitest.describe('slash sync end to end', () => {
           const before = yield* Effect.promise(() => readFile(target));
 
           const { ui, messages } = recorder();
+
           const failure = yield* Slash.run(
             `sync --from ${sandbox.checkout} --dir ${sandbox.workspace} --check --verbose`,
             ui,
@@ -447,11 +469,13 @@ Vitest.describe('slash sync end to end', () => {
           ).toBe(skillFile('alpha'));
 
           const emptyFrom = recorder();
+
           const drift = yield* Slash.run(
             'sync --from= --dir . --check',
             emptyFrom.ui,
             sandbox.workspace,
           ).pipe(Effect.flip);
+
           Vitest.expect(emptyFrom.messages[0]).toContain('✗ drift');
           Vitest.expect(emptyFrom.messages[0]).not.toContain('✓ current.');
           Vitest.expect(drift).toBe('Re-run without --check to apply: /mf-skills sync');
@@ -464,6 +488,7 @@ Vitest.describe('slash sync end to end', () => {
     withSandbox((sandbox) =>
       Effect.gen(function* () {
         yield* Effect.promise(() => mkdir(store(sandbox.checkout), { recursive: true }));
+
         const failure = yield* Slash.run(
           `sync --from ${sandbox.checkout} --dir ${sandbox.workspace}`,
           recorder().ui,
@@ -484,6 +509,7 @@ Vitest.describe('slash sync end to end', () => {
         yield* Effect.promise(() =>
           write(sandbox.checkout, '.agents/skills/notes/README.md', '# notes\n'),
         );
+
         const failure = yield* Slash.run(
           `sync --from ${sandbox.checkout} --dir ${sandbox.workspace} --check`,
           recorder().ui,
@@ -566,6 +592,7 @@ Vitest.describe('mf-skills sync binary', () => {
       withSandbox((sandbox) =>
         Effect.gen(function* () {
           yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+
           const check = yield* Effect.sync(() =>
             runBinary([
               'sync',
@@ -575,6 +602,7 @@ Vitest.describe('mf-skills sync binary', () => {
               '--verbose=true',
             ]),
           );
+
           Vitest.expect(check.status).toBe(1);
           Vitest.expect(check.stdout).toContain('    SKILL.md: added');
           Vitest.expect(check.stdout).toContain('✗ drift');
@@ -589,6 +617,7 @@ Vitest.describe('mf-skills sync binary', () => {
               '--verbose=false',
             ]),
           );
+
           Vitest.expect(written.status).toBe(0);
           Vitest.expect(written.stdout).not.toContain('    SKILL.md:');
           Vitest.expect(
@@ -620,6 +649,7 @@ Vitest.describe('mf-skills sync binary', () => {
           // the slash parser.
           const emptyCanonical = join(sandbox.root, 'empty-canonical-workspace');
           yield* Effect.promise(() => mkdir(emptyCanonical, { recursive: true }));
+
           const viaAlias = yield* Effect.sync(() =>
             runBinary([
               'sync',
@@ -631,6 +661,7 @@ Vitest.describe('mf-skills sync binary', () => {
               emptyCanonical,
             ]),
           );
+
           Vitest.expect(viaAlias.status).toBe(0);
           Vitest.expect(
             yield* Effect.promise(() => readAt(emptyCanonical, '.agents/skills/alpha/SKILL.md')),
@@ -693,6 +724,7 @@ Vitest.describe('mf-skills sync binary', () => {
           const explicitEmpty = yield* Effect.sync(() =>
             runBinary(['sync', '--from=', `--dir=${sandbox.workspace}`, '--check']),
           );
+
           Vitest.expect(explicitEmpty.status).toBe(1);
           Vitest.expect(explicitEmpty.stdout).toContain('✗ drift');
           Vitest.expect(explicitEmpty.stdout).not.toContain('no skills store');
@@ -701,12 +733,14 @@ Vitest.describe('mf-skills sync binary', () => {
           const omitted = yield* Effect.sync(() =>
             runBinary(['sync', `--dir=${sandbox.workspace}`, '--check']),
           );
+
           Vitest.expect(omitted.status).toBe(1);
           Vitest.expect(omitted.stdout).toContain('✗ drift');
 
           const dirEmpty = yield* Effect.sync(() =>
             runBinary(['sync', `--from=${sandbox.checkout}`, '--dir='], sandbox.workspace),
           );
+
           Vitest.expect(dirEmpty.status).toBe(0);
           Vitest.expect(
             yield* Effect.promise(() => readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')),
@@ -720,6 +754,7 @@ Vitest.describe('mf-skills sync binary', () => {
     withSandbox((sandbox) =>
       Effect.gen(function* () {
         yield* Effect.promise(() => mkdir(store(sandbox.checkout), { recursive: true }));
+
         const refused = yield* Effect.sync(() =>
           runBinary(['sync', `--from=${sandbox.checkout}`, `--dir=${sandbox.workspace}`]),
         );
@@ -737,6 +772,7 @@ Vitest.describe('mf-skills sync binary', () => {
         yield* Effect.promise(() =>
           write(sandbox.checkout, '.agents/skills/notes/README.md', '# notes\n'),
         );
+
         const refused = yield* Effect.sync(() =>
           runBinary([
             'sync',
@@ -773,6 +809,7 @@ Vitest.describe('mf-skills sync binary', () => {
           recorder().ui,
           sandbox.workspace,
         ).pipe(Effect.flip);
+
         Vitest.expect(slash).toBe(Slash.USAGE);
         Vitest.expect(
           yield* Effect.promise(() => pathExists(join(store(sandbox.workspace), 'alpha'))),
@@ -787,6 +824,7 @@ Vitest.describe('mf-skills sync binary', () => {
       withSandbox((sandbox) =>
         Effect.gen(function* () {
           const flags = ['--source', '--target', '--from', '--dir'];
+
           for (const flag of flags) {
             const binary = yield* Effect.sync(() => runBinary(['sync', flag]));
             Vitest.expect(binary.status).toBe(1);
@@ -869,6 +907,7 @@ Vitest.describe('sync front-end parity', () => {
               '--verbose=false',
             ]),
           );
+
           Vitest.expect(binaryCheck.status).toBe(1);
           Vitest.expect(binaryCheck.stdout).not.toContain('    SKILL.md:');
 
@@ -895,6 +934,7 @@ Vitest.describe('sync front-end parity', () => {
               '--verbose=false',
             ]),
           );
+
           Vitest.expect(binary.status).toBe(0);
           Vitest.expect(binary.stdout).not.toContain('    SKILL.md:');
 

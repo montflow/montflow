@@ -47,6 +47,7 @@ const withRoot = <A>(run: (root: string) => Effect.Effect<A, string>): Effect.Ef
     yield* seed(root);
     const value = yield* run(root);
     yield* cleanup(root);
+
     return value;
   });
 

@@ -47,33 +47,43 @@ export interface VerifyOptions {
  */
 export const keyValues = (tokens: readonly string[]) => {
   const values: Record<string, string> = {};
+
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index] ?? '';
+
     if (token === '--set') {
       const next = tokens[index + 1];
+
       if (next === undefined) continue;
       index++;
       const equals = next.indexOf('=');
+
       if (equals > 0 && values[next.slice(0, equals)] === undefined) {
         values[next.slice(0, equals)] = next.slice(equals + 1);
       }
+
       continue;
     }
+
     const match = /^(?:--set=)?([^=\s]+)=(.*)$/u.exec(token);
+
     if (match !== null && values[match[1] ?? ''] === undefined) {
       values[match[1] ?? ''] = match[2] ?? '';
     }
   }
+
   return values;
 };
 
 /** Split a comma-separated flag value into trimmed, non-empty parts. */
 const csv = (value: string | undefined): readonly string[] | undefined => {
   if (value === undefined || value === '') return undefined;
+
   const parts = value
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part !== '');
+
   return parts.length > 0 ? parts : undefined;
 };
 
@@ -88,15 +98,18 @@ const csv = (value: string | undefined): readonly string[] | undefined => {
 export const parseVariableSpec = (spec: string): Effect.Effect<Prompts.Variable, string> => {
   const [rawName, rawFlags] = spec.split(':', 2);
   const name = (rawName ?? '').trim();
+
   if (!TemplateEngine.isValidVariableName(name)) {
     return Effect.fail(
       `--variable '${spec}': '${name}' is not a usable variable name (expected [a-zA-Z_][a-zA-Z0-9_]*).`,
     );
   }
+
   const flags = rawFlags ?? '';
   const defaulted = /d=(.*)$/su.exec(flags);
   const defaultValue = defaulted?.[1] ?? '';
   const optional = defaultValue !== '' || flags.includes('o');
+
   return Effect.succeed(
     new Prompts.Variable({
       name,
@@ -152,6 +165,7 @@ export const resolveListStatus = (
   value: string | undefined,
 ): Effect.Effect<ListStatus | undefined, string> => {
   if (value === undefined || value === '') return Effect.succeed(undefined);
+
   return isListStatus(value)
     ? Effect.succeed(value)
     : Effect.fail(`Unknown status '${value}'. Use one of: ${LIST_STATUSES.join(', ')}.`);
@@ -172,23 +186,29 @@ export const list = (
 ): Effect.Effect<ReadonlyArray<PromptListEntry>, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
+
     const prompts = yield* store
       .list(scope.cwd, scope.dir)
       .pipe(Effect.mapError((error: PromptStore.StoreError) => error.message));
+
     const sorted = [...prompts].toSorted((a, b) => a.name.localeCompare(b.name));
     const status = options.status;
+
     if (status === undefined) return sorted.map((prompt) => ({ prompt, warningCount: 0 }));
     const wanted = status === 'valid';
     const skills = yield* SkillCheck.resolveSkills(scope.cwd);
+
     const verdicts = yield* Effect.forEach(sorted, (prompt) =>
       store.readRaw(scope.cwd, prompt.name, scope.dir).pipe(
         Effect.mapError((error: PromptStore.StoreError) => error.message),
         Effect.map((raw) => {
           const result = Prompts.verifyPromptFile(prompt.name, raw, { skills });
+
           return { prompt, valid: result.valid, warningCount: Prompts.warningCount(result.issues) };
         }),
       ),
     );
+
     return verdicts
       .filter((entry) => entry.valid === wanted)
       .map((entry) => ({ prompt: entry.prompt, warningCount: entry.warningCount }));
@@ -205,8 +225,10 @@ export const load = (
         `'${name}' is not a valid prompt name — use a kebab-case slug such as 'my-prompt'.`,
       );
     }
+
     const entries = yield* list(scope);
     const found = entries.find((entry) => entry.prompt.name === name);
+
     return found === undefined
       ? yield* Effect.fail(`Unknown prompt '${name}'. Run \`list\` to see the available names.`)
       : found.prompt;
@@ -219,6 +241,7 @@ export const readRaw = (
 ): Effect.Effect<string, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
+
     return yield* store
       .readRaw(scope.cwd, name, scope.dir)
       .pipe(Effect.mapError((error: PromptStore.StoreError) => error.message));
@@ -238,6 +261,7 @@ export const verify = (
   Effect.gen(function* () {
     const raw = yield* readRaw(scope, name);
     const skills = yield* SkillCheck.resolveSkills(scope.cwd);
+
     return Prompts.verifyPromptFile(name, raw, { skills, strict: options.strict });
   });
 
@@ -269,16 +293,21 @@ export const verifyAll = (
 ): Effect.Effect<VerifyAllReport, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
+
     const raws = yield* store
       .readAllRaw(scope.cwd, scope.dir)
       .pipe(Effect.mapError((error: PromptStore.StoreError) => error.message));
+
     const skills = yield* SkillCheck.resolveSkills(scope.cwd);
+
     const entries = raws.map(({ name, raw }) => ({
       name,
       result: Prompts.verifyPromptFile(name, raw, { skills, strict: options.strict }),
     }));
+
     const allIssues = entries.flatMap((entry) => entry.result.issues);
     const issueCount = allIssues.filter((issue) => (issue.severity ?? 'error') === 'error').length;
+
     return { entries, issueCount, warningCount: allIssues.length - issueCount };
   });
 
@@ -312,19 +341,25 @@ export const render = (
     // Render must refuse exactly what execute refuses. A malformed `when`
     // renders a stale hidden branch otherwise, contradicting the run path.
     const verified = Prompts.verifyPrompt(prompt);
+
     if (!verified.valid) {
       return yield* Effect.fail(Prompts.verifyReport(prompt.name, verified));
     }
+
     const accepted = PromptExecute.resolveInputs(prompt, values);
+
     if (accepted.problems.length > 0) {
       return yield* Effect.fail(accepted.problems.map((problem) => problem.message).join('\n'));
     }
+
     const missing = Prompts.missingRequired(prompt.variables, accepted.values);
+
     if (missing.length > 0) {
       return yield* Effect.fail(
         `Missing values for required variable${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}.`,
       );
     }
+
     return yield* Prompts.renderPrompt(prompt, accepted.values);
   });
 
@@ -358,10 +393,13 @@ export const plan = (
 ): Effect.Effect<PromptExecute.ExecutePlan, string, PromptStore.PromptStore> =>
   Effect.gen(function* () {
     const gate = yield* Doctor.runDoctor(options.cwd, { check: true });
+
     if (!gate.healthy) {
       return yield* Effect.fail(Doctor.doctorGateMessage(gate, options.doctorInvocation));
     }
+
     const prompt = yield* load(options, name);
+
     return PromptExecute.execute({
       prompt,
       model: options.model,
@@ -398,11 +436,14 @@ export const create = (
         `'${fields.name}' is not a valid prompt name — use a kebab-case slug such as 'my-prompt'.`,
       );
     }
+
     if (fields.template.trim() === '') {
       return yield* Effect.fail('create requires a non-empty --template.');
     }
+
     const variables =
       fields.variables === undefined ? undefined : yield* parseVariableSpecs(fields.variables);
+
     const prompt = Prompts.make(
       fields.name,
       fields.template,
@@ -411,10 +452,12 @@ export const create = (
       variables,
       fields.skills ?? [],
     );
+
     const store = yield* PromptStore.PromptStore;
     yield* store
       .save(fields.cwd, prompt, fields.dir)
       .pipe(Effect.mapError((error: PromptStore.StoreError) => error.message));
+
     return prompt;
   });
 
@@ -436,13 +479,16 @@ export const modify = (
   Effect.gen(function* () {
     const prompt = yield* load(fields, fields.name);
     const template = fields.template ?? prompt.template;
+
     if (template.trim() === '') {
       return yield* Effect.fail('Template must not be empty.');
     }
+
     const variables =
       fields.variables === undefined
         ? [...prompt.variables]
         : [...(yield* parseVariableSpecs(fields.variables))];
+
     const updated = Prompts.Prompt.make({
       ...prompt,
       template,
@@ -451,10 +497,12 @@ export const modify = (
       variables,
       skills: [...(fields.skills ?? prompt.skills)],
     });
+
     const store = yield* PromptStore.PromptStore;
     yield* store
       .save(fields.cwd, updated, fields.dir)
       .pipe(Effect.mapError((error: PromptStore.StoreError) => error.message));
+
     return updated;
   });
 

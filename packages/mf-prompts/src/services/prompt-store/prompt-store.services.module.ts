@@ -40,8 +40,10 @@ const make = Effect.gen(function* () {
     const root = storeDir(path, cwd, dir);
     const entries = yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => [] as const));
     const files = entries.filter((entry) => entry.endsWith('.json'));
+
     const prompts = yield* Effect.forEach(files, (file) => {
       const target = path.join(root, file);
+
       return fs.readFileString(target).pipe(
         // A read failure is not a missing prompt: surface it with its path and
         // preserved cause instead of silently shortening the list.
@@ -62,6 +64,7 @@ const make = Effect.gen(function* () {
         ),
       );
     });
+
     return prompts
       .filter((prompt): prompt is Prompts.Prompt => prompt !== undefined)
       .toSorted((a, b) => a.name.localeCompare(b.name));
@@ -75,11 +78,14 @@ const make = Effect.gen(function* () {
     if (!Prompts.isValidName(name)) {
       return yield* Effect.fail(new StoreError({ message: `Invalid prompt name '${name}'.` }));
     }
+
     const file = path.join(storeDir(path, cwd, dir), `${name}.json`);
     const exists = yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+
     if (!exists) {
       return yield* Effect.fail(new StoreError({ message: `Prompt not found: '${name}'.` }));
     }
+
     yield* fs
       .remove(file)
       .pipe(
@@ -99,11 +105,15 @@ const make = Effect.gen(function* () {
         new StoreError({ message: `Invalid prompt name '${prompt.name}'.` }),
       );
     }
+
     const root = storeDir(path, cwd, dir);
     yield* fs.makeDirectory(root, { recursive: true }).pipe(Effect.orElseSucceed(() => undefined));
     const file = path.join(root, `${prompt.name}.json`);
     yield* fs
-      .writeFileString(file, `${JSON.stringify(Prompts.encode(prompt), null, 2)}\n`)
+      .writeFileString(
+        file,
+        `${Schema.encodeSync(Schema.fromJsonString(Schema.Json, { space: 2 }))(Prompts.encode(prompt))}\n`,
+      )
       .pipe(
         Effect.mapError(
           (error) => new StoreError({ message: `Failed to write ${file}: ${error.message}` }),
@@ -119,7 +129,9 @@ const make = Effect.gen(function* () {
     if (!Prompts.isValidName(name)) {
       return yield* Effect.fail(new StoreError({ message: `Unknown prompt '${name}'.` }));
     }
+
     const file = path.join(storeDir(path, cwd, dir), `${name}.json`);
+
     const raw = yield* fs.readFileString(file).pipe(
       Effect.mapError((cause) =>
         isNotFound(cause)
@@ -135,6 +147,7 @@ const make = Effect.gen(function* () {
             }),
       ),
     );
+
     return raw;
   });
 
@@ -152,11 +165,13 @@ const make = Effect.gen(function* () {
   const readAllRaw = Effect.fn('PromptStore.readAllRaw')(function* (cwd: string, dir?: string) {
     const root = storeDir(path, cwd, dir);
     const exists = yield* fs.exists(root).pipe(Effect.orElseSucceed(() => false));
+
     if (!exists) {
       return yield* Effect.fail(
         new StoreError({ message: `Prompts store not found at '${root}'.` }),
       );
     }
+
     const entries = yield* fs
       .readDirectory(root)
       .pipe(
@@ -164,10 +179,13 @@ const make = Effect.gen(function* () {
           (cause) => new StoreError({ message: `Cannot read '${root}': ${cause.message}` }),
         ),
       );
+
     const files = entries.filter((entry) => entry.endsWith('.json')).toSorted();
     const suffix = '.json'.length;
+
     return yield* Effect.forEach(files, (file) => {
       const name = file.slice(0, -suffix);
+
       return fs.readFileString(path.join(root, file)).pipe(
         Effect.map((raw) => ({ name, raw })),
         Effect.catch(() => Effect.succeed({ name, raw: '' })),
@@ -179,6 +197,7 @@ const make = Effect.gen(function* () {
 });
 
 export const Id = '@montflow/PromptStore';
+
 export type Id = typeof Id;
 
 export type Impl = Effect.Success<typeof make>;

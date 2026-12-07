@@ -28,11 +28,13 @@ Vitest.describe('profiles doctor', () => {
       Vitest.expect(first.profiles.map((profile) => profile.name)).toStrictEqual([
         ...PROFILE_NAMES,
       ]);
+
       for (const name of PROFILE_NAMES) {
         Vitest.expect(Fs.existsSync(NodePath.join(profileDir(root, name), 'PROFILE.md'))).toBe(
           true,
         );
       }
+
       const second = yield* runDoctor(root, { check: true });
       Vitest.expect(second.healthy).toBe(true);
       Vitest.expect(second.status).toBe('ok');
@@ -57,6 +59,7 @@ Vitest.describe('profiles doctor', () => {
       const root = freshRoot();
       yield* runDoctor(root);
       const name = PROFILE_NAMES[0];
+
       if (name === undefined) return Vitest.expect.fail('expected a shipped profile');
       const file = NodePath.join(profileDir(root, name), 'PROFILE.md');
       const good = Fs.readFileSync(file, 'utf8');
@@ -78,6 +81,7 @@ Vitest.describe('profiles doctor', () => {
       const root = freshRoot();
       yield* runDoctor(root);
       const name = PROFILE_NAMES[0];
+
       if (name === undefined) return Vitest.expect.fail('expected a shipped profile');
       const file = NodePath.join(profileDir(root, name), 'PROFILE.md');
       Fs.rmSync(file);

@@ -40,6 +40,7 @@ const Preference = Schema.Struct({
   providerID: Schema.String,
   modelID: Schema.String,
 });
+
 const PreferenceFile = Schema.Struct({
   recent: Schema.optional(Schema.Array(Preference)),
   favorite: Schema.optional(Schema.Array(Preference)),
@@ -53,6 +54,7 @@ const reasonOf = (cause: unknown): string =>
 const stateDirectory = (): Effect.Effect<string> =>
   Effect.gen(function* () {
     const xdg = yield* Config.String('XDG_STATE_HOME').pipe(Effect.orElseSucceed(() => ''));
+
     return xdg === '' ? join(homedir(), '.local', 'state') : xdg;
   });
 
@@ -65,14 +67,18 @@ export const preferences = (): Effect.Effect<Preferences> =>
     const empty: Preferences = { favorite: [], recent: [], variant: new Map() };
     const directory = yield* stateDirectory();
     const file = join(directory, 'opencode', 'model.json');
+
     const raw = yield* Effect.tryPromise(() => readFile(file, 'utf8')).pipe(
       Effect.orElseSucceed(() => ''),
     );
+
     if (raw === '') return empty;
     const fallback: typeof PreferenceFile.Type = { recent: [], favorite: [], variant: {} };
-    const decoded = yield* Effect.try(() =>
-      Schema.decodeUnknownSync(PreferenceFile)(JSON.parse(raw)),
+
+    const decoded = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PreferenceFile))(
+      raw,
     ).pipe(Effect.orElseSucceed(() => fallback));
+
     return {
       favorite: (decoded.favorite ?? []).map(label),
       recent: (decoded.recent ?? []).map(label),
@@ -113,18 +119,23 @@ export const load = (input: {
   Effect.gen(function* () {
     const discovered =
       input.server === undefined ? yield* Effect.promise(() => discover()) : undefined;
+
     const url = discovered?.url ?? input.server;
+
     if (url === undefined) {
       return yield* new CatalogError({
         reason: 'No running OpenCode server found. Start `opencode serve`, or pass --server <url>.',
       });
     }
+
     const endpoint: Endpoint =
       discovered?.auth === undefined ? { url } : { url, auth: discovered.auth };
+
     const client =
       endpoint.auth === undefined
         ? OpenCode.make({ baseUrl: endpoint.url })
         : OpenCode.make({ baseUrl: endpoint.url, headers: headers(endpoint) });
+
     const result = yield* Effect.tryPromise({
       try: () => client.model.list({ location: { directory: input.directory } }),
       catch: (cause) =>
@@ -132,6 +143,7 @@ export const load = (input: {
           reason: `Could not list models from ${endpoint.url}: ${reasonOf(cause)}`,
         }),
     });
+
     return result.data.map(toCandidate).filter((candidate) => candidate.tools);
   });
 
@@ -158,6 +170,7 @@ export const rank = (
   const byLabel = new Map(candidates.map((candidate) => [candidate.label, candidate]));
   const ordered: Array<Ranked> = [];
   const seen = new Set<string>();
+
   const take = (entry: Candidate | undefined): void => {
     if (entry === undefined || seen.has(entry.label)) return;
     seen.add(entry.label);
@@ -173,16 +186,21 @@ export const rank = (
   const active = candidates
     .filter((candidate) => candidate.status !== 'deprecated')
     .toSorted(cheapest);
+
   const providers = new Set<string>();
+
   for (const candidate of active) {
     if (providers.has(candidate.providerID)) continue;
     providers.add(candidate.providerID);
     take(candidate);
   }
+
   for (const candidate of active) take(candidate);
+
   // Deprecated models stay visible so `models` and the picker can explain a
   // chain that already points at one; they are never suggested first.
   for (const candidate of candidates) take(candidate);
+
   return ordered;
 };
 
@@ -194,6 +212,7 @@ export const suggest = (
 ): ReadonlyArray<string> =>
   ranked.slice(0, max).map((candidate) => {
     const variant = prefs.variant.get(candidate.label);
+
     return variant === undefined || variant === 'default'
       ? candidate.label
       : `${candidate.label}#${variant}`;
@@ -205,7 +224,8 @@ export const unknown = (
   candidates: ReadonlyArray<Candidate>,
 ): ReadonlyArray<string> => {
   const known = new Set(candidates.map((candidate) => candidate.label));
-  return chain
-    .filter((ref) => !known.has(`${ref.providerID}/${ref.id}`))
-    .map((ref) => `${ref.providerID}/${ref.id}`);
+
+  return chain.flatMap((ref) =>
+    known.has(`${ref.providerID}/${ref.id}`) ? [] : [`${ref.providerID}/${ref.id}`],
+  );
 };

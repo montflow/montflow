@@ -1,11 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NodeServices } from '@effect/platform-node';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as BuildInfo from '../index.js';
+
+const toPrettyJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
 
 /**
  * Identity against real repositories rather than a mocked git: the contract is
@@ -19,11 +21,16 @@ interface Sandbox {
   readonly root: string;
 }
 
-/** Build a throwaway package directory and remove it afterwards. */
+/**
+ * Build a throwaway package directory and remove it afterwards. The root is
+ * canonicalized: git reports the checkout's real path, and on macOS the temp
+ * directory sits behind the `/var` -> `/private/var` symlink.
+ */
 const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.acquireUseRelease(
     Effect.promise(async () => {
-      const root = await mkdtemp(join(tmpdir(), 'mf-build-info-'));
+      const root = await realpath(await mkdtemp(join(tmpdir(), 'mf-build-info-')));
+
       return { root };
     }),
     use,
@@ -32,7 +39,7 @@ const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effe
 
 /** Write a `package.json` with the given name and version. */
 const writeManifest = (root: string, name: string, version: string): Promise<void> =>
-  writeFile(join(root, 'package.json'), `${JSON.stringify({ name, version }, null, 2)}\n`);
+  writeFile(join(root, 'package.json'), `${toPrettyJson({ name, version })}\n`);
 
 /** Run git in a directory and fail loudly when the fixture cannot be built. */
 const git = (
@@ -44,7 +51,9 @@ const git = (
     env === undefined
       ? spawnSync('git', args, { cwd, encoding: 'utf8' })
       : spawnSync('git', args, { cwd, encoding: 'utf8', env });
+
   if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+
   return result.stdout.trim();
 };
 
@@ -238,6 +247,7 @@ Vitest.describe('BuildInfo.describe runtime', () => {
         yield* Effect.promise(() => initRepo(sandbox.root, 'profile.md', '# profile\n'));
         yield* Effect.promise(() => writeFile(join(sandbox.root, 'profile.md'), '# edited\n'));
         const index = join(sandbox.root, '.git', 'index');
+
         const [beforeBytes, beforeStat] = yield* Effect.promise(() =>
           readFile(index).then(async (bytes) => [bytes, await stat(index)] as const),
         );
@@ -247,6 +257,7 @@ Vitest.describe('BuildInfo.describe runtime', () => {
         const [afterBytes, afterStat] = yield* Effect.promise(() =>
           readFile(index).then(async (bytes) => [bytes, await stat(index)] as const),
         );
+
         Vitest.expect(afterBytes.equals(beforeBytes)).toBe(true);
         Vitest.expect(afterStat.mtimeMs).toBe(beforeStat.mtimeMs);
       }),

@@ -12,6 +12,7 @@ const makeContext = (added: Array<CommandDefinition>): Command.CommandContext =>
             added.push(definition);
           },
         });
+
         return { dispose: Effect.void };
       }),
     list: () => Effect.succeed({ data: [] }),
@@ -39,11 +40,13 @@ Vitest.describe('CommandPort runtime', () => {
   Vitest.it.effect('fails at call time without a server context', () =>
     Effect.gen(function* () {
       const port = Command.makeCommandPort({});
+
       const error = yield* port.register({ name: 'specs', execute: () => Effect.void }).pipe(
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.flip,
         Effect.scoped,
       );
+
       Vitest.expect(error).toBeInstanceOf(Error);
     }),
   );

@@ -2,10 +2,12 @@ import * as Fs from 'node:fs';
 import * as Os from 'node:os';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Cause, Effect, Exit, Layer } from 'effect';
+import { Cause, Effect, Exit, Layer, Schema } from 'effect';
 import type * as Dispatch from '../../../modules/dispatch/index.js';
 import { Host } from '../../../services/index.js';
 import { Engines, Renderers } from '../index.js';
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
 const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-cli-'));
 
@@ -70,7 +72,7 @@ Vitest.describe('roles engines', () => {
       Fs.mkdirSync(dir, { recursive: true });
       Fs.writeFileSync(
         NodePath.join(dir, 'roles.json'),
-        JSON.stringify({
+        toJson({
           version: 1,
           roles: { feature: [[{ harness: 'codex', model: 'fable' }]] },
         }),

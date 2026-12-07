@@ -14,30 +14,28 @@ const git = (cwd: string, args: ReadonlyArray<string>): Promise<string> =>
     execFile('git', [...args], { cwd }, (error, stdout, stderr) => {
       if (error === null) {
         resolve(stdout.trim());
+
         return;
       }
+
       reject(new Error(stderr.trim() || error.message));
     });
   });
 
 const freshRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'mf-references-life-'));
 
-const fileExists = async (path: string): Promise<boolean> => {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const fileExists = (path: string): Promise<boolean> =>
+  Effect.tryPromise(() => access(path)).pipe(
+    Effect.map(() => true),
+    Effect.orElseSucceed(() => false),
+    Effect.runPromise,
+  );
 
-const readOrEmpty = async (path: string): Promise<string> => {
-  try {
-    return await readFile(path, 'utf8');
-  } catch {
-    return '';
-  }
-};
+const readOrEmpty = (path: string): Promise<string> =>
+  Effect.tryPromise(() => readFile(path, 'utf8')).pipe(
+    Effect.orElseSucceed(() => ''),
+    Effect.runPromise,
+  );
 
 /** A workspace root that is a git work tree, as `add` requires. */
 const makeWorkspace = async (): Promise<string> => {
@@ -48,6 +46,7 @@ const makeWorkspace = async (): Promise<string> => {
   await writeFile(join(root, 'workspace.txt'), 'workspace\n');
   await git(root, ['add', 'workspace.txt']);
   await git(root, ['commit', '-m', 'workspace']);
+
   return root;
 };
 
@@ -68,6 +67,7 @@ const makeOrigin = async (): Promise<Origin> => {
   const first = await git(dir, ['rev-parse', 'HEAD']);
   await git(dir, ['tag', 'v1']);
   await git(dir, ['tag', '-a', 'v2', '-m', 'release']);
+
   return { dir, first };
 };
 
@@ -76,6 +76,7 @@ const advanceOrigin = async (dir: string): Promise<string> => {
   await writeFile(join(dir, 'file.txt'), 'two\n');
   await git(dir, ['add', 'file.txt']);
   await git(dir, ['commit', '-m', 'second']);
+
   return git(dir, ['rev-parse', 'HEAD']);
 };
 
@@ -93,7 +94,9 @@ const makeClone = async (
   await git(dir, ['config', 'user.email', 'test@example.com']);
   await git(dir, ['config', 'user.name', 'Test']);
   await git(dir, ['remote', 'set-url', 'origin', url]);
+
   if (rewrite) await git(dir, ['config', `url.${origin}.insteadOf`, url]);
+
   return dir;
 };
 
@@ -106,20 +109,17 @@ interface CallLog {
 
 /** Read the configured origin URL, without git's `insteadOf` rewriting. */
 const rawOrigin = (path: string): Effect.Effect<string | undefined> =>
-  Effect.promise(async () => {
-    try {
-      const value = await git(path, ['config', '--get', 'remote.origin.url']);
-      return value === '' ? undefined : value;
-    } catch {
-      return undefined;
-    }
-  });
+  Effect.tryPromise(() => git(path, ['config', '--get', 'remote.origin.url'])).pipe(
+    Effect.map((value) => (value === '' ? undefined : value)),
+    Effect.orElseSucceed(() => undefined),
+  );
 
 /** A port that keeps the configured origin instead of a rewritten fetch URL. */
 const rawOriginPort = Layer.unwrap(
   Effect.gen(function* () {
     const base = yield* Git.GitPort;
     const impl: Git.GitPortImpl = { ...base, origin: rawOrigin };
+
     return Layer.succeed(Git.GitPort, impl);
   }),
 ).pipe(Layer.provide(Git.Default));
@@ -129,6 +129,7 @@ const recordingPort = (origin: string, calls: CallLog) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const base = yield* Git.GitPort;
+
       const impl: Git.GitPortImpl = {
         ...base,
         origin: rawOrigin,
@@ -136,23 +137,28 @@ const recordingPort = (origin: string, calls: CallLog) =>
           Effect.gen(function* () {
             calls.clone.push(url);
             const result = yield* base.clone(origin, destination);
+
             if (result.ok) {
               yield* Effect.promise(() => git(destination, ['remote', 'set-url', 'origin', url]));
               yield* Effect.promise(() =>
                 git(destination, ['config', `url.${origin}.insteadOf`, url]),
               );
             }
+
             return result;
           }),
         fetch: (path) => {
           calls.fetch.push(path);
+
           return base.fetch(path);
         },
         lsRemote: (path, patterns) => {
           calls.lsRemote.push(patterns);
+
           return base.lsRemote(path, patterns);
         },
       };
+
       return Layer.succeed(Git.GitPort, impl);
     }),
   ).pipe(Layer.provide(Git.Default));
@@ -172,6 +178,7 @@ const composeLive = (
   const store = storeLayer.pipe(Layer.provide(nodeLive));
   const probe = CloneProbe.Default.pipe(Layer.provide(Layer.mergeAll(port, nodeLive)));
   const providers = Layer.mergeAll(port, nodeLive, store, probe);
+
   return Layer.mergeAll(providers, Git.GitLifecycleDefault.pipe(Layer.provide(providers)));
 };
 
@@ -185,11 +192,13 @@ const lsRemoteFailingPort = (origin: string, calls: CallLog) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const base = yield* Git.GitPort;
+
       const impl: Git.GitPortImpl = {
         ...base,
         origin: rawOrigin,
         lsRemote: (_path, patterns) => {
           calls.lsRemote.push(patterns);
+
           return Effect.succeed({
             ok: false,
             rows: [],
@@ -197,6 +206,7 @@ const lsRemoteFailingPort = (origin: string, calls: CallLog) =>
           });
         },
       };
+
       return Layer.succeed(Git.GitPort, impl);
     }),
   ).pipe(Layer.provide(Git.Default));
@@ -227,6 +237,7 @@ const brokenStoreLive = (origin: string, calls: CallLog) =>
   );
 
 const URL = 'https://example.test/montflow/fixture.git';
+
 const PURPOSE = 'Fixture repo for the lifecycle engine.';
 
 const entry = (fields: {
@@ -242,7 +253,9 @@ const entry = (fields: {
     purpose: fields.purpose ?? PURPOSE,
     added: fields.added ?? '2026-10-26',
   };
+
   if (fields.ref === undefined) return Reference.Reference.make(base);
+
   return Reference.Reference.make({ ...base, ref: fields.ref });
 };
 
@@ -258,15 +271,19 @@ Vitest.describe('GitLifecycle add', () => {
       const root = yield* Effect.promise(makeWorkspace);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
+
         const result = yield* lifecycle.add(root, {
           url: URL,
           purpose: PURPOSE,
           invocation: 'mf-references',
         });
+
         const raw = yield* store.readRaw(root, 'fixture');
+
         return { result, raw };
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -298,10 +315,12 @@ Vitest.describe('GitLifecycle add', () => {
       const dir = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       const head = yield* Effect.promise(() => git(dir, ['rev-parse', 'HEAD']));
       const calls = counters();
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         const result = yield* lifecycle.add(root, { url: URL, purpose: PURPOSE });
+
         return { result, raw: yield* store.readRaw(root, 'fixture') };
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -324,10 +343,13 @@ Vitest.describe('GitLifecycle add', () => {
       yield* Effect.promise(() =>
         makeClone(root, 'fixture', origin.dir, 'https://example.com/other/fixture.git'),
       );
+
       const result = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
+
         return yield* lifecycle.add(root, { url: URL, purpose: PURPOSE });
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
+
       Vitest.expect(result).toMatchObject({ kind: 'refused' });
 
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
@@ -340,21 +362,27 @@ Vitest.describe('GitLifecycle add', () => {
       const root = yield* Effect.promise(makeWorkspace);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
+
         const result = yield* lifecycle.add(root, {
           url: URL,
           purpose: PURPOSE,
           ref: 'v1',
         });
+
         const raw = yield* store.readRaw(root, 'fixture');
+
         const head = yield* Effect.promise(() =>
           git(Reference.clonePath(root, 'fixture'), ['rev-parse', 'HEAD']),
         );
+
         const branch = yield* Effect.promise(() =>
           git(Reference.clonePath(root, 'fixture'), ['rev-parse', '--abbrev-ref', 'HEAD']),
         );
+
         return { result, raw, head, branch };
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -379,8 +407,10 @@ Vitest.describe('GitLifecycle add', () => {
         const root = yield* Effect.promise(makeWorkspace);
         const origin = yield* Effect.promise(makeOrigin);
         const calls = counters();
+
         const results = yield* Effect.gen(function* () {
           const lifecycle = yield* Git.GitLifecycle;
+
           const values = [
             'ssh://git@github.com/sst/opencode.git',
             'git@github.com:sst/opencode.git',
@@ -388,16 +418,20 @@ Vitest.describe('GitLifecycle add', () => {
             '/tmp/opencode',
             'http://github.com/sst/opencode.git',
           ];
+
           const out: Array<unknown> = [];
+
           for (const url of values) {
             out.push(yield* lifecycle.add(root, { url, purpose: PURPOSE }));
           }
+
           return out;
         }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
         for (const result of results) {
           Vitest.expect(result).toMatchObject({ kind: 'refused', code: 'invalid-url' });
         }
+
         Vitest.expect(calls.clone).toEqual([]);
         Vitest.expect(yield* Effect.promise(() => fileExists(join(root, '.agents')))).toBe(false);
 
@@ -411,8 +445,10 @@ Vitest.describe('GitLifecycle add', () => {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const result = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
+
         return yield* lifecycle.add(root, { url: URL, purpose: PURPOSE });
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -430,10 +466,12 @@ Vitest.describe('GitLifecycle add', () => {
       const root = yield* Effect.promise(makeWorkspace);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const result = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         return yield* lifecycle.add(root, {
           url: 'https://example.test/other/fixture.git',
           purpose: PURPOSE,
@@ -456,16 +494,19 @@ Vitest.describe('GitLifecycle add', () => {
       const root = yield* Effect.promise(makeWorkspace);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const results = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
         const byUrl = yield* lifecycle.add(root, { url: URL, purpose: PURPOSE });
+
         const byName = yield* lifecycle.add(root, {
           url: URL,
           name: 'fixture',
           purpose: PURPOSE,
         });
+
         return { byUrl, byName };
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -475,12 +516,15 @@ Vitest.describe('GitLifecycle add', () => {
         notice: `routed add -> update fixture: ${URL} is already registered as fixture`,
       });
       Vitest.expect(results.byName).toMatchObject({ kind: 'routed', slug: 'fixture' });
+
       if (results.byUrl.kind === 'routed') {
         Vitest.expect(results.byUrl.update).toMatchObject({ kind: 'created', slug: 'fixture' });
       }
+
       if (results.byName.kind === 'routed') {
         Vitest.expect(results.byName.update).toMatchObject({ kind: 'present', slug: 'fixture' });
       }
+
       Vitest.expect(calls.clone).toEqual([URL]);
 
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
@@ -492,8 +536,10 @@ Vitest.describe('GitLifecycle add', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(makeWorkspace);
       const calls = counters();
+
       const result = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
+
         return yield* lifecycle.add(root, { url: URL, purpose: PURPOSE });
       }).pipe(Effect.provide(cloningLive('/tmp/mf-references-no-such-origin', calls)));
 
@@ -517,8 +563,10 @@ Vitest.describe('GitLifecycle add', () => {
       const root = yield* Effect.promise(makeWorkspace);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const result = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
+
         return yield* lifecycle.add(root, { url: URL, purpose: PURPOSE });
       }).pipe(Effect.provide(brokenStoreLive(origin.dir, calls)));
 
@@ -541,14 +589,17 @@ Vitest.describe('GitLifecycle add', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(makeWorkspace);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         return yield* lifecycle.add(root, { url: URL, purpose: PURPOSE, ref: 'v1' });
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
       Vitest.expect(outcome).toMatchObject({ kind: 'refused', code: 'usage' });
+
       if (outcome.kind !== 'refused') throw new Error('expected a refusal');
       Vitest.expect(outcome.message).toContain('--ref applies only when registering');
 
@@ -561,12 +612,14 @@ Vitest.describe('GitLifecycle add', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(makeWorkspace);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'v1' }));
         const sameRef = yield* lifecycle.add(root, { url: URL, purpose: PURPOSE, ref: 'v1' });
         const noRef = yield* lifecycle.add(root, { url: URL, purpose: PURPOSE });
+
         return { sameRef, noRef };
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
@@ -582,6 +635,7 @@ Vitest.describe('GitLifecycle add', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(makeWorkspace);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const dir = join(root, Reference.STORE_DIR, 'badslug');
@@ -602,6 +656,7 @@ Vitest.describe('GitLifecycle add', () => {
             ].join('\n'),
           ),
         );
+
         return yield* lifecycle.add(root, { url: URL, purpose: PURPOSE });
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
@@ -623,6 +678,7 @@ Vitest.describe('GitLifecycle update', () => {
       const origin = yield* Effect.promise(makeOrigin);
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
@@ -630,6 +686,7 @@ Vitest.describe('GitLifecycle update', () => {
         const byName = yield* lifecycle.update(root, 'fixture');
         const byUrl = yield* lifecycle.update(root, URL);
         const head = yield* Effect.promise(() => git(clone, ['rev-parse', 'HEAD']));
+
         return { byName, byUrl, head };
       }).pipe(Effect.provide(realLive));
 
@@ -648,6 +705,7 @@ Vitest.describe('GitLifecycle update', () => {
       const origin = yield* Effect.promise(makeOrigin);
       const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
@@ -657,9 +715,11 @@ Vitest.describe('GitLifecycle update', () => {
         yield* store.write(root, entry({ name: 'fixture', ref: origin.first }), '\n# Notes\n');
         const commitResult = yield* lifecycle.update(root, 'fixture');
         const commitHead = yield* Effect.promise(() => git(clone, ['rev-parse', 'HEAD']));
+
         const branch = yield* Effect.promise(() =>
           git(clone, ['rev-parse', '--abbrev-ref', 'HEAD']),
         );
+
         return { tagResult, tagHead, commitResult, commitHead, branch };
       }).pipe(Effect.provide(realLive));
 
@@ -681,6 +741,7 @@ Vitest.describe('GitLifecycle update', () => {
       const origin = yield* Effect.promise(makeOrigin);
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       yield* Effect.promise(() => writeFile(join(clone, 'file.txt'), 'local edit\n'));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
@@ -688,6 +749,7 @@ Vitest.describe('GitLifecycle update', () => {
         const refused = yield* lifecycle.update(root, 'fixture');
         const forced = yield* lifecycle.update(root, 'fixture', { force: true });
         const content = yield* Effect.promise(() => readFile(join(clone, 'file.txt'), 'utf8'));
+
         return { refused, forced, content };
       }).pipe(Effect.provide(realLive));
 
@@ -704,20 +766,25 @@ Vitest.describe('GitLifecycle update', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
+
       const clone = yield* Effect.promise(() =>
         makeClone(root, 'fixture', origin.dir, 'https://example.test/other.git'),
       );
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
         const foreign = yield* lifecycle.update(root, 'fixture');
+
         const unknownUrl = yield* lifecycle.update(
           root,
           'https://example.test/montflow/absent.git',
         );
+
         const unknownName = yield* lifecycle.update(root, 'absent');
         const head = yield* Effect.promise(() => git(clone, ['rev-parse', 'HEAD']));
+
         return { foreign, unknownUrl, unknownName, head };
       }).pipe(Effect.provide(realLive));
 
@@ -746,22 +813,26 @@ Vitest.describe('GitLifecycle update', () => {
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
       yield* Effect.promise(() => git(origin.dir, ['tag', '-f', 'v1', second]));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'v1' }));
         const result = yield* lifecycle.update(root, 'fixture');
         const head = yield* Effect.promise(() => git(clone, ['rev-parse', 'HEAD']));
+
         return { result, head };
       }).pipe(Effect.provide(realLive));
 
       Vitest.expect(outcome.result).toMatchObject({ kind: 'refused', code: 'tag-moved' });
+
       if (outcome.result.kind === 'refused' || outcome.result.kind === 'failed') {
         Vitest.expect(outcome.result.message).toContain(`now resolves to ${second.slice(0, 7)}`);
         Vitest.expect(outcome.result.message).toContain(
           `the pin records ${origin.first.slice(0, 7)}`,
         );
       }
+
       Vitest.expect(outcome.head).toBe(origin.first);
 
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
@@ -774,6 +845,7 @@ Vitest.describe('GitLifecycle update', () => {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL, false));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
@@ -781,6 +853,7 @@ Vitest.describe('GitLifecycle update', () => {
         const result = yield* lifecycle.update(root, 'fixture');
         const head = yield* Effect.promise(() => git(clone, ['rev-parse', 'HEAD']));
         const dirty = yield* Effect.promise(() => git(clone, ['status', '--porcelain']));
+
         return { result, head, dirty };
       }).pipe(Effect.provide(realLive));
 
@@ -796,12 +869,14 @@ Vitest.describe('GitLifecycle update', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'badpurpose', purpose: 'no terminal dot' }));
         const byName = yield* lifecycle.update(root, 'badpurpose');
         const byUrl = yield* lifecycle.update(root, URL);
+
         return { byName, byUrl };
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
@@ -819,21 +894,27 @@ Vitest.describe('GitLifecycle update', () => {
       const origin = yield* Effect.promise(makeOrigin);
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         const result = yield* lifecycle.update(root, 'fixture', {
           ref: second,
           invocation: 'mf-references',
         });
+
         const raw = yield* store.readRaw(root, 'fixture');
+
         const cloneHead = yield* Effect.promise(() =>
           git(Reference.clonePath(root, 'fixture'), ['rev-parse', 'HEAD']),
         );
+
         const branch = yield* Effect.promise(() =>
           git(Reference.clonePath(root, 'fixture'), ['rev-parse', '--abbrev-ref', 'HEAD']),
         );
+
         return { result, raw, cloneHead, branch };
       }).pipe(Effect.provide(realLive));
 
@@ -842,6 +923,7 @@ Vitest.describe('GitLifecycle update', () => {
       Vitest.expect(outcome.raw).toContain(`ref: ${second}`);
       Vitest.expect(outcome.cloneHead).toBe(second);
       Vitest.expect(outcome.branch).toBe('HEAD');
+
       if ('entryDiff' in outcome.result && outcome.result.entryDiff !== undefined) {
         Vitest.expect(outcome.result.entryDiff.new).toBe(second);
       }
@@ -857,24 +939,30 @@ Vitest.describe('GitLifecycle update', () => {
       const origin = yield* Effect.promise(makeOrigin);
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: origin.first }));
+
         const result = yield* lifecycle.update(root, 'fixture', {
           latest: true,
           invocation: 'mf-references',
         });
+
         const raw = yield* store.readRaw(root, 'fixture');
+
         const cloneHead = yield* Effect.promise(() =>
           git(Reference.clonePath(root, 'fixture'), ['rev-parse', 'HEAD']),
         );
+
         return { result, raw, cloneHead };
       }).pipe(Effect.provide(realLive));
 
       Vitest.expect(outcome.result).toMatchObject({ kind: 'updated', slug: 'fixture' });
       Vitest.expect(outcome.raw).not.toContain('ref:');
       Vitest.expect(outcome.cloneHead).toBe(second);
+
       if ('entryDiff' in outcome.result && outcome.result.entryDiff !== undefined) {
         Vitest.expect(outcome.result.entryDiff.old).toBe(origin.first);
         Vitest.expect(outcome.result.entryDiff.new).toBeUndefined();
@@ -890,15 +978,19 @@ Vitest.describe('GitLifecycle update', () => {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         const result = yield* lifecycle.update(root, 'fixture', {
           ref: 'ffffffffffffffffffffffffffffffffffffffff',
           invocation: 'mf-references',
         });
+
         const raw = yield* store.readRaw(root, 'fixture');
+
         return { result, raw };
       }).pipe(Effect.provide(realLive));
 
@@ -915,16 +1007,20 @@ Vitest.describe('GitLifecycle update', () => {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         const result = yield* lifecycle.update(root, 'fixture', {
           ref: origin.first,
           latest: true,
           invocation: 'mf-references',
         });
+
         const raw = yield* store.readRaw(root, 'fixture');
+
         return { result, raw };
       }).pipe(Effect.provide(realLive));
 
@@ -949,6 +1045,7 @@ Vitest.describe('GitLifecycle sync', () => {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         return yield* lifecycle.sync(root, { name: 'fixture' });
       }).pipe(Effect.provide(realLive));
 
@@ -980,9 +1077,12 @@ Vitest.describe('GitLifecycle sync', () => {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         return yield* lifecycle.status(root, { fetch: true });
       }).pipe(Effect.provide(realLive));
+
       if (!('rows' in before)) throw new Error('expected a status report');
+
       // git >= 2.45 auto-updates refs/remotes/origin/HEAD on `fetch --prune`,
       // so a `status --fetch` already heals the rename and reports `present`;
       // older git leaves the remote HEAD stale and reports `ref-mismatch`.
@@ -994,6 +1094,7 @@ Vitest.describe('GitLifecycle sync', () => {
 
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
+
         return yield* lifecycle.sync(root, { name: 'fixture' });
       }).pipe(Effect.provide(realLive));
 
@@ -1011,8 +1112,10 @@ Vitest.describe('GitLifecycle sync', () => {
 
       const updated = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
+
         return yield* lifecycle.update(root, 'fixture');
       }).pipe(Effect.provide(realLive));
+
       Vitest.expect(updated.kind).not.toBe('failed');
 
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
@@ -1025,6 +1128,7 @@ Vitest.describe('GitLifecycle sync', () => {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
@@ -1041,10 +1145,12 @@ Vitest.describe('GitLifecycle sync', () => {
         const before = yield* store.readRaw(root, 'alpha');
         const result = yield* lifecycle.sync(root, { all: true });
         const after = yield* store.readRaw(root, 'alpha');
+
         return { result, before, after };
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
       Vitest.expect(outcome.result).toMatchObject({ failed: false });
+
       if (!('entries' in outcome.result)) throw new Error('expected a sync report');
       Vitest.expect(outcome.result.entries.map((one) => one.kind)).toEqual(['created', 'created']);
       Vitest.expect(outcome.before).toBe(outcome.after);
@@ -1066,6 +1172,7 @@ Vitest.describe('GitLifecycle sync', () => {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
@@ -1079,10 +1186,12 @@ Vitest.describe('GitLifecycle sync', () => {
           store,
           entry({ name: 'beta', url: 'https://example.test/montflow/beta.git' }),
         );
+
         return yield* lifecycle.sync(root, { name: 'beta' });
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
       Vitest.expect(outcome).toMatchObject({ failed: false });
+
       if (!('entries' in outcome)) throw new Error('expected a sync report');
       Vitest.expect(outcome.entries).toHaveLength(1);
       Vitest.expect(outcome.entries[0]).toMatchObject({ kind: 'created', slug: 'beta' });
@@ -1104,6 +1213,7 @@ Vitest.describe('GitLifecycle sync', () => {
       const origin = yield* Effect.promise(makeOrigin);
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       yield* Effect.promise(() => writeFile(join(clone, 'scratch.txt'), 'scratch\n'));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
@@ -1111,10 +1221,12 @@ Vitest.describe('GitLifecycle sync', () => {
         const before = yield* store.readRaw(root, 'fixture');
         const result = yield* lifecycle.sync(root, { all: true });
         const after = yield* store.readRaw(root, 'fixture');
+
         return { result, before, after };
       }).pipe(Effect.provide(realLive));
 
       Vitest.expect(outcome.result).toMatchObject({ failed: true });
+
       if (!('entries' in outcome.result)) throw new Error('expected a sync report');
       Vitest.expect(outcome.result.entries[0]).toMatchObject({ kind: 'skipped', slug: 'fixture' });
       Vitest.expect(outcome.before).toBe(outcome.after);
@@ -1129,10 +1241,12 @@ Vitest.describe('GitLifecycle sync', () => {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'local', url: '/tmp/not-a-repo' }));
+
         return yield* lifecycle.sync(root, { all: true });
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -1151,11 +1265,13 @@ Vitest.describe('GitLifecycle sync', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'alpha' }));
         yield* seed(root, store, entry({ name: 'broken', url: '/tmp/not-a-repo' }));
+
         return yield* lifecycle.sync(root, { name: 'alpha' });
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
@@ -1173,11 +1289,13 @@ Vitest.describe('GitLifecycle sync', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const synced = yield* lifecycle.sync(root, { all: true });
         const status = yield* lifecycle.status(root, {});
         const updated = yield* lifecycle.update(root, 'absent');
+
         return { synced, status, updated };
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
@@ -1196,11 +1314,13 @@ Vitest.describe('GitLifecycle status', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'alpha' }));
         yield* seed(root, store, entry({ name: 'broken', url: '/tmp/not-a-repo' }));
+
         return yield* lifecycle.status(root, { name: 'alpha' });
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
@@ -1218,10 +1338,12 @@ Vitest.describe('GitLifecycle status', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'broken', url: '/tmp/not-a-repo' }));
+
         return yield* lifecycle.status(root, {});
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
@@ -1240,6 +1362,7 @@ Vitest.describe('GitLifecycle status', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       const origin = yield* Effect.promise(makeOrigin);
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const dir = join(root, Reference.STORE_DIR, 'wrongdir');
@@ -1253,6 +1376,7 @@ Vitest.describe('GitLifecycle status', () => {
             }),
           ),
         );
+
         return yield* lifecycle.status(root, {});
       }).pipe(Effect.provide(cloningLive(origin.dir, counters())));
 
@@ -1273,9 +1397,11 @@ Vitest.describe('GitLifecycle status', () => {
       yield* Effect.promise(() => makeClone(root, 'present', origin.dir, URL));
       const dirtyClone = yield* Effect.promise(() => makeClone(root, 'dirty', origin.dir, URL));
       yield* Effect.promise(() => writeFile(join(dirtyClone, 'scratch.txt'), 'scratch\n'));
+
       const mismatchClone = yield* Effect.promise(() =>
         makeClone(root, 'mismatch', origin.dir, URL),
       );
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
@@ -1286,6 +1412,7 @@ Vitest.describe('GitLifecycle status', () => {
         yield* Effect.promise(() => writeFile(join(mismatchClone, 'file.txt'), 'changed\n'));
         yield* Effect.promise(() => git(mismatchClone, ['commit', '-am', 'local change']));
         const result = yield* lifecycle.status(root);
+
         return result;
       }).pipe(Effect.provide(realLive));
 
@@ -1320,12 +1447,15 @@ Vitest.describe('GitLifecycle status', () => {
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
       const calls = counters();
+
       const offline = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         return yield* lifecycle.status(root);
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
+
       if (!('rows' in offline)) throw new Error('expected a status report');
       Vitest.expect(offline.rows[0]).toMatchObject({
         state: 'present',
@@ -1335,8 +1465,10 @@ Vitest.describe('GitLifecycle status', () => {
 
       const fetched = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
+
         return yield* lifecycle.status(root, { fetch: true });
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
+
       if (!('rows' in fetched)) throw new Error('expected a status report');
       Vitest.expect(fetched.rows[0]).toMatchObject({
         state: 'present',
@@ -1348,10 +1480,13 @@ Vitest.describe('GitLifecycle status', () => {
       yield* Effect.promise(() => writeFile(join(clone, 'local.txt'), 'local\n'));
       yield* Effect.promise(() => git(clone, ['add', 'local.txt']));
       yield* Effect.promise(() => git(clone, ['commit', '-m', 'local']));
+
       const both = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
+
         return yield* lifecycle.status(root, { fetch: true });
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
+
       if (!('rows' in both)) throw new Error('expected a status report');
       Vitest.expect(both.rows[0]).toMatchObject({
         state: 'present',
@@ -1373,10 +1508,12 @@ Vitest.describe('GitLifecycle status', () => {
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
       yield* Effect.promise(() => git(origin.dir, ['tag', '-f', 'v1', second]));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'v1' }));
+
         return yield* lifecycle.status(root, { fetch: true });
       }).pipe(Effect.provide(realLive));
 
@@ -1398,10 +1535,12 @@ Vitest.describe('GitLifecycle status', () => {
       yield* Effect.promise(() =>
         makeClone(root, 'fixture', origin.dir, 'https://example.test/other.git'),
       );
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         return yield* lifecycle.status(root);
       }).pipe(Effect.provide(realLive));
 
@@ -1425,10 +1564,12 @@ Vitest.describe('GitLifecycle pinned refs', () => {
       const origin = yield* Effect.promise(makeOrigin);
       yield* Effect.promise(() => git(origin.dir, ['tag', 'release/v1']));
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'release/v1' }));
+
         return yield* lifecycle.update(root, 'fixture');
       }).pipe(Effect.provide(realLive));
 
@@ -1447,10 +1588,12 @@ Vitest.describe('GitLifecycle pinned refs', () => {
       yield* Effect.promise(async () => {
         await git(origin.dir, ['commit', '--allow-empty', '-m', 'advance']);
       });
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'main' }));
+
         return yield* lifecycle.status(root, { fetch: true });
       }).pipe(Effect.provide(realLive));
 
@@ -1469,12 +1612,14 @@ Vitest.describe('GitLifecycle pinned refs', () => {
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'v2' }));
         const result = yield* lifecycle.update(root, 'fixture');
         const head = yield* Effect.promise(() => git(clone, ['rev-parse', 'HEAD']));
+
         return { result, head };
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -1494,12 +1639,14 @@ Vitest.describe('GitLifecycle pinned refs', () => {
       const calls = counters();
       yield* Effect.promise(() => advanceOrigin(origin.dir));
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'refs/tags/v1' }));
         const result = yield* lifecycle.update(root, 'fixture');
         const head = yield* Effect.promise(() => git(clone, ['rev-parse', 'HEAD']));
+
         return { result, head };
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -1518,10 +1665,12 @@ Vitest.describe('GitLifecycle pinned refs', () => {
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: origin.first }));
+
         return yield* lifecycle.update(root, 'fixture');
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -1540,12 +1689,14 @@ Vitest.describe('GitLifecycle pinned refs', () => {
       const calls = counters();
       const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       yield* Effect.promise(() => git(origin.dir, ['tag', '-d', 'v1']));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'v1' }));
         const result = yield* lifecycle.update(root, 'fixture');
         const head = yield* Effect.promise(() => git(clone, ['rev-parse', 'HEAD']));
+
         return { result, head };
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -1575,13 +1726,16 @@ Vitest.describe('GitLifecycle force failure', () => {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture' }));
+
         return yield* lifecycle.update(root, 'fixture', { force: true });
       }).pipe(Effect.provide(realLive));
 
       Vitest.expect(outcome).toMatchObject({ kind: 'failed', code: 'clean-failure' });
+
       if (outcome.kind === 'failed') {
         Vitest.expect(outcome.message).toContain('failed: fixture clean:');
       }
+
       Vitest.expect(
         yield* Effect.promise(() =>
           git(clone, ['status', '--porcelain', '--untracked-files=normal']),
@@ -1602,10 +1756,12 @@ Vitest.describe('GitLifecycle status --fetch failures', () => {
       const origin = yield* Effect.promise(makeOrigin);
       const calls = counters();
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
+
       const outcome = yield* Effect.gen(function* () {
         const lifecycle = yield* Git.GitLifecycle;
         const store = yield* ReferenceStore.ReferenceStore;
         yield* seed(root, store, entry({ name: 'fixture', ref: 'v1' }));
+
         return yield* lifecycle.status(root, { fetch: true });
       }).pipe(Effect.provide(failingLsRemoteLive(origin.dir, calls)));
 

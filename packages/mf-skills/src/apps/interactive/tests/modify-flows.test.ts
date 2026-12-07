@@ -10,9 +10,11 @@ const scriptedUi = (answers: {
 }): Interactive.InteractiveUi => {
   let si = 0;
   let ii = 0;
+
   return {
     select: (_title, choices) => {
       answers.options?.push(choices);
+
       return Promise.resolve(answers.selects?.[si++]);
     },
     confirm: () => Promise.resolve(false),
@@ -79,11 +81,13 @@ Vitest.describe('Interactive.modifySkill', () => {
   Vitest.it.effect('offers the agentic path first', () =>
     Effect.gen(function* () {
       const options: Array<ReadonlyArray<string>> = [];
+
       const ui = scriptedUi({
         selects: ['Modify manually'],
         inputs: ['Manual edit.'],
         options,
       });
+
       const updated = yield* Interactive.modifySkill(
         ui,
         [...skills],
@@ -93,6 +97,7 @@ Vitest.describe('Interactive.modifySkill', () => {
         memoryStore([...skills]),
         noInstaller,
       );
+
       Vitest.expect(updated.description).toBe('Manual edit.');
       Vitest.expect(options[0]).toStrictEqual(['Modify with agent', 'Modify manually']);
     }),
@@ -104,6 +109,7 @@ Vitest.describe('Interactive.modifySkill', () => {
         selects: ['Modify manually'],
         inputs: ['Manual edit.'],
       });
+
       const updated = yield* Interactive.modifySkill(
         ui,
         [...skills],
@@ -113,6 +119,7 @@ Vitest.describe('Interactive.modifySkill', () => {
         memoryStore([...skills]),
         noInstaller,
       );
+
       Vitest.expect(updated.description).toBe('Manual edit.');
     }),
   );
@@ -123,13 +130,17 @@ Vitest.describe('Interactive.modifySkill', () => {
         selects: ['Modify with agent', 'Continue with checked skills'],
         inputs: ['Add a security checklist.'],
       });
+
       const seen: Array<string | undefined> = [];
+
       const modelPicker = (
         options: ReadonlyArray<Interactive.ModelOption>,
       ): Promise<string | undefined> => {
         seen.push(options[0]?.label);
+
         return Promise.resolve('b/n');
       };
+
       const updated = yield* Interactive.modifySkill(
         ui,
         [...skills],
@@ -138,12 +149,14 @@ Vitest.describe('Interactive.modifySkill', () => {
         (input) => {
           Vitest.expect(input.modelLabel).toBe('b/n');
           Vitest.expect(input.inject).toStrictEqual([]);
+
           return agenticModifier('code-reviewer')(input);
         },
         memoryStore([...skills]),
         noInstaller,
         modelPicker,
       );
+
       Vitest.expect(updated.description).toBe('Updated code-reviewer: Add a security checklist.');
       Vitest.expect(seen).toStrictEqual(['a/m']);
     }),

@@ -3,7 +3,7 @@ import * as Os from 'node:os';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
 import { Effect } from 'effect';
-import { PRINCIPLE_NAMES, runDoctor } from '../index.js';
+import { type DoctorResult, PRINCIPLE_NAMES, runDoctor } from '../index.js';
 
 /**
  * The principles doctor owns the shipped principles and nothing else:
@@ -23,26 +23,43 @@ Vitest.describe('principles doctor', () => {
     Vitest.expect(PRINCIPLE_NAMES).toContain('fix-root-causes');
   });
 
-  Vitest.it.effect('installs every shipped principle and is then healthy', () =>
-    Effect.gen(function* () {
-      const root = freshRoot();
-      const first = yield* runDoctor(root);
-      Vitest.expect(first.healthy).toBe(true);
-      Vitest.expect(first.status).toBe('installed');
+  Vitest.describe('after one install', () => {
+    let root = '';
+    let first: DoctorResult | undefined;
+
+    Vitest.beforeAll(async () => {
+      root = freshRoot();
+      first = await runDoctor(root).pipe(Effect.runPromise);
+    });
+
+    Vitest.afterAll(() => {
+      cleanup(root);
+    });
+
+    Vitest.it('installs every shipped principle and is then healthy', () => {
+      Vitest.expect(first?.healthy).toBe(true);
+      Vitest.expect(first?.status).toBe('installed');
       Vitest.expect(
-        first.installs.filter((entry) => entry.kind === 'principle').map((entry) => entry.name),
+        first?.installs.filter((entry) => entry.kind === 'principle').map((entry) => entry.name),
       ).toStrictEqual([...PRINCIPLE_NAMES]);
+    });
+
+    Vitest.it('writes a PRINCIPLE.md for every shipped principle', () => {
       for (const name of PRINCIPLE_NAMES) {
         Vitest.expect(Fs.existsSync(NodePath.join(principleDir(root, name), 'PRINCIPLE.md'))).toBe(
           true,
         );
       }
-      const second = yield* runDoctor(root, { check: true });
-      Vitest.expect(second.healthy).toBe(true);
-      Vitest.expect(second.status).toBe('ok');
-      cleanup(root);
-    }),
-  );
+    });
+
+    Vitest.it.effect('then reports ok in check mode', () =>
+      Effect.gen(function* () {
+        const second = yield* runDoctor(root, { check: true });
+        Vitest.expect(second.healthy).toBe(true);
+        Vitest.expect(second.status).toBe('ok');
+      }),
+    );
+  });
 
   Vitest.it.effect('check mode reports missing principles and writes nothing', () =>
     Effect.gen(function* () {
@@ -65,6 +82,7 @@ Vitest.describe('principles doctor', () => {
       const root = freshRoot();
       yield* runDoctor(root);
       const name = PRINCIPLE_NAMES[0];
+
       if (name === undefined) return Vitest.expect.fail('expected a shipped principle');
       const file = NodePath.join(principleDir(root, name), 'PRINCIPLE.md');
       const good = Fs.readFileSync(file, 'utf8');

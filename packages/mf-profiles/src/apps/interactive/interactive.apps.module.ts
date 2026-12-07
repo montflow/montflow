@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as Profiles from '../../modules/profiles/index.js';
 import * as SkillCheck from '../../modules/skill-check/index.js';
 
@@ -62,6 +62,7 @@ export interface SkillStore {
 export const formatInjectedSkills = (skills: readonly InstalledSkill[]): string => {
   if (skills.length === 0) return '';
   const sections = skills.map((skill) => `### ${skill.id} — ${skill.description}\n\n${skill.body}`);
+
   return `\n\n## Injected skill context\n\nFollow these loaded skills while you work.\n\n${sections.join('\n\n')}`;
 };
 
@@ -145,15 +146,18 @@ export interface CommandEnv {
 }
 
 /** Parsed `/mf-profiles` invocation. */
-export type Action =
-  | { readonly kind: 'Menu' }
-  | { readonly kind: 'Browse' }
-  | { readonly kind: 'List' }
-  | { readonly kind: 'Help' }
-  | { readonly kind: 'Create'; readonly name: string | undefined }
-  | { readonly kind: 'Show'; readonly name: string }
-  | { readonly kind: 'Modify'; readonly name: string | undefined }
-  | { readonly kind: 'Delete'; readonly name: string | undefined };
+const ActionSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('Menu') }),
+  Schema.Struct({ kind: Schema.Literal('Browse') }),
+  Schema.Struct({ kind: Schema.Literal('List') }),
+  Schema.Struct({ kind: Schema.Literal('Help') }),
+  Schema.Struct({ kind: Schema.Literal('Create'), name: Schema.UndefinedOr(Schema.String) }),
+  Schema.Struct({ kind: Schema.Literal('Show'), name: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal('Modify'), name: Schema.UndefinedOr(Schema.String) }),
+  Schema.Struct({ kind: Schema.Literal('Delete'), name: Schema.UndefinedOr(Schema.String) }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type Action = typeof ActionSchema.Type;
 
 /**
  * Split args on whitespace, keeping `"quoted spans"` together (quotes stripped).
@@ -163,9 +167,11 @@ export type Action =
 export const tokenize = (args: string): readonly string[] => {
   const tokens: string[] = [];
   const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
+
   for (const match of args.matchAll(pattern)) {
     tokens.push(match[1] ?? match[2] ?? match[3] ?? '');
   }
+
   return tokens.filter((token) => token !== '');
 };
 
@@ -178,7 +184,9 @@ export const tokenize = (args: string): readonly string[] => {
 export const parseAction = (args: string): Action => {
   const tokens = tokenize(args);
   const head = tokens[0];
+
   if (head === undefined) return { kind: 'Menu' };
+
   switch (head) {
     case 'browse':
       return { kind: 'Browse' };
@@ -214,8 +222,10 @@ export const listProfiles = (
   Effect.sync(() => {
     if (profiles.length === 0) {
       ui.notify('No profiles yet — create one with `/mf-profiles create <name>`.', 'info');
+
       return;
     }
+
     ui.notify(
       profiles.map((profile) => `• ${profile.name} — ${profile.description}`).join('\n'),
       'info',
@@ -235,20 +245,26 @@ export const showProfile = (
   name: string,
 ): Effect.Effect<void, string> => {
   const profile = profiles.find((candidate) => candidate.name === name);
+
   if (profile === undefined) return Effect.fail(`Unknown profile '${name}'.`);
+
   return Effect.sync(() => {
     const header =
       profile.description === '' ? profile.name : `${profile.name} — ${profile.description}`;
+
     const meta = [
       profile.model !== '' ? `model: ${profile.model}` : null,
       profile.skills.length > 0 ? `skills: ${profile.skills.join(', ')}` : null,
     ].filter((line): line is string => line !== null);
+
     const checklist =
       profile.checklist.length > 0
         ? `\n\nReview checklist:\n${profile.checklist.map((item) => `- [ ] ${item}`).join('\n')}`
         : '';
+
     const instructions =
       profile.instructions === '' ? '(no instructions yet)' : profile.instructions;
+
     ui.notify(
       `${header}${meta.length > 0 ? `\n${meta.join('\n')}` : ''}\n\n${instructions}${checklist}`,
       'info',
@@ -268,19 +284,27 @@ export const createManual = (
 ): Effect.Effect<Profiles.Profile, string> =>
   Effect.gen(function* () {
     let resolved = (name ?? '').trim();
+
     if (resolved === '') {
       const entered = yield* Effect.promise(() => ui.input('Profile name', 'code-reviewer'));
+
       if (entered === undefined) return yield* Effect.fail(CANCELLED);
       resolved = entered.trim();
     }
+
     if (resolved === '') return yield* Effect.fail('Profile name must not be empty.');
     const slug = Profiles.slugify(resolved);
+
     if (!Profiles.isValidName(slug)) {
       return yield* Effect.fail(`Invalid profile name '${resolved}'.`);
     }
+
     const description = yield* Effect.promise(() => ui.input('Description'));
+
     if (description === undefined) return yield* Effect.fail(CANCELLED);
+
     if (description.trim() === '') return yield* Effect.fail('Description must not be empty.');
+
     return yield* Profiles.decodeUnknown({
       name: slug,
       description,
@@ -306,19 +330,25 @@ export const resolveModifyTarget = (
 ): Effect.Effect<Profiles.Profile, string> =>
   Effect.gen(function* () {
     let resolved = name;
+
     if (resolved === undefined) {
       if (profiles.length === 0) return yield* Effect.fail('No profiles yet — create one first.');
+
       const chosen = yield* Effect.promise(() =>
         ui.select(
           'Modify profile',
           profiles.map((profile) => profile.name),
         ),
       );
+
       if (chosen === undefined) return yield* Effect.fail(CANCELLED);
       resolved = chosen;
     }
+
     const profile = profiles.find((candidate) => candidate.name === resolved);
+
     if (profile === undefined) return yield* Effect.fail(`Unknown profile '${resolved}'.`);
+
     return profile;
   });
 
@@ -344,19 +374,27 @@ export const pickAgenticModel = (
 ): Effect.Effect<string | undefined, string> =>
   Effect.gen(function* () {
     const silent = loading !== undefined;
+
     if (models.length === 0) {
       if (!silent)
         yield* Effect.sync(() => ui.notify(`${verb} profile with the session model…`, 'info'));
+
       return undefined;
     }
+
     if (modelPicker !== undefined) {
       const picked = yield* Effect.promise(() => modelPicker(models));
+
       if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
       if (!silent) yield* Effect.sync(() => ui.notify(`${verb} profile with ${picked}…`, 'info'));
+
       return picked;
     }
+
     const picked = yield* pickModel(ui, models);
     yield* Effect.sync(() => ui.notify(`${verb} profile with ${picked}…`, 'info'));
+
     return picked;
   });
 
@@ -434,8 +472,7 @@ export const checkRequirements = (
  */
 export const missingRequirements = (
   statuses: readonly RequirementStatus[],
-): ReadonlyArray<string> =>
-  statuses.filter((status) => !status.present).map((status) => status.name);
+): ReadonlyArray<string> => statuses.flatMap((status) => (status.present ? [] : [status.name]));
 
 /**
  * Resolve names to installed skills for agent injection: dependencies
@@ -450,14 +487,19 @@ export const resolveInjection = (
 ): ReadonlyArray<InstalledSkill> => {
   const ordered: Array<InstalledSkill> = [];
   const seen = new Set<string>();
+
   const visit = (name: string): void => {
     const found = skills.find((skill) => skill.id === name || skill.name === name);
+
     if (found === undefined || seen.has(found.id)) return;
     seen.add(found.id);
+
     for (const dependency of found.dependencies) visit(dependency);
     ordered.push(found);
   };
+
   for (const name of names) visit(name);
+
   return ordered;
 };
 
@@ -469,14 +511,18 @@ export const resolveInjection = (
  */
 export const menuInfoLine = (statuses: ReadonlyArray<RequirementStatus>): string => {
   const missing = missingRequirements(statuses);
+
   if (missing.length === 0) return '✓ dependencies installed';
+
   return '✗ dependencies missing';
 };
 
 /** Display row for one required skill: checked when it will inject. */
 export const requirementRow = (status: RequirementStatus, selected: boolean): string => {
   if (!status.present) return `✗ ${status.name} — not installed`;
+
   if (selected) return `✓ ${status.name} — installed, will inject`;
+
   return `○ ${status.name} — installed, skip`;
 };
 
@@ -504,40 +550,55 @@ export const ensureRequirements = (
   Effect.gen(function* () {
     const installed = yield* store.list();
     const statuses = checkRequirements(installed, required);
+
     const checked =
       selected ?? new Set(statuses.filter((status) => status.present).map((status) => status.name));
+
     const missing = missingRequirements(statuses);
+
     const rows = [
       REQUIREMENTS_CONTINUE,
       ...statuses.map((status) => requirementRow(status, checked.has(status.name))),
       ...(missing.length > 0 ? [REQUIREMENTS_INSTALL] : []),
     ];
+
     const picked = yield* Effect.promise(() => ui.select(`Options — ${purpose}`, rows));
+
     if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
     if (picked === REQUIREMENTS_CONTINUE) {
       return resolveInjection(installed, [...checked]);
     }
+
     if (picked === REQUIREMENTS_INSTALL) {
       yield* installer(missing);
       yield* Effect.sync(() => ui.notify(`Installed ${missing.join(', ')}.`, 'info'));
+
       return yield* ensureRequirements(ui, store, installer, required, purpose, undefined);
     }
+
     const status = statuses.find(
       (candidate) => requirementRow(candidate, checked.has(candidate.name)) === picked,
     );
+
     if (status === undefined) return yield* Effect.fail(`Unknown requirement '${picked}'.`);
+
     if (!status.present) {
       yield* Effect.sync(() =>
         ui.notify(`'${status.name}' is not installed — install missing skills first.`, 'info'),
       );
+
       return yield* ensureRequirements(ui, store, installer, required, purpose, checked);
     }
+
     const next = new Set(checked);
+
     if (next.has(status.name)) {
       next.delete(status.name);
     } else {
       next.add(status.name);
     }
+
     return yield* ensureRequirements(ui, store, installer, required, purpose, next);
   });
 
@@ -557,11 +618,15 @@ export const modifyManual = (
 ): Effect.Effect<Profiles.Profile, string> =>
   Effect.gen(function* () {
     const profile = yield* resolveModifyTarget(ui, profiles, name);
+
     const description = yield* Effect.promise(() =>
       ui.input(`Description for '${profile.name}'`, profile.description),
     );
+
     if (description === undefined) return yield* Effect.fail(CANCELLED);
+
     if (description.trim() === '') return yield* Effect.fail('Description must not be empty.');
+
     return yield* Profiles.decodeUnknown({ ...Profiles.encode(profile), description }).pipe(
       Effect.mapError(() => `Invalid description for profile '${profile.name}'.`),
     );
@@ -596,6 +661,7 @@ export const modifyAgentic = (
 ): Effect.Effect<Profiles.Profile, string> =>
   Effect.gen(function* () {
     const profile = yield* resolveModifyTarget(ui, profiles, name);
+
     const inject = yield* ensureRequirements(
       ui,
       store,
@@ -603,17 +669,22 @@ export const modifyAgentic = (
       Profiles.MODIFICATION_REQUIREMENTS,
       'agentic profile modification',
     );
+
     const entered = yield* Effect.promise(() =>
       ui.input(`How should the agent change '${profile.name}'?`),
     );
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const instruction = entered.trim();
+
     if (instruction === '') return yield* Effect.fail('Instruction must not be empty.');
     const modelLabel = yield* pickAgenticModel(ui, models, modelPicker, 'Modifying', loading);
+
     const message =
       modelLabel === undefined
         ? `Modifying profile '${profile.name}' with the session model…`
         : `Modifying profile '${profile.name}' with ${modelLabel}…`;
+
     return yield* runWithLoading(
       loading,
       message,
@@ -647,7 +718,9 @@ export const modifyProfile = (
     const mode = yield* Effect.promise(() =>
       ui.select('Modify profile', ['Modify with agent', 'Modify manually']),
     );
+
     if (mode === undefined) return yield* Effect.fail(CANCELLED);
+
     if (mode === 'Modify with agent')
       return yield* modifyAgentic(
         ui,
@@ -660,6 +733,7 @@ export const modifyProfile = (
         modelPicker,
         loading,
       );
+
     return yield* modifyManual(ui, profiles, name);
   });
 
@@ -676,14 +750,19 @@ export const modelOptions = (
 ): ReadonlyArray<ModelOption> => {
   const options: Array<ModelOption> = [];
   const seen = new Set<string>();
+
   const push = (provider: string, id: string, isCurrent: boolean): void => {
     const label = `${provider}/${id}`;
+
     if (seen.has(label)) return;
     seen.add(label);
     options.push({ label, current: isCurrent });
   };
+
   if (current !== undefined) push(current.provider, current.id, true);
+
   for (const entry of catalog) push(entry.provider, entry.id, false);
+
   return options;
 };
 
@@ -701,6 +780,7 @@ export const resolveModelOptions = (source: ModelSource): ReadonlyArray<ModelOpt
       source.scopedModels.map((scoped) => scoped.model),
     );
   }
+
   return modelOptions(source.model, source.modelRegistry.getAvailable());
 };
 
@@ -714,13 +794,17 @@ export const resolveModelOptions = (source: ModelSource): ReadonlyArray<ModelOpt
 export const matchesFilter = (label: string, query: string): boolean => {
   const haystack = label.toLowerCase();
   const needle = query.trim().toLowerCase();
+
   if (needle === '') return true;
   let position = 0;
+
   for (const char of needle) {
     position = haystack.indexOf(char, position);
+
     if (position === -1) return false;
     position++;
   }
+
   return true;
 };
 
@@ -742,7 +826,9 @@ const modelLabelFor = (
   picked: string,
 ): Effect.Effect<string, string> => {
   const match = models.find((option) => displayModel(option) === picked || option.label === picked);
+
   if (match === undefined) return Effect.fail(`Unknown model '${picked}'.`);
+
   return Effect.succeed(match.label);
 };
 
@@ -763,24 +849,36 @@ export const pickModel = (
     const first = yield* Effect.promise(() =>
       ui.select('Model for the authoring session', [...models.map(displayModel), PICK_ANOTHER]),
     );
+
     if (first === undefined) return yield* Effect.fail(CANCELLED);
+
     if (first !== PICK_ANOTHER) return yield* modelLabelFor(models, first);
     const search = ui.searchSelect;
+
     if (search !== undefined) {
       const picked = yield* Effect.promise(() => search('Filter models', models.map(displayModel)));
+
       if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
       return yield* modelLabelFor(models, picked);
     }
+
     const entered = yield* Effect.promise(() => ui.input('Filter models', 'sonnet'));
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const query = entered.trim();
+
     const candidates =
       query === '' ? models : models.filter((option) => matchesFilter(option.label, query));
+
     if (candidates.length === 0) return yield* Effect.fail(`No models match '${query}'.`);
+
     const picked = yield* Effect.promise(() =>
       ui.select('Model for the authoring session', candidates.map(displayModel)),
     );
+
     if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
     return yield* modelLabelFor(candidates, picked);
   });
 
@@ -813,15 +911,20 @@ export const createAgentic = (
       Profiles.GENERATION_REQUIREMENTS,
       'agentic profile creation',
     );
+
     const entered = yield* Effect.promise(() => ui.input('Describe the profile'));
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const description = entered.trim();
+
     if (description === '') return yield* Effect.fail('Description must not be empty.');
     const modelLabel = yield* pickAgenticModel(ui, models, modelPicker, 'Generating', loading);
+
     const message =
       modelLabel === undefined
         ? 'Generating profile with the session model…'
         : `Generating profile with ${modelLabel}…`;
+
     return yield* runWithLoading(loading, message, generate({ description, modelLabel, inject }));
   });
 
@@ -849,9 +952,12 @@ export const createProfile = (
     const mode = yield* Effect.promise(() =>
       ui.select('Create profile', ['Create with agent', 'Create manually']),
     );
+
     if (mode === undefined) return yield* Effect.fail(CANCELLED);
+
     if (mode === 'Create with agent')
       return yield* createAgentic(ui, models, generate, store, installer, modelPicker, loading);
+
     return yield* createManual(ui, name);
   });
 
@@ -923,27 +1029,35 @@ export const deleteProfile = (
 ): Effect.Effect<string, string> =>
   Effect.gen(function* () {
     let resolved = name;
+
     if (resolved === undefined) {
       if (profiles.length === 0) return yield* Effect.fail('No profiles yet — create one first.');
+
       const chosen = yield* Effect.promise(() =>
         ui.select(
           'Delete profile',
           profiles.map((profile) => profile.name),
         ),
       );
+
       if (chosen === undefined) return yield* Effect.fail(CANCELLED);
       resolved = chosen;
     }
+
     const profile = profiles.find((candidate) => candidate.name === resolved);
+
     if (profile === undefined) return yield* Effect.fail(`Unknown profile '${resolved}'.`);
+
     const confirmed = yield* Effect.promise(() =>
       ui.confirm(
         `Delete profile '${profile.name}'?`,
         'This removes its PROFILE.md and cannot be undone.',
       ),
     );
+
     if (!confirmed) return yield* Effect.fail(CANCELLED);
     yield* store.delete(profile.name);
+
     return profile.name;
   });
 
@@ -1039,10 +1153,13 @@ export const verifyProfile = (
       .readRaw(name)
       .pipe(Effect.map((raw) => Profiles.verifyProfileFile(name, raw, { skills })));
   }
+
   return store.list().pipe(
     Effect.flatMap((profiles) => {
       const found = profiles.find((profile) => profile.name === name);
+
       if (found === undefined) return Effect.fail(`Unknown profile '${name}'.`);
+
       return Effect.succeed(
         Profiles.verifyProfileFile(name, Profiles.encodeProfileFile(found), { skills }),
       );
@@ -1067,14 +1184,19 @@ export const notifyVerifyResult = (
   Effect.sync(() => {
     const errors = Profiles.errorCount(result.issues);
     const warnings = Profiles.warningCount(result.issues);
+
     if (errors === 0) {
       const warningClause =
         warnings === 0 ? '' : ` — ${warnings} warning${warnings === 1 ? '' : 's'}`;
+
       ui.notify(`✓ '${name}' matches the standard format${warningClause}.`, 'info');
+
       return;
     }
+
     const warningClause =
       warnings === 0 ? '' : ` · ${warnings} warning${warnings === 1 ? '' : 's'}`;
+
     ui.notify(
       `✗ '${name}' has ${errors} issue${errors === 1 ? '' : 's'}${warningClause}:\n${result.issues.map((found) => `• [${found.field}] ${found.message}`).join('\n')}`,
       'info',
@@ -1115,19 +1237,25 @@ export const fixAgentic = (
       Profiles.TRANSFORM_REQUIREMENTS,
       'profile format fix',
     );
+
     const extra = yield* Effect.promise(() =>
       ui.input('Extra details for the fix agent (optional)', ''),
     );
+
     if (extra === undefined) return yield* Effect.fail(CANCELLED);
+
     const instruction =
       extra.trim() === ''
         ? FIX_INSTRUCTION
         : `${FIX_INSTRUCTION}\n\nExtra context: ${extra.trim()}`;
+
     const modelLabel = yield* pickAgenticModel(ui, models, modelPicker, 'Fixing', loading);
+
     const message =
       modelLabel === undefined
         ? `Fixing profile '${profile.name}' with the session model…`
         : `Fixing profile '${profile.name}' with ${modelLabel}…`;
+
     return yield* runWithLoading(
       loading,
       message,
@@ -1153,18 +1281,22 @@ const detailFrom = (
     const result = yield* verifyProfile(store, name, skillResolution).pipe(
       Effect.orElseSucceed(() => undefined),
     );
+
     if (result === undefined) return;
     const title = `Profile '${name}'`;
     const info = [Profiles.verifyInfoLine(result)];
     const options = detailOptions(result);
     let detail: string | undefined;
+
     if (menu !== undefined) {
       detail = yield* menu(title, info, options);
     } else {
       yield* Effect.sync(() => ui.notify(info.join('\n'), 'info'));
       detail = yield* Effect.promise(() => ui.select(title, [...options]));
     }
+
     if (detail === undefined || detail === 'Back') return;
+
     const again = (next: string): Effect.Effect<void, string> =>
       detailFrom(
         ui,
@@ -1180,14 +1312,19 @@ const detailFrom = (
         menu,
         skillResolution,
       );
+
     if (detail === 'Show') {
       const fresh = yield* store.list();
+
       if (!fresh.some((profile) => profile.name === name)) return;
       yield* showProfile(ui, fresh, name);
+
       return yield* again(name);
     }
+
     if (detail === 'Modify') {
       const fresh = yield* store.list();
+
       const profile = yield* modifyProfile(
         ui,
         fresh,
@@ -1199,19 +1336,26 @@ const detailFrom = (
         modelPicker,
         loading,
       );
+
       yield* store.save(profile);
       yield* Effect.sync(() => ui.notify(`Saved profile '${profile.name}'.`, 'info'));
+
       return yield* again(profile.name);
     }
+
     if (detail === DETAIL_REVERIFY) {
       const reverified = yield* verifyProfile(store, name, skillResolution);
       yield* notifyVerifyResult(ui, name, reverified);
+
       return yield* again(name);
     }
+
     if (detail === DETAIL_FIX) {
       const fresh = yield* store.list();
       const target = fresh.find((profile) => profile.name === name);
+
       if (target === undefined) return;
+
       const fixed = yield* fixAgentic(
         ui,
         target,
@@ -1222,16 +1366,21 @@ const detailFrom = (
         modelPicker,
         loading,
       );
+
       yield* store.save(fixed);
       yield* Effect.sync(() => ui.notify(`Saved profile '${fixed.name}'.`, 'info'));
+
       return yield* again(fixed.name);
     }
+
     if (detail === 'Delete') {
       const fresh = yield* store.list();
       const deleted = yield* deleteProfile(ui, fresh, store, name);
       yield* Effect.sync(() => ui.notify(`Deleted profile '${deleted}'.`, 'info'));
+
       return;
     }
+
     return yield* Effect.fail(`Unknown detail choice '${detail}'.`);
   });
 
@@ -1251,10 +1400,12 @@ const browseFrom = (
 ): Effect.Effect<void, string> =>
   Effect.gen(function* () {
     const profiles = yield* store.list();
+
     if (profiles.length === 0) {
       const chosen = yield* Effect.promise(() =>
         ui.select('No profiles yet', ['Create profile', '← Back']),
       );
+
       if (chosen === 'Create profile') {
         const profile = yield* createProfile(
           ui,
@@ -1266,8 +1417,10 @@ const browseFrom = (
           modelPicker,
           loading,
         );
+
         yield* store.save(profile);
         yield* Effect.sync(() => ui.notify(`Saved profile '${profile.name}'.`, 'info'));
+
         return yield* browseFrom(
           ui,
           store,
@@ -1283,9 +1436,12 @@ const browseFrom = (
           skillResolution,
         );
       }
+
       return;
     }
+
     const search = ui.searchSelect;
+
     const picked = yield* Effect.promise(() =>
       search !== undefined
         ? search(
@@ -1294,6 +1450,7 @@ const browseFrom = (
           )
         : ui.select('Browse profiles', [...profiles.map((profile) => profile.name), 'Back']),
     );
+
     if (picked === undefined || picked === 'Back') return;
     yield* detailFrom(
       ui,
@@ -1309,6 +1466,7 @@ const browseFrom = (
       menu,
       skillResolution,
     );
+
     return yield* browseFrom(
       ui,
       store,
@@ -1351,17 +1509,21 @@ export const run = (
     const installer = env.installer;
     const fixer = transform ?? env.transform ?? modify;
     const action = parseAction(args);
+
     // Only the flows that open a detail panel verify, so only they need the
     // skill store resolved — `list`/`show`/`help` must not pull the engine in.
     const skillResolution =
       action.kind === 'Browse' || action.kind === 'Create' || action.kind === 'Menu'
         ? yield* SkillCheck.resolveSkills(env.cwd)
         : undefined;
+
     switch (action.kind) {
       case 'Help': {
         yield* Effect.sync(() => ui.notify(USAGE, 'info'));
+
         return;
       }
+
       case 'Browse': {
         yield* browse(
           ui,
@@ -1377,12 +1539,16 @@ export const run = (
           fixer,
           skillResolution,
         );
+
         return;
       }
+
       case 'List': {
         yield* store.list().pipe(Effect.flatMap((profiles) => listProfiles(ui, profiles)));
+
         return;
       }
+
       case 'Create': {
         const profile = yield* createProfile(
           ui,
@@ -1394,6 +1560,7 @@ export const run = (
           modelPicker,
           loading,
         );
+
         yield* store.save(profile);
         yield* completeCreate(
           ui,
@@ -1409,15 +1576,20 @@ export const run = (
           fixer,
           skillResolution,
         );
+
         return;
       }
+
       case 'Show': {
         const profiles = yield* store.list();
         yield* showProfile(ui, profiles, action.name);
+
         return;
       }
+
       case 'Modify': {
         const profiles = yield* store.list();
+
         const profile = yield* modifyProfile(
           ui,
           profiles,
@@ -1429,32 +1601,42 @@ export const run = (
           modelPicker,
           loading,
         );
+
         yield* store.save(profile);
         yield* Effect.sync(() => ui.notify(`Saved profile '${profile.name}'.`, 'info'));
+
         return;
       }
+
       case 'Delete': {
         const profiles = yield* store.list();
         const name = yield* deleteProfile(ui, profiles, store, action.name);
         yield* Effect.sync(() => ui.notify(`Deleted profile '${name}'.`, 'info'));
+
         return;
       }
+
       case 'Menu': {
         const installed = yield* skills.list().pipe(Effect.orElseSucceed(() => [] as const));
         const menuStatuses = checkRequirements(installed, MENU_REQUIREMENTS);
         const menuMissing = missingRequirements(menuStatuses);
+
         const options =
           menuMissing.length === 0
             ? ['Browse profiles', 'Create profile', 'Exit']
             : ['Browse profiles', 'Create profile', MENU_INSTALL, 'Exit'];
+
         const menuTitle = 'Profiles';
         const menuInfo = [menuInfoLine(menuStatuses)];
         const menu = env.menu;
+
         const chosen =
           menu !== undefined
             ? yield* menu(menuTitle, menuInfo, options)
             : yield* Effect.promise(() => ui.select(menuTitle, options));
+
         if (chosen === undefined) return yield* Effect.fail(CANCELLED);
+
         switch (chosen) {
           case 'Browse profiles': {
             yield* browse(
@@ -1471,12 +1653,16 @@ export const run = (
               fixer,
               skillResolution,
             );
+
             return;
           }
+
           case MENU_INSTALL: {
             yield* ensureRequirements(ui, skills, installer, MENU_REQUIREMENTS, 'profiles setup');
+
             return yield* run('', env, store, skills, generate, modify, fixer);
           }
+
           case 'Create profile': {
             const profile = yield* createProfile(
               ui,
@@ -1488,6 +1674,7 @@ export const run = (
               modelPicker,
               loading,
             );
+
             yield* store.save(profile);
             yield* completeCreate(
               ui,
@@ -1503,11 +1690,14 @@ export const run = (
               fixer,
               skillResolution,
             );
+
             return;
           }
+
           case 'Exit': {
             return;
           }
+
           default: {
             return yield* Effect.fail(`Unknown menu choice '${chosen}'.`);
           }

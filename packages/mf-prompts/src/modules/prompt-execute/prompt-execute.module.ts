@@ -115,11 +115,14 @@ const summarize = (
 ): ReadonlyArray<VariableSummary> => {
   const analysis = Prompts.analyze(prompt.template);
   const substituted = new Set(analysis.references);
+
   const resolved = new Map(
     Prompts.resolveValues(prompt.variables, values).map((entry) => [entry.name, entry.value]),
   );
+
   return prompt.variables.map((variable) => {
     const value = resolved.get(variable.name) ?? '';
+
     return {
       name: variable.name,
       label: variable.label,
@@ -151,11 +154,14 @@ export const resolveInputs = (
 ): ResolvedInputs => {
   const accepted: Record<string, string> = {};
   const problems: Array<ValueProblem> = [];
+
   for (const variable of prompt.variables) {
     if (!Prompts.isVisible(variable.name, prompt.variables, values)) continue;
     const supplied = values[variable.name];
+
     if (supplied === undefined) continue;
     const options = variable.options ?? [];
+
     if (variable.type === 'select' && supplied !== '' && !options.includes(supplied)) {
       problems.push({
         name: variable.name,
@@ -166,6 +172,7 @@ export const resolveInputs = (
       });
       continue;
     }
+
     if (variable.type === 'confirm' && supplied !== '' && supplied !== 'yes') {
       problems.push({
         name: variable.name,
@@ -176,8 +183,10 @@ export const resolveInputs = (
       });
       continue;
     }
+
     accepted[variable.name] = supplied;
   }
+
   return { values: accepted, problems };
 };
 
@@ -192,6 +201,7 @@ export const resolveInputs = (
 export const inspect = (request: InspectRequest): PromptSummary => {
   const values = request.values ?? {};
   const variables = summarize(request.prompt, values);
+
   return {
     name: request.prompt.name,
     description: request.prompt.description,
@@ -220,6 +230,7 @@ const cell = (value: string): string => (value === '' ? '—' : value);
 /** A condition as one compact cell: `isolated=yes` or `flag is set`. */
 const conditionCell = (condition: PromptSummary['variables'][number]['condition']): string => {
   if (condition === undefined) return '';
+
   return condition.equals !== undefined
     ? `${condition.controller}=${condition.equals}`
     : `${condition.controller} is set`;
@@ -241,6 +252,7 @@ const conditionCell = (condition: PromptSummary['variables'][number]['condition'
 export const table = (summary: PromptSummary): string => {
   const visible = summary.variables.filter((variable) => variable.visible);
   const requiredCount = visible.filter((variable) => variable.required).length;
+
   const lines: Array<string> = [
     `${summary.name}${summary.description === '' ? '' : ` — ${summary.description}`}`,
     metaLine('model', summary.model),
@@ -253,9 +265,11 @@ export const table = (summary: PromptSummary): string => {
 
   if (summary.variables.length > 0) {
     const headers = ['NAME', 'TYPE', 'REQUIRED', 'DEFAULT', 'VALUE'];
+
     const body = summary.variables.map((variable) => {
       const condition = conditionCell(variable.condition);
       const kind = condition === '' ? variable.type : `${variable.type} when ${condition}`;
+
       return [
         variable.label === variable.name ? variable.name : `${variable.name} (${variable.label})`,
         variable.visible ? kind : `${kind} (hidden)`,
@@ -264,9 +278,11 @@ export const table = (summary: PromptSummary): string => {
         variable.unanswered ? cell('') : variable.value,
       ];
     });
+
     const widths = headers.map((header, column) =>
       Math.max(header.length, ...body.map((cells) => (cells[column] ?? '').length)),
     );
+
     lines.push(
       '',
       row(headers, widths),
@@ -275,6 +291,7 @@ export const table = (summary: PromptSummary): string => {
         widths,
       ),
     );
+
     for (const cells of body) lines.push(row(cells, widths));
   }
 
@@ -285,6 +302,7 @@ export const table = (summary: PromptSummary): string => {
       '  Supply them as key=value pairs, or set "required": false in the prompt file.',
     );
   }
+
   return lines.join('\n');
 };
 
@@ -368,9 +386,12 @@ const missingModel = (summary: PromptSummary, invocation: string): ExecuteBlocke
 const missingVariables = (summary: PromptSummary, invocation: string): ExecuteBlocked => {
   const gaps = summary.missing.flatMap((name) => {
     const variable = summary.variables.find((candidate) => candidate.name === name);
+
     return variable === undefined ? [] : [variable];
   });
+
   const pairs = gaps.map((variable) => `  ${variable.name.padEnd(12)}no value and no default`);
+
   return {
     ok: false,
     problem: 'missing-variables',
@@ -431,6 +452,7 @@ export const execute = (request: ExecuteRequest): ExecutePlan => {
   }
 
   const templateIssues = Prompts.analyze(prompt.template).issues;
+
   if (templateIssues.length > 0) {
     return {
       ok: false,
@@ -449,6 +471,7 @@ export const execute = (request: ExecuteRequest): ExecutePlan => {
   // and the run silently lost the value the author expected. Refusing here is
   // cheaper than debugging a commit that is missing a file.
   const verified = Prompts.verifyPrompt(prompt);
+
   if (!verified.valid) {
     return {
       ok: false,
@@ -464,10 +487,12 @@ export const execute = (request: ExecuteRequest): ExecutePlan => {
 
   const requested = (request.model ?? '').trim();
   const model = requested === '' ? prompt.model.trim() : requested;
+
   if (model === '') return missingModel(rawSummary, invocation);
 
   const accepted = resolveInputs(prompt, values);
   const summary = inspect({ prompt, values: accepted.values });
+
   if (accepted.problems.length > 0) return invalidValues(summary, accepted.problems);
 
   if (summary.missing.length > 0) return missingVariables(summary, invocation);

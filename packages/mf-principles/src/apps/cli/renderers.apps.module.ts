@@ -30,11 +30,13 @@ const table = (
   const widths = headers.map((header, index) =>
     rows.reduce((width, row) => Math.max(width, (row[index] ?? '').length), header.length),
   );
+
   const line = (cells: ReadonlyArray<string>): string =>
     cells
       .map((cell, index) => pad(cell, widths[index] ?? 0))
       .join('  ')
       .trimEnd();
+
   return [
     line(headers),
     widths.map((width) => '-'.repeat(width)).join('  '),
@@ -60,26 +62,34 @@ export const list = (
   options: RenderOptions = AGENT,
 ): string => {
   if (rows.length === 0) return 'No principles.';
+
   if (options.human) {
     const headers = ['NAME', 'DESCRIPTION', 'SOURCE'];
+
     if (options.verbose) headers.push('PATH');
+
     const body = rows.map((row) => {
       const cells = [
         row.name,
         row.description,
         Extension.provenance(row.source, row.name).replace(/^source=/, ''),
       ];
+
       return options.verbose ? [...cells, pathOf(row)] : cells;
     });
+
     return [table(headers, body), `${rows.length} principle${rows.length === 1 ? '' : 's'}`].join(
       '\n',
     );
   }
+
   return rows
     .map((row) => {
       const source =
         row.source.kind === 'shipped' ? '' : ` ${Extension.provenance(row.source, row.name)}`;
+
       const path = options.verbose ? ` path=${pathOf(row)}` : '';
+
       return `${row.name}: ${row.description}${source}${path}`;
     })
     .join('\n');
@@ -95,19 +105,24 @@ export const list = (
  */
 export const show = (entries: ReadonlyArray<Engines.ShowEntry>): string => {
   if (entries.length === 0) return '';
+
   if (entries.length === 1) {
     const [only] = entries;
+
     return `${only?.body ?? ''}\n`;
   }
+
   const sections = entries.map(
     (entry) =>
       `<!-- principle: ${entry.name} (${Extension.provenance(entry.source, entry.name)}) -->\n${entry.body}`,
   );
+
   return `${sections.join('\n\n---\n\n')}\n`;
 };
 
 const labelOf = (issue: Principle.VerifyIssue, options: RenderOptions): string => {
   if (Principle.isError(issue)) return options.human ? '✗' : 'error';
+
   return options.human ? '⚠' : 'warn';
 };
 
@@ -120,19 +135,23 @@ const labelOf = (issue: Principle.VerifyIssue, options: RenderOptions): string =
  */
 export const verify = (report: Engines.VerifyReport, options: RenderOptions = AGENT): string => {
   const lines: Array<string> = [];
+
   for (const entry of report.entries) {
     if (entry.result.issues.length === 0) {
       if (options.verbose) lines.push(`${options.human ? '✓' : 'ok'} ${entry.name}`);
       continue;
     }
+
     for (const issue of entry.result.issues) {
       lines.push(`${labelOf(issue, options)} ${entry.name} [${issue.field}] ${issue.message}`);
     }
   }
+
   lines.push(
     options.human
       ? `entries ${report.entries.length} · errors ${report.issueCount} · warnings ${report.warningCount}`
       : `summary entries=${report.entries.length} issues=${report.issueCount} warnings=${report.warningCount}`,
   );
+
   return lines.join('\n');
 };

@@ -68,6 +68,7 @@ const STRESS = [
 
 const pathsSvg = (trace: string): string => {
   const html = renderReport(buildModel(parseTrace(trace)), 'trace.jsonl');
+
   return html.slice(html.indexOf('<h2>Paths</h2>'), html.indexOf('<div data-detail>'));
 };
 
@@ -76,13 +77,16 @@ Vitest.describe('report', () => {
     const trace =
       HAND +
       '\n{"v":1,"ts":"2026-01-01T10:20:00Z","actor":"lead","kind":"note","summary":"<script>alert(1)</script>"}';
+
     const html = renderReport(buildModel(parseTrace(trace)), 'trace.jsonl');
     Vitest.expect(html).not.toMatch(/<(link|img|iframe)\b|\ssrc=|@import|url\((?!#)|https?:\/\//i);
     Vitest.expect(html).toContain('<meta name="color-scheme" content="dark">');
     Vitest.expect(html).not.toMatch(/color-scheme:light|prefers-color-scheme|#fcfcfb/);
     Vitest.expect(html).not.toContain('<script>alert');
     Vitest.expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+
     for (const lane of ['lead', 'a', 'b']) Vitest.expect(html).toContain('>' + lane + '</text>');
+
     for (const heading of ['Timeline', 'Paths', 'Workers', 'Friction', 'Checks', 'Trace health']) {
       Vitest.expect(html).toContain('<h2>' + heading + '</h2>');
     }
@@ -118,30 +122,38 @@ Vitest.describe('report', () => {
     const html = renderReport(buildModel(parseTrace(STRESS)), 'trace.jsonl');
     const svgs = html.match(/<svg[\s\S]*?<\/svg>/g) ?? [];
     Vitest.expect(svgs).toHaveLength(2);
+
     const texts = svgs.flatMap((svg) =>
       [...svg.matchAll(/<text[^>]*>(?:<title>[^<]*<\/title>)?([^<]*)<\/text>/g)].map(
         (match) => match[1] ?? '',
       ),
     );
+
     const starts = ['1. Investigate', 'Investigate WHY', 'feat/WWW', 'w-MMMM', 'stacked on'];
     const long = texts.filter((text) => starts.some((start) => text.startsWith(start)));
     Vitest.expect(long.length).toBeGreaterThanOrEqual(6);
+
     for (const text of long) Vitest.expect(text.endsWith('\u{2026}')).toBe(true);
+
     for (const full of [LONG.step, LONG.branch, LONG.lane, LONG.link]) {
       Vitest.expect(texts.some((text) => text.includes(full))).toBe(false);
       Vitest.expect(html).toContain(full);
     }
+
     Vitest.expect(texts.find((text) => text.startsWith('w-MMMM'))?.length).toBeLessThan(16);
     Vitest.expect(texts).toContain('github.com/\u{2026}/report.module.ts');
 
     const [timelineSvg = '', pathSvg = ''] = svgs;
     const inLabels = timelineSvg.match(/class="in-label"[^>]*/g) ?? [];
     Vitest.expect(inLabels.length).toBeGreaterThan(0);
+
     for (const label of inLabels) Vitest.expect(label).toMatch(/clip-path="url\(#bar\d+\)"/);
     const nodes = pathSvg.match(/<g class="node /g)?.length ?? 0;
+
     const clipped = pathSvg.match(
       /<g clip-path="url\(#node\d+\)"><text[^>]*class="nt">[^<]*<\/text><text[^>]*class="ns">/g,
     );
+
     Vitest.expect(clipped?.length).toBe(nodes);
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
     Vitest.expect(new Set(ids).size).toBe(ids.length);
@@ -153,6 +165,7 @@ Vitest.describe('report', () => {
         .filter((line) => !line.includes('phase.'))
         .join('\n'),
     );
+
     Vitest.expect(svg).toContain('>no playbook recorded</text>');
     Vitest.expect(svg).toContain('>PR #10</text>');
   });

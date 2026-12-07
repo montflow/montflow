@@ -9,6 +9,7 @@ const info = (
   variants?: readonly ModelPort.ModelVariant[],
 ): ModelPort.ModelEntry => {
   const entry = { providerID, id };
+
   return variants === undefined ? entry : { ...entry, variants };
 };
 
@@ -25,11 +26,13 @@ const makeContext = (overrides: Partial<ModelPort.ModelEditor> = {}): ModelPort.
     default: { get: () => ({ providerID: 'anthropic', modelID: 'claude-sonnet-4' }) },
     ...overrides,
   };
+
   return {
     model: {
       transform: (callback) =>
         Effect.sync(() => {
           callback(editor);
+
           return { dispose: Effect.void };
         }),
       list: () => Effect.succeed({ data: catalogue }),
@@ -65,6 +68,7 @@ Vitest.describe('ModelPort runtime', () => {
         info('openai', 'gpt-5', []),
         info('openai', 'gpt-5-mini'),
       ];
+
       const port = ModelPort.makeModelPort({
         model: {
           transform: (callback) =>
@@ -74,12 +78,14 @@ Vitest.describe('ModelPort runtime', () => {
                 get: () => undefined,
                 default: { get: () => undefined },
               });
+
               return { dispose: Effect.void };
             }),
           list: () => Effect.succeed({ data: variants }),
           default: () => Effect.succeed({ data: undefined }),
         },
       });
+
       Vitest.expect(yield* port.list()).toStrictEqual([
         {
           label: 'anthropic/claude-sonnet-4',
@@ -127,10 +133,12 @@ Vitest.describe('ModelPort runtime', () => {
   Vitest.it.effect('fails at call time without a server context', () =>
     Effect.gen(function* () {
       const port = ModelPort.makeModelPort({});
+
       const error = yield* port.list().pipe(
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.flip,
       );
+
       Vitest.expect(error).toBeInstanceOf(Error);
     }),
   );
@@ -179,6 +187,7 @@ Vitest.describe('ModelPort TUI half', () => {
           },
         },
       });
+
       Vitest.expect(yield* port.list()).toStrictEqual([
         {
           label: 'anthropic/claude-sonnet-4',
@@ -209,6 +218,7 @@ Vitest.describe('ModelPort TUI half', () => {
         data: tuiContext.data,
         ui: { model: { current: () => undefined } },
       });
+
       Vitest.expect(yield* port.default()).toBeUndefined();
     }),
   );

@@ -27,8 +27,11 @@ import manifestJson from '../../../payload.json' with { type: 'json' };
 export const MANIFEST: LoadedManifest = loadManifest(manifestJson, '@montflow/mode');
 
 export const SKILL_NAMES: ReadonlyArray<string> = namesOf(MANIFEST, 'skill');
+
 export const PROFILE_NAMES: ReadonlyArray<string> = namesOf(MANIFEST, 'profile');
+
 export const PRINCIPLE_NAMES: ReadonlyArray<string> = namesOf(MANIFEST, 'principle');
+
 export const PLAYBOOK_NAMES: ReadonlyArray<string> = namesOf(MANIFEST, 'playbook');
 
 export const DEFAULT_DOCTOR_INVOCATION = 'mf-mode doctor';

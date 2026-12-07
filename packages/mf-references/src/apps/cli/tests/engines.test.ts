@@ -24,6 +24,7 @@ import {
 const cleanup = (root: string, origin?: string): Effect.Effect<void> =>
   Effect.promise(async () => {
     await rm(root, { recursive: true, force: true });
+
     if (origin !== undefined) await rm(origin, { recursive: true, force: true });
   });
 
@@ -96,6 +97,7 @@ Vitest.describe('CLI engines show', () => {
   Vitest.it.effect('returns the exact bytes, including a file without a trailing newline', () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
+
       const exact = Reference.encodeReferenceFile({
         reference: Reference.Reference.make({
           name: 'alpha',
@@ -105,6 +107,7 @@ Vitest.describe('CLI engines show', () => {
         }),
         body: '\n# Notes',
       });
+
       const dir = join(root, Reference.STORE_DIR, 'alpha');
       yield* Effect.promise(() => mkdir(dir, { recursive: true }));
       yield* Effect.promise(() => writeFile(join(dir, Reference.ENTRY_FILE), exact));
@@ -164,6 +167,7 @@ Vitest.describe('CLI engines verify', () => {
         { cwd: root },
         { clones: true, invocation: 'mf-references' },
       );
+
       Vitest.expect(clones.issueCount).toBe(1);
       Vitest.expect(clones.entries[0]?.path).toBe(
         '.agents/@montflow/references/alpha/REFERENCE.md',
@@ -186,12 +190,14 @@ Vitest.describe('CLI engines verify', () => {
         { cwd: root },
         { name: 'alpha', invocation: 'mf-references' },
       );
+
       Vitest.expect(one.entries).toHaveLength(1);
       Vitest.expect(one.entries[0]?.path).toContain('/alpha/');
 
       const unknown = yield* flip(
         Engines.verify({ cwd: root }, { name: 'absent', invocation: 'mf-references' }),
       );
+
       Vitest.expect(unknown).toBe("refused: unknown reference 'absent'; run 'mf-references list'");
 
       const both = yield* flip(Engines.verify({ cwd: root }, { name: 'alpha', all: true }));
@@ -214,6 +220,7 @@ Vitest.describe('CLI engines add', () => {
           purpose: PURPOSE,
           invocation: 'mf-references',
         });
+
         Vitest.expect(result).toMatchObject({
           kind: 'created',
           slug: 'fixture',
@@ -245,6 +252,7 @@ Vitest.describe('CLI engines add', () => {
         const ssh = yield* Engines.add({ cwd: root }, 'ssh://git@github.com/a/b.git', {
           purpose: PURPOSE,
         });
+
         Vitest.expect(ssh).toMatchObject({ kind: 'refused', code: 'invalid-url' });
         Vitest.expect(calls.clone).toEqual([]);
 
@@ -258,6 +266,7 @@ Vitest.describe('CLI engines add', () => {
           slug: 'fixture',
           notice: `routed add -> update fixture: ${URL} is already registered as fixture`,
         });
+
         if (routed.kind === 'routed') {
           Vitest.expect(routed.update).toMatchObject({ kind: 'created', slug: 'fixture' });
         }
@@ -280,21 +289,27 @@ Vitest.describe('CLI engines update', () => {
       const moved = yield* Engines.update({ cwd: root }, 'fixture', {
         invocation: 'mf-references',
       });
+
       Vitest.expect(moved).toMatchObject({ kind: 'updated', slug: 'fixture' });
+
       const present = yield* Engines.update({ cwd: root }, 'fixture', {
         invocation: 'mf-references',
       });
+
       Vitest.expect(present).toMatchObject({ kind: 'present', message: 'present fixture' });
 
       yield* Effect.promise(() => writeFile(join(clone, 'file.txt'), 'local edit\n'));
+
       const dirty = yield* Engines.update({ cwd: root }, 'fixture', {
         invocation: 'mf-references',
       });
+
       Vitest.expect(dirty).toMatchObject({ kind: 'refused', code: 'dirty' });
 
       const unknown = yield* Engines.update({ cwd: root }, 'absent', {
         invocation: 'mf-references',
       });
+
       Vitest.expect(unknown).toMatchObject({ kind: 'refused', code: 'unknown-reference' });
 
       yield* cleanup(root, origin.dir);
@@ -335,27 +350,35 @@ Vitest.describe('CLI engines update', () => {
         ref: second,
         invocation: 'mf-references',
       });
+
       Vitest.expect(pinned).toMatchObject({ kind: 'updated', slug: 'fixture' });
+
       if ('entryDiff' in pinned && pinned.entryDiff !== undefined) {
         Vitest.expect(pinned.entryDiff.new).toBe(second);
       }
+
       const raw = yield* Effect.promise(() =>
         readFile(join(root, Reference.STORE_DIR, 'fixture', Reference.ENTRY_FILE), 'utf8'),
       );
+
       Vitest.expect(raw).toContain(`ref: ${second}`);
 
       const latest = yield* Engines.update({ cwd: root }, 'fixture', {
         latest: true,
         invocation: 'mf-references',
       });
+
       Vitest.expect(latest).toMatchObject({ kind: 'updated', slug: 'fixture' });
+
       if ('entryDiff' in latest && latest.entryDiff !== undefined) {
         Vitest.expect(latest.entryDiff.old).toBe(second);
         Vitest.expect(latest.entryDiff.new).toBeUndefined();
       }
+
       const raw2 = yield* Effect.promise(() =>
         readFile(join(root, Reference.STORE_DIR, 'fixture', Reference.ENTRY_FILE), 'utf8'),
       );
+
       Vitest.expect(raw2).not.toContain('ref:');
 
       yield* cleanup(root, origin.dir);
@@ -374,10 +397,13 @@ Vitest.describe('CLI engines update', () => {
         latest: true,
         invocation: 'mf-references',
       });
+
       Vitest.expect(result).toMatchObject({ kind: 'updated', slug: 'fixture' });
+
       const head = yield* Effect.promise(() =>
         git(Reference.clonePath(root, 'fixture'), ['rev-parse', 'HEAD']),
       );
+
       Vitest.expect(head).not.toBe(origin.first);
 
       yield* cleanup(root, origin.dir);
@@ -395,11 +421,13 @@ Vitest.describe('CLI engines update wizard', () => {
       yield* Effect.promise(() => seedEntry(root, { name: 'fixture', ref: origin.first }));
       const answers = ['2', 'y'];
       const written: Array<string> = [];
+
       const result = yield* Engines.updateWizard({ cwd: root }, 'fixture', {
         invocation: 'mf-references',
         interactive: true,
         readLine: (_prompt) => {
           const value = answers.shift() ?? '';
+
           return Effect.succeed(value);
         },
         write: (text) =>
@@ -407,6 +435,7 @@ Vitest.describe('CLI engines update wizard', () => {
             written.push(text);
           }),
       });
+
       Vitest.expect(result).toMatchObject({ kind: 'updated', slug: 'fixture' });
       Vitest.expect(written.join('\n')).toContain('tracking');
       Vitest.expect(written.join('\n')).toContain('Which target');
@@ -424,11 +453,13 @@ Vitest.describe('CLI engines update wizard', () => {
       yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
       const answers = ['1', second.slice(0, 7), 'y'];
       const written: Array<string> = [];
+
       const result = yield* Engines.updateWizard({ cwd: root }, 'fixture', {
         invocation: 'mf-references',
         interactive: true,
         readLine: (_prompt) => {
           const value = answers.shift() ?? '';
+
           return Effect.succeed(value);
         },
         write: (text) =>
@@ -436,6 +467,7 @@ Vitest.describe('CLI engines update wizard', () => {
             written.push(text);
           }),
       });
+
       Vitest.expect(result).toMatchObject({ kind: 'updated', slug: 'fixture' });
       Vitest.expect(written.join('\n')).toContain(`commit ${second.slice(0, 7)}`);
 
@@ -450,18 +482,22 @@ Vitest.describe('CLI engines update wizard', () => {
       yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
       yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
       const answers = ['1', 'ffffffffffffffffffffffffffffffffffffffff'];
+
       const wizardError = yield* Effect.gen(function* () {
         const result = yield* Engines.updateWizard({ cwd: root }, 'fixture', {
           invocation: 'mf-references',
           interactive: true,
           readLine: (_prompt) => {
             const value = answers.shift() ?? '';
+
             return Effect.succeed(value);
           },
           write: () => Effect.void,
         });
+
         return result;
       }).pipe(Effect.flip, Effect.provide(realLive));
+
       Vitest.expect(wizardError).toContain('refused');
 
       yield* cleanup(root, origin.dir);
@@ -472,13 +508,16 @@ Vitest.describe('CLI engines update wizard', () => {
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
       yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
+
       const refused = yield* Effect.gen(function* () {
         const result = yield* Engines.updateWizard({ cwd: root }, 'fixture', {
           invocation: 'mf-references',
           interactive: false,
         });
+
         return result;
       }).pipe(Effect.flip, Effect.provide(realLive));
+
       Vitest.expect(refused).toContain('requires a terminal');
 
       yield* cleanup(root);
@@ -499,6 +538,7 @@ Vitest.describe('CLI engines sync', () => {
           { cwd: root },
           { name: 'alpha', invocation: 'mf-references' },
         );
+
         if (!('entries' in result)) throw new Error('expected a sync report');
         Vitest.expect(result.failed).toBe(false);
         Vitest.expect(result.entries[0]).toMatchObject({
@@ -509,11 +549,13 @@ Vitest.describe('CLI engines sync', () => {
 
         const neither = yield* Engines.sync({ cwd: root }, { invocation: 'mf-references' });
         Vitest.expect(neither).toMatchObject({ kind: 'refused', code: 'usage' });
+
         if ('kind' in neither) {
           Vitest.expect(neither.message).toBe(
             'usage: mf-references sync <name> (or mf-references sync --all)',
           );
         }
+
         const both = yield* Engines.sync({ cwd: root }, { name: 'alpha', all: true });
         Vitest.expect(both).toMatchObject({
           kind: 'refused',
@@ -534,6 +576,7 @@ Vitest.describe('CLI engines sync', () => {
       yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
 
       const result = yield* Engines.sync({ cwd: root }, { all: true, invocation: 'mf-references' });
+
       if (!('entries' in result)) throw new Error('expected a sync report');
       Vitest.expect(result.failed).toBe(true);
       Vitest.expect(result.entries[0]).toMatchObject({ kind: 'skipped', slug: 'fixture' });
@@ -555,6 +598,7 @@ Vitest.describe('CLI engines status', () => {
         const clone = yield* Effect.promise(() => makeClone(root, 'present', origin.dir, URL));
 
         const report = yield* Engines.status({ cwd: root }, { invocation: 'mf-references' });
+
         if (!('rows' in report)) throw new Error('expected a status report');
         Vitest.expect(report.rows.map((row) => row.state)).toEqual(['missing', 'present']);
         Vitest.expect(report.refused).toBe(false);
@@ -569,10 +613,12 @@ Vitest.describe('CLI engines status', () => {
         });
         yield* Effect.promise(() => git(clone, ['add', 'local.txt']));
         yield* Effect.promise(() => git(clone, ['commit', '-m', 'local']));
+
         const fetched = yield* Engines.status(
           { cwd: root },
           { fetch: true, invocation: 'mf-references' },
         );
+
         if (!('rows' in fetched)) throw new Error('expected a status report');
         const present = fetched.rows.find((row) => row.slug === 'present');
         Vitest.expect(present?.message).toBe('present present behind=1 ahead=1');
@@ -593,6 +639,7 @@ Vitest.describe('CLI engines status', () => {
       );
 
       const report = yield* Engines.status({ cwd: root }, { invocation: 'mf-references' });
+
       if (!('rows' in report)) throw new Error('expected a status report');
       Vitest.expect(report.refused).toBe(true);
       Vitest.expect(report.rows[0]).toMatchObject({ state: 'foreign', refused: true });
@@ -618,6 +665,7 @@ Vitest.describe('CLI engines remove', () => {
       const removed = yield* Engines.remove({ cwd: root }, 'alpha', {
         invocation: 'mf-references',
       });
+
       Vitest.expect(removed).toMatchObject({
         kind: 'removed',
         slug: 'alpha',
@@ -662,12 +710,15 @@ Vitest.describe('CLI engines remove', () => {
       const dirtyRefusal = yield* flip(
         Engines.remove({ cwd: root }, 'dirty', { invocation: 'mf-references' }),
       );
+
       Vitest.expect(dirtyRefusal).toBe(
         'refused: dirty clone is dirty (1 changed paths); rerun with --keep-clone to unregister and keep it',
       );
+
       const foreignRefusal = yield* flip(
         Engines.remove({ cwd: root }, 'foreign', { invocation: 'mf-references' }),
       );
+
       Vitest.expect(foreignRefusal).toContain('is not a clone of');
       Vitest.expect(
         yield* Effect.promise(() => pathExists(join(root, Reference.STORE_DIR, 'foreign'))),
@@ -698,10 +749,12 @@ Vitest.describe('CLI engines security and failure paths', () => {
           const refused = yield* flip(
             Engines.remove({ cwd: root }, name, { invocation: 'mf-references' }),
           );
+
           Vitest.expect(refused).toBe(
             `refused: invalid name '${name}': must match ^[a-z0-9]+(-[a-z0-9]+)*$`,
           );
         }
+
         for (const refused of [
           yield* Engines.update({ cwd: root }, 'nested/name'),
           yield* Engines.sync({ cwd: root }, { name: 'nested/name' }),
@@ -709,6 +762,7 @@ Vitest.describe('CLI engines security and failure paths', () => {
         ]) {
           Vitest.expect(refused).toMatchObject({ kind: 'refused', code: 'invalid-name' });
         }
+
         const verifyRefused = yield* flip(Engines.verify({ cwd: root }, { name: 'nested/name' }));
         Vitest.expect(verifyRefused).toBe(
           "refused: invalid name 'nested/name': must match ^[a-z0-9]+(-[a-z0-9]+)*$",
@@ -729,6 +783,7 @@ Vitest.describe('CLI engines security and failure paths', () => {
       yield* Effect.promise(() => writeFile(join(clone, 'UNTRACKED.txt'), 'x\n'));
 
       const report = yield* Engines.status({ cwd: root }, { invocation: 'mf-references' });
+
       if (!('rows' in report)) throw new Error('expected a status report');
       Vitest.expect(report.refused).toBe(true);
       Vitest.expect(report.rows[0]?.state).toBe('dirty');
@@ -737,6 +792,7 @@ Vitest.describe('CLI engines security and failure paths', () => {
       const refused = yield* flip(
         Engines.remove({ cwd: root }, 'alpha', { invocation: 'mf-references' }),
       );
+
       Vitest.expect(refused).toContain('failed alpha status:');
       Vitest.expect(yield* Effect.promise(() => pathExists(clone))).toBe(true);
       Vitest.expect(
@@ -761,6 +817,7 @@ Vitest.describe('CLI engines security and failure paths', () => {
         { cwd: root },
         { fetch: true, invocation: 'mf-references' },
       );
+
       if (!('rows' in report)) throw new Error('expected a status report');
       Vitest.expect(report.refused).toBe(true);
       Vitest.expect(report.rows[0]?.state).toBe('present');
@@ -778,10 +835,12 @@ Vitest.describe('CLI engines security and failure paths', () => {
       yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
 
       yield* Effect.promise(() => git(clone, ['checkout', '-b', 'other']));
+
       const wrong = yield* Engines.verify(
         { cwd: root },
         { clones: true, invocation: 'mf-references' },
       );
+
       Vitest.expect(wrong.issueCount).toBe(1);
       Vitest.expect(wrong.entries[0]?.issues[0]).toMatchObject({ field: 'head' });
       Vitest.expect(wrong.entries[0]?.issues[0]?.message).toContain(
@@ -789,10 +848,12 @@ Vitest.describe('CLI engines security and failure paths', () => {
       );
 
       yield* Effect.promise(() => git(clone, ['checkout', '--detach', 'HEAD']));
+
       const detached = yield* Engines.verify(
         { cwd: root },
         { clones: true, invocation: 'mf-references' },
       );
+
       Vitest.expect(detached.issueCount).toBe(1);
       Vitest.expect(detached.entries[0]?.issues[0]?.message).toContain(
         "Clone HEAD is detached; expected branch 'main'.",
@@ -812,16 +873,19 @@ Vitest.describe('CLI engines security and failure paths', () => {
       Vitest.expect(clean.issueCount).toBe(0);
 
       const skillsDir = yield* Effect.promise(freshRoot);
+
       for (const name of ['mf-references-add', 'mf-references-find']) {
         yield* Effect.promise(() => mkdir(join(skillsDir, name), { recursive: true }));
         yield* Effect.promise(() =>
           writeFile(join(skillsDir, name, 'SKILL.md'), '---\nname: broken\n---\n'),
         );
       }
+
       const broken = yield* Engines.verify(
         { cwd: root },
         { invocation: 'mf-references', skillsDir },
       );
+
       Vitest.expect(broken.issueCount).toBeGreaterThan(0);
       Vitest.expect(broken.skills.some((entry) => entry.issues.length > 0)).toBe(true);
 
@@ -841,6 +905,7 @@ Vitest.describe('CLI engines security and failure paths', () => {
           purpose: '',
           invocation: 'mf-references',
         });
+
         Vitest.expect(result).toMatchObject({ kind: 'refused', code: 'invalid-purpose' });
         Vitest.expect(calls.clone).toEqual([]);
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
@@ -865,10 +930,13 @@ Vitest.describe('CLI engines security and failure paths', () => {
           purpose: PURPOSE,
           invocation: 'mf-references',
         });
+
         Vitest.expect(result).toMatchObject({ kind: 'refused', code: 'slug-collision' });
+
         if (result.kind === 'refused' || result.kind === 'failed') {
           Vitest.expect(result.message).toContain('does not decode');
         }
+
         Vitest.expect(calls.clone).toEqual([]);
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
@@ -899,6 +967,7 @@ Vitest.describe('CLI engines add occupancy', () => {
           purpose: PURPOSE,
           invocation: 'mf-references',
         });
+
         Vitest.expect(result).toMatchObject({ kind: 'refused', code: 'slug-collision' });
         Vitest.expect(calls.clone).toEqual([]);
       }).pipe(Effect.provide(cloningLive('/tmp/mf-references-no-such-origin', calls)));
@@ -975,6 +1044,7 @@ Vitest.describe('CLI engines unusable entries', () => {
       const removed = yield* Engines.remove({ cwd: root }, 'wrongdir', {
         invocation: 'mf-references',
       });
+
       Vitest.expect(removed).toMatchObject({
         kind: 'removed',
         keptClone: true,
@@ -1004,6 +1074,7 @@ Vitest.describe('CLI engines unusable entries', () => {
       const removed = yield* Engines.remove({ cwd: root }, 'badpurpose', {
         invocation: 'mf-references',
       });
+
       Vitest.expect(removed).toMatchObject({
         kind: 'removed',
         keptClone: true,

@@ -32,12 +32,14 @@ const makeContext = (
   overrides: Partial<SessionDomain> = {},
 ) => {
   const calls: Calls = { create: [], prompt: [], wait: [] };
+
   const context: SessionDispatch.SessionDispatchContext = {
     location: { directory: '/project' },
     session: {
       create: (input) =>
         Effect.sync(() => {
           calls.create.push(input);
+
           return { id: sessionID };
         }),
       prompt: (input) =>
@@ -52,6 +54,7 @@ const makeContext = (
       ...overrides,
     },
   };
+
   return { context, calls };
 };
 
@@ -103,6 +106,7 @@ Vitest.describe('SessionDispatchPort runtime', () => {
         assistant('second', 'part'),
         assistant('   '),
       ]);
+
       const port = SessionDispatch.makeSessionDispatchPort(context);
       Vitest.expect(yield* port.reply(sessionID)).toBe('second\npart');
     }),
@@ -121,6 +125,7 @@ Vitest.describe('SessionDispatchPort runtime', () => {
       const { context } = makeContext([], {
         create: () => Effect.fail(new Error('unknown agent mf-reviewer')),
       });
+
       const port = SessionDispatch.makeSessionDispatchPort(context);
       const error = yield* port.create({}).pipe(Effect.flip);
       Vitest.expect(error).toBeInstanceOf(SessionDispatch.DispatchError);
@@ -145,10 +150,12 @@ Vitest.describe('SessionDispatchPort runtime', () => {
   Vitest.it.effect('fails at call time without a server context', () =>
     Effect.gen(function* () {
       const port = SessionDispatch.makeSessionDispatchPort({});
+
       const error = yield* port.create({}).pipe(
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.flip,
       );
+
       Vitest.expect(error).toBeInstanceOf(Error);
     }),
   );
@@ -157,10 +164,12 @@ Vitest.describe('SessionDispatchPort runtime', () => {
     Effect.gen(function* () {
       const { context } = makeContext();
       const port = SessionDispatch.makeSessionDispatchPort({ session: context.session });
+
       const error = yield* port.create({}).pipe(
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.flip,
       );
+
       Vitest.expect(error).toBeInstanceOf(Error);
     }),
   );

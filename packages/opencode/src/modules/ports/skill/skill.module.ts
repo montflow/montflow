@@ -57,10 +57,12 @@ export const defineSkill = (definition: SkillDefinition): SkillSchema.Info => {
     path: AbsolutePath.make(definition.path),
     content: definition.content,
   };
+
   const withDescription =
     definition.description === undefined
       ? skill
       : { ...skill, description: definition.description };
+
   return definition.autoinvoke === undefined
     ? withDescription
     : { ...withDescription, autoinvoke: definition.autoinvoke };
@@ -69,13 +71,18 @@ export const defineSkill = (definition: SkillDefinition): SkillSchema.Info => {
 /** Run a callback over the host skill editor inside a closed scope. */
 const read = <A>(context: SkillContext, select: (editor: SkillEditor) => A): Effect.Effect<A> => {
   const domain = context.skill;
+
   if (domain === undefined) return Effect.die(unavailable());
+
   return Effect.gen(function* () {
     let value: A | undefined;
+
     const registration = yield* domain.transform((editor) => {
       value = select(editor);
     });
+
     yield* registration.dispose;
+
     // SAFETY: `transform` runs the callback synchronously, so `select` assigns
     // before the scope closes; a host contract change dies here, not silently.
     return value as A;
@@ -92,7 +99,9 @@ const write = (
   apply: (editor: SkillEditor) => void,
 ): Effect.Effect<void, never, Scope.Scope> => {
   const domain = context.skill;
+
   if (domain === undefined) return Effect.die(unavailable());
+
   return Effect.asVoid(domain.transform(apply));
 };
 

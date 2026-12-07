@@ -1,3 +1,4 @@
+import { DateTime } from 'effect';
 import * as Vitest from '@effect/vitest';
 
 import * as RecordExt from '../index.js';
@@ -16,7 +17,7 @@ Vitest.describe('RecordExt.keyefy runtime', () => {
   });
 
   Vitest.it('serializes Date leaves as ISO strings', () => {
-    const date = new Date('2020-01-02T03:04:05.000Z');
+    const date = DateTime.toDateUtc(DateTime.makeUnsafe('2020-01-02T03:04:05.000Z'));
     Vitest.expect(RecordExt.keyefy({ d: date })).toBe('{"d":"2020-01-02T03:04:05.000Z"}');
   });
 

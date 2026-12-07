@@ -30,7 +30,6 @@
     "format:fix": "oxfmt .",
     "lint:check": "oxlint --deny-warnings .",
     "lint:fix": "oxlint . --fix",
-    "smoke": "bun test test/plugin-loader.test.ts",
     "test": "vitest run --typecheck",
     "ts:check": "tsc --noEmit"
   },

@@ -11,7 +11,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve as resolvePath } from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Sync from '../index.js';
 
@@ -31,6 +31,7 @@ const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effe
       const workspace = join(root, 'workspace');
       await mkdir(checkout, { recursive: true });
       await mkdir(workspace, { recursive: true });
+
       return { root, checkout, workspace };
     }),
     use,
@@ -43,6 +44,7 @@ const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effe
 /** Write one fixture file, creating its parent directories. */
 const write = (root: string, relative: string, contents: string | Uint8Array): Promise<void> => {
   const file = join(root, relative);
+
   return mkdir(dirname(file), { recursive: true }).then(() => writeFile(file, contents));
 };
 
@@ -71,6 +73,7 @@ const writeSkill = (
 ): Promise<void> => {
   const base = `.agents/skills/${name}`;
   const flag = options.internal === true ? INTERNAL : options.diverged === true ? DIVERGED : '';
+
   return write(root, `${base}/SKILL.md`, skillFile(name, flag))
     .then(() =>
       Promise.all(
@@ -84,16 +87,19 @@ const writeSkill = (
 
 /** One fixture file's text, or undefined when it is absent. */
 const readAt = (root: string, relative: string): Promise<string | undefined> =>
-  readFile(join(root, relative), 'utf8').then(
-    (text) => text,
-    () => undefined,
+  Effect.tryPromise({
+    try: () => readFile(join(root, relative), 'utf8'),
+    catch: (cause) => cause,
+  }).pipe(
+    Effect.match({ onFailure: (): string | undefined => undefined, onSuccess: (text) => text }),
+    Effect.runPromise,
   );
 
 /** True when a path exists. */
 const pathExists = (target: string): Promise<boolean> =>
-  stat(target).then(
-    () => true,
-    () => false,
+  Effect.tryPromise({ try: () => stat(target), catch: (cause) => cause }).pipe(
+    Effect.match({ onFailure: () => false, onSuccess: () => true }),
+    Effect.runPromise,
   );
 
 /** This checkout, which the package-relative default source names. */
@@ -217,7 +223,7 @@ Vitest.describe('Sync.runSync', () => {
             write(
               sandbox.checkout,
               'packages/mf-tool/payload.json',
-              JSON.stringify({
+              Schema.encodeSync(Schema.fromJsonString(Schema.Json))({
                 schema: 1,
                 package: '@montflow/tool',
                 payloads: [
@@ -333,6 +339,7 @@ Vitest.describe('Sync.runSync', () => {
           dir: sandbox.workspace,
           check: true,
         });
+
         Vitest.expect(
           checked.skills.map((skill) => [skill.name, skill.outcome, skill.reason]),
         ).toStrictEqual([
@@ -346,6 +353,7 @@ Vitest.describe('Sync.runSync', () => {
           from: sandbox.checkout,
           dir: sandbox.workspace,
         });
+
         Vitest.expect(synced.skills.find((skill) => skill.name === 'beta')?.outcome).toBe(
           'skipped',
         );
@@ -374,6 +382,7 @@ Vitest.describe('Sync.runSync', () => {
           dir: sandbox.workspace,
           check: true,
         });
+
         Vitest.expect(checked.skills[0]?.outcome).toBe('updated');
         Vitest.expect(checked.drifted).toBe(true);
 
@@ -432,6 +441,7 @@ Vitest.describe('Sync.runSync', () => {
     withSandbox((sandbox) =>
       Effect.gen(function* () {
         yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+
         const checked = yield* Sync.runSync({
           from: sandbox.checkout,
           dir: sandbox.workspace,
@@ -458,6 +468,7 @@ Vitest.describe('Sync.runSync', () => {
           writeSkill(sandbox.checkout, 'alpha', { files: { 'GATES.md': '# g\n' } }),
         );
         yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
+
         const checked = yield* Sync.runSync({
           from: sandbox.checkout,
           dir: sandbox.workspace,
@@ -518,9 +529,11 @@ Vitest.describe('Sync.runSync', () => {
             readAt(sandbox.workspace, '.agents/skills/assets/docs/guide.md'),
           ),
         ).toBe('# guide\n');
+
         const copied = yield* Effect.promise(() =>
           readFile(join(sandbox.workspace, '.agents/skills/assets/media/logo.bin')),
         );
+
         Vitest.expect(new Uint8Array(copied)).toStrictEqual(bytes);
       }),
     ),
@@ -549,6 +562,7 @@ Vitest.describe('Sync.runSync', () => {
           cwd: sandbox.checkout,
           check: true,
         });
+
         const fromOmitted = yield* Sync.runSync({
           dir: sandbox.workspace,
           cwd: sandbox.checkout,
@@ -559,11 +573,13 @@ Vitest.describe('Sync.runSync', () => {
         Vitest.expect(fromEmpty.source).toBe(store(REPO_ROOT));
 
         yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+
         const dirEmpty = yield* Sync.runSync({
           from: sandbox.checkout,
           dir: '',
           cwd: sandbox.workspace,
         });
+
         Vitest.expect(dirEmpty.target).toBe(store(sandbox.workspace));
         Vitest.expect(
           yield* Effect.promise(() => readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')),
@@ -664,6 +680,7 @@ Vitest.describe('Sync.runSync', () => {
           from: sandbox.checkout,
           dir: sandbox.workspace,
         }).pipe(Effect.flip);
+
         Vitest.expect(empty).toContain('no skill directories');
         Vitest.expect(empty).toContain(store(sandbox.checkout));
         Vitest.expect(empty).toContain('--source <checkout>');
@@ -671,10 +688,12 @@ Vitest.describe('Sync.runSync', () => {
         yield* Effect.promise(() =>
           write(sandbox.checkout, '.agents/skills/README.md', 'not a skill\n'),
         );
+
         const filesOnly = yield* Sync.runSync({
           from: sandbox.checkout,
           dir: sandbox.workspace,
         }).pipe(Effect.flip);
+
         Vitest.expect(filesOnly).toContain('no skill directories');
       }),
     ),
@@ -695,10 +714,12 @@ Vitest.describe('Sync.runSync', () => {
             dir: sandbox.workspace,
             check,
           }).pipe(Effect.flip);
+
           Vitest.expect(refusal).toContain('no skill directories');
           Vitest.expect(refusal).toContain(store(sandbox.checkout));
           Vitest.expect(refusal).toContain('--source <checkout>');
         }
+
         Vitest.expect(
           yield* Effect.promise(() => pathExists(join(sandbox.workspace, '.agents'))),
         ).toBe(false);
@@ -1003,9 +1024,11 @@ Vitest.describe('Sync.runSync', () => {
     withSandbox((sandbox) =>
       Effect.gen(function* () {
         const absent = join(sandbox.checkout, 'absent');
+
         const refusal = yield* Sync.runSync({ from: absent, dir: sandbox.workspace }).pipe(
           Effect.flip,
         );
+
         Vitest.expect(refusal).toContain('no skills store');
         Vitest.expect(refusal).toContain('/mf-skills sync --source <checkout>');
 
@@ -1014,6 +1037,7 @@ Vitest.describe('Sync.runSync', () => {
           dir: sandbox.workspace,
           invocation: 'mf-skills sync',
         }).pipe(Effect.flip);
+
         Vitest.expect(binaryRefusal).toContain('mf-skills sync --source <checkout>');
         Vitest.expect(binaryRefusal).not.toContain('/mf-skills sync');
       }),

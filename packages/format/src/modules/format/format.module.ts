@@ -6,6 +6,7 @@ import * as Color from '../../structs/color/index.js';
 const wrap = (code: number, text: string): string => `\x1b[${code}m${text}\x1b[0m`;
 
 const ESCAPE_CHARACTER = '\u001b';
+
 const ANSI_PATTERN = new RegExp(`${ESCAPE_CHARACTER}\\[[0-9;]*m`, 'g');
 
 const FormatBase = class {
@@ -25,6 +26,7 @@ const FormatBase = class {
  * `Format.make("start").pipe(Format.bold, Format.color(Color.black()), Format.compile)`.
  */
 export const Format = Pipeable.Mixin(FormatBase);
+
 export type Format = InstanceType<typeof Format>;
 
 /** Creates a `Format` from the given text. */

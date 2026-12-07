@@ -1,5 +1,5 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Data, Effect, FileSystem, Layer, Match, Path, Predicate, Result } from 'effect';
+import { Data, Effect, FileSystem, Layer, Match, Path, Predicate, Result, Schema } from 'effect';
 import {
   PAYLOAD_FORMS,
   REQUIRED_TREE_FILE,
@@ -81,8 +81,11 @@ const doctorError = (input: {
     operation: input.operation,
     problem: input.problem,
   };
+
   if (input.cause !== undefined) built.cause = input.cause;
+
   if (input.fix !== undefined) built.fix = input.fix;
+
   return new DoctorError(built);
 };
 
@@ -187,13 +190,18 @@ const listTreeFiles = (
 ): Effect.Effect<ReadonlyArray<string> | undefined> =>
   Effect.gen(function* () {
     const listed = yield* fs.readDirectory(dir).pipe(Effect.result);
+
     if (Result.isFailure(listed)) return undefined;
     const files: Array<string> = [];
+
     for (const entry of listed.success.filter((name) => !name.startsWith('.')).toSorted()) {
       const info = yield* fs.stat(path.join(dir, entry)).pipe(Effect.result);
+
       if (Result.isFailure(info)) return undefined;
+
       if (info.success.type === 'Directory') {
         const nested = yield* listTreeFiles(fs, path, path.join(dir, entry), `${prefix}${entry}/`);
+
         if (nested === undefined) return undefined;
         files.push(...nested);
       } else if (info.success.type === 'File') {
@@ -202,6 +210,7 @@ const listTreeFiles = (
         return undefined;
       }
     }
+
     return files;
   });
 
@@ -214,14 +223,19 @@ const readTreeFromPackage = (
 ): Effect.Effect<PayloadFiles | undefined> =>
   Effect.gen(function* () {
     const names = yield* listTreeFiles(fs, path, dir);
+
     if (names === undefined) return undefined;
+
     if (required !== undefined && !names.includes(required)) return undefined;
     const files: Record<string, string> = {};
+
     for (const name of names) {
       const text = yield* readIfPresent(fs, path.join(dir, name));
+
       if (text === undefined) return undefined;
       files[name] = text;
     }
+
     return files;
   });
 
@@ -235,6 +249,7 @@ export const resolvePayload = (
 ): Effect.Effect<ResolvedPayload | undefined> =>
   Effect.gen(function* () {
     const source = path.join(packageRoot, entry.source);
+
     const fromDisk =
       PAYLOAD_FORMS[entry.kind] === 'tree'
         ? yield* readTreeFromPackage(fs, path, source, REQUIRED_TREE_FILE[entry.kind])
@@ -242,29 +257,36 @@ export const resolvePayload = (
             Effect.map((text) => {
               if (text === undefined) return undefined;
               const basename = entry.source.split('/').at(-1) ?? entry.source;
+
               return { [basename]: text } satisfies PayloadFiles;
             }),
           );
+
     if (fromDisk !== undefined) {
       return { files: fromDisk, origin: 'package', source } satisfies ResolvedPayload;
     }
+
     const files = embedded[entry.kind]?.[entry.name];
+
     return files === undefined
       ? undefined
       : ({ files, origin: 'embedded', source: 'embedded in this build' } satisfies ResolvedPayload);
   });
 
 /** An installed tree, described without following symbolic links. */
-type InstalledTree =
-  | { readonly kind: 'absent' }
-  | { readonly kind: 'symlink'; readonly link: string }
-  | { readonly kind: 'unusable'; readonly failure: DoctorError }
-  | {
-      readonly kind: 'directory';
-      readonly names: ReadonlyArray<string>;
-      readonly files: Readonly<Record<string, string>>;
-      readonly failures: Readonly<Record<string, DoctorError>>;
-    };
+const InstalledTreeSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.tag('absent') }),
+  Schema.Struct({ kind: Schema.tag('symlink'), link: Schema.String }),
+  Schema.Struct({ kind: Schema.tag('unusable'), failure: Schema.instanceOf(DoctorError) }),
+  Schema.Struct({
+    kind: Schema.tag('directory'),
+    names: Schema.Array(Schema.String),
+    files: Schema.Record(Schema.String, Schema.String),
+    failures: Schema.Record(Schema.String, Schema.instanceOf(DoctorError)),
+  }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+type InstalledTree = typeof InstalledTreeSchema.Type;
 
 /** Read an installed tree without ever following a symbolic link. */
 const readInstalledTree = (
@@ -274,11 +296,14 @@ const readInstalledTree = (
 ): Effect.Effect<InstalledTree> =>
   Effect.gen(function* () {
     const link = yield* fs.readLink(target).pipe(Effect.result);
+
     if (Result.isSuccess(link)) return { kind: 'symlink', link: link.success };
 
     const info = yield* fs.stat(target).pipe(Effect.result);
+
     if (Result.isFailure(info)) {
       if (isNotFound(info.failure)) return { kind: 'absent' };
+
       return {
         kind: 'unusable',
         failure: doctorError({
@@ -291,6 +316,7 @@ const readInstalledTree = (
         }),
       };
     }
+
     if (info.success.type !== 'Directory') {
       return {
         kind: 'unusable',
@@ -303,7 +329,9 @@ const readInstalledTree = (
         }),
       };
     }
+
     const listed = yield* listTreeFiles(fs, path, target);
+
     if (listed === undefined) {
       return {
         kind: 'unusable',
@@ -316,12 +344,15 @@ const readInstalledTree = (
         }),
       };
     }
+
     const names = listed;
     const files: Record<string, string> = {};
     const failures: Record<string, DoctorError> = {};
+
     for (const entry of names) {
       const file = path.join(target, entry);
       const read = yield* fs.readFileString(file).pipe(Effect.result);
+
       if (Result.isSuccess(read)) {
         files[entry] = read.success;
       } else {
@@ -335,16 +366,20 @@ const readInstalledTree = (
         });
       }
     }
+
     return { kind: 'directory', names, files, failures };
   });
 
 /** An installed single file, described without following symbolic links. */
-type InstalledFile =
-  | { readonly kind: 'absent' }
-  | { readonly kind: 'symlink'; readonly link: string }
-  | { readonly kind: 'file'; readonly text: string }
-  | { readonly kind: 'unreadable'; readonly failure: DoctorError }
-  | { readonly kind: 'unusable'; readonly failure: DoctorError };
+const InstalledFileSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.tag('absent') }),
+  Schema.Struct({ kind: Schema.tag('symlink'), link: Schema.String }),
+  Schema.Struct({ kind: Schema.tag('file'), text: Schema.String }),
+  Schema.Struct({ kind: Schema.tag('unreadable'), failure: Schema.instanceOf(DoctorError) }),
+  Schema.Struct({ kind: Schema.tag('unusable'), failure: Schema.instanceOf(DoctorError) }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+type InstalledFile = typeof InstalledFileSchema.Type;
 
 /** Read an installed file without following a symbolic link. */
 const readInstalledFile = (
@@ -353,11 +388,14 @@ const readInstalledFile = (
 ): Effect.Effect<InstalledFile> =>
   Effect.gen(function* () {
     const link = yield* fs.readLink(target).pipe(Effect.result);
+
     if (Result.isSuccess(link)) return { kind: 'symlink', link: link.success };
 
     const info = yield* fs.stat(target).pipe(Effect.result);
+
     if (Result.isFailure(info)) {
       if (isNotFound(info.failure)) return { kind: 'absent' };
+
       return {
         kind: 'unusable',
         failure: doctorError({
@@ -370,6 +408,7 @@ const readInstalledFile = (
         }),
       };
     }
+
     if (info.success.type !== 'File') {
       return {
         kind: 'unusable',
@@ -382,7 +421,9 @@ const readInstalledFile = (
         }),
       };
     }
+
     const read = yield* fs.readFileString(target).pipe(Effect.result);
+
     if (Result.isFailure(read)) {
       return {
         kind: 'unreadable',
@@ -396,6 +437,7 @@ const readInstalledFile = (
         }),
       };
     }
+
     return { kind: 'file', text: read.success };
   });
 
@@ -406,8 +448,10 @@ const installDirFailure = (
 ): Effect.Effect<DoctorError | undefined> =>
   Effect.gen(function* () {
     const info = yield* fs.stat(dir).pipe(Effect.result);
+
     if (Result.isFailure(info)) {
       if (isNotFound(info.failure)) return undefined;
+
       return doctorError({
         code: 'doctor.read',
         path: dir,
@@ -417,7 +461,9 @@ const installDirFailure = (
         fix: `Check the permissions on '${dir}' and its parent directory.`,
       });
     }
+
     if (info.success.type === 'Directory') return undefined;
+
     return doctorError({
       code: 'doctor.create',
       path: dir,
@@ -441,12 +487,19 @@ const writeAtomically = (
     path.dirname(target),
     `.${path.basename(target)}.doctor-${process.pid}-${tempWriteCounter}`,
   );
+
   tempWriteCounter += 1;
-  const cleanup = fs.remove(temp, { force: true }).pipe(Effect.ignore);
+
+  const cleanup = fs
+    .remove(temp, { force: true })
+    .pipe(Effect.ignore({ log: 'Warn', message: 'doctor: cannot remove temporary file' }));
+
   return Effect.gen(function* () {
     const wrote = yield* fs.writeFileString(temp, text).pipe(Effect.result);
+
     if (Result.isFailure(wrote)) {
       yield* cleanup;
+
       return yield* Effect.fail(
         doctorError({
           code: 'doctor.write',
@@ -458,9 +511,12 @@ const writeAtomically = (
         }),
       );
     }
+
     const renamed = yield* fs.rename(temp, target).pipe(Effect.result);
+
     if (Result.isFailure(renamed)) {
       yield* cleanup;
+
       return yield* Effect.fail(
         doctorError({
           code: 'doctor.write',
@@ -523,8 +579,11 @@ const stale = (
     target: identity.target,
     detail,
   };
+
   if (options.failure !== undefined) built.failure = options.failure;
+
   if (options.extras !== undefined && options.extras.length > 0) built.extras = options.extras;
+
   return built;
 };
 
@@ -555,19 +614,25 @@ const compareTree = (
   const want = Object.keys(expected).toSorted();
   const extras = installed.names.filter((entry) => !want.includes(entry));
   const missing = want.filter((entry) => !installed.names.includes(entry));
+
   if (missing.length > 0) {
     return { drift: `installed copy is missing: ${missing.join(', ')}`, extras, missing };
   }
+
   const unreadable = want
     .map((entry) => installed.failures[entry])
     .find((entry) => entry !== undefined);
+
   if (unreadable !== undefined) {
     return { drift: unreadable.problem, failure: unreadable, extras, missing };
   }
+
   const differing = want.find((entry) => expected[entry] !== installed.files[entry]);
+
   if (differing !== undefined) {
     return { drift: `'${differing}' differs from the package`, extras, missing };
   }
+
   return { extras, missing };
 };
 
@@ -583,13 +648,16 @@ const installTree = (
     const path = yield* Path.Path;
     const target = path.join(root, entry.target);
     const check = options.check === true;
+
     const identity: InstallIdentity = {
       kind: entry.kind,
       name: entry.name,
       source: packaged.source,
       target,
     };
+
     const dirFailure = yield* installDirFailure(fs, path.dirname(target));
+
     if (dirFailure !== undefined) return blocked(identity, dirFailure);
 
     const installed = yield* readInstalledTree(fs, path, target);
@@ -611,6 +679,7 @@ const installTree = (
           unusable: (copy) => Effect.succeed(blocked(identity, copy.failure)),
           directory: (copy) => {
             const difference = compareTree(packaged.files, copy);
+
             if (difference.drift === undefined) {
               return Effect.succeed({
                 kind: entry.kind,
@@ -622,6 +691,7 @@ const installTree = (
                 extras: difference.extras,
               });
             }
+
             return Effect.succeed(
               difference.missing.length > 0
                 ? {
@@ -650,6 +720,7 @@ const installTree = (
         const createdDir = yield* fs
           .makeDirectory(path.dirname(target), { recursive: true })
           .pipe(Effect.result);
+
         if (Result.isFailure(createdDir)) {
           return blocked(
             identity,
@@ -663,9 +734,11 @@ const installTree = (
             }),
           );
         }
+
         const createdTarget = yield* fs
           .makeDirectory(target, { recursive: true })
           .pipe(Effect.result);
+
         if (Result.isFailure(createdTarget)) {
           return blocked(
             identity,
@@ -679,13 +752,17 @@ const installTree = (
             }),
           );
         }
+
         const written: Array<string> = [];
+
         for (const [name, text] of Object.entries(packaged.files)) {
           const file = path.join(target, name);
+
           // Nested files (`references/notes.md`) need their directory first.
           const parent = yield* fs
             .makeDirectory(path.dirname(file), { recursive: true })
             .pipe(Effect.result);
+
           if (Result.isFailure(parent)) {
             return blocked(
               identity,
@@ -699,7 +776,9 @@ const installTree = (
               }),
             );
           }
+
           const wrote = yield* writeAtomically(fs, path, file, text).pipe(Effect.result);
+
           if (Result.isFailure(wrote)) {
             return blocked(
               identity,
@@ -713,8 +792,10 @@ const installTree = (
               }),
             );
           }
+
           written.push(name);
         }
+
         return {
           kind: entry.kind,
           name: entry.name,
@@ -732,6 +813,7 @@ const installTree = (
         unusable: (copy) => Effect.succeed(blocked(identity, copy.failure)),
         directory: (copy) => {
           const difference = compareTree(packaged.files, copy);
+
           if (difference.drift === undefined) {
             return Effect.succeed({
               kind: entry.kind,
@@ -743,6 +825,7 @@ const installTree = (
               extras: difference.extras,
             });
           }
+
           return write(
             'repaired',
             (written) =>
@@ -775,13 +858,16 @@ const installFile = (
     const path = yield* Path.Path;
     const target = path.join(root, entry.target);
     const check = options.check === true;
+
     const identity: InstallIdentity = {
       kind: entry.kind,
       name: entry.name,
       source: packaged.source,
       target,
     };
+
     const wanted = Object.values(packaged.files)[0];
+
     if (wanted === undefined) {
       return blocked(
         identity,
@@ -794,7 +880,9 @@ const installFile = (
         }),
       );
     }
+
     const problem = options.validate?.(entry, wanted);
+
     if (problem !== undefined) {
       return blocked(
         identity,
@@ -809,6 +897,7 @@ const installFile = (
     }
 
     const dirFailure = yield* installDirFailure(fs, path.dirname(target));
+
     if (dirFailure !== undefined) return blocked(identity, dirFailure);
 
     const installed = yield* readInstalledFile(fs, target);
@@ -863,6 +952,7 @@ const installFile = (
         const created = yield* fs
           .makeDirectory(path.dirname(target), { recursive: true })
           .pipe(Effect.result);
+
         if (Result.isFailure(created)) {
           return blocked(
             identity,
@@ -876,8 +966,11 @@ const installFile = (
             }),
           );
         }
+
         const wrote = yield* writeAtomically(fs, path, target, wanted).pipe(Effect.result);
+
         if (Result.isFailure(wrote)) return blocked(identity, wrote.failure);
+
         return {
           kind: entry.kind,
           name: entry.name,
@@ -918,6 +1011,7 @@ export const payloadLine = (payload: PayloadInstall): string => {
     : repairableStatus(payload.status)
       ? '+'
       : '\u2717';
+
   const note =
     payload.status === 'ok' || payload.status === 'present'
       ? (payload.detail ?? 'up to date')
@@ -926,7 +1020,9 @@ export const payloadLine = (payload: PayloadInstall): string => {
         : payload.status === 'blocked'
           ? `blocked [${payload.failure?.code ?? 'doctor.blocked'}]: ${payload.detail ?? ''}`
           : (payload.detail ?? payload.status);
+
   const origin = payload.source === 'embedded in this build' ? ' [embedded]' : '';
+
   return `${mark} ${payload.name}: ${note}${origin} \u2192 ${payload.target}`;
 };
 
@@ -936,25 +1032,31 @@ export const payloadDoctorMessage = (
   invocation: string,
 ): string => {
   const lines = result.payloads.map(payloadLine);
+
   const manifestLine =
     result.manifestFailure === undefined
       ? []
       : [
           `\u2717 payload manifest: blocked [${result.manifestFailure.code}]: ${result.manifestFailure.problem}`,
         ];
+
   if (result.healthy) {
     return result.status === 'installed'
       ? [`+ ${result.subject} installed or repaired.`, ...lines].join('\n')
       : [`\u2713 ${result.subject} are installed and up to date.`, ...lines].join('\n');
   }
+
   const repairable = result.payloads.some((payload) => repairableStatus(payload.status));
+
   const fixes = result.payloads.flatMap((payload) =>
     payload.status === 'blocked' && payload.failure?.fix !== undefined
       ? [`Fix: ${payload.failure.fix}`]
       : [],
   );
+
   const manifestFix =
     result.manifestFailure?.fix === undefined ? [] : [`Fix: ${result.manifestFailure.fix}`];
+
   return [
     `\u2717 ${result.subject} are not usable.`,
     ...manifestLine,
@@ -994,6 +1096,7 @@ export const runPayloadDoctor = (
         problem: `payload manifest is not usable: ${loaded.problem}`,
         fix: `Reinstall ${packageName}, then run \`${invocation}\`.`,
       });
+
       const result = {
         status: 'drifted' as const,
         healthy: false,
@@ -1008,15 +1111,19 @@ export const runPayloadDoctor = (
         playbooks: EMPTY_PAYLOADS,
         manifestFailure: failure,
       };
+
       return { ...result, message: payloadDoctorMessage(result, invocation) };
     }
 
     const embedded = options.embedded;
+
     const payloads = yield* Effect.forEach(loaded.manifest.payloads, (entry) =>
       Effect.gen(function* () {
         const packaged = yield* resolvePayload(fs, path, options.packageRoot, entry, embedded);
+
         if (packaged === undefined) {
           const source = path.join(options.packageRoot, entry.source);
+
           return blocked(
             {
               kind: entry.kind,
@@ -1033,6 +1140,7 @@ export const runPayloadDoctor = (
             }),
           );
         }
+
         return yield* PAYLOAD_FORMS[entry.kind] === 'tree'
           ? installTree(root, entry, packaged, options)
           : installFile(root, entry, packaged, options);
@@ -1040,9 +1148,11 @@ export const runPayloadDoctor = (
     );
 
     const unhealthy = payloads.some((payload) => unhealthyStatus(payload.status));
+
     const wrote = payloads.some(
       (payload) => payload.status === 'installed' || payload.status === 'repaired',
     );
+
     const status: PayloadDoctorResult['status'] = unhealthy
       ? 'drifted'
       : wrote
@@ -1050,6 +1160,7 @@ export const runPayloadDoctor = (
         : check
           ? 'ok'
           : 'present';
+
     const result = {
       status,
       healthy: !unhealthy,
@@ -1063,6 +1174,7 @@ export const runPayloadDoctor = (
       principles: payloads.filter((payload) => payload.kind === 'principle'),
       playbooks: payloads.filter((payload) => payload.kind === 'playbook'),
     };
+
     return { ...result, message: payloadDoctorMessage(result, invocation) };
   }).pipe(Effect.provide(NodeLive));
 
@@ -1077,9 +1189,11 @@ export const resolveRepoRoot = (startDir: string): Effect.Effect<string> =>
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     let current = startDir;
+
     for (;;) {
       if (yield* fs.exists(path.join(current, '.git'))) return current;
       const parent = path.dirname(current);
+
       if (parent === current) return startDir;
       current = parent;
     }

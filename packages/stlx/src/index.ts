@@ -1,4 +1,1 @@
-import { ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-
-export const stlx = (...inputs: ClassValue[]) => twMerge(clsx(...inputs));
+export * from './modules/stlx/stlx.module.js';

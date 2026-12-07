@@ -3,10 +3,14 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NodeServices } from '@effect/platform-node';
-import { Deferred, Duration, Effect, Fiber } from 'effect';
+import { Deferred, Duration, Effect, Fiber, Schema } from 'effect';
 import { TestClock } from 'effect/testing';
 import * as Vitest from '@effect/vitest';
 import * as UpdateCheck from '../index.js';
+
+const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 /**
  * The check against a stubbed remote, never the network.
@@ -35,12 +39,14 @@ const mainRef = (commit: string): UpdateCheck.RemoteRef => ({
 /** A probe that answers once per call and counts them. */
 const fakeProbe = (answer: Effect.Effect<ReadonlyArray<UpdateCheck.RemoteRef>, string>) => {
   let calls = 0;
+
   const probe: UpdateCheck.Probe = {
     refs: () =>
       Effect.sync(() => {
         calls += 1;
       }).pipe(Effect.andThen(answer)),
   };
+
   return { probe, calls: () => calls };
 };
 
@@ -60,12 +66,14 @@ const cacheFile = (dir: string): string => join(dir, 'version-check.json');
 /** The TTL stored for one package+checkout entry, read from the file on disk. */
 const ttlOf = (file: string): Effect.Effect<number | undefined> =>
   Effect.promise(async () => {
-    const parsed: unknown = JSON.parse(await readFile(file, 'utf8'));
+    const parsed: unknown = fromJson(await readFile(file, 'utf8'));
+
     // SAFETY: the check writes this exact shape; a malformed cache yields an
     // undefined TTL and fails the assertion instead of being trusted.
     const cache = parsed as {
       entries: Record<string, { checkedAt: number; expiresAt: number }>;
     };
+
     const entry =
       cache.entries[
         UpdateCheck.cacheKey(
@@ -76,6 +84,7 @@ const ttlOf = (file: string): Effect.Effect<number | undefined> =>
           UpdateCheck.DEFAULT_REMOTE,
         )
       ];
+
     return entry === undefined ? undefined : entry.expiresAt - entry.checkedAt;
   });
 
@@ -94,6 +103,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.2')]));
+
         const result = yield* run({
           ...MANIFEST,
           currentVersion: '0.0.1',
@@ -114,6 +124,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.1'), tag('0.0.0')]));
+
         const result = yield* run({
           ...MANIFEST,
           currentVersion: '0.0.1',
@@ -130,6 +141,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.2')]));
+
         const result = yield* run({
           ...MANIFEST,
           currentVersion: '0.0.3',
@@ -146,6 +158,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.fail('dns failure'));
+
         const result = yield* run({
           ...MANIFEST,
           currentVersion: '0.0.1',
@@ -163,6 +176,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
       withRepo((repo) =>
         Effect.gen(function* () {
           const different = fakeProbe(Effect.succeed([mainRef(repo.second)]));
+
           const changed = yield* run({
             packageName: MANIFEST.packageName,
             checkout: repo.root,
@@ -171,6 +185,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
             cacheFile: cacheFile(dir),
             probe: different.probe,
           });
+
           Vitest.expect(changed.verdict).toStrictEqual({
             state: 'behind',
             available: repo.second.slice(0, 7),
@@ -179,6 +194,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
           });
 
           const same = fakeProbe(Effect.succeed([mainRef(repo.second)]));
+
           const current = yield* run({
             packageName: MANIFEST.packageName,
             checkout: repo.root,
@@ -187,6 +203,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
             cacheFile: join(dir, 'second.json'),
             probe: same.probe,
           });
+
           Vitest.expect(current.verdict).toStrictEqual({ state: 'current' });
         }),
       ),
@@ -197,6 +214,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.2')]));
+
         const options: UpdateCheck.CheckOptions = {
           ...MANIFEST,
           currentVersion: '0.0.1',
@@ -249,20 +267,24 @@ Vitest.describe('UpdateCheck.check runtime', () => {
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.2')]));
         const file = cacheFile(dir);
+
         const options: UpdateCheck.CheckOptions = {
           ...MANIFEST,
           currentVersion: '0.0.1',
           cacheFile: file,
           probe: fake.probe,
         };
+
         yield* run(options);
 
-        const parsed: unknown = JSON.parse(yield* Effect.promise(() => readFile(file, 'utf8')));
+        const parsed: unknown = fromJson(yield* Effect.promise(() => readFile(file, 'utf8')));
+
         // SAFETY: the check wrote this shape; the test deliberately ages it.
         const cache = parsed as {
           schemaVersion: number;
           entries: Record<string, { checkedAt: number; expiresAt: number }>;
         };
+
         const key = UpdateCheck.cacheKey(
           MANIFEST.packageName,
           MANIFEST.checkout,
@@ -270,11 +292,12 @@ Vitest.describe('UpdateCheck.check runtime', () => {
           MANIFEST.currentCommit,
           UpdateCheck.DEFAULT_REMOTE,
         );
+
         const entry = cache.entries[key] ?? { checkedAt: 0, expiresAt: 0 };
         yield* Effect.promise(() =>
           writeFile(
             file,
-            JSON.stringify({
+            toJson({
               ...cache,
               entries: { [key]: { ...entry, checkedAt: 0, expiresAt: 0 } },
             }),
@@ -293,12 +316,14 @@ Vitest.describe('UpdateCheck.check runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.2')]));
+
         const options: UpdateCheck.CheckOptions = {
           ...MANIFEST,
           currentVersion: '0.0.1',
           cacheFile: cacheFile(dir),
           probe: fake.probe,
         };
+
         yield* run(options);
         const forced = yield* run({ ...options, force: true });
 
@@ -335,6 +360,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.2')]));
+
         const base: UpdateCheck.CheckOptions = {
           ...MANIFEST,
           currentVersion: '0.0.1',
@@ -358,9 +384,11 @@ Vitest.describe('UpdateCheck.check runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const started = yield* Deferred.make<void>();
+
         const probe: UpdateCheck.Probe = {
           refs: () => Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
         };
+
         const fiber = yield* Effect.forkChild(
           run({
             ...MANIFEST,
@@ -369,6 +397,7 @@ Vitest.describe('UpdateCheck.check runtime', () => {
             probe,
           }),
         );
+
         // The probe signalling proves the two-second timeout is armed; advancing
         // before that loses the race on a cold CI worker.
         yield* Deferred.await(started);
@@ -388,7 +417,9 @@ Vitest.describe('UpdateCheck.check runtime', () => {
 /** Run git for a fixture and fail loudly when the fixture cannot be built. */
 const git = (cwd: string, args: ReadonlyArray<string>): string => {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+
   if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+
   return result.stdout.trim();
 };
 
@@ -408,6 +439,7 @@ const withRepo = <A, E>(
       git(root, ['add', '.']);
       git(root, ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-m', 'two']);
       const second = git(root, ['rev-parse', 'HEAD']);
+
       return { root, first, second };
     }),
     use,
@@ -424,19 +456,19 @@ Vitest.describe('UpdateCheck.defaultProbe runtime', () => {
           git(root, ['add', '.']);
           git(root, ['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-m', 'one']);
           git(root, ['tag', '@montflow/skills@0.0.2']);
+
           return root;
         }),
       );
-      try {
-        const refs = yield* UpdateCheck.defaultProbe
-          .refs({ remote: repo, packageName: '@montflow/skills' })
-          .pipe(Effect.provide(NodeServices.layer));
 
-        Vitest.expect(refs.map((ref) => ref.name)).toContain('refs/tags/@montflow/skills@0.0.2');
-        Vitest.expect(refs.map((ref) => ref.name)).toContain('refs/heads/main');
-      } finally {
-        yield* Effect.promise(() => rm(repo, { recursive: true, force: true }));
-      }
+      Vitest.onTestFinished(() => rm(repo, { recursive: true, force: true }));
+
+      const refs = yield* UpdateCheck.defaultProbe
+        .refs({ remote: repo, packageName: '@montflow/skills' })
+        .pipe(Effect.provide(NodeServices.layer));
+
+      Vitest.expect(refs.map((ref) => ref.name)).toContain('refs/tags/@montflow/skills@0.0.2');
+      Vitest.expect(refs.map((ref) => ref.name)).toContain('refs/heads/main');
     }),
   );
 
@@ -460,6 +492,7 @@ Vitest.describe('UpdateCheck commit fallback runtime', () => {
       withRepo((repo) =>
         Effect.gen(function* () {
           const fake = fakeProbe(Effect.succeed([mainRef(repo.first)]));
+
           const result = yield* run({
             packageName: MANIFEST.packageName,
             checkout: repo.root,
@@ -483,6 +516,7 @@ Vitest.describe('UpdateCheck commit fallback runtime', () => {
       withRepo((repo) =>
         Effect.gen(function* () {
           const fake = fakeProbe(Effect.succeed([mainRef(repo.second)]));
+
           const result = yield* run({
             packageName: MANIFEST.packageName,
             checkout: repo.root,
@@ -509,6 +543,7 @@ Vitest.describe('UpdateCheck cache hygiene runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const file = cacheFile(dir);
+
         const key = UpdateCheck.cacheKey(
           MANIFEST.packageName,
           MANIFEST.checkout,
@@ -516,10 +551,11 @@ Vitest.describe('UpdateCheck cache hygiene runtime', () => {
           MANIFEST.currentCommit,
           UpdateCheck.DEFAULT_REMOTE,
         );
+
         yield* Effect.promise(() =>
           writeFile(
             file,
-            JSON.stringify({
+            toJson({
               schemaVersion: 1,
               entries: {
                 stale: { checkedAt: 0, expiresAt: 0, verdict: { state: 'current' } },
@@ -536,7 +572,7 @@ Vitest.describe('UpdateCheck cache hygiene runtime', () => {
           probe: fake.probe,
         });
 
-        const parsed: unknown = JSON.parse(yield* Effect.promise(() => readFile(file, 'utf8')));
+        const parsed: unknown = fromJson(yield* Effect.promise(() => readFile(file, 'utf8')));
         // SAFETY: written by `check`; the assertion below checks the key set.
         const cache = parsed as { entries: Record<string, { checkedAt: number }> };
         Vitest.expect(Object.keys(cache.entries)).toStrictEqual([key]);
@@ -548,20 +584,25 @@ Vitest.describe('UpdateCheck cache hygiene runtime', () => {
     withCache((dir) =>
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.2')]));
+
         const options: UpdateCheck.CheckOptions = {
           ...MANIFEST,
           currentVersion: '0.0.1',
           cacheFile: cacheFile(dir),
           probe: fake.probe,
         };
+
         yield* run(options);
+
         const first = yield* UpdateCheck.claimNotice({
           packageName: MANIFEST.packageName,
           currentVersion: '0.0.1',
           checkout: MANIFEST.checkout,
           cacheFile: cacheFile(dir),
         }).pipe(Effect.provide(NodeServices.layer));
+
         yield* run({ ...options, force: true });
+
         const second = yield* UpdateCheck.claimNotice({
           packageName: MANIFEST.packageName,
           currentVersion: '0.0.1',
@@ -595,6 +636,7 @@ Vitest.describe('UpdateCheck diverged and stale-remote runtime', () => {
           ]);
           const side = git(repo.root, ['rev-parse', 'HEAD']);
           const fake = fakeProbe(Effect.succeed([mainRef(repo.second)]));
+
           const result = yield* run({
             packageName: MANIFEST.packageName,
             checkout: repo.root,
@@ -618,68 +660,67 @@ Vitest.describe('UpdateCheck diverged and stale-remote runtime', () => {
       Effect.gen(function* () {
         const origin = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-origin-')));
         const clone = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-clone-')));
-        try {
-          yield* Effect.promise(async () => {
-            await writeFile(join(origin, 'file.txt'), 'one\n');
-            git(origin, ['init', '-b', 'main']);
-            git(origin, ['add', '.']);
-            git(origin, [
-              '-c',
-              'user.name=T',
-              '-c',
-              'user.email=t@example.com',
-              'commit',
-              '-m',
-              'one',
-            ]);
-            await writeFile(join(origin, 'file.txt'), 'two\n');
-            git(origin, ['add', '.']);
-            git(origin, [
-              '-c',
-              'user.name=T',
-              '-c',
-              'user.email=t@example.com',
-              'commit',
-              '-m',
-              'two',
-            ]);
-            git(clone, ['clone', origin, '.']);
-          });
-          const current = git(clone, ['rev-parse', 'HEAD']);
-          yield* Effect.promise(async () => {
-            await writeFile(join(origin, 'file.txt'), 'three\n');
-            git(origin, ['add', '.']);
-            git(origin, [
-              '-c',
-              'user.name=T',
-              '-c',
-              'user.email=t@example.com',
-              'commit',
-              '-m',
-              'three',
-            ]);
-          });
-          const remote = git(origin, ['rev-parse', 'HEAD']);
-          const fake = fakeProbe(Effect.succeed([mainRef(remote)]));
-          const result = yield* run({
-            packageName: MANIFEST.packageName,
-            checkout: clone,
-            currentCommit: current,
-            currentVersion: '0.0.1',
-            cacheFile: cacheFile(dir),
-            probe: fake.probe,
-          });
 
-          Vitest.expect(result.verdict).toStrictEqual({
-            state: 'behind',
-            available: remote.slice(0, 7),
-            basis: 'commit',
-            commit: remote,
-          });
-        } finally {
-          yield* Effect.promise(() => rm(origin, { recursive: true, force: true }));
-          yield* Effect.promise(() => rm(clone, { recursive: true, force: true }));
-        }
+        Vitest.onTestFinished(() => rm(origin, { recursive: true, force: true }));
+        Vitest.onTestFinished(() => rm(clone, { recursive: true, force: true }));
+        yield* Effect.promise(async () => {
+          await writeFile(join(origin, 'file.txt'), 'one\n');
+          git(origin, ['init', '-b', 'main']);
+          git(origin, ['add', '.']);
+          git(origin, [
+            '-c',
+            'user.name=T',
+            '-c',
+            'user.email=t@example.com',
+            'commit',
+            '-m',
+            'one',
+          ]);
+          await writeFile(join(origin, 'file.txt'), 'two\n');
+          git(origin, ['add', '.']);
+          git(origin, [
+            '-c',
+            'user.name=T',
+            '-c',
+            'user.email=t@example.com',
+            'commit',
+            '-m',
+            'two',
+          ]);
+          git(clone, ['clone', origin, '.']);
+        });
+        const current = git(clone, ['rev-parse', 'HEAD']);
+        yield* Effect.promise(async () => {
+          await writeFile(join(origin, 'file.txt'), 'three\n');
+          git(origin, ['add', '.']);
+          git(origin, [
+            '-c',
+            'user.name=T',
+            '-c',
+            'user.email=t@example.com',
+            'commit',
+            '-m',
+            'three',
+          ]);
+        });
+        const remote = git(origin, ['rev-parse', 'HEAD']);
+        const fake = fakeProbe(Effect.succeed([mainRef(remote)]));
+
+        const result = yield* run({
+          packageName: MANIFEST.packageName,
+          checkout: clone,
+          currentCommit: current,
+          currentVersion: '0.0.1',
+          cacheFile: cacheFile(dir),
+          probe: fake.probe,
+        });
+
+        Vitest.expect(result.verdict).toStrictEqual({
+          state: 'behind',
+          available: remote.slice(0, 7),
+          basis: 'commit',
+          commit: remote,
+        });
       }),
     ),
   );
@@ -691,12 +732,14 @@ Vitest.describe('UpdateCheck cache invalidation runtime', () => {
       Effect.gen(function* () {
         const fake = fakeProbe(Effect.succeed([tag('0.0.2')]));
         const file = cacheFile(dir);
+
         const base: UpdateCheck.CheckOptions = {
           ...MANIFEST,
           currentVersion: '0.0.1',
           cacheFile: file,
           probe: fake.probe,
         };
+
         yield* run(base);
         yield* run({ ...base, currentVersion: '0.0.2' });
         yield* run({ ...base, currentVersion: '0.0.1', currentCommit: 'd'.repeat(40) });

@@ -50,6 +50,7 @@ Vitest.describe('authoring rules and packaged skill', () => {
       for (const kind of ['"text"', '"textarea"', '"select"', '"confirm"']) {
         Vitest.expect(text).toContain(kind);
       }
+
       Vitest.expect(text.replaceAll('`', '').replace(/\s+/gu, ' ')).toContain(
         'no "options", "default", or "required"',
       );

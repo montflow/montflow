@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Range.min', () => {
 Vitest.describe('[types] Range.min', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Range.min;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

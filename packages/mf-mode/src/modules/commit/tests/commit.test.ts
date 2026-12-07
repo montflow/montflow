@@ -13,6 +13,7 @@ Vitest.describe('coAuthorLines', () => {
       'Co-Authored-By: Claude <noreply@anthropic.com>',
       'co-authored-by: Someone <someone@example.com>',
     ].join('\n');
+
     Vitest.expect(coAuthorLines(message)).toEqual([
       { line: 5, text: 'Co-Authored-By: Claude <noreply@anthropic.com>' },
       { line: 6, text: 'co-authored-by: Someone <someone@example.com>' },
@@ -44,6 +45,7 @@ Vitest.describe('coAuthorLines', () => {
       'diff --git a/NOTES b/NOTES',
       ' Co-authored-by: A <a@example.com>',
     ].join('\n');
+
     Vitest.expect(coAuthorLines(message)).toEqual([]);
   });
 
@@ -62,6 +64,7 @@ Vitest.describe('render', () => {
   Vitest.it('prints one label:line: text row per finding', () => {
     const message =
       'fix: x\n\nCo-authored-by: A <a@example.com>\nco-authored-by: B <b@example.com>';
+
     Vitest.expect(render('abc1234', coAuthorLines(message))).toBe(
       'abc1234:3: Co-authored-by: A <a@example.com>\nabc1234:4: co-authored-by: B <b@example.com>',
     );

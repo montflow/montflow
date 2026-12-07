@@ -42,6 +42,7 @@ const cliUi: Interactive.InteractiveUi = {
 const listProfiles = (cwd: string): Effect.Effect<readonly Profiles.Profile[]> =>
   Effect.gen(function* () {
     const store = yield* ProfileStore.ProfileStore;
+
     return yield* store.list(cwd);
   }).pipe(Effect.provide(Live));
 
@@ -49,6 +50,7 @@ const listProfiles = (cwd: string): Effect.Effect<readonly Profiles.Profile[]> =
 const loadProfile = (cwd: string, name: string): Effect.Effect<Profiles.Profile, string> =>
   Effect.gen(function* () {
     const store = yield* ProfileStore.ProfileStore;
+
     return yield* store.read(cwd, name);
   }).pipe(
     Effect.provide(Live),
@@ -69,6 +71,7 @@ const executeTool = (cwd: string, ports: ServerPorts, scope: Scope.Scope) =>
     execute: (input) =>
       Effect.gen(function* () {
         const profile = yield* loadProfile(cwd, input.name);
+
         return yield* runProfile(ports, profile, input.task, input.model, scope);
       }),
   });

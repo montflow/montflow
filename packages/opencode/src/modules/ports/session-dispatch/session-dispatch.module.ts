@@ -126,10 +126,13 @@ const assistantText = (message: SessionEntry): string =>
 const lastReply = (messages: ReadonlyArray<SessionEntry>): string | undefined => {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
+
     if (message === undefined || message.type !== 'assistant') continue;
     const text = assistantText(message);
+
     if (text !== '') return text;
   }
+
   return undefined;
 };
 
@@ -141,23 +144,32 @@ export const makeSessionDispatchPort = (context: SessionDispatchContext): Sessio
     create: (input) => {
       if (session === undefined) return Effect.die(unavailable());
       const location = context.location;
+
       if (location === undefined) return Effect.die(unavailable());
+
       const request: CreateRequest = {
         location: { directory: AbsolutePath.make(location.directory) },
       };
+
       if (input.title !== undefined) request.title = input.title;
+
       if (input.agent !== undefined) request.agent = input.agent;
+
       if (input.model !== undefined) request.model = input.model;
+
       return call('create', session.create(request)).pipe(Effect.map((info) => info.id));
     },
     prompt: (sessionID, text, delivery) => {
       if (session === undefined) return Effect.die(unavailable());
       const request: PromptRequest = { sessionID, text };
+
       if (delivery !== undefined) request.delivery = delivery;
+
       return call('prompt', session.prompt(request)).pipe(Effect.asVoid);
     },
     wait: (sessionID) => {
       if (session === undefined) return Effect.die(unavailable());
+
       return call('wait', session.wait({ sessionID })).pipe(
         Effect.timeoutOrElse({
           duration: WAIT_LIMIT,
@@ -173,6 +185,7 @@ export const makeSessionDispatchPort = (context: SessionDispatchContext): Sessio
     },
     reply: (sessionID) => {
       if (session === undefined) return Effect.die(unavailable());
+
       return call('reply', session.context({ sessionID })).pipe(Effect.map(lastReply));
     },
   };

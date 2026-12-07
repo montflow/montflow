@@ -59,9 +59,11 @@ export const PICK_ANOTHER = 'Pick another model…';
 export const tokenize = (args: string): readonly string[] => {
   const tokens: string[] = [];
   const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
+
   for (const match of args.matchAll(pattern)) {
     tokens.push(match[1] ?? match[2] ?? match[3] ?? '');
   }
+
   return tokens.filter((token) => token !== '');
 };
 
@@ -82,14 +84,19 @@ export const modelOptions = (
 ): ReadonlyArray<ModelOption> => {
   const options: Array<ModelOption> = [];
   const seen = new Set<string>();
+
   const push = (provider: string, id: string, isCurrent: boolean): void => {
     const label = `${provider}/${id}`;
+
     if (seen.has(label)) return;
     seen.add(label);
     options.push({ label, current: isCurrent });
   };
+
   if (current !== undefined) push(current.provider, current.id, true);
+
   for (const entry of catalog) push(entry.provider, entry.id, false);
+
   return options;
 };
 
@@ -107,6 +114,7 @@ export const resolveModelOptions = (source: ModelSource): ReadonlyArray<ModelOpt
       source.scopedModels.map((scoped) => scoped.model),
     );
   }
+
   return modelOptions(source.model, source.modelRegistry.getAvailable());
 };
 
@@ -120,13 +128,17 @@ export const resolveModelOptions = (source: ModelSource): ReadonlyArray<ModelOpt
 export const matchesFilter = (label: string, query: string): boolean => {
   const haystack = label.toLowerCase();
   const needle = query.trim().toLowerCase();
+
   if (needle === '') return true;
   let position = 0;
+
   for (const char of needle) {
     position = haystack.indexOf(char, position);
+
     if (position === -1) return false;
     position++;
   }
+
   return true;
 };
 
@@ -141,7 +153,9 @@ const modelLabelFor = (
   picked: string,
 ): Effect.Effect<string, string> => {
   const match = models.find((option) => displayModel(option) === picked || option.label === picked);
+
   if (match === undefined) return Effect.fail(`Unknown model '${picked}'.`);
+
   return Effect.succeed(match.label);
 };
 
@@ -162,24 +176,36 @@ export const pickModel = (
     const first = yield* Effect.promise(() =>
       ui.select('Model for the authoring session', [...models.map(displayModel), PICK_ANOTHER]),
     );
+
     if (first === undefined) return yield* Effect.fail(CANCELLED);
+
     if (first !== PICK_ANOTHER) return yield* modelLabelFor(models, first);
     const search = ui.searchSelect;
+
     if (search !== undefined) {
       const picked = yield* Effect.promise(() => search('Filter models', models.map(displayModel)));
+
       if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
       return yield* modelLabelFor(models, picked);
     }
+
     const entered = yield* Effect.promise(() => ui.input('Filter models', 'sonnet'));
+
     if (entered === undefined) return yield* Effect.fail(CANCELLED);
     const query = entered.trim();
+
     const candidates =
       query === '' ? models : models.filter((option) => matchesFilter(option.label, query));
+
     if (candidates.length === 0) return yield* Effect.fail(`No models match '${query}'.`);
+
     const picked = yield* Effect.promise(() =>
       ui.select('Model for the authoring session', candidates.map(displayModel)),
     );
+
     if (picked === undefined) return yield* Effect.fail(CANCELLED);
+
     return yield* modelLabelFor(candidates, picked);
   });
 
@@ -203,15 +229,21 @@ export const pickAgenticModel = (
   Effect.gen(function* () {
     if (models.length === 0) {
       yield* Effect.sync(() => ui.notify(`${verb} with the session model…`, 'info'));
+
       return undefined;
     }
+
     if (modelPicker !== undefined) {
       const picked = yield* Effect.promise(() => modelPicker(models));
+
       if (picked === undefined) return yield* Effect.fail(CANCELLED);
       yield* Effect.sync(() => ui.notify(`${verb} with ${picked}…`, 'info'));
+
       return picked;
     }
+
     const picked = yield* pickModel(ui, models);
     yield* Effect.sync(() => ui.notify(`${verb} with ${picked}…`, 'info'));
+
     return picked;
   });

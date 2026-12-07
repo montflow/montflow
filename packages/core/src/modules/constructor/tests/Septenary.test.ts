@@ -14,6 +14,7 @@ Vitest.describe('[types] Constructor.Septenary', () => {
       null,
       undefined
     >;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

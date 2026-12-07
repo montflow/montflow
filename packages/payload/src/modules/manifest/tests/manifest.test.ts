@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import * as Fs from 'node:fs';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
@@ -9,6 +10,8 @@ import {
   nameAt,
   namesOf,
 } from '../index.js';
+
+const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
 /** Repo root, six levels up from src/modules/manifest/tests. */
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
@@ -25,6 +28,7 @@ const PACKAGES = [
 /** Read a package's `payload.json`, or undefined when it has none. */
 const manifestText = (pkg: string): string | undefined => {
   const file = NodePath.join(REPO_ROOT, 'packages', pkg, 'payload.json');
+
   return Fs.existsSync(file) ? Fs.readFileSync(file, 'utf8') : undefined;
 };
 
@@ -45,7 +49,7 @@ Vitest.describe('loadManifest', () => {
     for (const pkg of PACKAGES) {
       const text = manifestText(pkg);
       Vitest.expect(text, `${pkg} has payload.json`).toBeDefined();
-      const parsed: unknown = JSON.parse(text ?? '');
+      const parsed: unknown = fromJson(text ?? '');
       // SAFETY: the fixture is a package.json this repository owns; a malformed
       // one fails the assertion above instead of being trusted.
       const manifest = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
@@ -53,6 +57,7 @@ Vitest.describe('loadManifest', () => {
       const count = manifest.ok ? manifest.manifest.payloads.length : 0;
       Vitest.expect(count).toBeGreaterThan(0);
     }
+
     for (const kind of PAYLOAD_KINDS) {
       Vitest.expect(INSTALL_ROOT[kind]).toBeTruthy();
       Vitest.expect(expectedTarget(kind, 'demo')).toContain('demo');
@@ -68,10 +73,12 @@ Vitest.describe('loadManifest', () => {
   Vitest.it('names every source and verifies the package bytes exist', () => {
     for (const pkg of PACKAGES) {
       const text = manifestText(pkg);
-      const parsed: unknown = JSON.parse(text ?? '');
+      const parsed: unknown = fromJson(text ?? '');
       const loaded = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
       Vitest.expect(loaded.ok).toBe(true);
+
       if (!loaded.ok) continue;
+
       for (const entry of loaded.manifest.payloads) {
         const source = NodePath.join(REPO_ROOT, 'packages', pkg, entry.source);
         Vitest.expect(Fs.existsSync(source), `${pkg}/${entry.source} exists`).toBe(true);
@@ -98,6 +105,7 @@ Vitest.describe('loadManifest', () => {
       ]),
       '@fixture/payload',
     );
+
     Vitest.expect(namesOf(loaded, 'profile')).toStrictEqual(['demo']);
     Vitest.expect(namesOf(loaded, 'prompt')).toStrictEqual(['demo']);
     Vitest.expect(nameAt(loaded, 'prompt', 0)).toBe('demo');
@@ -128,6 +136,7 @@ Vitest.describe('loadManifest', () => {
       ]),
       '@fixture/payload',
     );
+
     Vitest.expect(loaded.ok).toBe(false);
     Vitest.expect(loaded.ok ? '' : loaded.problem).toContain('twice');
   });
@@ -145,8 +154,10 @@ Vitest.describe('loadManifest', () => {
         ]),
         '@fixture/payload',
       );
+
       Vitest.expect(loaded.ok, source).toBe(false);
     }
+
     const wrongRoot = loadManifest(
       raw([
         {
@@ -158,6 +169,7 @@ Vitest.describe('loadManifest', () => {
       ]),
       '@fixture/payload',
     );
+
     Vitest.expect(wrongRoot.ok).toBe(false);
   });
 
@@ -173,6 +185,7 @@ Vitest.describe('loadManifest', () => {
       ]),
       '@fixture/payload',
     );
+
     Vitest.expect(loaded.ok).toBe(false);
   });
 });
@@ -190,6 +203,7 @@ Vitest.describe('prompt kinds in a manifest', () => {
       ]),
       '@fixture/payload',
     );
+
     Vitest.expect(loaded.ok).toBe(true);
     Vitest.expect(expectedTarget('prompt', 'demo')).toBe('.agents/@montflow/prompts/demo.json');
     Vitest.expect(namesOf(loaded, 'prompt')).toStrictEqual(['demo']);

@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Doctor from '../index.js';
 
@@ -25,13 +25,20 @@ const install = async (root: string, name: string, body: string): Promise<void> 
 };
 
 /** Contents of an installed skill file, or undefined when absent. */
-const readInstalled = async (root: string, name: string): Promise<string | undefined> => {
-  try {
-    return await readFile(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8');
-  } catch {
-    return undefined;
-  }
-};
+/** A skill file that cannot be read; reported as absent. */
+class SkillFileUnreadable extends Schema.TaggedError<SkillFileUnreadable>()(
+  'RunDoctorTest.SkillFileUnreadable',
+  { cause: Schema.Unknown },
+) {}
+
+const readInstalled = (root: string, name: string): Promise<string | undefined> =>
+  Effect.tryPromise({
+    try: () => readFile(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8'),
+    catch: (cause) => new SkillFileUnreadable({ cause }),
+  }).pipe(
+    Effect.orElseSucceed(() => undefined),
+    Effect.runPromise,
+  );
 
 Vitest.describe('Doctor.runDoctor', () => {
   Vitest.it.effect('installs every shipped skill into a bare repo', () =>
@@ -43,9 +50,11 @@ Vitest.describe('Doctor.runDoctor', () => {
       Vitest.expect(result.skills.map((skill) => skill.status)).toStrictEqual(
         Doctor.SKILL_NAMES.map(() => 'installed'),
       );
+
       for (const name of Doctor.SKILL_NAMES) {
         Vitest.expect(yield* Effect.promise(() => readInstalled(root, name))).toBeDefined();
       }
+
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
     }),
   );
@@ -166,6 +175,7 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
         },
       ],
     });
+
     Vitest.expect(message.split('\n').length).toBe(2);
     Vitest.expect(message).toContain('mf-prompts-execute');
     Vitest.expect(message).toContain('SKILL.md differs');
@@ -182,6 +192,7 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
       message: '',
       skills: [{ name: 'a', status: 'missing', source: '', target: '', detail: 'not installed' }],
     });
+
     Vitest.expect(message).toContain('`/mf-prompts doctor`');
     Vitest.expect(message).not.toMatch(/(^|[^/`])mf-prompts doctor/u);
   });
@@ -193,6 +204,7 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
       message: '',
       skills: [{ name: 'a', status: 'missing', source: '', target: '', detail: 'not installed' }],
     } as const;
+
     Vitest.expect(Doctor.doctorGateMessage(result, 'mf-prompts doctor')).toContain(
       '`mf-prompts doctor`',
     );
@@ -208,6 +220,7 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
       message: '',
       skills: [broken('a'), broken('b')],
     });
+
     Vitest.expect(message).toContain('a (not installed); b (not installed)');
   });
 });

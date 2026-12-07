@@ -50,6 +50,7 @@ Vitest.describe('verifyReferenceFile', () => {
       const fields = Object.fromEntries(
         Object.entries(VALID_FIELDS).filter(([field]) => field !== key),
       );
+
       const result = verify(render(fields));
       Vitest.expect(result.issues).toHaveLength(1);
       Vitest.expect(result.issues[0]?.field).toBe(key);
@@ -120,6 +121,7 @@ Vitest.describe('verifyReferenceFile', () => {
       const result = verify(render({ ...VALID_FIELDS, ref }));
       Vitest.expect(result.valid, ref).toBe(true);
     }
+
     for (const ref of ['/main', 'feat//x', 'abc', 'main/', 'refs/heads/x.lock']) {
       const result = verify(render({ ...VALID_FIELDS, ref }));
       oneIssue(result, 'ref');
@@ -137,6 +139,7 @@ Vitest.describe('verifyReferenceFile', () => {
     const forbidden = verify(
       render(VALID_FIELDS, '\n# Notes\n', ['path: .agents/@montflow/references/alpha/source']),
     );
+
     oneIssue(forbidden, 'path');
     Vitest.expect(forbidden.issues[0]?.message).toContain(
       '.agents/@montflow/references/alpha/source',
@@ -169,6 +172,7 @@ Vitest.describe('verifyStore', () => {
       present: true,
       entries: [{ slug: 'alpha', raw: render(VALID_FIELDS), extraFiles: [] }],
     });
+
     Vitest.expect(result.valid).toBe(true);
     Vitest.expect(result.entries).toHaveLength(1);
     Vitest.expect(result.entries[0]?.entry).toBe('.agents/@montflow/references/alpha/REFERENCE.md');
@@ -187,11 +191,13 @@ Vitest.describe('verifyStore', () => {
       { raw: render({ ...VALID_FIELDS, ref: '/main' }), field: 'ref' },
       { raw: render(VALID_FIELDS, '\nNo heading\n'), field: 'body' },
     ];
+
     for (const testCase of cases) {
       const result = Verifier.verifyStore({
         present: true,
         entries: [{ slug: 'alpha', raw: testCase.raw }],
       });
+
       Vitest.expect(result.valid, testCase.field).toBe(false);
       Vitest.expect(result.entries[0]?.entry).toBe(
         '.agents/@montflow/references/alpha/REFERENCE.md',
@@ -222,12 +228,14 @@ Vitest.describe('verifyStore', () => {
       present: true,
       entries: [{ slug: 'Alpha', raw: render({ ...VALID_FIELDS, name: 'Alpha' }) }],
     });
+
     Vitest.expect(badSlug.entries[0]?.issues.some((found) => found.field === 'entry')).toBe(true);
 
     const missing = Verifier.verifyStore({
       present: true,
       entries: [{ slug: 'vendor', raw: undefined }],
     });
+
     Vitest.expect(missing.entries[0]?.issues).toHaveLength(1);
     Vitest.expect(missing.entries[0]?.issues[0]).toMatchObject({
       field: 'entry',
@@ -246,6 +254,7 @@ Vitest.describe('verifyStore', () => {
         },
       ],
     });
+
     Vitest.expect(result.valid).toBe(true);
     Vitest.expect(result.entries[0]?.issues).toHaveLength(1);
     Vitest.expect(result.entries[0]?.issues[0]).toMatchObject({
@@ -263,6 +272,7 @@ Vitest.describe('verifyStore', () => {
         { slug: 'beta', raw: render(VALID_FIELDS) },
       ],
     });
+
     const beta = result.entries.find((entry) => entry.entry.includes('/beta/'));
     Vitest.expect(beta?.issues.some((found) => found.field === 'name')).toBe(true);
     Vitest.expect(
@@ -295,6 +305,7 @@ Vitest.describe('verifyStore', () => {
         },
       ],
     });
+
     Vitest.expect(result.valid).toBe(false);
     const second = result.entries.find((entry) => entry.entry.includes('/effect-smol/'));
     Vitest.expect(second?.issues).toHaveLength(1);
@@ -334,6 +345,7 @@ Vitest.describe('verifyClone', () => {
       observation({ isDirectory: false, gitWorkTree: false }),
       reference,
     );
+
     Vitest.expect(notDirectory.issues[0]).toMatchObject({ field: 'path' });
     Vitest.expect(notDirectory.issues[0]?.message).toContain('not a directory');
 
@@ -350,6 +362,7 @@ Vitest.describe('verifyClone', () => {
       observation({ state: 'dirty', dirtyError: 'fatal: index file smaller than expected' }),
       reference,
     );
+
     Vitest.expect(unreadable.issues[0]).toMatchObject({ field: 'dirty' });
     Vitest.expect(unreadable.issues[0]?.message).toContain('could not be read');
 
@@ -360,6 +373,7 @@ Vitest.describe('verifyClone', () => {
       }),
       reference,
     );
+
     Vitest.expect(foreign.issues[0]).toMatchObject({ field: 'origin' });
 
     const unpinned = Reference.Reference.make(VALID_FIELDS);
@@ -382,6 +396,7 @@ Vitest.describe('verifyClone', () => {
       ...VALID_FIELDS,
       ref: 'cd9a14a6b688d4021bee381dfd39d2cef9c0f862',
     });
+
     const mismatch = Verifier.verifyClone(
       observation({
         state: 'ref-mismatch',
@@ -391,6 +406,7 @@ Vitest.describe('verifyClone', () => {
       }),
       pinned,
     );
+
     Vitest.expect(mismatch.issues[0]).toMatchObject({ field: 'head' });
     Vitest.expect(mismatch.issues[0]?.message).toContain(
       "does not match the pinned to ref 'cd9a14a",
@@ -404,6 +420,7 @@ Vitest.describe('verifyClone', () => {
       }),
       Reference.Reference.make({ ...VALID_FIELDS, ref: 'missing-tag' }),
     );
+
     Vitest.expect(unresolvable.issues[0]).toMatchObject({ field: 'ref' });
   });
 });

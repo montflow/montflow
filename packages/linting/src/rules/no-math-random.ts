@@ -19,10 +19,13 @@ export const noMathRandomRule = defineRule({
       CallExpression(node) {
         if (node.callee.type !== 'MemberExpression' || node.callee.computed) return;
         const { object, property } = node.callee;
+
         if (!isGlobalIdentifier(context.sourceCode, object, 'Math')) return;
+
         if (property.type !== 'Identifier' || !('name' in property) || property.name !== 'random') {
           return;
         }
+
         context.report({ node: node.callee, messageId: 'mathRandom' });
       },
     };

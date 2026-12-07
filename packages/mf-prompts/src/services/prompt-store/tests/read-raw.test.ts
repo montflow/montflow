@@ -6,6 +6,7 @@ import { PromptStore } from '../index.js';
 
 /** Node platform layers, then the real file-backed store built on top. */
 const PlatformLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+
 const StoreLive = Layer.provideMerge(PromptStore.Default, PlatformLayer);
 
 /** Store directory segments under a working directory. */

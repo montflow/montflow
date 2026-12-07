@@ -26,6 +26,10 @@ tester.run('montflow/no-node-platform-imports', noNodePlatformImportsRule, {
       filename: 'src/services/store/tests/helpers.ts',
       code: 'import * as Os from "node:os";',
     },
+    {
+      filename: 'src/runtime.ts',
+      code: 'const Bun = { file: (path: string) => path }; Bun.file("a");',
+    },
   ],
   invalid: [
     {
@@ -34,7 +38,10 @@ tester.run('montflow/no-node-platform-imports', noNodePlatformImportsRule, {
       errors: [
         {
           messageId: 'platformImport',
-          data: { module: 'node:fs', suggestion: 'FileSystem' },
+          data: {
+            module: 'node:fs',
+            suggestion: 'the `FileSystem` service from "effect/FileSystem"',
+          },
         },
       ],
     },
@@ -44,7 +51,7 @@ tester.run('montflow/no-node-platform-imports', noNodePlatformImportsRule, {
       errors: [
         {
           messageId: 'platformImport',
-          data: { module: 'node:path', suggestion: 'Path' },
+          data: { module: 'node:path', suggestion: 'the `Path` service from "effect/Path"' },
         },
       ],
     },
@@ -54,7 +61,11 @@ tester.run('montflow/no-node-platform-imports', noNodePlatformImportsRule, {
       errors: [
         {
           messageId: 'platformImport',
-          data: { module: 'node:child_process', suggestion: 'Command' },
+          data: {
+            module: 'node:child_process',
+            suggestion:
+              'the `ChildProcessSpawner` service from "effect/process/ChildProcessSpawner"',
+          },
         },
       ],
     },
@@ -82,6 +93,34 @@ tester.run('montflow/no-node-platform-imports', noNodePlatformImportsRule, {
       filename: 'src/runtime.ts',
       code: 'import test from "node:test";',
       errors: [{ messageId: 'platformImport' }],
+    },
+    {
+      filename: 'src/runtime.ts',
+      code: 'import { Database } from "bun:sqlite";',
+      errors: [
+        {
+          messageId: 'platformImport',
+          data: {
+            module: 'bun:sqlite',
+            suggestion: 'the `SqlClient` service from "effect/sql" with a driver layer',
+          },
+        },
+      ],
+    },
+    {
+      filename: 'src/runtime.ts',
+      code: 'import { $ } from "bun";',
+      errors: [{ messageId: 'platformImport' }],
+    },
+    {
+      filename: 'src/runtime.ts',
+      code: 'const file = Bun.file(path);',
+      errors: [{ messageId: 'bunGlobal', data: { member: 'file' } }],
+    },
+    {
+      filename: 'src/runtime.ts',
+      code: 'const child = Bun.spawn(argv);',
+      errors: [{ messageId: 'bunGlobal', data: { member: 'spawn' } }],
     },
   ],
 });

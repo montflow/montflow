@@ -14,7 +14,9 @@ import { runDoctor } from '../index.js';
  */
 
 const REPO = NodePath.resolve(import.meta.dirname, '../../../../../..');
+
 const PLAYBOOK_EXTENSIONS = ['.agents', '@montflow', 'playbooks', 'extensions'];
+
 const PRINCIPLE_EXTENSIONS = ['.agents', '@montflow', 'principles', 'extensions'];
 
 const freshRoot = (): string =>
@@ -24,6 +26,7 @@ const put = (root: string, parts: ReadonlyArray<string>, text: string): string =
   const file = NodePath.join(root, ...parts);
   Fs.mkdirSync(NodePath.dirname(file), { recursive: true });
   Fs.writeFileSync(file, text);
+
   return file;
 };
 
@@ -74,11 +77,13 @@ Vitest.describe('extension store and doctor', () => {
       Effect.gen(function* () {
         const root = freshRoot();
         yield* runDoctor(root);
+
         const extension = put(
           root,
           [...PLAYBOOK_EXTENSIONS, 'feature', 'PLAYBOOK.md'],
           '---\nname: feature\nextends: feature\n---\n\n- Ours.\n',
         );
+
         const shipped = NodePath.join(
           root,
           '.agents',
@@ -87,6 +92,7 @@ Vitest.describe('extension store and doctor', () => {
           'feature',
           'PLAYBOOK.md',
         );
+
         const good = Fs.readFileSync(shipped, 'utf8');
         Fs.writeFileSync(shipped, `${good}\nhand edited\n`);
         const checked = yield* runDoctor(root, { check: true });
@@ -114,6 +120,7 @@ Vitest.describe('extension store and doctor', () => {
       const result = spawnSync('git', ['check-ignore', '-q', path], { cwd: REPO });
       Vitest.expect(result.status, path).toBe(1);
     }
+
     const gitignore = Fs.readFileSync(NodePath.join(REPO, '.gitignore'), 'utf8');
     const begin = gitignore.indexOf('# >>> payload copies');
     const end = gitignore.indexOf('# <<< payload copies');

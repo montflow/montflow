@@ -35,6 +35,7 @@ const spawn = (command: string, args: ReadonlyArray<string>, cwd: string, hermet
     // oxlint-disable-next-line montflow/no-process-env -- the build step inherits the runner PATH so `bun` resolves; only the hermetic artifact run overrides it.
     env: hermetic ? { PATH: '/usr/bin:/bin', HOME: '/tmp/opencode', CI: 'true' } : process.env,
   });
+
   return { status: result.status, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
 };
 
@@ -44,10 +45,12 @@ Vitest.describe('compiled binary doctor', () => {
     () => {
       for (const pkg of PACKAGES) {
         const packageDir = NodePath.join(REPO_ROOT, 'packages', pkg);
+
         const artifact = NodePath.join(
           Fs.mkdtempSync(NodePath.join(Os.tmpdir(), `mf-${pkg}-compiled-`)),
           `mf-${pkg}`,
         );
+
         // The build step inherits the parent PATH so `bun` resolves; the
         // compiled artifact runs hermetically below.
         const build = spawn(
@@ -56,21 +59,22 @@ Vitest.describe('compiled binary doctor', () => {
           packageDir,
           false,
         );
+
         Vitest.expect(build.status, `${pkg} build: ${build.output}`).toBe(0);
 
         const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), `mf-${pkg}-doctor-`));
-        try {
-          const repair = spawn(artifact, ['doctor', '--dir', root], root);
-          Vitest.expect(repair.status, `${pkg} repair: ${repair.output}`).toBe(0);
-          Vitest.expect(repair.output).not.toContain('not usable');
 
-          const check = spawn(artifact, ['doctor', '--check', '--dir', root], root);
-          Vitest.expect(check.status, `${pkg} check: ${check.output}`).toBe(0);
-          Vitest.expect(check.output).not.toContain('not usable');
-        } finally {
-          Fs.rmSync(root, { recursive: true, force: true });
-          Fs.rmSync(NodePath.dirname(artifact), { recursive: true, force: true });
-        }
+        Vitest.onTestFinished(() => Fs.rmSync(root, { recursive: true, force: true }));
+        Vitest.onTestFinished(() =>
+          Fs.rmSync(NodePath.dirname(artifact), { recursive: true, force: true }),
+        );
+        const repair = spawn(artifact, ['doctor', '--dir', root], root);
+        Vitest.expect(repair.status, `${pkg} repair: ${repair.output}`).toBe(0);
+        Vitest.expect(repair.output).not.toContain('not usable');
+
+        const check = spawn(artifact, ['doctor', '--check', '--dir', root], root);
+        Vitest.expect(check.status, `${pkg} check: ${check.output}`).toBe(0);
+        Vitest.expect(check.output).not.toContain('not usable');
       }
     },
     180_000,

@@ -86,6 +86,7 @@ describe('Macro.dualify [runtime]', () => {
         0,
         (self: number, tail: string) => {
           if (tail === 'increment') return self + 1;
+
           return self;
         },
         { withTail: true, isSelf },
@@ -115,6 +116,7 @@ describe('Macro.dualify [runtime]', () => {
         1,
         (self: number, fn: Mapper<number, number>, tail: string) => {
           if (tail === 'apply') return fn(self);
+
           return self;
         },
         { withTail: true, isSelf },
@@ -149,6 +151,7 @@ describe('Macro.dualify [runtime]', () => {
         2,
         (self: number, f: Mapper<number, number>, g: Mapper<number, number>, tail: string) => {
           if (tail === 'compose') return g(f(self));
+
           return self;
         },
         { withTail: true, isSelf },

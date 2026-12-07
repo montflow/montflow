@@ -9,6 +9,7 @@ import { ProfileStore } from '../../../services/index.js';
 
 /** Platform layers plus the store, for headless CLI tests. */
 const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+
 const TestLive = Layer.provide(ProfileStore.Default, NodeLive);
 
 /** Notify-only UI: dialogs reject so any prompt attempt fails the test. */
@@ -32,6 +33,7 @@ const withTempDir = (
   Effect.gen(function* () {
     const fs = yield* FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-profiles-cli-' });
+
     return yield* fn(dir).pipe(Effect.provide(TestLive));
   }).pipe(
     Effect.provide(NodeLive),
@@ -159,16 +161,21 @@ Vitest.describe('Cli.run', () => {
             Effect.flip,
             Effect.mapError(() => 'should have failed'),
           );
+
           Vitest.expect(missing).toContain('--description');
+
           const badSlug = yield* Cli.run('create "Bad Name" --description d', ui, dir).pipe(
             Effect.flip,
             Effect.mapError(() => 'should have failed'),
           );
+
           Vitest.expect(badSlug).toContain('kebab-case');
+
           const unknown = yield* Cli.run('show nope', ui, dir).pipe(
             Effect.flip,
             Effect.mapError(() => 'should have failed'),
           );
+
           Vitest.expect(unknown).toContain("Unknown profile 'nope'");
         }),
       );
@@ -182,6 +189,7 @@ Vitest.describe('Cli verify', () => {
       Effect.gen(function* () {
         const create =
           'create %s --description "Does X." --instructions "Do X." --checklist "Done"';
+
         yield* Cli.run(create.replace('%s', 'alpha'), scriptedUi([]), dir);
         yield* Cli.run(create.replace('%s', 'beta'), scriptedUi([]), dir);
 
@@ -201,10 +209,12 @@ Vitest.describe('Cli verify', () => {
           scriptedUi([]),
           dir,
         );
+
         const error = yield* Cli.run('verify ghost', scriptedUi([]), dir).pipe(
           Effect.flip,
           Effect.mapError(() => 'should have failed'),
         );
+
         Vitest.expect(error).toContain('[ghost]');
         Vitest.expect(error).toContain('Profile not found.');
       }),

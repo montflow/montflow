@@ -32,6 +32,7 @@ Vitest.describe('Changes.changesFrom', () => {
         resolve,
         0,
       );
+
       const changes = yield* Stream.runCollect(stream);
       Vitest.expect(changes).toEqual([
         { kind: 'created', id: '/x/a.md', value: 'entity' },
@@ -46,6 +47,7 @@ Vitest.describe('Changes.changesFrom', () => {
       const stream = Changes.changesFrom(Stream.make(event('Update', '/x/a.md')), () =>
         Effect.succeed([]),
       );
+
       const changes = yield* Stream.runCollect(stream);
       Vitest.expect(changes).toEqual([]);
     }),
@@ -57,6 +59,7 @@ Vitest.describe('Changes.changesFrom', () => {
         Stream.make(event('Create', '/x/a.md'), event('Update', '/x/a.md')),
         resolve,
       );
+
       const fiber = yield* Effect.forkChild(Stream.runCollect(stream));
       yield* TestClock.adjust(Duration.millis(100));
       const changes = yield* Fiber.join(fiber);

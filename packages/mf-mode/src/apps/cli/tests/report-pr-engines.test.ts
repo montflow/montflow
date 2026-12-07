@@ -35,11 +35,14 @@ const fakeBrowser = (calls: Array<ReadonlyArray<string>>) =>
   Host.fake({
     exec: (_binary, args) => {
       calls.push(args);
+
       const write = args.find(
         (arg) => arg.startsWith('--screenshot=') || arg.startsWith('--print-to-pdf='),
       );
+
       if (write !== undefined) Fs.writeFileSync(write.slice(write.indexOf('=') + 1), 'bytes');
       const dump = args.includes('--dump-dom');
+
       return { code: 0, stdout: dump ? '<title>mf-mode-height:777</title>' : '', stderr: '' };
     },
   });
@@ -48,6 +51,7 @@ Vitest.describe('report engine', () => {
   Vitest.it.effect('writes the HTML, the summary PNG and the PDF', () => {
     const dir = fresh();
     const calls: Array<ReadonlyArray<string>> = [];
+
     return Effect.gen(function* () {
       const result = yield* ReportEngines.report(options(dir));
       Vitest.expect(result.html).toBe(NodePath.join(dir, 'example.trace.report.html'));
@@ -70,6 +74,7 @@ Vitest.describe('report engine', () => {
 
   Vitest.it.effect('still writes the HTML when the browser fails, and says why', () => {
     const dir = fresh();
+
     return Effect.gen(function* () {
       const result = yield* ReportEngines.report(options(dir));
       Vitest.expect(result.png).toBeUndefined();
@@ -93,6 +98,7 @@ Vitest.describe('report engine', () => {
       Fs.mkdirSync(NodePath.join(root, 'scratch'));
       Fs.copyFileSync(EXAMPLE, NodePath.join(root, 'scratch/run.jsonl'));
       Fs.writeFileSync(NodePath.join(root, 'body.md'), '## Summary\nx\n');
+
       return Effect.gen(function* () {
         const result = yield* ReportEngines.report({
           ...options(root),
@@ -100,6 +106,7 @@ Vitest.describe('report engine', () => {
           out: 'reports',
           images: false,
         });
+
         Vitest.expect(result.html).toBe(NodePath.join(root, 'reports/run.report.html'));
         Vitest.expect(Fs.existsSync(result.html)).toBe(true);
         const checked = yield* PrEngines.check({ root, bodyFile: 'body.md', title: undefined });
@@ -112,9 +119,11 @@ Vitest.describe('report engine', () => {
     const dir = fresh();
     const empty = NodePath.join(dir, 'empty.jsonl');
     Fs.writeFileSync(empty, 'not json\n');
+
     return Effect.gen(function* () {
       const run = (overrides: Partial<ReportEngines.ReportOptions>) =>
         Effect.exit(ReportEngines.report(options(dir, overrides)));
+
       Vitest.expect(failure(yield* run({ trace: NodePath.join(dir, 'missing.jsonl') }))).toContain(
         'Cannot read',
       );
@@ -126,21 +135,26 @@ Vitest.describe('report engine', () => {
     'finds a browser: flag, then MF_MODE_BROWSER, then PATH, then a Playwright shell',
     () => {
       const home = fresh();
+
       const shell = NodePath.join(
         home,
         '.cache/ms-playwright/chromium_headless_shell-1228/chrome-linux',
       );
+
       Fs.mkdirSync(shell, { recursive: true });
       Fs.writeFileSync(NodePath.join(shell, 'chrome-headless-shell'), '');
+
       const find = (host: Parameters<typeof Host.fake>[0], flag?: string) =>
         ReportEngines.findBrowser(flag).pipe(
           Effect.provide(Layer.mergeAll(Platform, Host.fake(host))),
         );
+
       return Effect.gen(function* () {
         const all = {
           env: { MF_MODE_BROWSER: '/opt/env-chrome', HOME: home },
           installed: ['chromium'],
         };
+
         Vitest.expect(yield* find(all, '/opt/flag-chrome')).toBe('/opt/flag-chrome');
         Vitest.expect(yield* find(all)).toBe('/opt/env-chrome');
         Vitest.expect(yield* find({ env: { HOME: home }, installed: ['chromium'] })).toBe(

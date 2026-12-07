@@ -17,15 +17,19 @@ import server, { addSuccessText } from '../server.js';
 import tui from '../tui.js';
 
 type CommandDomain = NonNullable<PortsContext['command']>;
+
 type CommandEditor = Parameters<CommandDomain['transform']>[0] extends (editor: infer E) => void
   ? E
   : never;
+
 type CommandDefinition = Parameters<CommandEditor['add']>[0];
 
 type ToolDomain = NonNullable<PortsContext['tool']>;
+
 type ToolEditor = Parameters<ToolDomain['transform']>[0] extends (editor: infer E) => void
   ? E
   : never;
+
 type ToolDefinition = Parameters<ToolEditor['add']>[0];
 
 /**
@@ -37,11 +41,13 @@ const makeHost = (directory: string) => {
   const commands: CommandDefinition[] = [];
   const tools: ToolDefinition[] = [];
   const dispatches: Array<string> = [];
+
   const trap = (operation: string) =>
     Effect.sync(() => {
       dispatches.push(operation);
       throw new Error(`reference tools must not call the session port (${operation})`);
     });
+
   const context: PortsContext = {
     location: { directory },
     command: {
@@ -54,6 +60,7 @@ const makeHost = (directory: string) => {
               commands.push(definition);
             },
           } as CommandEditor);
+
           return { dispose: Effect.void };
         }),
       list: () => Effect.succeed({ data: [] }),
@@ -69,7 +76,9 @@ const makeHost = (directory: string) => {
             update: () => {},
             remove: () => {},
           };
+
           callback(editor);
+
           return { dispose: Effect.void };
         }),
       list: () => Effect.succeed([]),
@@ -81,6 +90,7 @@ const makeHost = (directory: string) => {
       context: () => trap('context'),
     },
   };
+
   return { context, commands, tools, dispatches };
 };
 
@@ -100,6 +110,7 @@ const register = (root: string) =>
   Effect.gen(function* () {
     const host = makeHost(root);
     yield* plugin.effect(host.context).pipe(Effect.scoped);
+
     return host;
   });
 
@@ -107,7 +118,9 @@ const register = (root: string) =>
 const toolNamed = (host: { readonly tools: ReadonlyArray<ToolDefinition> }, name: string) =>
   Effect.gen(function* () {
     const tool = host.tools.find((entry) => entry.name === name);
+
     if (tool === undefined) return yield* Effect.die(`the ${name} tool did not register`);
+
     return tool;
   });
 
@@ -134,6 +147,7 @@ const seedWithNotes = async (root: string, slug: string, notes: string): Promise
     purpose: `Reference ${slug} for the find tool.`,
     added: '2026-10-26',
   });
+
   const dir = join(root, Reference.STORE_DIR, slug);
   await mkdir(dir, { recursive: true });
   await writeFile(
@@ -167,11 +181,13 @@ Vitest.describe('references server plugin', () => {
       url: 'https://github.com/Effect-TS/effect-smol',
       message: 'created effect https://github.com/Effect-TS/effect-smol',
     };
+
     Vitest.expect(addSuccessText(created)).toBe(
       'created effect https://github.com/Effect-TS/effect-smol; registered .agents/@montflow/references/effect/REFERENCE.md.',
     );
 
     const notice = `routed add -> update opencode: ${URL} is already registered as opencode`;
+
     const routed: Git.AddRouted = {
       kind: 'routed',
       slug: 'opencode',
@@ -180,6 +196,7 @@ Vitest.describe('references server plugin', () => {
       update: { kind: 'present', slug: 'opencode', message: 'present opencode' },
       message: notice,
     };
+
     Vitest.expect(addSuccessText(routed)).toBe(`${notice}; present opencode.`);
   });
 

@@ -3,7 +3,7 @@ import * as Os from 'node:os';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
 import { Effect } from 'effect';
-import { PLAYBOOK_NAMES, runDoctor } from '../index.js';
+import { type DoctorResult, PLAYBOOK_NAMES, runDoctor } from '../index.js';
 
 /**
  * The playbooks doctor owns the shipped playbooks and nothing else:
@@ -23,26 +23,43 @@ Vitest.describe('playbooks doctor', () => {
     Vitest.expect(PLAYBOOK_NAMES).toContain('opening-a-pr');
   });
 
-  Vitest.it.effect('installs every shipped playbook and is then healthy', () =>
-    Effect.gen(function* () {
-      const root = freshRoot();
-      const first = yield* runDoctor(root);
-      Vitest.expect(first.healthy).toBe(true);
-      Vitest.expect(first.status).toBe('installed');
+  Vitest.describe('after one install', () => {
+    let root = '';
+    let first: DoctorResult | undefined;
+
+    Vitest.beforeAll(async () => {
+      root = freshRoot();
+      first = await runDoctor(root).pipe(Effect.runPromise);
+    });
+
+    Vitest.afterAll(() => {
+      cleanup(root);
+    });
+
+    Vitest.it('installs every shipped playbook and is then healthy', () => {
+      Vitest.expect(first?.healthy).toBe(true);
+      Vitest.expect(first?.status).toBe('installed');
       Vitest.expect(
-        first.installs.filter((entry) => entry.kind === 'playbook').map((entry) => entry.name),
+        first?.installs.filter((entry) => entry.kind === 'playbook').map((entry) => entry.name),
       ).toStrictEqual([...PLAYBOOK_NAMES]);
+    });
+
+    Vitest.it('writes a PLAYBOOK.md for every shipped playbook', () => {
       for (const name of PLAYBOOK_NAMES) {
         Vitest.expect(Fs.existsSync(NodePath.join(playbookDir(root, name), 'PLAYBOOK.md'))).toBe(
           true,
         );
       }
-      const second = yield* runDoctor(root, { check: true });
-      Vitest.expect(second.healthy).toBe(true);
-      Vitest.expect(second.status).toBe('ok');
-      cleanup(root);
-    }),
-  );
+    });
+
+    Vitest.it.effect('then reports ok in check mode', () =>
+      Effect.gen(function* () {
+        const second = yield* runDoctor(root, { check: true });
+        Vitest.expect(second.healthy).toBe(true);
+        Vitest.expect(second.status).toBe('ok');
+      }),
+    );
+  });
 
   Vitest.it.effect('check mode reports missing playbooks and writes nothing', () =>
     Effect.gen(function* () {
@@ -65,6 +82,7 @@ Vitest.describe('playbooks doctor', () => {
       const root = freshRoot();
       yield* runDoctor(root);
       const name = PLAYBOOK_NAMES[0];
+
       if (name === undefined) return Vitest.expect.fail('expected a shipped playbook');
       const file = NodePath.join(playbookDir(root, name), 'PLAYBOOK.md');
       const good = Fs.readFileSync(file, 'utf8');

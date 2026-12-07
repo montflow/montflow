@@ -31,18 +31,24 @@ export const readEntries = (
 ): Effect.Effect<ReadonlyArray<RawEntry>, string> =>
   Effect.gen(function* () {
     const exists = yield* fs.exists(dir).pipe(Effect.orElseSucceed(() => false));
+
     if (!exists) return EMPTY;
+
     const entries = yield* fs
       .readDirectory(dir)
       .pipe(Effect.mapError((cause) => `Cannot read '${dir}': ${cause.message}`));
+
     const candidates = entries.filter((entry) => entry !== EXTENSIONS_DIR).toSorted();
+
     const directories = yield* Effect.forEach(candidates, (entry) =>
       fs.stat(path.join(dir, entry)).pipe(
         Effect.map((info) => (info.type === 'Directory' ? entry : undefined)),
         Effect.orElseSucceed(() => undefined),
       ),
     );
+
     const names = directories.filter((entry): entry is string => entry !== undefined);
+
     return yield* Effect.forEach(names, (name): Effect.Effect<RawEntry> =>
       fs.readFileString(path.join(dir, name, file)).pipe(
         Effect.map((raw) => ({ name, raw })),

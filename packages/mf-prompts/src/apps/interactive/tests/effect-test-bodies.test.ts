@@ -40,6 +40,7 @@ Vitest.describe('Effect test registration', () => {
     const offenders = testFiles(dir).filter((file) =>
       PLAIN_IT_WITH_EFFECT_BODY.test(readFileSync(file, 'utf8')),
     );
+
     Vitest.expect(offenders).toStrictEqual([]);
   });
 });

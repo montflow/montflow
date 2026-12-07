@@ -29,19 +29,24 @@ export default defineConfig({
   },
   rules: {
     'no-debugger': 'error',
+    'no-underscore-dangle': ['error', { allow: ['_tag'] }],
+    'oxc/no-accumulating-spread': 'error',
 
     // Vendored anti-slop: opinionated rules that reject low-evidence patterns.
-    // Source: tooling/oxlint/anti-slop/ (MIT, dmmulroy/anti-slop).
+    // Source: tooling/oxlint/anti-slop/ (MIT, dmmulroy/anti-slop, commit c44ef22).
     // Enabled at "error" per the install-anti-slop skill.
+    'anti-slop/no-array-filter-map': 'error',
     'anti-slop/no-chained-type-assertions': 'error',
     'anti-slop/no-conditional-empty-object-spread': 'error',
     'anti-slop/no-module-mocking': 'error',
+    'anti-slop/no-reduce-accumulator-copy': 'error',
     'anti-slop/no-reflect-apply': 'error',
     'anti-slop/no-reflect-get': 'error',
     'anti-slop/no-shape-in-symbol-names': 'error',
     'anti-slop/no-unknown-returns': 'error',
     'anti-slop/no-unknown-type-aliases': 'error',
     'anti-slop/no-widen-then-assert': 'error',
+    'anti-slop/require-readable-spacing': 'error',
     'anti-slop/require-safety-comment-for-type-assertion': 'error',
 
     // Anti-slop Effect group: service constructors stay local to their owning
@@ -49,6 +54,11 @@ export default defineConfig({
     // contextual service. Direct enforcement of the mf-profiles-effect-reviewer profile's
     // layer-hygiene requirement.
     'anti-slop-effect/no-service-constructor-imports': 'error',
+    'anti-slop-effect/no-manual-effect-error-tag': 'error',
+    'anti-slop-effect/no-manual-tag-comparison': 'error',
+    'anti-slop-effect/no-manual-tagged-construction': 'error',
+    // Enabled per package through overrides, see the rollout in issue #75.
+    'anti-slop-effect/prefer-effect-match': 'error',
 
     // Adapted to "warn" — @montflow/core is a runtime type-check / combinator
     // library: `unknown` inputs, `typeof` guards, generic object recursion,
@@ -67,18 +77,51 @@ export default defineConfig({
     'montflow/no-clock-access': 'error',
     'montflow/no-data-first-effect': 'error',
     'montflow/no-global-fetch': 'error',
+    'montflow/no-is-record': 'error',
+    'montflow/no-log-extra-args': 'error',
     'montflow/no-math-random': 'error',
+    'montflow/no-native-date': 'error',
+    'montflow/no-native-json': 'error',
     'montflow/no-node-platform-imports': 'error',
     'montflow/no-process-env': 'error',
+    'montflow/no-silent-ignore': 'error',
     'montflow/no-switch-on-tag': 'error',
     'montflow/no-timers': 'error',
+    'montflow/prefer-barrel-imports': [
+      'error',
+      { packages: [{ name: 'effect', barrels: ['effect', 'effect/testing', 'effect/*'] }] },
+    ],
+    'montflow/require-colocated-module-tests': 'error',
+    'montflow/require-module-index': 'error',
+    // Enabled per package through overrides, see the rollout in issue #75.
+    'montflow/no-nullish-types': 'off',
+    'montflow/no-promise-catch': 'error',
+    'montflow/no-try-catch': 'error',
+    'montflow/prefer-effect-tagged-union': 'error',
+
+    // Landmines: test and structure hygiene from @interfere/landmines.
+    'landmines-testing/no-fixed-sleep': 'error',
+    'landmines-testing/no-flake-masking': 'error',
+    'landmines-testing/no-test-doubles': 'error',
+    'landmines-testing/no-unsignaled-poll': 'error',
+    'landmines-structure/package-exports': 'error',
+    // Enabled per package through overrides, see the rollout in issue #75.
+    'landmines-types/no-explicit-return-types': 'off',
   },
   jsPlugins: [
     { name: 'anti-slop', specifier: './tooling/oxlint/anti-slop/index.ts' },
     { name: 'anti-slop-effect', specifier: './tooling/oxlint/anti-slop/effect/index.ts' },
-    { name: 'montflow', specifier: './packages/linting/src/index.ts' },
+    { name: 'montflow', specifier: './packages/linting/src/plugin/plugin.module.ts' },
+    { name: 'landmines-testing', specifier: '@interfere/landmines/testing' },
+    { name: 'landmines-structure', specifier: '@interfere/landmines/structure' },
+    { name: 'landmines-types', specifier: '@interfere/landmines/types' },
   ],
   overrides: [
+    {
+      // Only index files re-export, and they only use `export *`.
+      files: ['**/index.ts'],
+      rules: { 'montflow/index-star-exports': 'error' },
+    },
     {
       // @montflow/core is a non-Effect runtime library: wall-clock reads,
       // timers, and Math.random are its domain (same rationale as the
@@ -99,6 +142,16 @@ export default defineConfig({
       files: ['tooling/pack/**'],
       rules: {
         'montflow/no-node-platform-imports': 'off',
+      },
+    },
+    {
+      // Oxlint rule visitors run synchronously inside the linter process.
+      // There is no Effect runtime to provide FileSystem or Path to.
+      files: ['packages/linting/src/rules/**'],
+      rules: {
+        'montflow/no-node-platform-imports': 'off',
+        // Each rule's RuleTester lives beside the rule, as no-timers.test.ts does.
+        'montflow/require-colocated-module-tests': 'off',
       },
     },
   ],

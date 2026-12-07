@@ -42,6 +42,7 @@ Vitest.describe('Workflow.decodeUnknown runtime', () => {
         ...valid,
         steps: [{ id: '', kind: 'reviewer' }],
       }).pipe(Effect.flip);
+
       Vitest.expect(error).toBeDefined();
     }),
   );

@@ -132,12 +132,16 @@ const doctorCommand = Command.make(
   (config) =>
     Effect.gen(function* () {
       const root = opt(config.dir) ?? process.cwd();
+
       const result = yield* Doctor.runDoctor(root, {
         check: config.check,
         invocation: 'mf-skills doctor',
       });
+
       yield* Console.log(Renderers.doctor(result));
+
       if (!result.healthy) yield* exitFailed;
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(Command.withDescription('Install or verify the packaged skill-authoring skills.'));
@@ -156,6 +160,7 @@ const listCommand = Command.make(
     report(
       Effect.gen(function* () {
         const status = yield* Engines.resolveListStatus(opt(config.status));
+
         return yield* Engines.list(scope(config.dir), { status });
       }),
       (skills) => Renderers.list(skills, { verbose: config.verbose, status: opt(config.status) }),
@@ -180,7 +185,9 @@ const verifyCommand = Command.make(
     Effect.gen(function* () {
       const result = yield* Engines.verify(scope(config.dir), opt(config.name));
       yield* Console.log(Renderers.verify(result, { verbose: config.verbose }));
+
       if (!result.valid) yield* exitFailed;
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(Command.withDescription('Mechanically verify skill files. Non-zero when any fails.'));
@@ -265,11 +272,14 @@ const syncCommand = Command.make(
         cwd: process.cwd(),
         invocation: 'mf-skills sync',
       });
+
       yield* Console.log(Renderers.sync(result, { verbose: config.verbose }));
+
       if (result.check && result.drifted) {
         yield* Console.log(Renderers.syncRefusal(result));
         yield* exitFailed;
       }
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(
@@ -284,6 +294,7 @@ export const PACKAGE_IDENTITY = {
   name: manifest.name,
   version: manifest.version,
 } satisfies BuildInfo.GeneratedIdentity;
+
 /** The root command the binary runs. */
 export const rootCommand = Command.make('mf-skills').pipe(
   Command.withDescription('Inspect, verify, and manage workspace skills in .agents/skills.'),

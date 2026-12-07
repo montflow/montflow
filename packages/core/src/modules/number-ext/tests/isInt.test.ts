@@ -5,6 +5,7 @@ import * as NumberExt from '../index.js';
 Vitest.describe('NumberExt.isInt types', () => {
   Vitest.it('narrows unknown to number', () => {
     const thing: unknown = 1;
+
     if (NumberExt.isInt(thing)) {
       Vitest.expectTypeOf(thing).toEqualTypeOf<number>();
     }

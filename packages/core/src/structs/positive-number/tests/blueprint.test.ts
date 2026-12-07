@@ -20,6 +20,7 @@ Vitest.describe('PositiveNumber.Blueprint runtime', () => {
     const encoded = Schema.encodeUnknownExit(PositiveNumber.Blueprint)(
       PositiveNumber.makeUnsafe(2.5),
     );
+
     Vitest.expect(encoded).toStrictEqual(Exit.succeed(2.5));
   });
 });

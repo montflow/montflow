@@ -15,6 +15,11 @@ const program = Command.run(rootCommand, { version: VERSION }).pipe(
   Effect.provide(NodeServices.layer),
 );
 
-program.pipe(Effect.runPromise).catch(() => {
-  process.exitCode = 1;
-});
+program.pipe(
+  Effect.catchCause(() =>
+    Effect.sync(() => {
+      process.exitCode = 1;
+    }),
+  ),
+  Effect.runPromise,
+);

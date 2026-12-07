@@ -14,6 +14,7 @@ const TestLive = Layer.provide(
 const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-cli-'));
 
 const SHIPPED = ['.agents', '@montflow', 'playbooks'];
+
 const EXTENSIONS = ['.agents', '@montflow', 'playbooks', 'extensions'];
 
 const put = (root: string, parts: ReadonlyArray<string>, file: string, text: string): void => {
@@ -32,6 +33,7 @@ const GOOD = (name: string): string =>
   `---\nname: ${name}\ndescription: Run ${name}.\n---\n\n# ${name}\n\n1. Step for ${name}.\n`;
 
 const HUMAN: Renderers.RenderOptions = { human: true, verbose: false };
+
 const VERBOSE: Renderers.RenderOptions = { human: false, verbose: true };
 
 Vitest.describe('engines and renderers', () => {

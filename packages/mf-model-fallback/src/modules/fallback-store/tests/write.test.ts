@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { FallbackTrigger } from '../../fallback-trigger/index.js';
 import { ModelChain } from '../../model-chain/index.js';
 import { FallbackStore } from '../index.js';
@@ -12,6 +12,7 @@ import { FallbackStore } from '../index.js';
 const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.gen(function* () {
     const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+
     return yield* use(root).pipe(
       Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
     );
@@ -38,7 +39,9 @@ Vitest.describe('FallbackStore.write runtime', () => {
 
         Vitest.expect(written).toStrictEqual({ path: FallbackStore.file(root), changed: true });
         Vitest.expect(existsSync(FallbackStore.file(root))).toBe(true);
-        Vitest.expect(JSON.parse(yield* readText(root))).toStrictEqual({
+        Vitest.expect(
+          Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(yield* readText(root)),
+        ).toStrictEqual({
           version: 1,
           chain: ['a/one', 'b/two'],
           triggers: ['auth'],
@@ -81,7 +84,9 @@ Vitest.describe('FallbackStore.write runtime', () => {
         });
 
         Vitest.expect(written.changed).toBe(true);
-        Vitest.expect(JSON.parse(yield* readText(root))).toStrictEqual({
+        Vitest.expect(
+          Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(yield* readText(root)),
+        ).toStrictEqual({
           future: { keep: true },
           version: 1,
           chain: ['a/one'],
@@ -98,6 +103,7 @@ Vitest.describe('FallbackStore.write runtime', () => {
           chain: ModelChain.parse(['a/one', 'b/two']),
           triggers: ['auth'],
         };
+
         const first = yield* FallbackStore.write(root, config);
         const before = yield* readText(root);
 

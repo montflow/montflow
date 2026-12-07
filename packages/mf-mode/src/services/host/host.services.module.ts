@@ -52,6 +52,7 @@ export interface Captured {
 }
 
 export const Id = '@montflow/ModeHost';
+
 export type Id = typeof Id;
 
 export class Host extends Context.Service<Host, Impl>()(Id) {}
@@ -60,17 +61,25 @@ const environment = (): Readonly<Record<string, string | undefined>> =>
   // oxlint-disable-next-line montflow/no-process-env -- the binary's composition root: harness detection reads the environment the CLI runs under.
   process.env;
 
-const executable = (file: string): boolean => {
-  try {
-    Fs.accessSync(file, Fs.constants.X_OK);
-    return Fs.statSync(file).isFile();
-  } catch {
-    return false;
-  }
-};
+const executable = (file: string): boolean =>
+  Effect.try({
+    try: () => {
+      Fs.accessSync(file, Fs.constants.X_OK);
+
+      return Fs.statSync(file).isFile();
+    },
+    catch: () => 'not-executable' as const,
+  }).pipe(
+    Effect.match({
+      onFailure: () => false,
+      onSuccess: (isExecutable) => isExecutable,
+    }),
+    Effect.runSync,
+  );
 
 const make = (): Impl => {
   const env = environment();
+
   return {
     env,
     installed: (binary) =>
@@ -88,20 +97,24 @@ const make = (): Impl => {
           env: { ...env, ...plan.env },
           stdio: [plan.stdin === undefined ? 'ignore' : 'pipe', 'inherit', 'inherit'],
         });
+
         child.on('error', () => resume(Effect.succeed(127)));
         child.on('close', (code) => resume(Effect.succeed(code ?? 1)));
+
         if (plan.stdin !== undefined && child.stdin !== null) child.stdin.end(plan.stdin);
       }),
     exec: (binary, args, options = {}) =>
       Effect.callback<Captured>((resume) => {
         const out: Array<Buffer> = [];
         const err: Array<Buffer> = [];
+
         const child = spawn(binary, [...args], {
           cwd: options.cwd,
           env: options.env === undefined ? env : { ...env, ...options.env },
           timeout: options.timeoutMs ?? 60_000,
           stdio: [options.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         });
+
         child.stdout?.on('data', (chunk: Buffer) => out.push(chunk));
         child.stderr?.on('data', (chunk: Buffer) => err.push(chunk));
         child.on('error', (error) =>
@@ -116,6 +129,7 @@ const make = (): Impl => {
             }),
           ),
         );
+
         if (options.stdin !== undefined && child.stdin !== null) child.stdin.end(options.stdin);
       }),
   };
@@ -144,6 +158,7 @@ export const fake = (options: {
     run: (plan) =>
       Effect.sync(() => {
         options.runs?.push(plan);
+
         return options.exitCode ?? 0;
       }),
     exec: (binary, args, execOptions = {}) =>

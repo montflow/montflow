@@ -32,12 +32,16 @@ const unavailable = (): Error =>
 export const makeCommandPort = (context: CommandContext): CommandPort => ({
   register: (definition) => {
     const command = context.command;
+
     if (command === undefined) return Effect.die(unavailable());
+
     return Effect.asVoid(command.transform((editor) => editor.add(definition)));
   },
   list: () => {
     const command = context.command;
+
     if (command === undefined) return Effect.die(unavailable());
+
     return command.list().pipe(
       Effect.orDie,
       Effect.map((output) => output.data),

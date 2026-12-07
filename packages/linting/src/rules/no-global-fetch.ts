@@ -22,15 +22,19 @@ export const noGlobalFetchRule = defineRule({
         if (node.callee.type === 'Identifier') {
           if (!isGlobalIdentifier(context.sourceCode, node.callee, 'fetch')) return;
           context.report({ node: node.callee, messageId: 'globalFetch' });
+
           return;
         }
 
         if (node.callee.type === 'MemberExpression') {
           const { object, property } = node.callee;
+
           if (!isGlobalIdentifier(context.sourceCode, object, 'globalThis')) return;
+
           const isFetch = node.callee.computed
             ? property.type === 'Literal' && 'value' in property && property.value === 'fetch'
             : property.type === 'Identifier' && 'name' in property && property.name === 'fetch';
+
           if (isFetch) {
             context.report({ node: node.callee, messageId: 'globalFetch' });
           }

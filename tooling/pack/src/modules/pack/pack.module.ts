@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
+import { Schema } from 'effect';
+
 import type { Manifest, Workspace, WorkspacePackage } from '../workspace/index.js';
 import { hasPluginFace } from '../workspace/index.js';
 
@@ -18,6 +20,7 @@ export const isExternalImport = (specifier: string): boolean =>
 /** The package a bare specifier resolves to (`@opencode/schema/agent` → `@opencode/schema`). */
 const packageOf = (specifier: string): string => {
   const parts = specifier.split('/');
+
   return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier);
 };
 
@@ -59,16 +62,19 @@ export const publishedManifest = (
     ['./package.json', './package.json'],
     ...[...bundles].map(([subpath, file]) => [subpath, `./${file}`]),
   ]);
+
   const dependencies = Object.fromEntries(
     (['dependencies', 'peerDependencies'] as const)
       .flatMap((field) => Object.entries(manifest[field] ?? {}))
       .filter(([dependency]) => !dependency.startsWith('@montflow/')),
   );
+
   const peerDependencies = Object.fromEntries(
-    [...new Set(externals.map((specifier) => packageOf(specifier)))]
-      .filter((dependency) => !(dependency in dependencies))
-      .map((dependency) => [dependency, '*']),
+    [...new Set(externals.map((specifier) => packageOf(specifier)))].flatMap((dependency) =>
+      dependency in dependencies ? [] : [[dependency, '*'] as const],
+    ),
   );
+
   return {
     name: manifest.name,
     version: manifest.version ?? '0.0.0',
@@ -92,6 +98,7 @@ export interface Artifact {
 const bundleName = (target: string): string => {
   const base = path.basename(target);
   const stem = base.replace(/\.(?:ts|tsx|js|mjs)$/u, '');
+
   return `${stem}.js`;
 };
 
@@ -127,12 +134,15 @@ export const packPlugin = async (
   if (!hasPluginFace(entry.manifest)) {
     throw new Error(`${entry.manifest.name} exposes no plugin face`);
   }
+
   const dir = path.join(outRoot, entry.manifest.name.replace('/', '__'));
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
+
   const bundles = Object.entries(entry.manifest.exports ?? {})
     .filter(([subpath]) => subpath !== './package.json')
     .map(([subpath, target]) => ({ subpath, file: bundleName(target), target }));
+
   await build(
     entry.manifest.name,
     [
@@ -157,15 +167,22 @@ export const packPlugin = async (
     ],
     path.join(workspace.root, entry.dir),
   );
+
   const externals = bundles.flatMap((bundle) =>
     importsOf(readFileSync(path.join(dir, bundle.file), 'utf8')).filter(isExternalImport),
   );
+
   const manifest = publishedManifest(
     entry.manifest,
     new Map(bundles.map((bundle) => [bundle.subpath, bundle.file])),
     externals,
   );
-  writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+
+  writeFileSync(
+    path.join(dir, 'package.json'),
+    `${Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))(manifest)}\n`,
+  );
+
   return {
     package: entry,
     dir,

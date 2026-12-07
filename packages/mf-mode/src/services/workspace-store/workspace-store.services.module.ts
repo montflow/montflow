@@ -15,6 +15,7 @@ export class StoreError extends Schema.TaggedError<StoreError>()('WorkspaceStore
 export type Raw = { readonly exists: false } | { readonly exists: true; readonly raw: string };
 
 const ABSENT: Raw = { exists: false };
+
 const present = (raw: string): Raw => ({ exists: true, raw });
 
 const make = Effect.gen(function* () {
@@ -27,15 +28,20 @@ const make = Effect.gen(function* () {
 
   const globalFileOf = (env: Readonly<Record<string, string | undefined>>): string | undefined => {
     const explicit = env[Workspace.GLOBAL_CONFIG_ENV];
+
     if (explicit !== undefined && explicit.trim().length > 0) return path.resolve(explicit);
     const xdg = env['XDG_CONFIG_HOME'];
+
     if (xdg !== undefined && xdg.trim().length > 0) {
       return path.join(xdg, ...Workspace.GLOBAL_CONFIG_SUBDIR, Workspace.FILE);
     }
+
     const home = env['HOME'];
+
     if (home !== undefined && home.trim().length > 0) {
       return path.join(home, '.config', ...Workspace.GLOBAL_CONFIG_SUBDIR, Workspace.FILE);
     }
+
     return undefined;
   };
 
@@ -44,13 +50,17 @@ const make = Effect.gen(function* () {
     env: Readonly<Record<string, string | undefined>>,
   ): string | undefined => {
     const appHome = env['HERDR_APP_HOME'];
+
     if (appHome !== undefined && appHome.trim().length > 0) {
       return path.join(appHome, 'herdr-app.sock');
     }
+
     const home = env['HOME'];
+
     if (home !== undefined && home.trim().length > 0) {
       return path.join(home, '.config', 'herdr-app', 'herdr-app.sock');
     }
+
     return undefined;
   };
 
@@ -62,9 +72,12 @@ const make = Effect.gen(function* () {
   ): string => {
     if (spec.startsWith('~/')) {
       const home = env['HOME'] ?? '';
+
       return home.length > 0 ? path.join(home, spec.slice(2)) : path.resolve(spec);
     }
+
     if (path.isAbsolute(spec)) return path.normalize(spec);
+
     return path.resolve(path.dirname(fromFile), spec);
   };
 
@@ -73,7 +86,9 @@ const make = Effect.gen(function* () {
 
   const readFile = Effect.fn('WorkspaceStore.readFile')(function* (file: string) {
     const ok = yield* exists(file);
+
     if (!ok) return ABSENT;
+
     const raw = yield* fs
       .readFileString(file)
       .pipe(
@@ -81,6 +96,7 @@ const make = Effect.gen(function* () {
           (cause) => new StoreError({ message: `Cannot read '${file}': ${cause.message}` }),
         ),
       );
+
     return present(raw);
   });
 
@@ -89,8 +105,10 @@ const make = Effect.gen(function* () {
     file: Workspace.WorkspaceConfigFile,
   ) {
     const dir = repoDirOf(root);
+
     const fail = (cause: { readonly message: string }) =>
       new StoreError({ message: `Cannot write '${dir}': ${cause.message}` });
+
     yield* fs.makeDirectory(dir, { recursive: true }).pipe(Effect.mapError(fail));
     yield* fs.writeFileString(repoFileOf(root), Workspace.encode(file)).pipe(Effect.mapError(fail));
   });
@@ -107,6 +125,7 @@ const make = Effect.gen(function* () {
 });
 
 export const Id = '@montflow/WorkspaceStore';
+
 export type Id = typeof Id;
 
 export type Impl = Effect.Success<typeof make>;

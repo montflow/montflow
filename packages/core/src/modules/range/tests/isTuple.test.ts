@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Range.isTuple', () => {
 Vitest.describe('[types] Range.isTuple', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Range.isTuple;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

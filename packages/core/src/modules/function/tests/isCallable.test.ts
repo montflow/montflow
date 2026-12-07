@@ -17,11 +17,13 @@ Vitest.describe('[runtime] Function.isCallable', () => {
 
   Vitest.it('should return true for a function expression', () => {
     const fn = function () {};
+
     Vitest.expect(Function.isCallable(fn)).toBe(true);
   });
 
   Vitest.it('should return true for an arrow function', () => {
     const fn = () => {};
+
     Vitest.expect(Function.isCallable(fn)).toBe(true);
   });
 
@@ -41,6 +43,7 @@ Vitest.describe('[runtime] Function.isCallable', () => {
 Vitest.describe('[types] Function.isCallable', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Function.isCallable;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

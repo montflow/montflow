@@ -124,6 +124,7 @@ Vitest.describe('[runtime] Macro.singleton', () => {
 
       const makeThing = () => {
         callCount++;
+
         return { id: callCount };
       };
 
@@ -160,14 +161,9 @@ Vitest.describe('[runtime] Macro.singleton', () => {
 
       Macro.singleton('duplicate-msg-test', Service);
 
-      try {
-        Macro.singleton('duplicate-msg-test', Service);
-        Vitest.expect.fail('Should have thrown');
-      } catch (error) {
-        Vitest.expect(error).toBeInstanceOf(Macro.SingletonAlreadyExistsError);
-        // SAFETY: the caught error was asserted to be a SingletonAlreadyExistsError above.
-        Vitest.expect((error as Error).message).toContain('duplicate-msg-test');
-      }
+      const duplicate = Vitest.expect(() => Macro.singleton('duplicate-msg-test', Service));
+      duplicate.toThrow(Macro.SingletonAlreadyExistsError);
+      duplicate.toThrow('duplicate-msg-test');
     });
   });
 
@@ -209,6 +205,7 @@ Vitest.describe('[runtime] Macro.singleton', () => {
 Vitest.describe('[types] Macro.singleton', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.singleton;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 
@@ -217,9 +214,10 @@ Vitest.describe('[types] Macro.singleton', () => {
       value = 42;
     }
 
-    const _getMyClass = Macro.singleton('type-test-constructor', MyClass);
+    const getMyClass = Macro.singleton('type-test-constructor', MyClass);
 
     type GetterType = typeof getMyClass;
+
     type InstanceType = ReturnType<GetterType>;
 
     Vitest.expectTypeOf<GetterType>().toEqualTypeOf<() => MyClass>();
@@ -231,9 +229,10 @@ Vitest.describe('[types] Macro.singleton', () => {
 
     const makeConfig = (): Config => ({ value: 42 });
 
-    const _getConfig = Macro.singleton('type-test-maker', makeConfig);
+    const getConfig = Macro.singleton('type-test-maker', makeConfig);
 
     type GetterType = typeof getConfig;
+
     type InstanceType = ReturnType<GetterType>;
 
     Vitest.expectTypeOf<GetterType>().toEqualTypeOf<() => Config>();

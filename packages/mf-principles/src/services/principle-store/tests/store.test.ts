@@ -12,9 +12,18 @@ const TestLive = Layer.provide(
 );
 
 const SHIPPED = ['.agents', '@montflow', 'principles'];
+
 const EXTENSIONS = ['.agents', '@montflow', 'principles', 'extensions'];
 
 const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-principles-store-'));
+
+/** Runs `use` against a fresh temp root that is removed when the effect ends. */
+const withRoot = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => freshRoot()),
+    use,
+    (root) => Effect.sync(() => Fs.rmSync(root, { recursive: true, force: true })),
+  );
 
 const write = (root: string, store: ReadonlyArray<string>, name: string, text: string): void => {
   const dir = NodePath.join(root, ...store, name);
@@ -27,26 +36,22 @@ const GOOD = (name: string): string =>
 
 Vitest.describe('PrincipleStore', () => {
   Vitest.it.effect('a missing store reads as empty', () =>
-    Effect.gen(function* () {
-      const store = yield* PrincipleStore.PrincipleStore;
-      const root = freshRoot();
-      try {
+    withRoot((root) =>
+      Effect.gen(function* () {
+        const store = yield* PrincipleStore.PrincipleStore;
         Vitest.expect(yield* store.readAllRaw(root)).toStrictEqual([]);
         Vitest.expect(yield* store.readExtensionsRaw(root)).toStrictEqual([]);
         Vitest.expect(yield* store.resolve(root)).toStrictEqual({ entries: [], issues: [] });
-      } finally {
-        Fs.rmSync(root, { recursive: true, force: true });
-      }
-    }).pipe(Effect.provide(TestLive)),
+      }).pipe(Effect.provide(TestLive)),
+    ),
   );
 
   Vitest.it.effect(
     'readAllRaw keeps undecodable and file-less directories, and skips extensions/',
     () =>
-      Effect.gen(function* () {
-        const store = yield* PrincipleStore.PrincipleStore;
-        const root = freshRoot();
-        try {
+      withRoot((root) =>
+        Effect.gen(function* () {
+          const store = yield* PrincipleStore.PrincipleStore;
           write(root, SHIPPED, 'b-good', GOOD('b-good'));
           write(root, SHIPPED, 'a-broken', '# no frontmatter\n');
           Fs.mkdirSync(NodePath.join(root, ...SHIPPED, 'c-empty'));
@@ -61,19 +66,16 @@ Vitest.describe('PrincipleStore', () => {
             'c-empty',
           ]);
           Vitest.expect(raws[2]?.raw).toBe('');
-        } finally {
-          Fs.rmSync(root, { recursive: true, force: true });
-        }
-      }).pipe(Effect.provide(TestLive)),
+        }).pipe(Effect.provide(TestLive)),
+      ),
   );
 
   Vitest.it.effect(
     'reads .agents/@montflow/principles/extensions and resolves it over the shipped store',
     () =>
-      Effect.gen(function* () {
-        const store = yield* PrincipleStore.PrincipleStore;
-        const root = freshRoot();
-        try {
+      withRoot((root) =>
+        Effect.gen(function* () {
+          const store = yield* PrincipleStore.PrincipleStore;
           write(root, SHIPPED, 'demo', GOOD('demo'));
           write(root, SHIPPED, 'kept', GOOD('kept'));
           write(root, EXTENSIONS, 'demo', 'mine\n');
@@ -93,9 +95,7 @@ Vitest.describe('PrincipleStore', () => {
             { name: 'extra', source: { kind: 'extension', mode: 'adds' }, text: GOOD('extra') },
             { name: 'kept', source: { kind: 'shipped' }, text: GOOD('kept') },
           ]);
-        } finally {
-          Fs.rmSync(root, { recursive: true, force: true });
-        }
-      }).pipe(Effect.provide(TestLive)),
+        }).pipe(Effect.provide(TestLive)),
+      ),
   );
 });

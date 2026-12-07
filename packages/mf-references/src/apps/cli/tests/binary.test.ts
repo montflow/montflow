@@ -44,6 +44,7 @@ Vitest.describe('mf-references binary', () => {
       source('slash.apps.module.ts'),
       source('main.ts'),
     ]);
+
     Vitest.expect(binaryText).not.toContain('process.exit(');
     Vitest.expect(slashText).not.toContain('process.exit(');
     Vitest.expect(mainText).not.toContain('process.exit(');
@@ -52,17 +53,16 @@ Vitest.describe('mf-references binary', () => {
 
   Vitest.it('exits non-zero on doctor drift and repairs without --check', async () => {
     const root = await freshRoot();
-    try {
-      const drift = await runCli(['doctor', '--check', '--dir', root]);
-      Vitest.expect(drift.code).toBe(1);
-      Vitest.expect(drift.stdout).toContain('summary checks=6 failed=5 repaired=0');
-      const repair = await runCli(['doctor', '--dir', root]);
-      Vitest.expect(repair.code).toBe(0);
-      const after = await runCli(['doctor', '--check', '--dir', root]);
-      Vitest.expect(after.code).toBe(0);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+
+    Vitest.onTestFinished(() => rm(root, { recursive: true, force: true }));
+
+    const drift = await runCli(['doctor', '--check', '--dir', root]);
+    Vitest.expect(drift.code).toBe(1);
+    Vitest.expect(drift.stdout).toContain('summary checks=6 failed=5 repaired=0');
+    const repair = await runCli(['doctor', '--dir', root]);
+    Vitest.expect(repair.code).toBe(0);
+    const after = await runCli(['doctor', '--check', '--dir', root]);
+    Vitest.expect(after.code).toBe(0);
   });
 
   Vitest.it('reports the package version from package.json', () => {
@@ -74,6 +74,7 @@ Vitest.describe('mf-references binary end to end', () => {
   Vitest.it('writes show output with no appended newline', async () => {
     const root = await freshRoot();
     const dir = join(root, Reference.STORE_DIR, 'alpha');
+
     const exact = Reference.encodeReferenceFile({
       reference: Reference.Reference.make({
         name: 'alpha',
@@ -83,6 +84,7 @@ Vitest.describe('mf-references binary end to end', () => {
       }),
       body: '\n# Notes',
     });
+
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, Reference.ENTRY_FILE), exact);
 
@@ -113,6 +115,7 @@ Vitest.describe('mf-references binary end to end', () => {
 
   Vitest.it('refuses an explicitly empty --purpose like the slash surface', async () => {
     const root = await makeWorkspace();
+
     const result = await runCli([
       'add',
       'https://example.test/owner/alpha.git',
@@ -121,6 +124,7 @@ Vitest.describe('mf-references binary end to end', () => {
       '--dir',
       root,
     ]);
+
     Vitest.expect(result.code).toBe(1);
     Vitest.expect(result.stdout).toContain('refused: invalid purpose');
     Vitest.expect(result.stdout).toContain('must not be empty');

@@ -2,7 +2,9 @@ import * as Vitest from '@effect/vitest';
 import { Git, Reference } from '../../../index.js';
 
 const FIRST = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
 const SECOND = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
 const TAG_OBJECT = 'cccccccccccccccccccccccccccccccccccccccc';
 
 Vitest.describe('Git ref helpers', () => {
@@ -11,6 +13,7 @@ Vitest.describe('Git ref helpers', () => {
       { ref: 'refs/tags/v2', sha: TAG_OBJECT },
       { ref: 'refs/tags/v2^{}', sha: SECOND },
     ];
+
     Vitest.expect(Git.resolveRemoteRef(rows, 'v2')).toBe(SECOND);
   });
 

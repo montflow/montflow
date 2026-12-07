@@ -19,6 +19,7 @@ import { EMBEDDED_PAYLOAD } from '../embedded-payload.generated.js';
 
 /** Skills embedded in this package. */
 const EMBEDDED_SKILL_PAYLOAD = EMBEDDED_PAYLOAD.skill ?? {};
+
 import { realLive } from '../../cli/tests/fixtures.js';
 
 /**
@@ -44,17 +45,20 @@ const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 const readFromDisk = (name: string) => {
   const dir = join(SKILLS_DIR, name);
   const files: Record<string, string> = {};
+
   for (const entry of readdirSync(dir)
     .filter((file) => !file.startsWith('.'))
     .toSorted()) {
     files[entry] = readFileSync(join(dir, entry), 'utf8');
   }
+
   return files;
 };
 
 /** A throwaway root whose `skills/` does not exist — what a bundle looks like. */
 const bareRoot = () => {
   const root = mkdtempSync(join(tmpdir(), 'mf-references-bundle-'));
+
   return { root, skills: join(root, 'skills') };
 };
 
@@ -157,9 +161,11 @@ Vitest.describe('Doctor.verifyPackagedSkills', () => {
       const { root, skills } = bareRoot();
       const [missing, present] = Doctor.SKILL_NAMES;
       mkdirSync(join(skills, present), { recursive: true });
+
       for (const [file, text] of Object.entries(EMBEDDED_SKILL_PAYLOAD[present] ?? {})) {
         writeFileSync(join(skills, present, file), text, 'utf8');
       }
+
       const reports = yield* Doctor.verifyPackagedSkills({ skillsDir: skills });
       const block = reports.find((entry) => entry.path.includes(missing));
       Vitest.expect(block?.valid).toBe(false);
@@ -261,10 +267,12 @@ Vitest.describe('Doctor.verifyPackagedSkills', () => {
       const reports = yield* Doctor.verifyPackagedSkills({ skillsDir: skills });
       const messages = reports.flatMap((entry) => entry.issues.map((issue) => issue.message));
       Vitest.expect(messages).toHaveLength(Doctor.SKILL_NAMES.length);
+
       for (const message of messages) {
         Vitest.expect(message).toContain(`path '${skills}' is not a directory`);
         Vitest.expect(message).not.toContain('is missing from');
       }
+
       drop(root);
     }).pipe(Effect.provide(NodeLive)),
   );
@@ -278,10 +286,12 @@ Vitest.describe('Doctor.verifyPackagedSkills', () => {
       const reports = yield* Doctor.verifyPackagedSkills({ skillsDir: skills });
       chmodSync(skills, 0o755);
       const messages = reports.flatMap((entry) => entry.issues.map((issue) => issue.message));
+
       for (const message of messages) {
         Vitest.expect(message).toContain(`directory '${skills}' cannot be read`);
         Vitest.expect(message).not.toContain('is missing from');
       }
+
       drop(root);
     }).pipe(Effect.provide(NodeLive)),
   );
@@ -291,17 +301,22 @@ Vitest.describe('a skills tree installed from the embed', () => {
   Vitest.it.effect('reports as current because it is byte-identical to the embed', () =>
     Effect.gen(function* () {
       const { root } = bareRoot();
+
       for (const name of Doctor.SKILL_NAMES) {
         const dir = join(root, '.agents', 'skills', name);
         mkdirSync(dir, { recursive: true });
+
         for (const [file, text] of Object.entries(EMBEDDED_SKILL_PAYLOAD[name] ?? {})) {
           writeFileSync(join(dir, file), text, 'utf8');
         }
       }
+
       const checked = yield* Doctor.runDoctor(root, { check: true });
+
       const skills = checked.checks.filter(
         (entry) => entry.name === 'skills-installed' || entry.name === 'skills-current',
       );
+
       Vitest.expect(skills.map((entry) => entry.status)).toStrictEqual(['ok', 'ok']);
       drop(root);
     }).pipe(Effect.provide(realLive)),

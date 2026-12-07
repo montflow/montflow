@@ -1,18 +1,21 @@
 import * as Fs from 'node:fs';
 import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Effect, FileSystem, Layer, Path } from 'effect';
+import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import { PromptStore } from '../index.js';
 
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
+
 /** Node platform layers, then the real file-backed store built on top. */
 const PlatformLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+
 const StoreLive = Layer.provideMerge(PromptStore.Default, PlatformLayer);
 
 /** Store directory segments under a working directory. */
 const STORE_SEGMENTS = ['.agents', '@montflow', 'prompts'] as const;
 
 const validPrompt = (name: string): string =>
-  `${JSON.stringify({
+  `${toJson({
     name,
     description: `Prompt ${name}.`,
     template: 'Do the thing.',

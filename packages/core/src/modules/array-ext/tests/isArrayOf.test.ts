@@ -3,11 +3,13 @@ import * as Vitest from '@effect/vitest';
 import * as ArrayExt from '../index.js';
 
 const isNumber = (thing: unknown): thing is number => typeof thing === 'number';
+
 const isString = (thing: unknown): thing is string => typeof thing === 'string';
 
 Vitest.describe('ArrayExt.isArrayOf types', () => {
   Vitest.it('narrows the input to Array<T> in data-first form', () => {
     const thing: unknown = [1, 2, 3];
+
     if (ArrayExt.isArrayOf(thing, isNumber)) {
       Vitest.expectTypeOf(thing).toEqualTypeOf<Array<number>>();
     }
@@ -15,6 +17,7 @@ Vitest.describe('ArrayExt.isArrayOf types', () => {
 
   Vitest.it('narrows the input to Array<T> in data-last form', () => {
     const thing: unknown = ['a', 'b'];
+
     if (ArrayExt.isArrayOf(isString)(thing)) {
       Vitest.expectTypeOf(thing).toEqualTypeOf<Array<string>>();
     }

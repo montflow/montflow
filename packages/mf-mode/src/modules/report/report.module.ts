@@ -1,3 +1,4 @@
+import { DateTime, Schema } from 'effect';
 import {
   formatClock,
   formatDuration,
@@ -30,9 +31,14 @@ const escape = (value: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const JsonLabelKey = Schema.fromJsonString(Schema.Array(Schema.String));
+
 const ELLIPSIS = '\u{2026}';
+
 const CHECK = '\u{2713}';
+
 const CROSS = '\u{2717}';
+
 const DOT = ' \u{b7} ';
 
 const clip = (value: string, max: number): string =>
@@ -41,10 +47,15 @@ const clip = (value: string, max: number): string =>
 /** A glyph's rough advance in em for the report's system sans, erring wide. */
 const advance = (char: string): number => {
   if (/[ijlI.,:;'|!]/.test(char)) return 0.28;
+
   if (/[ frt()[\]{}/\\"-]/.test(char)) return 0.37;
+
   if (/[MW@%]/.test(char)) return 0.92;
+
   if (/[mw]/.test(char)) return 0.78;
+
   if (/[A-Z0-9#&]/.test(char)) return 0.66;
+
   return (char.codePointAt(0) ?? 0) >= 0x2000 ? 1 : 0.585;
 };
 
@@ -54,10 +65,13 @@ const ems = (text: string): number =>
 /** Clip text with an ellipsis so its estimated width at fontPx fits in px. */
 const fit = (text: string, px: number, fontPx: number, bold = false): string => {
   const room = px / (fontPx * (bold ? 1.04 : 1));
+
   if (ems(text) <= room) return text;
   const chars = Array.from(text);
   let width = ems(text) + advance(ELLIPSIS);
+
   while (chars.length > 0 && width > room) width -= advance(chars.pop() ?? '');
+
   return chars.join('').trimEnd() + ELLIPSIS;
 };
 
@@ -70,9 +84,13 @@ const tip = (lines: ReadonlyArray<string | undefined>): string =>
 
 const statusWord = (status: Status | undefined, open = false): string => {
   if (open) return 'still running';
+
   if (status === 'fail') return 'failed';
+
   if (status === 'skip') return 'skipped';
+
   if (status === 'ok') return 'passed';
+
   return '';
 };
 
@@ -81,6 +99,7 @@ const costText = (event: TraceEvent): string | undefined => {
     event.secs !== undefined ? formatDuration(event.secs * 1000) : undefined,
     event.calls !== undefined ? plural(event.calls, 'call') : undefined,
   ].filter((bit): bit is string => bit !== undefined);
+
   return bits.length > 0 ? bits.join(', ') : undefined;
 };
 
@@ -95,14 +114,17 @@ const timeline = (model: RunModel): string => {
   const laneGap = 10;
   const span = Math.max(1000, model.t1 - model.t0);
   const x = (at: number) => gutter + ((at - model.t0) / span) * (width - gutter - right);
+
   const laneY = new Map(
     model.lanes.map((lane, index) => [lane.id, top + index * (laneHeight + laneGap)]),
   );
+
   const plotBottom = top + model.lanes.length * (laneHeight + laneGap) - laneGap;
   const height = plotBottom + 46;
   const parts: Array<string> = [];
 
   const step = (TICKS.find((seconds) => span / 1000 / seconds <= 10) ?? 86400) * 1000;
+
   for (let at = Math.ceil(model.t0 / step) * step; at <= model.t1; at += step) {
     const px = num(x(at));
     const label = formatClock(at).slice(0, step < 60000 ? 8 : 5);
@@ -152,15 +174,18 @@ const timeline = (model: RunModel): string => {
 
   for (const [index, interval] of model.intervals.entries()) {
     const y0 = laneY.get(interval.lane);
+
     if (y0 === undefined) continue;
     const inset = Math.min(interval.depth, 2) * 7;
     const x0 = x(interval.from);
     const full = x(interval.to) - x0;
     const w = Math.max(2, full > 6 ? full - 2 : full);
     let cls: string = interval.family;
+
     if (interval.family === 'ci') {
       cls = interval.open ? 'ci-open' : interval.status === 'fail' ? 'ci-fail' : 'ci-ok';
     }
+
     const ending = interval.end?.summary ?? '';
     parts.push(
       '<rect x="' +
@@ -193,6 +218,7 @@ const timeline = (model: RunModel): string => {
         '/>',
     );
     const room = w - 12;
+
     if (interval.family === 'phase' && room >= 36 && laneHeight - inset * 2 >= 16) {
       parts.push(
         '<clipPath id="bar' +
@@ -216,6 +242,7 @@ const timeline = (model: RunModel): string => {
           '</text>',
       );
     }
+
     if (interval.family !== 'phase' && !interval.open && interval.status !== undefined) {
       if (interval.status === 'skip') continue;
       const ok = interval.status === 'ok';
@@ -235,10 +262,12 @@ const timeline = (model: RunModel): string => {
 
   for (const event of model.events) {
     const y0 = laneY.get(event.actor);
+
     if (y0 === undefined) continue;
     const cx = x(event.at);
     const cy = y0 + laneHeight / 2;
     const when = formatClock(event.at);
+
     if (event.kind === 'friction') {
       if (event.secs !== undefined && event.secs > 0) {
         const from = x(event.at - event.secs * 1000);
@@ -252,6 +281,7 @@ const timeline = (model: RunModel): string => {
             '" height="5" class="strip"/>',
         );
       }
+
       parts.push(
         '<path d="M' +
           num(cx) +
@@ -390,6 +420,7 @@ const OUTPUT_TYPES = new Set(['pr', 'branch', 'commit', 'issue', 'url']);
 
 /** Joins the parts of a node id that is not a ref, so it never equals one. */
 const SEP = '\u{0}';
+
 const PLAYBOOK = SEP + 'playbook';
 
 const skillName = (name: string | undefined): string | undefined => name?.replace(/^mf-mode-/, '');
@@ -404,6 +435,7 @@ const nodeState = (status: Status | undefined, open: boolean): string =>
 const storyGrid = (story: Story) => {
   const boxes: Array<Box> = [];
   const wires: Array<Wire> = [];
+
   const output = (out: StoryOutput, col: number, row: number, from: string) => {
     const type = refType(out.ref);
     boxes.push({
@@ -417,6 +449,7 @@ const storyGrid = (story: Story) => {
     });
     wires.push({ from, to: out.ref, kind: 'lane', fail: out.fail, label: '' });
   };
+
   const worker = (w: StoryWorker, row: number, from: string) => {
     const id = 'worker' + SEP + boxes.length;
     boxes.push({
@@ -439,16 +472,21 @@ const storyGrid = (story: Story) => {
     });
     wires.push({ from, to: id, kind: 'lane', fail: false, label: '' });
     w.outputs.forEach((out, index) => output(out, 2, row + index, id));
+
     return Math.max(1, w.outputs.length);
   };
+
   /** Draws a spine node's lanes from its own row down; returns the rows they take. */
   const lanes = (lane: StoryLane, top: number, from: string): number => {
     let row = top;
+
     for (const out of lane.outputs) {
       output(out, 1, row, from);
       row += 1;
     }
+
     for (const w of lane.workers) row += worker(w, row, from);
+
     return Math.max(1, row - top);
   };
 
@@ -487,23 +525,29 @@ const storyGrid = (story: Story) => {
     previous = id;
     row += lanes(step, row, id);
   });
+
   for (const link of story.links) {
     wires.push({ from: link.from, to: link.to, kind: 'link', fail: link.fail, label: link.label });
   }
+
   return { boxes, wires, rows: row };
 };
 
 /** Fit a node title to px; a URL loses the middle of its path, so its host and its last segments stay. */
 const fitLabel = (box: Box, px: number): string => {
   const fitted = fit(box.label, px, 12.5, true);
+
   if (box.cls !== 'url' || fitted === box.label) return fitted;
   const [host = '', ...segments] = box.label.split('/');
   let tail = '';
+
   for (const segment of segments.toReversed()) {
     const next = host + '/' + ELLIPSIS + '/' + segment + tail;
+
     if (fit(next, px, 12.5, true) !== next) break;
     tail = '/' + segment + tail;
   }
+
   return tail === '' ? fitted : host + '/' + ELLIPSIS + tail;
 };
 
@@ -515,29 +559,35 @@ const paths = (model: RunModel): string => {
   const columnWidth = 296;
   const rowHeight = 62;
   const margin = 12;
+
   const at = new Map(
     boxes.map((box) => [
       box.id,
       { x: margin + box.col * columnWidth, y: margin + box.row * rowHeight },
     ]),
   );
+
   const sameColumn = wires.some(
     (wire) => wire.kind === 'link' && at.get(wire.from)?.x === at.get(wire.to)?.x,
   );
+
   const columns = Math.max(...boxes.map((box) => box.col)) + 1;
   const width = margin * 2 + (columns - 1) * columnWidth + nodeWidth + (sameColumn ? 130 : 0);
   const height = margin * 2 + (rows - 1) * rowHeight + nodeHeight + 24;
   const parts: Array<string> = [];
   const labels: Array<string> = [];
   const labelled = new Set<string>();
+
   for (const wire of wires) {
     const a = at.get(wire.from);
     const b = at.get(wire.to);
+
     if (a === undefined || b === undefined) continue;
     let d: string;
     let mx: number;
     let my: number;
     let anchor = 'middle';
+
     if (wire.kind === 'spine') {
       const x1 = a.x + nodeWidth / 2;
       d = 'M' + x1 + ',' + (a.y + nodeHeight) + ' L' + x1 + ',' + (b.y - 2);
@@ -603,6 +653,7 @@ const paths = (model: RunModel): string => {
       mx = (x1 + x2) / 2;
       my = dip - 4;
     }
+
     parts.push(
       '<path d="' +
         d +
@@ -612,11 +663,14 @@ const paths = (model: RunModel): string => {
         (wire.fail ? '-fail' : '') +
         ')"/>',
     );
-    const labelKey = JSON.stringify([wire.from, wire.label]);
+    const labelKey = Schema.encodeSync(JsonLabelKey)([wire.from, wire.label]);
+
     if (wire.label !== '' && !labelled.has(labelKey)) {
       labelled.add(labelKey);
+
       const room =
         anchor === 'start' ? width - mx - 4 : Math.min(150, 2 * Math.min(mx, width - mx) - 8);
+
       labels.push(
         '<text x="' +
           num(mx) +
@@ -632,8 +686,10 @@ const paths = (model: RunModel): string => {
       );
     }
   }
+
   for (const [index, box] of boxes.entries()) {
     const p = at.get(box.id);
+
     if (p === undefined) continue;
     parts.push(
       '<g class="node ' +
@@ -676,6 +732,7 @@ const paths = (model: RunModel): string => {
         '</text></g></g>',
     );
   }
+
   return (
     '<svg viewBox="0 0 ' +
     width +
@@ -717,9 +774,13 @@ const refsText = (refs: ReadonlyArray<string>): string =>
 
 const badge = (status: Status | undefined, open = false): string => {
   if (open) return '<span class="badge muted">' + ELLIPSIS + ' still running</span>';
+
   if (status === 'fail') return '<span class="badge critical">' + CROSS + ' failed</span>';
+
   if (status === 'skip') return '<span class="badge muted">skipped</span>';
+
   if (status === 'ok') return '<span class="badge good">' + CHECK + ' passed</span>';
+
   return '';
 };
 
@@ -803,14 +864,16 @@ const SCRIPT = [
 
 export const renderReport = (model: RunModel, source: string): string => {
   const facts = [
-    new Date(model.t0).toISOString().slice(0, 10),
+    DateTime.formatIso(DateTime.makeUnsafe(model.t0)).slice(0, 10),
     ...Object.entries(model.runStart?.attrs ?? {}).map(([key, value]) => key + ' ' + value),
     plural(model.events.length, 'event'),
     model.runEnd === undefined
       ? 'no run.end yet'
       : 'run ' + (statusWord(model.runEnd.status) || 'ended'),
   ];
+
   const longest = Math.max(1, ...model.workers.map((w) => w.to - w.from));
+
   const workerRows = model.workers.map((w) => [
     '<b>' + escape(w.id) + '</b><br><span class="when">' + escape(clip(w.task, 80)) + '</span>',
     escape(w.model),
@@ -831,7 +894,9 @@ export const renderReport = (model: RunModel, source: string): string => {
       (w.result !== '' ? '<br>' + escape(w.result) : '') +
       (w.outputs.length > 0 ? '<br>' + refsText(w.outputs) : ''),
   ]);
+
   const of = (kind: Kind) => model.events.filter((event) => event.kind === kind);
+
   const frictionRows = of('friction').map((event) => [
     when(event.at),
     escape(event.actor),
@@ -839,6 +904,7 @@ export const renderReport = (model: RunModel, source: string): string => {
     escape(costText(event) ?? ''),
     escape(event.note ?? ''),
   ]);
+
   const checkRows = of('check').map((event) => [
     when(event.at),
     escape(event.actor),
@@ -847,17 +913,20 @@ export const renderReport = (model: RunModel, source: string): string => {
       refsText(event.refs),
     badge(event.status ?? 'ok'),
   ]);
+
   const decisionRows = of('decision').map((event) => [
     when(event.at),
     escape(event.actor),
     escape(event.summary) + refsText(event.refs),
     escape(event.note ?? ''),
   ]);
+
   const todoRows = of('todo').map((event) => [
     escape(event.summary) +
       (event.note !== undefined ? '<br><span class="when">' + escape(event.note) + '</span>' : ''),
     refsText(event.refs),
   ]);
+
   const phaseRows = model.intervals
     .filter((interval) => interval.family === 'phase')
     .map((phase) => [
@@ -868,6 +937,7 @@ export const renderReport = (model: RunModel, source: string): string => {
       phase.end?.calls === undefined ? '' : String(phase.end.calls),
       badge(phase.status, phase.open),
     ]);
+
   const logRows = model.events.map((event) => [
     when(event.at),
     escape(event.actor),
@@ -885,6 +955,7 @@ export const renderReport = (model: RunModel, source: string): string => {
         .join(', '),
     ),
   ]);
+
   const health = model.problems.map((problem) => ['line ' + problem.line, escape(problem.message)]);
 
   return [

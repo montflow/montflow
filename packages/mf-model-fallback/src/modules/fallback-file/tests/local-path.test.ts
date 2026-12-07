@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { FallbackTrigger } from '../../fallback-trigger/index.js';
 import { ModelChain } from '../../model-chain/index.js';
 import { FallbackFile } from '../index.js';
@@ -11,6 +11,7 @@ import { FallbackFile } from '../index.js';
 const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.gen(function* () {
     const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+
     return yield* use(root).pipe(
       Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
     );
@@ -34,7 +35,7 @@ Vitest.describe('FallbackFile.read runtime', () => {
           `{
   "plugins": [
     {
-      "package": ${JSON.stringify(spec)},
+      "package": ${Schema.encodeSync(Schema.fromJsonString(Schema.Json))(spec)},
       "options": {
         "chain": ["a/one", "b/two"],
         "triggers": ["auth", "quota"]

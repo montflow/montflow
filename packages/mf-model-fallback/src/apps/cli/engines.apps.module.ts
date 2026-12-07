@@ -89,6 +89,7 @@ const legacyRead = (
 const snapshot = (scope: Scope): Effect.Effect<FallbackStore.Snapshot, string> =>
   Effect.gen(function* () {
     const legacy = yield* legacyRead(scope.cwd);
+
     return yield* FallbackStore.resolveWith(scope.cwd, legacy.config, legacy.issue);
   });
 
@@ -145,10 +146,13 @@ export const models = (
 ): Effect.Effect<ModelsResult, string> =>
   Effect.gen(function* () {
     const prefs = yield* deps.preferences();
+
     const candidates = yield* deps
       .catalog(catalogInput(scope))
       .pipe(Effect.catch((error) => Effect.fail(error.reason)));
+
     const ranked = ModelCatalog.rank(candidates, prefs);
+
     return {
       available: ranked.slice(0, limit),
       suggested: ModelCatalog.suggest(ranked, prefs, Math.min(limit, 3)),
@@ -179,11 +183,13 @@ export interface SetResult {
 const parseTriggers = (ids: ReadonlyArray<string>): ReadonlyArray<FallbackTrigger.Trigger> =>
   ids.map((id) => {
     const trigger = FallbackTrigger.from(id);
+
     if (trigger === undefined) {
       throw new Error(
         `Unknown trigger '${id}'. Known triggers: ${FallbackTrigger.all.join(', ')}.`,
       );
     }
+
     return trigger;
   });
 
@@ -203,9 +209,11 @@ const checkCatalog = (
       Effect.map((candidates) => ({ ok: true as const, candidates })),
       Effect.catch((error) => Effect.succeed({ ok: false as const, reason: error.reason })),
     );
+
     if (!loaded.ok) {
       return { unknown: [], checked: false, note: loaded.reason };
     }
+
     return {
       unknown: ModelCatalog.unknown(chain, loaded.candidates),
       checked: true,
@@ -224,26 +232,33 @@ export const set = (
       try: () => ModelChain.parse(input.chain),
       catch: (cause) => `Invalid chain entry: ${reasonOf(cause)}`,
     });
+
     if (chain.length === 0) {
       return yield* Effect.fail(
         'Chain is empty. Pass --chain <provider/model>[,<provider/model>...].',
       );
     }
+
     const triggers = yield* Effect.try({
       try: () =>
         input.triggers === undefined ? FallbackTrigger.defaults : parseTriggers(input.triggers),
       catch: (cause) => reasonOf(cause),
     });
+
     const catalog = yield* checkCatalog(scope, chain, deps);
+
     if (catalog.unknown.length > 0 && !input.allowUnknown) {
       return yield* Effect.fail(
         `Unknown model(s): ${catalog.unknown.join(', ')}. Run \`mf-model-fallback models\`, or pass --allow-unknown.`,
       );
     }
+
     const written = yield* FallbackStore.write(scope.cwd, { chain, triggers }).pipe(
       Effect.catch((error) => Effect.fail(error.reason)),
     );
+
     const pending = yield* legacyRead(scope.cwd);
+
     return {
       path: written.path,
       changed: written.changed,
@@ -268,23 +283,29 @@ export interface MigrateResult {
 export const migrate = (scope: Scope): Effect.Effect<MigrateResult, string> =>
   Effect.gen(function* () {
     const fallback = yield* legacyStrict(scope.cwd);
+
     if (fallback === undefined) {
       return yield* Effect.fail(
         'Nothing to migrate: no chain in opencode.jsonc options. Write one with `set`.',
       );
     }
+
     const existing = yield* FallbackStore.read(scope.cwd);
+
     if (existing.present && existing.issues.length === 0) {
       return yield* Effect.fail(
         `${FallbackStore.file(scope.cwd)} is already valid; remove it first if the legacy options should win.`,
       );
     }
+
     const written = yield* FallbackStore.write(scope.cwd, fallback).pipe(
       Effect.catch((error) => Effect.fail(error.reason)),
     );
+
     const cleared = yield* FallbackFile.clearOptions(scope.cwd).pipe(
       Effect.catch((error) => Effect.fail(error.reason)),
     );
+
     return {
       path: written.path,
       changed: written.changed,
@@ -310,26 +331,33 @@ export const verify = (
 ): Effect.Effect<VerifyResult, string> =>
   Effect.gen(function* () {
     const value = yield* snapshot(scope);
+
     if (value.issues.length > 0) {
       const details = value.issues.map((issue) => `${issue.field}: ${issue.message}`).join('; ');
+
       return yield* Effect.fail(
         `${value.path} is invalid (${details}). Run \`mf-model-fallback status\` for the full report.`,
       );
     }
+
     if (value.config.chain.length === 0) {
       return yield* Effect.fail(
         `No fallback chain configured (${value.path}). Run \`mf-model-fallback set --chain ...\`.`,
       );
     }
+
     const candidates = yield* deps
       .catalog(catalogInput(scope))
       .pipe(Effect.catch((error) => Effect.fail(error.reason)));
+
     const unknown = ModelCatalog.unknown(value.config.chain, candidates);
+
     if (unknown.length > 0) {
       return yield* Effect.fail(
         `Unknown model(s) in ${value.path}: ${unknown.join(', ')}. Run \`mf-model-fallback models\` and update the chain.`,
       );
     }
+
     return {
       path: value.path,
       chain: value.config.chain,
@@ -355,13 +383,17 @@ export const remove = (scope: Scope): Effect.Effect<RemoveResult, string> =>
       Effect.map((written) => ({ changed: written.changed, warning: undefined })),
       Effect.catch((error) => Effect.succeed({ changed: false, warning: error.reason })),
     );
+
     const store = yield* FallbackStore.remove(scope.cwd).pipe(
       Effect.catch((error) => Effect.fail(error.reason)),
     );
+
     const path = FallbackStore.file(scope.cwd);
+
     if (cleared.warning === undefined) {
       return { path, changed: store.changed, cleared: cleared.changed };
     }
+
     return { path, changed: store.changed, cleared: cleared.changed, warning: cleared.warning };
   });
 

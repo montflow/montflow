@@ -26,6 +26,7 @@ const loadSkill = (cwd: string, id: string): Effect.Effect<Skill.Skill, string> 
   Effect.gen(function* () {
     const skills = yield* SkillStore.list(cwd);
     const found = skills.find((skill) => skill.id === id);
+
     return found === undefined
       ? yield* Effect.fail(
           `Unknown skill '${id}'. Run \`/mf-skills list\` to see the available names.`,
@@ -80,6 +81,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
         execute: (input) =>
           Effect.gen(function* () {
             const inject = yield* loadInjects(ports.cwd, input.inject ?? []);
+
             return yield* reportDispatch(
               dispatch.generateFor(
                 ports.cwd,
@@ -110,6 +112,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
           Effect.gen(function* () {
             const skill = yield* loadSkill(ports.cwd, input.name);
             const inject = yield* loadInjects(ports.cwd, input.inject ?? []);
+
             return yield* reportDispatch(
               dispatch.modifyFor(
                 ports.cwd,
@@ -141,6 +144,7 @@ const registerDispatchTools = (ports: ServerPorts): Effect.Effect<void, never, S
           Effect.gen(function* () {
             const skill = yield* loadSkill(ports.cwd, input.name);
             const inject = yield* loadInjects(ports.cwd, input.inject ?? []);
+
             return yield* reportDispatch(
               dispatch.transformFor(
                 ports.cwd,

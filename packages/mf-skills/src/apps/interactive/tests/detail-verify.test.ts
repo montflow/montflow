@@ -37,6 +37,7 @@ const scriptedUi = (answers: {
   readonly notifies?: Array<string>;
 }): Interactive.InteractiveUi => {
   let si = 0;
+
   return {
     select: (_title, _choices) => Promise.resolve(answers.selects?.[si++]),
     confirm: () => Promise.resolve(false),
@@ -75,8 +76,10 @@ const menuQueue = (
   answers: ReadonlyArray<string | undefined>,
 ): Interactive.MenuFn => {
   let mi = 0;
+
   return (title, info, options) => {
     seen.push({ title, info, options });
+
     return Effect.succeed(answers[mi++]);
   };
 };
@@ -124,6 +127,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['mf-test-skill', 'Back'] });
       yield* Interactive.run(
         'browse',
@@ -149,6 +153,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['mf-test-skill', 'Back'] });
       yield* Interactive.run(
         'browse',
@@ -170,11 +175,13 @@ Vitest.describe('Interactive.detail verify panel', () => {
   Vitest.it.effect('re-verify notifies the issue list and returns to the menu', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
+
       const seen: Array<{
         readonly title: string;
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({ selects: ['mf-test-skill', 'Back'], notifies });
       yield* Interactive.run(
         'browse',
@@ -195,22 +202,27 @@ Vitest.describe('Interactive.detail verify panel', () => {
       const notifies: Array<string> = [];
       const saved: Array<string> = [];
       const received: Array<Interactive.ModifyInput> = [];
+
       const seen: Array<{
         readonly title: string;
         readonly info: ReadonlyArray<string>;
         readonly options: ReadonlyArray<string>;
       }> = [];
+
       const ui = scriptedUi({
         selects: ['mf-test-skill', 'Continue with checked skills', 'Back'],
         notifies,
       });
+
       const env: Interactive.CommandEnv = {
         ...envFor(ui, menuQueue(seen, ['Transform to standard', 'Back'])),
         transform: (input) => {
           received.push(input);
+
           return Effect.succeed(input.skill);
         },
       };
+
       yield* Interactive.run(
         'browse',
         env,

@@ -7,6 +7,7 @@ import * as Vitest from '@effect/vitest';
 import { Reference, ReferenceStore, Verifier } from '../../../index.js';
 
 const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+
 const Live = Layer.provide(ReferenceStore.Default, NodeLive);
 
 /** A throwaway workspace root. */
@@ -19,6 +20,7 @@ const ENTRY = Reference.Reference.make({
   purpose: 'Effect v4 source, published upstream as effect-smol.',
   added: '2026-07-22',
 });
+
 const BODY = '\n# Notes\n\nPinned for the runtime work.\n';
 
 Vitest.describe('ReferenceStore', () => {
@@ -132,6 +134,7 @@ Vitest.describe('ReferenceStore path safety', () => {
         const exists = yield* store.exists(root, name).pipe(Effect.flip);
         Vitest.expect(exists.reason).toBe(`Invalid reference name '${name}'.`);
       }
+
       Vitest.expect(
         yield* Effect.promise(() => readFile(join(outside, Reference.ENTRY_FILE), 'utf8')),
       ).toBe('name: secret\n');

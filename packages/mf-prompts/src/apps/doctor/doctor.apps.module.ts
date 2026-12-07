@@ -139,6 +139,7 @@ export const doctorGateMessage = (
       skill.status === 'mismatched' ||
       skill.status === 'blocked',
   );
+
   return [
     `Prompts skills are not ready: ${broken.map((skill) => `${skill.name} (${skill.detail ?? skill.status})`).join('; ')}.`,
     `Run \`${invocation}\` to repair, then retry.`,

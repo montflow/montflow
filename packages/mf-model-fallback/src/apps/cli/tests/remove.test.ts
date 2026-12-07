@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { FallbackStore } from '../../../modules/index.js';
 import { remove } from '../index.js';
 
@@ -11,6 +11,7 @@ import { remove } from '../index.js';
 const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.gen(function* () {
     const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+
     return yield* use(root).pipe(
       Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
     );
@@ -34,7 +35,9 @@ const seedOptions = (root: string, options: string): Effect.Effect<void> =>
   );
 
 const readJson = (path: string): Effect.Effect<unknown> =>
-  Effect.promise(() => readFile(path, 'utf8')).pipe(Effect.map((text) => JSON.parse(text)));
+  Effect.promise(() => readFile(path, 'utf8')).pipe(
+    Effect.map((text) => Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(text)),
+  );
 
 Vitest.describe('Engines.remove runtime', () => {
   Vitest.it.effect('deletes the store and clears the legacy options', () =>

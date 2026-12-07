@@ -9,6 +9,7 @@ Vitest.describe('Profiles.rename', () => {
         Profiles.make('code-reviewer', 'Reviews code'),
         'security-auditor',
       );
+
       Vitest.expect(renamed.name).toBe('security-auditor');
     }),
   );

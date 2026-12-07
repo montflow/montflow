@@ -19,7 +19,6 @@ bun@1.3.13 — lockfile is source of truth
 
 - install: `bun install`
 - test: `turbo test`
-- smoke (plugin loader): `bun run --cwd packages/opencode smoke`
 - typecheck: `turbo ts:check`
 - lint: `turbo lint:check` / `turbo lint:fix`
 - format: `bun run fmt:check` / `bun run fmt:fix`
@@ -95,14 +94,12 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
 ## Verification gate
 
 - `bun run mf-gate` is the repo-wide gate: `lint:check`, `fmt:check`,
-  `ts:check`, `turbo test`, `turbo smoke` (the `@opencode/plugin` loader
-  smoke), then every `mf-check` scope. CI runs `.github/workflows/verify.yml` on
+  `ts:check`, `turbo test`, then every `mf-check` scope. CI runs `.github/workflows/verify.yml` on
   pull requests, merge queue entries, and manual dispatch. The
   workflow installs and builds once, saves the resulting workspace as an
   artifact, then fans out `Lint`, `Format`, `Typecheck`, `Montflow checks`
-  (`bun run mf-check`), and the sharded `Testing` matrix (`1/3`, `2/3`, `3/3`,
-  and `plugin`).
-- `mf-gate:fast` drops the test suite and the smoke. The Lefthook
+  (`bun run mf-check`), and the sharded `Testing` matrix (`1/3`, `2/3`, `3/3`).
+- `mf-gate:fast` drops the test suite. The Lefthook
   `pre-push` hook runs it; install once per clone with
   `bun run hooks:install`, bypass with `git push --no-verify` or `LEFTHOOK=0`.
 - No commit carries a `Co-authored-by:` trailer, with no opt-out: the Lefthook

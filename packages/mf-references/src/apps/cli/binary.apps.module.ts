@@ -45,6 +45,7 @@ const readLineReader: UpdateWizard.WizardInput['readLine'] = (prompt) =>
       rl.close();
       resume(Effect.fail(new UpdateWizard.WizardCancel('cancel')));
     });
+
     return Effect.void;
   });
 
@@ -134,11 +135,14 @@ const doctorCommand = Command.make(
   (config) =>
     Effect.gen(function* () {
       const root = yield* Engines.rootOf(scope(config.dir));
+
       const result = yield* Engines.doctor(root, {
         check: config.check,
         invocation: INVOCATION,
       });
+
       yield* Console.log(Renderers.doctor(result, renderMode(config)));
+
       if (!result.healthy) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(
@@ -194,7 +198,9 @@ const verifyCommand = Command.make(
         clones: config.clones,
         invocation: INVOCATION,
       });
+
       yield* Console.log(Renderers.verify(reportValue, renderMode(config)));
+
       if (reportValue.issueCount > 0) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(
@@ -222,8 +228,11 @@ const addCommand = Command.make(
         purpose: opt(config.purpose),
         invocation: INVOCATION,
       });
+
       yield* Console.log(Renderers.added(result, renderMode(config)));
+
       if (result.kind === 'refused' || result.kind === 'failed') yield* exitFailed;
+
       if (result.kind === 'routed' && Renderers.updateFailed(result.update)) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(
@@ -249,23 +258,29 @@ const updateCommand = Command.make(
   (config) =>
     Effect.gen(function* () {
       const target = opt(config.target);
+
       if (config.all && target !== undefined) {
         return yield* usage(`usage: pass either <name|url> or --all, not both`);
       }
+
       if (!config.all && target === undefined) {
         return yield* usage(
           `usage: ${INVOCATION} update <name|url> (or ${INVOCATION} update --all)`,
         );
       }
+
       const targetFlags = [config.ref, config.latest, config.wizard].filter(Boolean).length;
+
       if (targetFlags > 1) {
         return yield* usage(
           `usage: --ref, --latest, and --wizard are mutually exclusive; pass one target`,
         );
       }
+
       if (config.wizard && config.all) {
         return yield* usage(`usage: --wizard prompts for one entry; pass <name>, not --all`);
       }
+
       if (config.all) {
         const reportValue = yield* Engines.updateAll(scope(config.dir), {
           force: config.force,
@@ -273,11 +288,16 @@ const updateCommand = Command.make(
           latest: config.latest,
           invocation: INVOCATION,
         });
+
         yield* Console.log(Renderers.updatedAll(reportValue, renderMode(config)));
+
         if (reportValue.failed) yield* exitFailed;
+
         return;
       }
+
       if (target === undefined) return;
+
       const result =
         config.wizard || (opt(config.ref) === undefined && !config.latest && isInteractiveCli())
           ? yield* Engines.updateWizard(scope(config.dir), target, {
@@ -291,7 +311,9 @@ const updateCommand = Command.make(
               latest: config.latest,
               invocation: INVOCATION,
             });
+
       yield* Console.log(Renderers.updated(result, renderMode(config)));
+
       if (Renderers.updateFailed(result)) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(
@@ -319,10 +341,13 @@ const syncCommand = Command.make(
         all: config.all,
         invocation: INVOCATION,
       });
+
       if ('kind' in result) {
         return yield* refuse(result.message);
       }
+
       yield* Console.log(Renderers.synced(result, renderMode(config)));
+
       if (result.failed) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(
@@ -350,10 +375,13 @@ const statusCommand = Command.make(
         fetch: config.fetch,
         invocation: INVOCATION,
       });
+
       if ('kind' in result) {
         return yield* refuse(result.message);
       }
+
       yield* Console.log(Renderers.status(result, renderMode(config)));
+
       if (result.refused) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(

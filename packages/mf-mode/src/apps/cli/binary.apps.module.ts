@@ -80,12 +80,16 @@ const optionalBoolean = (name: string, description: string) =>
   Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
 const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');
+
 const verboseFlag = optionalBoolean('verbose', 'Add detail to the same output.');
+
 const harnessFlag = optionalString(
   'harness',
   `The harness you are running in (${Roles.HARNESSES.join(', ')}). Detected when omitted.`,
 );
+
 const roleArgument = Argument.String('role').pipe(
   Argument.withDescription(`Role name: ${Roles.ROLES.join(', ')}.`),
 );
@@ -150,6 +154,7 @@ const verifyCommand = Command.make(
     Effect.gen(function* () {
       const report = yield* Engines.verify(rootOf(config.dir));
       yield* Console.log(Renderers.verify(report, config));
+
       if (report.errorCount > 0) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(
@@ -203,6 +208,7 @@ const doctorCommand = Command.make(
     Effect.gen(function* () {
       const result = yield* Engines.doctor(rootOf(config.dir), config.check);
       yield* Console.log(result.message);
+
       if (!result.healthy) yield* exitFailed;
     }),
 ).pipe(
@@ -223,6 +229,7 @@ const verifyAllCommand = Command.make(
   (config) =>
     Effect.gen(function* () {
       const root = rootOf(config.dir);
+
       const sections: ReadonlyArray<{
         readonly name: string;
         readonly run: Effect.Effect<
@@ -252,15 +259,21 @@ const verifyAllCommand = Command.make(
           ),
         },
       ];
+
       let failed = false;
+
       for (const section of sections) {
         yield* Console.log(`section=${section.name}`);
+
         const outcome = yield* section.run.pipe(
           Effect.catch((message) => Effect.succeed({ text: message, errors: 1 })),
         );
+
         yield* Console.log(outcome.text);
+
         if (outcome.errors > 0) failed = true;
       }
+
       if (failed) yield* exitFailed;
     }),
 ).pipe(
@@ -367,7 +380,9 @@ const prCheckCommand = Command.make(
         bodyFile: config.bodyFile,
         title: Option.getOrUndefined(config.title),
       });
+
       yield* Console.log(Pr.render(report, { human: config.human }));
+
       if (report.errors > 0) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(
@@ -413,6 +428,7 @@ const workspaceVerifyCommand = Command.make(
     Effect.gen(function* () {
       const report = yield* WorkspaceEngines.verify(rootOf(config.dir));
       yield* Console.log(WorkspaceRenderers.verify(report, config));
+
       if (report.errorCount > 0) yield* exitFailed;
     }).pipe(Effect.catch(refuse)),
 ).pipe(

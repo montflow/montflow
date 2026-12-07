@@ -43,28 +43,36 @@ const MANIFEST: PayloadManifest = {
 };
 
 const SKILL_FILES = { 'SKILL.md': '# demo skill\n', 'CHANGELOG.md': '# changelog\n' };
+
 const PROFILE_FILES = { 'PROFILE.md': '# demo profile\n' };
+
 const PROMPT_TEXT = '{"name":"demo-prompt"}\n';
 
 /** Write a package tree that the manifest points at. */
 const makePackage = (root: string): string => {
   const pkg = NodePath.join(root, 'package');
   Fs.mkdirSync(NodePath.join(pkg, 'skills', 'demo-skill'), { recursive: true });
+
   for (const [file, text] of Object.entries(SKILL_FILES)) {
     Fs.writeFileSync(NodePath.join(pkg, 'skills', 'demo-skill', file), text);
   }
+
   Fs.mkdirSync(NodePath.join(pkg, 'profiles', 'demo-profile'), { recursive: true });
+
   for (const [file, text] of Object.entries(PROFILE_FILES)) {
     Fs.writeFileSync(NodePath.join(pkg, 'profiles', 'demo-profile', file), text);
   }
+
   Fs.mkdirSync(NodePath.join(pkg, 'prompts'), { recursive: true });
   Fs.writeFileSync(NodePath.join(pkg, 'prompts', 'demo-prompt.json'), PROMPT_TEXT);
+
   return pkg;
 };
 
 /** A workspace root and package root pair. */
 const fixture = () => {
   const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-payload-doctor-'));
+
   return { root, pkg: makePackage(root) };
 };
 
@@ -87,12 +95,14 @@ const run = (root: string, pkg: string, check = false, embedded: EmbeddedPayload
 const snapshot = (root: string): ReadonlyArray<string> => {
   if (!Fs.existsSync(root)) return [];
   const out: Array<string> = [];
+
   const walk = (dir: string): void => {
     for (const entry of Fs.readdirSync(dir, { withFileTypes: true }).toSorted((a, b) =>
       a.name.localeCompare(b.name),
     )) {
       const full = NodePath.join(dir, entry.name);
       const relative = NodePath.relative(root, full);
+
       if (entry.isSymbolicLink()) {
         out.push(`${relative} -> ${Fs.readlinkSync(full)}`);
       } else if (entry.isDirectory()) {
@@ -103,7 +113,9 @@ const snapshot = (root: string): ReadonlyArray<string> => {
       }
     }
   };
+
   walk(root);
+
   return out;
 };
 
@@ -255,10 +267,12 @@ Vitest.describe('runPayloadDoctor', () => {
 
   Vitest.it('uses the embedded bytes when the package directory is absent', async () => {
     const { root } = fixture();
+
     const embedded: EmbeddedPayload = {
       ...EMPTY,
       skill: { 'demo-skill': SKILL_FILES },
     };
+
     const result = await run(root, 'does-not-exist', false, embedded);
     Vitest.expect(result.healthy).toBe(false);
     Vitest.expect(result.payloads[0]?.status).toBe('installed');
@@ -276,16 +290,19 @@ Vitest.describe('runPayloadDoctor', () => {
 
   Vitest.it('a broken manifest is a blocked run, never an empty success', async () => {
     const { root, pkg } = fixture();
+
     const loaded = loadManifest(
       { schema: 1, package: '@fixture/payload', payloads: [] },
       '@fixture/payload',
     );
+
     const result = await runPayloadDoctor(root, loaded, {
       check: true,
       packageRoot: pkg,
       embedded: EMPTY,
       invocation: 'mf-fixture doctor',
     }).pipe(Effect.runPromise);
+
     Vitest.expect(result.healthy).toBe(false);
     Vitest.expect(result.status).toBe('drifted');
     Vitest.expect(result.manifestFailure?.code).toBe('doctor.manifest-missing');
@@ -315,6 +332,7 @@ Vitest.describe('runPayloadDoctor', () => {
     );
     Fs.mkdirSync(NodePath.join(pkg, 'playbooks', 'bug-fix'), { recursive: true });
     Fs.writeFileSync(NodePath.join(pkg, 'playbooks', 'bug-fix', 'PLAYBOOK.md'), '# playbook\n');
+
     const manifest: PayloadManifest = {
       schema: 1,
       package: '@fixture/payload',
@@ -333,11 +351,13 @@ Vitest.describe('runPayloadDoctor', () => {
         },
       ],
     };
+
     const result = await runPayloadDoctor(
       root,
       { ok: true, manifest },
       { check: false, packageRoot: pkg, embedded: EMPTY, invocation: 'mf-fixture doctor' },
     ).pipe(Effect.runPromise);
+
     Vitest.expect(result.healthy).toBe(true);
     Vitest.expect(result.principles.map((payload) => payload.status)).toStrictEqual(['installed']);
     Vitest.expect(result.playbooks.map((payload) => payload.status)).toStrictEqual(['installed']);

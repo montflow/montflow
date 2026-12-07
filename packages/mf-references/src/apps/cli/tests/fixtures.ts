@@ -13,8 +13,10 @@ export const git = (cwd: string, args: ReadonlyArray<string>): Promise<string> =
     execFile('git', [...args], { cwd }, (error, stdout, stderr) => {
       if (error === null) {
         resolve(stdout.trim());
+
         return;
       }
+
       reject(new Error(stderr.trim() || error.message));
     });
   });
@@ -38,6 +40,7 @@ export const makeOrigin = async (): Promise<Origin> => {
   const first = await git(dir, ['rev-parse', 'HEAD']);
   await git(dir, ['tag', 'v1']);
   await git(dir, ['tag', '-a', 'v2', '-m', 'release']);
+
   return { dir, first };
 };
 
@@ -50,16 +53,19 @@ export const makeWorkspace = async (): Promise<string> => {
   await writeFile(join(root, 'workspace.txt'), 'workspace\n');
   await git(root, ['add', 'workspace.txt']);
   await git(root, ['commit', '-m', 'workspace']);
+
   return root;
 };
 
 /** Add one commit to an origin and return its id. */
 let advanceCounter = 0;
+
 export const advanceOrigin = async (dir: string): Promise<string> => {
   advanceCounter += 1;
   await writeFile(join(dir, 'file.txt'), `${advanceCounter}\n`);
   await git(dir, ['add', 'file.txt']);
   await git(dir, ['commit', '-m', 'advance']);
+
   return git(dir, ['rev-parse', 'HEAD']);
 };
 
@@ -77,11 +83,14 @@ export const makeClone = async (
   await git(dir, ['config', 'user.email', 'test@example.com']);
   await git(dir, ['config', 'user.name', 'Test']);
   await git(dir, ['remote', 'set-url', 'origin', url]);
+
   if (rewrite) await git(dir, ['config', `url.${origin}.insteadOf`, url]);
+
   return dir;
 };
 
 export const URL = 'https://example.test/montflow/fixture.git';
+
 export const PURPOSE = 'Fixture repo for the CLI engine.';
 
 /** One entry's fields, with defaults that pass verification. */
@@ -100,7 +109,9 @@ export const entry = (fields: EntryFields): Reference.Reference => {
     purpose: fields.purpose ?? PURPOSE,
     added: fields.added ?? '2026-10-26',
   };
+
   if (fields.ref === undefined) return Reference.Reference.make(base);
+
   return Reference.Reference.make({ ...base, ref: fields.ref });
 };
 
@@ -116,6 +127,7 @@ export const seedEntry = async (
     join(dir, Reference.ENTRY_FILE),
     Reference.encodeReferenceFile({ reference, body: '\n# Notes\n' }),
   );
+
   return reference;
 };
 
@@ -124,22 +136,17 @@ export const seedStoreRoot = async (root: string): Promise<void> => {
   await mkdir(join(root, Reference.STORE_DIR), { recursive: true });
 };
 
-export const readOrEmpty = async (path: string): Promise<string> => {
-  try {
-    return await readFile(path, 'utf8');
-  } catch {
-    return '';
-  }
-};
+export const readOrEmpty = (path: string): Promise<string> =>
+  Effect.tryPromise({ try: () => readFile(path, 'utf8'), catch: (cause) => cause }).pipe(
+    Effect.match({ onFailure: () => '', onSuccess: (text) => text }),
+    Effect.runPromise,
+  );
 
-export const pathExists = async (path: string): Promise<boolean> => {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-};
+export const pathExists = (path: string): Promise<boolean> =>
+  Effect.tryPromise({ try: () => access(path), catch: (cause) => cause }).pipe(
+    Effect.match({ onFailure: () => false, onSuccess: () => true }),
+    Effect.runPromise,
+  );
 
 export interface CallLog {
   readonly clone: Array<string>;
@@ -150,19 +157,21 @@ export const counters = (): CallLog => ({ clone: [], fetch: [] });
 
 /** Read the configured origin URL, without git's `insteadOf` rewriting. */
 const rawOrigin = (path: string): Effect.Effect<string | undefined> =>
-  Effect.promise(async () => {
-    try {
-      const value = await git(path, ['config', '--get', 'remote.origin.url']);
-      return value === '' ? undefined : value;
-    } catch {
-      return undefined;
-    }
-  });
+  Effect.tryPromise({
+    try: () => git(path, ['config', '--get', 'remote.origin.url']),
+    catch: (cause) => cause,
+  }).pipe(
+    Effect.match({
+      onFailure: () => undefined,
+      onSuccess: (value) => (value === '' ? undefined : value),
+    }),
+  );
 
 const rawOriginPort = Layer.unwrap(
   Effect.gen(function* () {
     const base = yield* Git.GitPort;
     const impl: Git.GitPortImpl = { ...base, origin: rawOrigin };
+
     return Layer.succeed(Git.GitPort, impl);
   }),
 ).pipe(Layer.provide(Git.Default));
@@ -172,6 +181,7 @@ export const recordingPort = (origin: string, calls: CallLog) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const base = yield* Git.GitPort;
+
       const impl: Git.GitPortImpl = {
         ...base,
         origin: rawOrigin,
@@ -179,19 +189,23 @@ export const recordingPort = (origin: string, calls: CallLog) =>
           Effect.gen(function* () {
             calls.clone.push(url);
             const result = yield* base.clone(origin, destination);
+
             if (result.ok) {
               yield* Effect.promise(() => git(destination, ['remote', 'set-url', 'origin', url]));
               yield* Effect.promise(() =>
                 git(destination, ['config', `url.${origin}.insteadOf`, url]),
               );
             }
+
             return result;
           }),
         fetch: (path) => {
           calls.fetch.push(path);
+
           return base.fetch(path);
         },
       };
+
       return Layer.succeed(Git.GitPort, impl);
     }),
   ).pipe(Layer.provide(Git.Default));
@@ -205,6 +219,7 @@ const composeLive = (
   const store = storeLayer.pipe(Layer.provide(nodeLive));
   const probe = CloneProbe.Default.pipe(Layer.provide(Layer.mergeAll(port, nodeLive)));
   const providers = Layer.mergeAll(port, nodeLive, store, probe);
+
   return Layer.mergeAll(providers, Git.GitLifecycleDefault.pipe(Layer.provide(providers)));
 };
 

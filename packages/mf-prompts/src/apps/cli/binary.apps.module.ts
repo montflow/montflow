@@ -104,6 +104,7 @@ const report = <A, R>(
 
 /** How this front end spells the actions, for the fix-it text it emits. */
 const BINARY_EXECUTE_INVOCATION = 'mf-prompts execute';
+
 const BINARY_DOCTOR_INVOCATION = 'mf-prompts doctor';
 
 /** Where the workspace root is for this invocation: `--dir` overrides the cwd. */
@@ -139,7 +140,9 @@ const doctorCommand = Command.make(
       const root = opt(config.dir) ?? process.cwd();
       const result = yield* Engines.doctor(root, config.check, BINARY_DOCTOR_INVOCATION);
       yield* Console.log(Renderers.doctor(result));
+
       if (!result.healthy) yield* exitFailed;
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(Command.withDescription('Install or verify the packaged prompt skills.'));
@@ -158,6 +161,7 @@ const listCommand = Command.make(
     report(
       Effect.gen(function* () {
         const status = yield* Engines.resolveListStatus(opt(config.status));
+
         return yield* Engines.list(scope(config.dir), { status });
       }),
       (prompts) => Renderers.list(prompts, { verbose: config.verbose, status: opt(config.status) }),
@@ -192,17 +196,20 @@ const executeCommand = Command.make(
         },
         config.name,
       );
+
       // A blocked plan is a refusal, not a crash: print it and exit non-zero
       // through the same path every other refusal takes.
       if (!resolved.ok) {
         return yield* report(Effect.fail(resolved.message), (text: string) => text);
       }
+
       // The binary owns no child-agent runtime: running a prompt needs a
       // ModelRuntime, which lives in the OpenCode extension. So this validates and
       // renders end to end, then prints what would be sent — which is what
       // makes it useful outside an OpenCode session. To actually execute, use
       // `/mf-prompts execute` or the `prompt_execute` OpenCode tool.
       yield* Console.log(`Rendered for ${resolved.model}:\n\n${resolved.text}`);
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(
@@ -233,16 +240,22 @@ const verifyCommand = Command.make(
   (config) =>
     Effect.gen(function* () {
       const name = opt(config.name);
+
       if (config.all || name === undefined) {
         const all = yield* Engines.verifyAll(scope(config.dir), { strict: config.strict });
         yield* Console.log(Renderers.verifyAll(all, { verbose: config.verbose }));
+
         // Warnings do not fail: only an issue that produced `valid: false` does.
         if (all.entries.some((entry) => !entry.result.valid)) yield* exitFailed;
+
         return yield* Effect.void;
       }
+
       const result = yield* Engines.verify(scope(config.dir), name, { strict: config.strict });
       yield* Console.log(Renderers.verify(name, result, { verbose: config.verbose }));
+
       if (!result.valid) yield* exitFailed;
+
       return yield* Effect.void;
     }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
 ).pipe(
@@ -311,6 +324,7 @@ export const PACKAGE_IDENTITY = {
   name: manifest.name,
   version: manifest.version,
 } satisfies BuildInfo.GeneratedIdentity;
+
 /** The root command the binary runs. */
 export const rootCommand = Command.make('mf-prompts').pipe(
   Command.withDescription(

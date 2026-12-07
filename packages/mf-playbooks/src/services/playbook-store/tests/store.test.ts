@@ -12,6 +12,7 @@ const TestLive = Layer.provide(
 );
 
 const SHIPPED = ['.agents', '@montflow', 'playbooks'];
+
 const EXTENSIONS = ['.agents', '@montflow', 'playbooks', 'extensions'];
 
 const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-store-'));
@@ -94,10 +95,12 @@ Vitest.describe('PlaybookStore.references', () => {
         const root = freshRoot();
         write(root, SHIPPED, 'demo', GOOD('demo'));
         write(root, EXTENSIONS, 'local-flow', GOOD('local-flow'));
+
         const entry = (parts: ReadonlyArray<string>, file: string): void => {
           Fs.mkdirSync(NodePath.join(root, ...parts), { recursive: true });
           Fs.writeFileSync(NodePath.join(root, ...parts, file), 'x');
         };
+
         entry(['.agents', 'skills', 'mf-mode-why'], 'SKILL.md');
         entry(['.agents', 'skills', 'mf-mode-why', 'scripts', 'nested'], 'run.sh');
         entry(['.agents', 'skills', 'mf-mode-why', 'scripts', '.nested'], '.run.sh');

@@ -3,13 +3,14 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { FallbackStore } from '../../../modules/index.js';
 
 /** Run one case against a throwaway workspace, always deleting it afterwards. */
 const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
   Effect.gen(function* () {
     const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+
     return yield* use(root).pipe(
       Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
     );
@@ -31,6 +32,7 @@ const runBinary = (args: ReadonlyArray<string>) => {
     cwd: PACKAGE_ROOT,
     encoding: 'utf8',
   });
+
   return {
     status: result.status,
     stdout: result.stdout,
@@ -49,8 +51,12 @@ Vitest.describe('mf-model-fallback binary status', () => {
           const result = yield* Effect.sync(() => runBinary(['status', '--json', '--dir', root]));
 
           Vitest.expect(result.status).toBe(0);
-          // SAFETY: the binary prints the `status` engine result as JSON; only `chain` is read.
-          const parsed = JSON.parse(result.stdout) as { chain: ReadonlyArray<string> };
+
+          // The binary prints the `status` engine result as JSON; only `chain` is read.
+          const parsed = Schema.decodeUnknownSync(
+            Schema.fromJsonString(Schema.Struct({ chain: Schema.Array(Schema.String) })),
+          )(result.stdout);
+
           Vitest.expect(parsed.chain).toStrictEqual(['a/one', 'b/two']);
         }),
       ),

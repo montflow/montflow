@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Macro.assert', () => {
 Vitest.describe('[types] Macro.assert', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Macro.assert;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

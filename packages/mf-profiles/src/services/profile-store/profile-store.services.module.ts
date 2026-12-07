@@ -8,7 +8,9 @@ export class StoreError extends Schema.TaggedError<StoreError>()('ProfileStore.S
 }) {}
 
 const PROFILES_DIR = ['.agents', '@montflow', 'profiles'] as const;
+
 const PROFILE_FILE = 'PROFILE.md';
+
 const TEMPLATE_FILE = 'TEMPLATE.md';
 
 /** Coalescing window for a burst of profile writes, in millis. */
@@ -52,8 +54,10 @@ const profilesRoot = (path: Path.Path, cwd: string): string => path.join(cwd, ..
  */
 export const nameOf = (path: Path.Path, root: string, eventPath: string): string | undefined => {
   const relative = path.isAbsolute(eventPath) ? path.relative(root, eventPath) : eventPath;
+
   if (relative === '' || relative.startsWith('..')) return undefined;
   const first = relative.split(/[\\/]/)[0] ?? '';
+
   return first !== '' && Profiles.isValidName(first) ? first : undefined;
 };
 
@@ -66,6 +70,7 @@ const make = Effect.gen(function* () {
     yield* fs.makeDirectory(root, { recursive: true }).pipe(Effect.orElseSucceed(() => undefined));
     const templatePath = path.join(root, TEMPLATE_FILE);
     const hasTemplate = yield* fs.exists(templatePath).pipe(Effect.orElseSucceed(() => false));
+
     if (!hasTemplate) {
       yield* fs.writeFileString(templatePath, TEMPLATE).pipe(Effect.orElseSucceed(() => undefined));
     }
@@ -74,12 +79,14 @@ const make = Effect.gen(function* () {
   const list = Effect.fn('ProfileStore.list')(function* (cwd: string) {
     const root = profilesRoot(path, cwd);
     const entries = yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => [] as const));
+
     const profiles = yield* Effect.forEach(entries, (entry) =>
       fs.readFileString(path.join(root, entry, PROFILE_FILE)).pipe(
         Effect.flatMap((raw) => Profiles.decodeProfileFile(entry, raw)),
         Effect.catch(() => Effect.succeed(undefined)),
       ),
     );
+
     return profiles
       .filter((profile): profile is Profiles.Profile => profile !== undefined)
       .toSorted((a, b) => a.name.localeCompare(b.name));
@@ -89,11 +96,14 @@ const make = Effect.gen(function* () {
     if (!Profiles.isValidName(name)) {
       return yield* Effect.fail(new StoreError({ message: `Invalid profile name '${name}'.` }));
     }
+
     const file = path.join(profilesRoot(path, cwd), name, PROFILE_FILE);
     const exists = yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+
     if (!exists) {
       return yield* Effect.fail(new StoreError({ message: `Profile not found: '${name}'.` }));
     }
+
     const raw = yield* fs
       .readFileString(file)
       .pipe(
@@ -101,6 +111,7 @@ const make = Effect.gen(function* () {
           (error) => new StoreError({ message: `Failed to read ${file}: ${error.message}` }),
         ),
       );
+
     return yield* Profiles.decodeProfileFile(name, raw).pipe(
       Effect.mapError((message) => new StoreError({ message })),
     );
@@ -112,6 +123,7 @@ const make = Effect.gen(function* () {
         new StoreError({ message: `Invalid profile name '${profile.name}'.` }),
       );
     }
+
     yield* ensureDir(cwd);
     const dir = path.join(profilesRoot(path, cwd), profile.name);
     yield* fs.makeDirectory(dir, { recursive: true }).pipe(Effect.orElseSucceed(() => undefined));
@@ -129,13 +141,17 @@ const make = Effect.gen(function* () {
     if (!Profiles.isValidName(name)) {
       return yield* Effect.fail(new StoreError({ message: `Unknown profile '${name}'.` }));
     }
+
     const dir = path.join(profilesRoot(path, cwd), name);
+
     const exists = yield* fs
       .exists(path.join(dir, PROFILE_FILE))
       .pipe(Effect.orElseSucceed(() => false));
+
     if (!exists) {
       return yield* Effect.fail(new StoreError({ message: `Unknown profile '${name}'.` }));
     }
+
     yield* fs
       .remove(dir, { recursive: true })
       .pipe(
@@ -149,10 +165,13 @@ const make = Effect.gen(function* () {
     if (!Profiles.isValidName(name)) {
       return yield* Effect.fail(new StoreError({ message: `Unknown profile '${name}'.` }));
     }
+
     const file = path.join(profilesRoot(path, cwd), name, PROFILE_FILE);
+
     const raw = yield* fs
       .readFileString(file)
       .pipe(Effect.mapError(() => new StoreError({ message: `Unknown profile '${name}'.` })));
+
     return raw;
   });
 
@@ -169,11 +188,13 @@ const make = Effect.gen(function* () {
   const readAllRaw = Effect.fn('ProfileStore.readAllRaw')(function* (cwd: string) {
     const root = profilesRoot(path, cwd);
     const exists = yield* fs.exists(root).pipe(Effect.orElseSucceed(() => false));
+
     if (!exists) {
       return yield* Effect.fail(
         new StoreError({ message: `Profiles store not found at '${root}'.` }),
       );
     }
+
     const entries = yield* fs
       .readDirectory(root)
       .pipe(
@@ -181,7 +202,9 @@ const make = Effect.gen(function* () {
           (cause) => new StoreError({ message: `Cannot read '${root}': ${cause.message}` }),
         ),
       );
+
     const names = entries.filter((entry) => entry !== TEMPLATE_FILE).toSorted();
+
     return yield* Effect.forEach(names, (name) =>
       fs.readFileString(path.join(root, name, PROFILE_FILE)).pipe(
         Effect.map((raw) => ({ name, raw })),
@@ -204,16 +227,22 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const root = profilesRoot(path, cwd);
         const name = nameOf(path, root, event.path);
+
         if (name === undefined) return [];
         const kind = Changes.kindOf(event);
+
         if (kind === 'removed') return [{ kind, id: name }];
+
         const raw = yield* fs
           .readFileString(path.join(root, name, PROFILE_FILE))
           .pipe(Effect.orElseSucceed(() => undefined));
+
         if (raw === undefined) return [{ kind, id: name }];
+
         const value = yield* Profiles.decodeProfileFile(name, raw).pipe(
           Effect.orElseSucceed(() => undefined),
         );
+
         return [{ kind, id: name, value }];
       });
 
@@ -227,9 +256,11 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const root = profilesRoot(path, cwd);
         const exists = yield* fs.exists(root).pipe(Effect.orElseSucceed(() => false));
+
         if (!exists) return Stream.empty;
+
         return Changes.changesFrom(
-          fs.watch(root, { recursive: true }).pipe(Stream.ignore),
+          fs.watch(root, { recursive: true }).pipe(Stream.ignore({ log: 'Warn' })),
           resolveChange(cwd),
           WATCH_DEBOUNCE_MILLIS,
         );
@@ -240,6 +271,7 @@ const make = Effect.gen(function* () {
 });
 
 export const Id = '@montflow/ProfileStore';
+
 export type Id = typeof Id;
 
 export type Impl = Effect.Success<typeof make>;

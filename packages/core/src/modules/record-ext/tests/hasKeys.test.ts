@@ -5,6 +5,7 @@ import * as RecordExt from '../index.js';
 Vitest.describe('RecordExt.hasKeys types', () => {
   Vitest.it('narrows a possibly-undefined property to its defined type', () => {
     const thing: { value: number | undefined } = { value: 1 };
+
     if (RecordExt.hasKeys(thing, ['value'])) {
       Vitest.expectTypeOf(thing.value).toEqualTypeOf<number>();
     }
@@ -12,6 +13,7 @@ Vitest.describe('RecordExt.hasKeys types', () => {
 
   Vitest.it('narrows optional properties to their defined type', () => {
     const thing: { value?: number } = { value: 1 };
+
     if (RecordExt.hasKeys(thing, ['value'])) {
       Vitest.expectTypeOf(thing.value).toEqualTypeOf<number>();
     }

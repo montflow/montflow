@@ -51,7 +51,9 @@ const load = (root: string): Effect.Effect<Loaded, string, RolesStore.RolesStore
   Effect.gen(function* () {
     const store = yield* RolesStore.RolesStore;
     const raw = yield* store.readRaw(root).pipe(Effect.mapError(storeMessage));
+
     if (!raw.exists) return { exists: false, file: Roles.EMPTY, issues: [] };
+
     return { exists: true, ...Roles.decode(raw.raw) };
   });
 
@@ -59,8 +61,10 @@ const load = (root: string): Effect.Effect<Loaded, string, RolesStore.RolesStore
 const loadValid = (root: string): Effect.Effect<Roles.RolesFile, string, RolesStore.RolesStore> =>
   Effect.gen(function* () {
     const loaded = yield* load(root);
+
     if (loaded.file !== undefined) return loaded.file;
     const count = Roles.errorCount(loaded.issues);
+
     return yield* Effect.fail(
       `The roles file has ${count} error${count === 1 ? '' : 's'}. Run \`${INVOCATION} roles verify\` and fix it.`,
     );
@@ -75,13 +79,16 @@ export const currentHarness = (
 ): Effect.Effect<Roles.Harness, string, Host.Host> =>
   Effect.gen(function* () {
     const choices = Roles.HARNESSES.join('|');
+
     if (flag !== undefined) {
       return Roles.isHarness(flag)
         ? flag
         : yield* Effect.fail(`'${flag}' is not a harness. Pass --harness <${choices}>.`);
     }
+
     const host = yield* Host.Host;
     const detected = Roles.detectHarness(host.env);
+
     return detected.ok
       ? detected.value
       : yield* Effect.fail(
@@ -134,6 +141,7 @@ export const verify = (root: string): Effect.Effect<VerifyReport, string, RolesS
   Effect.gen(function* () {
     const store = yield* RolesStore.RolesStore;
     const loaded = yield* load(root);
+
     return {
       exists: loaded.exists,
       path: store.fileOf(root),
@@ -157,13 +165,17 @@ export const set = (
   Effect.gen(function* () {
     const checked = yield* roleOf(role);
     const seats: Array<Roles.Seat> = [];
+
     for (const spec of specs) {
       const seat = Roles.parseSeat(spec);
+
       if (!seat.ok) return yield* Effect.fail(`Bad --seat: ${seat.reason}`);
       seats.push(seat.value);
     }
+
     const next = Roles.setRole(yield* loadValid(root), checked, seats);
     const errors = Roles.check(next).filter((issue) => issue.severity === 'error');
+
     if (errors.length > 0) {
       return yield* Effect.fail(
         [
@@ -172,8 +184,10 @@ export const set = (
         ].join('\n'),
       );
     }
+
     const store = yield* RolesStore.RolesStore;
     yield* store.write(root, next).pipe(Effect.mapError(storeMessage));
+
     return { role: checked, seats };
   });
 
@@ -189,10 +203,12 @@ export const unset = (
   Effect.gen(function* () {
     const checked = yield* roleOf(role);
     const file = yield* loadValid(root);
+
     if (file.roles[checked] !== undefined) {
       const store = yield* RolesStore.RolesStore;
       yield* store.write(root, Roles.unsetRole(file, checked)).pipe(Effect.mapError(storeMessage));
     }
+
     return { role: checked, seats: undefined };
   });
 
@@ -217,9 +233,11 @@ export const resolve = (
     const file = yield* loadValid(root);
     const host = yield* Host.Host;
     const installed = new Set<Roles.Harness>();
+
     for (const candidate of Roles.HARNESSES) {
       if (yield* host.installed(Roles.BINARIES[candidate])) installed.add(candidate);
     }
+
     return Roles.resolve(file, checked, current, (candidate) => installed.has(candidate));
   });
 
@@ -242,12 +260,15 @@ export const orchestrator = (
   Effect.gen(function* () {
     const resolution = yield* resolve(root, 'orchestrator', harness);
     const [seat] = resolution.seats;
+
     if (seat === undefined || seat.run === 'dropped') {
       const skipped = seat === undefined ? '' : skippedOf(seat);
+
       return yield* Effect.fail(
         `The orchestrator role has no available harness${skipped.length > 0 ? ` (${skipped})` : ''}. Install one of those CLIs, or run \`${INVOCATION} roles set orchestrator --seat <harness:model[:effort]>\` with a harness you have.`,
       );
     }
+
     return seat.candidate ?? { harness: resolution.current };
   });
 
@@ -287,10 +308,12 @@ const notDispatched = (
   if (seat.run === 'dropped') {
     return `Seat ${seat.seat} of ${role} is dropped: no candidate's harness is available. Run without it and say so.`;
   }
+
   const model =
     seat.candidate === undefined
       ? `the ${role} default from the mf-mode Subagents section`
       : `model ${seat.candidate.model}${seat.candidate.effort === undefined ? '' : `, effort ${seat.candidate.effort}`}`;
+
   return `Seat ${seat.seat} of ${role} runs natively on ${current}: spawn it with your own subagent tool (${model}). Do not dispatch it.`;
 };
 
@@ -307,27 +330,34 @@ export const dispatch = (
   Effect.gen(function* () {
     const resolution = yield* resolve(root, options.role, options.harness);
     const seat = resolution.seats[options.seat - 1];
+
     if (seat === undefined) {
       return yield* Effect.fail(
         `${resolution.role} has ${resolution.seats.length} seat${resolution.seats.length === 1 ? '' : 's'}, not ${options.seat}. Run \`${INVOCATION} roles resolve ${resolution.role}\`.`,
       );
     }
+
     if (seat.run !== 'dispatch' || seat.candidate === undefined) {
       return yield* Effect.fail(notDispatched(resolution.role, seat, resolution.current));
     }
+
     const store = yield* RolesStore.RolesStore;
     const brief = yield* store.readBrief(options.brief).pipe(Effect.mapError(storeMessage));
+
     const profile =
       options.profile === 'none'
         ? undefined
         : Dispatch.body(
             yield* store.readProfile(root, options.profile).pipe(Effect.mapError(storeMessage)),
           );
+
     const text = Dispatch.prompt(profile, brief);
     const plan = Dispatch.plan(seat.candidate, text, options.access);
     const command = Dispatch.describe(plan, text);
+
     if (options.dryRun) return { seat, command, exitCode: undefined };
     const host = yield* Host.Host;
     const exitCode = yield* host.run(plan, root);
+
     return { seat, command, exitCode };
   });

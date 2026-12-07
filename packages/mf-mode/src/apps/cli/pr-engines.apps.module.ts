@@ -14,8 +14,10 @@ export const check = (options: {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const bodyFile = path.resolve(options.root, options.bodyFile);
+
     const body = yield* fs
       .readFileString(bodyFile)
       .pipe(Effect.mapError((error) => 'Cannot read ' + bodyFile + ': ' + error.message));
+
     return Pr.check({ body, title: options.title });
   });

@@ -9,6 +9,7 @@ import { ProfileStore } from '../../../services/index.js';
 
 /** Platform layers plus the store, for headless engine tests. */
 const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+
 const TestLive = Layer.provide(ProfileStore.Default, NodeLive);
 
 /** A `PROFILE.md` that passes mechanical verification. */
@@ -90,8 +91,10 @@ Vitest.describe('Engines.verifyAll', () => {
 
       const report = yield* Engines.verifyAll(dir).pipe(Effect.provide(TestLive));
       Vitest.expect(report.entries[0]?.result.valid).toBe(false);
+
       const messages =
         report.entries[0]?.result.issues.map((issue) => issue.message).join('\n') ?? '';
+
       Vitest.expect(messages).toContain(
         `Skill 'missing-skill' is not installed under ${dir}/.agents/skills/.`,
       );
@@ -162,6 +165,7 @@ Vitest.describe('Engines.verifyAll', () => {
       const strict = yield* Engines.verifyAll(dir, undefined, { strict: true }).pipe(
         Effect.provide(TestLive),
       );
+
       Vitest.expect(strict.entries[0]?.result.valid).toBe(false);
       Vitest.expect(
         strict.entries[0]?.result.issues.some((issue) => issue.severity === 'error'),
@@ -182,6 +186,7 @@ Vitest.describe('Engines.verifyAll', () => {
       const report = yield* Engines.verifyAll(dir, ['beta', 'missing']).pipe(
         Effect.provide(TestLive),
       );
+
       Vitest.expect(report.entries.map((entry) => entry.name)).toStrictEqual(['beta', 'missing']);
       Vitest.expect(report.entries[1]?.result.issues).toStrictEqual([
         { field: 'profile', message: 'Profile not found.' },
@@ -221,9 +226,11 @@ Vitest.describe('Engines.filterByStatus', () => {
       );
 
       const profiles = yield* Engines.list(dir).pipe(Effect.provide(TestLive));
+
       const valid = yield* Engines.filterByStatus(dir, profiles, 'valid').pipe(
         Effect.provide(TestLive),
       );
+
       Vitest.expect(valid.map((entry) => entry.profile.name)).toStrictEqual([
         'mf-profiles-effect-reviewer',
       ]);

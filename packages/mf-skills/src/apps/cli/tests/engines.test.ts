@@ -19,6 +19,7 @@ Vitest.describe('Engines.create', () => {
   Vitest.it.effect('writes a SKILL.md that verifies clean, filling id/author/version', () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
+
       const skill = yield* Engines.create(
         { cwd: root },
         {
@@ -32,6 +33,7 @@ Vitest.describe('Engines.create', () => {
           dependencies: [],
         },
       );
+
       Vitest.expect(skill.id).toBe('mf-demo-skill');
       Vitest.expect(skill.skillId).toMatch(/^[0-9a-f]{16}$/);
       Vitest.expect(skill.author).toBe('montflow');
@@ -41,6 +43,7 @@ Vitest.describe('Engines.create', () => {
       const raw = yield* Effect.promise(() =>
         readFile(join(root, '.agents', 'skills', 'mf-demo-skill', 'SKILL.md'), 'utf8'),
       );
+
       Vitest.expect(raw).toContain('id: ');
       Vitest.expect(raw).toContain('author: montflow');
       Vitest.expect(raw).toContain('version: 1.0.0');
@@ -55,6 +58,7 @@ Vitest.describe('Engines.create', () => {
   Vitest.it.effect('rejects a non-slug name', () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
+
       const error = yield* Engines.create(
         { cwd: root },
         {
@@ -68,6 +72,7 @@ Vitest.describe('Engines.create', () => {
           dependencies: [],
         },
       ).pipe(Effect.flip);
+
       Vitest.expect(error).toContain('Invalid skill name');
       yield* cleanup(root);
     }),
@@ -112,6 +117,7 @@ Vitest.describe('Engines.list / load / modify / remove', () => {
           dependencies: undefined,
         },
       );
+
       Vitest.expect(updated.description).toBe('changed');
       Vitest.expect(updated.version).toBe('1.1.0');
       Vitest.expect(updated.id).toBe('alpha');

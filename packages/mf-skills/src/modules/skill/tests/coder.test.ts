@@ -55,6 +55,7 @@ Vitest.describe('Skill.decodeSkillFile', () => {
         'fallback',
         '---\ndescription: no name here\n---\nbody\n',
       );
+
       Vitest.expect(skill.name).toBe('fallback');
       Vitest.expect(skill.skillId).toBeUndefined();
     }),
@@ -93,6 +94,7 @@ Vitest.describe('Skill.encodeSkillFile', () => {
         dependencies: [],
         body: 'b',
       });
+
       const encoded = Skill.encodeSkillFile(skill);
       Vitest.expect(encoded).not.toContain('id:');
       Vitest.expect(encoded).not.toContain('author:');
@@ -109,6 +111,7 @@ Vitest.describe('Skill.encodeSkillFile', () => {
         'demo',
         '---\nname: demo\ndescription: d.\nmetadata:\n  diverged: true\n---\n\nBody.\n',
       );
+
       const encoded = Skill.encodeSkillFile(skill);
       Vitest.expect(encoded).toContain('metadata:');
       Vitest.expect(encoded).toContain('  diverged: true');

@@ -62,11 +62,13 @@ export const makeStoragePort = (context: StorageContext): StoragePort => {
     store: (key, options) => {
       if (storage === undefined) throw unavailable();
       const [value, update] = storage.store(key, options);
+
       return { value, update };
     },
     memory: (key, options) => {
       if (storage === undefined) throw unavailable();
       const [value, update] = storage.memory(key, options);
+
       return { value, update };
     },
   };

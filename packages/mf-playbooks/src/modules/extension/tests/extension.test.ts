@@ -55,6 +55,7 @@ Vitest.describe('Extension.resolve', () => {
   Vitest.it('replaces a shipped entry of the same name and adds a new one, bytes unchanged', () => {
     const mine = '---\nname: bug-fix\ndescription: "Ours."\n---\n\n# Ours\n\n1. Do.\n';
     const added = '---\nname: zeta\ndescription: "New."\n---\n\n# Zeta\n\n1. Do.\n';
+
     const { entries, issues } = Extension.resolve(
       shipped,
       [
@@ -63,6 +64,7 @@ Vitest.describe('Extension.resolve', () => {
       ],
       PLAYBOOK,
     );
+
     Vitest.expect(issues).toStrictEqual([]);
     Vitest.expect(entries).toStrictEqual([
       { name: 'bug-fix', source: { kind: 'extension', mode: 'replaces' }, text: mine },
@@ -87,11 +89,13 @@ Vitest.describe('Extension.resolve', () => {
       '- Also run the local check.',
       '',
     ].join('\n');
+
     const { entries } = Extension.resolve(
       shipped,
       [{ name: 'my-feature', raw: extension }],
       PLAYBOOK,
     );
+
     Vitest.expect(entries.find((entry) => entry.name === 'my-feature')).toStrictEqual({
       name: 'my-feature',
       source: { kind: 'extension', mode: 'extends', target: 'feature' },
@@ -125,11 +129,13 @@ Vitest.describe('Extension.resolve', () => {
     'extends under the same name keeps the shipped one out and takes its own description',
     () => {
       const extension = '---\nname: feature\nextends: feature\ndescription: Ours.\n---\n';
+
       const { entries } = Extension.resolve(
         shipped,
         [{ name: 'feature', raw: extension }],
         PLAYBOOK,
       );
+
       Vitest.expect(entries.map((entry) => entry.name)).toStrictEqual(['bug-fix', 'feature']);
       Vitest.expect(entries[1]?.source).toStrictEqual({
         kind: 'extension',
@@ -151,6 +157,7 @@ Vitest.describe('Extension.resolve', () => {
       ],
       PLAYBOOK,
     );
+
     Vitest.expect(entries.map((entry) => [entry.name, entry.source.kind])).toStrictEqual([
       ['bug-fix', 'shipped'],
       ['feature', 'shipped'],
@@ -171,6 +178,7 @@ Vitest.describe('Extension.resolve', () => {
       [{ name: 'feature', raw: '# no frontmatter\n' }],
       PLAYBOOK,
     );
+
     Vitest.expect(entries[1]).toStrictEqual({
       name: 'feature',
       source: { kind: 'extension', mode: 'replaces' },

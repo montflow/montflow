@@ -83,6 +83,7 @@ export const parseNames = (input: string): ReadonlyArray<string> => [
 export const bodyOf = (markdown: string): string => {
   const parsed = parseMarkdown(markdown);
   const raw = parsed === null ? markdown : parsed.body;
+
   return raw.trim();
 };
 
@@ -134,13 +135,16 @@ const error = (field: string, message: string): VerifyIssue => ({ field, message
 const proseLines = (body: string): ReadonlyArray<string> => {
   const lines: Array<string> = [];
   let fenced = false;
+
   for (const line of body.split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(line)) {
       fenced = !fenced;
       continue;
     }
+
     if (!fenced) lines.push(line);
   }
+
   return lines;
 };
 
@@ -157,7 +161,9 @@ export const titlesOf = (body: string): ReadonlyArray<string> =>
 const afterTitle = (body: string): string => {
   const lines = body.split(/\r?\n/);
   const at = lines.findIndex((line) => /^#\s+\S/.test(line));
+
   if (at === -1) return '';
+
   return lines
     .slice(at + 1)
     .join('\n')
@@ -166,6 +172,7 @@ const afterTitle = (body: string): string => {
 
 const bodyLineCount = (body: string): number => {
   const trimmed = body.trim();
+
   return trimmed === '' ? 0 : trimmed.split(/\r?\n/).length;
 };
 
@@ -180,25 +187,33 @@ const bodyLineCount = (body: string): number => {
  */
 export const verifyFile = (dirName: string, markdown: string): VerifyResult => {
   const parsed = parseMarkdown(markdown);
+
   if (parsed === null) {
     return {
       valid: false,
       issues: [error('frontmatter', 'Missing or unterminated `---` frontmatter block.')],
     };
   }
+
   const issues: Array<VerifyIssue> = [];
+
   for (const line of parsed.invalidLines) {
     issues.push(error('frontmatter', `Line ${line} is not a \`key: value\` pair or list item.`));
   }
+
   const name = fieldString(parsed.fields, 'name') ?? '';
+
   if (name.trim() === '') {
     issues.push(error('name', 'Required frontmatter field is missing or empty.'));
   } else {
     if (!isValidName(name))
       issues.push(error('name', 'Must be lowercase alphanumeric groups joined by single hyphens.'));
+
     if (name !== dirName) issues.push(error('name', `Must match the directory name '${dirName}'.`));
   }
+
   const description = (fieldString(parsed.fields, 'description') ?? '').trim();
+
   if (description === '') {
     issues.push(error('description', 'Required frontmatter field is missing or empty.'));
   } else if (!TRIGGER_PATTERN.test(description)) {
@@ -209,19 +224,25 @@ export const verifyFile = (dirName: string, markdown: string): VerifyResult => {
       ),
     );
   }
+
   const titles = titlesOf(parsed.body);
+
   if (titles.length === 0) issues.push(error('body', 'Missing `# Title` heading.'));
+
   if (titles.length > 1)
     issues.push(error('body', `Expected one \`# Title\` heading, found ${titles.length}.`));
+
   if (titles.length > 0 && afterTitle(parsed.body) === '')
     issues.push(error('body', 'Empty body after the `# Title` heading.'));
   const lines = bodyLineCount(parsed.body);
+
   if (lines > MAX_BODY_LINES)
     issues.push({
       field: 'body',
       message: `Body is ${lines} lines; principles are meant to stay within ${MAX_BODY_LINES}.`,
       severity: 'warning',
     });
+
   return { valid: !issues.some(isError), issues };
 };
 
@@ -234,9 +255,11 @@ export const verifyFile = (dirName: string, markdown: string): VerifyResult => {
  */
 export const decodeFile = (dirName: string, markdown: string): Effect.Effect<Principle, string> => {
   const parsed = parseMarkdown(markdown);
+
   if (parsed === null) return Effect.fail(`Malformed ${FILE} in '${dirName}'.`);
   const fields: Record<string, FieldValue> = parsed.fields;
   const rawName = fieldString(fields, 'name') ?? '';
+
   return decodeUnknown({
     name: rawName === '' ? dirName : rawName,
     description: fieldString(fields, 'description') ?? '',

@@ -1,5 +1,5 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Clock, Effect, FileSystem, Layer, Path, Result, Schema } from 'effect';
+import { Clock, Data, Effect, FileSystem, Layer, Path, Result, Schema } from 'effect';
 import * as Skill from '../../modules/skill/index.js';
 
 /**
@@ -63,18 +63,23 @@ export const resolveDefaultSource = (options: {
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+
     const exists = (candidate: string) =>
       fs.exists(candidate).pipe(Effect.orElseSucceed(() => false));
+
     const hasStore = (root: string) => exists(skillsStoreDir(path, root));
 
     if (yield* hasStore(options.packageCheckout)) return options.packageCheckout;
 
     const cwd = given(options.cwd);
+
     if (cwd !== undefined) {
       const caller = path.resolve(cwd);
+
       const looksLikeCheckout =
         (yield* hasStore(caller)) &&
         (yield* exists(path.join(caller, 'packages', 'mf-skills', 'package.json')));
+
       if (looksLikeCheckout) return caller;
     }
 
@@ -82,6 +87,7 @@ export const resolveDefaultSource = (options: {
       cwd === undefined
         ? `'${options.packageCheckout}'`
         : `'${options.packageCheckout}' and '${path.resolve(cwd)}'`;
+
     return yield* Effect.fail(
       `sync: cannot find a montflow checkout to read skills from — tried ${attempted} and found no skills store; pass '--source <checkout>' naming a montflow checkout`,
     );
@@ -172,9 +178,11 @@ export const isInternalSkill = (markdown: string): boolean =>
 /** True when two byte arrays hold the same bytes. */
 const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => {
   if (a.byteLength !== b.byteLength) return false;
+
   for (let index = 0; index < a.byteLength; index++) {
     if (a[index] !== b[index]) return false;
   }
+
   return true;
 };
 
@@ -245,17 +253,22 @@ const cliOwnedSkills = (
     const packages = path.join(checkout, 'packages');
     const names = yield* fs.readDirectory(packages).pipe(Effect.orElseSucceed(() => []));
     const owned = new Set<string>();
+
     for (const name of names) {
       const raw = yield* fs
         .readFileString(path.join(packages, name, 'payload.json'))
         .pipe(Effect.orElseSucceed(() => undefined));
+
       if (raw === undefined) continue;
       const decoded = Schema.decodeUnknownResult(PayloadSkills)(raw);
+
       if (Result.isFailure(decoded)) continue;
+
       for (const entry of decoded.success.payloads) {
         if (entry.kind === 'skill') owned.add(entry.name);
       }
     }
+
     return owned;
   });
 
@@ -272,10 +285,13 @@ const filesUnder = (
  * `realPath` both follows symlinks and detects a broken one, and `readLink`
  * separates a dangling link from a path that simply does not exist.
  */
-type ResolvedPath =
-  | { readonly kind: 'absent' }
-  | { readonly kind: 'present'; readonly real: string }
-  | { readonly kind: 'dangling' };
+type ResolvedPath = Data.TaggedEnum<{
+  absent: {};
+  present: { readonly real: string };
+  dangling: {};
+}>;
+
+const ResolvedPath = Data.taggedEnum<ResolvedPath>();
 
 const resolvePathIfPresent = (
   fs: FileSystem.FileSystem,
@@ -283,11 +299,12 @@ const resolvePathIfPresent = (
 ): Effect.Effect<ResolvedPath> =>
   fs.realPath(candidate).pipe(
     Effect.matchEffect({
-      onSuccess: (real): Effect.Effect<ResolvedPath> => Effect.succeed({ kind: 'present', real }),
+      onSuccess: (real): Effect.Effect<ResolvedPath> =>
+        Effect.succeed(ResolvedPath.present({ real })),
       onFailure: () =>
         fs.readLink(candidate).pipe(
-          Effect.map((): ResolvedPath => ({ kind: 'dangling' })),
-          Effect.orElseSucceed((): ResolvedPath => ({ kind: 'absent' })),
+          Effect.map((): ResolvedPath => ResolvedPath.dangling()),
+          Effect.orElseSucceed((): ResolvedPath => ResolvedPath.absent()),
         ),
     }),
   );
@@ -305,8 +322,38 @@ interface StoreRoot {
 }
 
 /**
+ * The canonical location of a path that may not exist yet: its nearest
+ * existing ancestor, resolved, with the missing components rejoined. The store
+ * created later resolves to exactly this path, so containment stays comparable.
+ */
+const canonicalOfAbsent = (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  target: string,
+): Effect.Effect<string> =>
+  Effect.gen(function* () {
+    const missing: Array<string> = [];
+    let current = path.resolve(target);
+
+    while (true) {
+      const resolved = yield* resolvePathIfPresent(fs, current);
+
+      if (ResolvedPath.$is('present')(resolved)) return path.join(resolved.real, ...missing);
+
+      const parent = path.dirname(current);
+
+      if (parent === current) return path.resolve(target);
+      missing.unshift(path.basename(current));
+      current = parent;
+    }
+  });
+
+/**
  * The canonical store root: a symlinked store is allowed, and its real path
- * becomes the containment root for every target beneath it.
+ * becomes the containment root for every target beneath it. A store that does
+ * not exist yet is canonicalized through its nearest existing ancestor, so a
+ * symlinked parent (for example macOS `/var` -> `/private/var`) cannot make the
+ * root disagree with the path the store resolves to once it is created.
  */
 const storeRootOf = (
   fs: FileSystem.FileSystem,
@@ -315,13 +362,20 @@ const storeRootOf = (
 ): Effect.Effect<StoreRoot, string> =>
   Effect.gen(function* () {
     const resolved = yield* resolvePathIfPresent(fs, target);
-    if (resolved.kind === 'present') return { path: path.resolve(target), real: resolved.real };
-    if (resolved.kind === 'dangling') {
+
+    if (ResolvedPath.$is('present')(resolved))
+      return { path: path.resolve(target), real: resolved.real };
+
+    if (ResolvedPath.$is('dangling')(resolved)) {
       return yield* Effect.fail(
         `sync: target store '${target}' is a symbolic link that does not resolve`,
       );
     }
-    return { path: path.resolve(target), real: path.resolve(target) };
+
+    return {
+      path: path.resolve(target),
+      real: yield* canonicalOfAbsent(fs, path, target),
+    };
   });
 
 /**
@@ -343,22 +397,28 @@ const assertInsideStore = (
   Effect.gen(function* () {
     const floor = store.path;
     let current = path.resolve(candidate);
+
     while (true) {
       const resolved = yield* resolvePathIfPresent(fs, current);
-      if (resolved.kind === 'dangling') {
+
+      if (ResolvedPath.$is('dangling')(resolved)) {
         return yield* Effect.fail(
           `sync: refusing to write '${candidate}' — '${current}' is a symbolic link that does not resolve (target store '${store.real}')`,
         );
       }
-      if (resolved.kind === 'present') {
+
+      if (ResolvedPath.$is('present')(resolved)) {
         if (within(path, store.real, resolved.real)) return;
+
         return yield* Effect.fail(
           `sync: refusing to write '${candidate}' — '${current}' resolves to '${resolved.real}', outside the target store '${store.real}'`,
         );
       }
+
       // The store itself is absent: every component down to it is ours.
       if (current === floor) return;
       const parent = path.dirname(current);
+
       if (parent === current) return;
       current = parent;
     }
@@ -377,6 +437,7 @@ let tempCounter = 0;
  */
 const siblingPath = (path: Path.Path, to: string, stamp: number, suffix: 'tmp' | 'bak'): string => {
   tempCounter += 1;
+
   return path.join(
     path.dirname(to),
     `.${path.basename(to)}.${process.pid}.${stamp}.${tempCounter}.${suffix}`,
@@ -399,7 +460,9 @@ interface Backup {
 
 /** Remove one path, ignoring a path that is already gone or still non-empty. */
 const discard = (fs: FileSystem.FileSystem, target: string): Effect.Effect<void> =>
-  fs.remove(target, { force: true }).pipe(Effect.ignore);
+  fs
+    .remove(target, { force: true })
+    .pipe(Effect.ignore({ log: 'Warn', message: `could not remove ${target}` }));
 
 /**
  * Remove a directory this run created, including anything left inside it.
@@ -408,7 +471,9 @@ const discard = (fs: FileSystem.FileSystem, target: string): Effect.Effect<void>
  * cleanup that only removed files would leave every created level behind.
  */
 const discardTree = (fs: FileSystem.FileSystem, target: string): Effect.Effect<void> =>
-  fs.remove(target, { recursive: true, force: true }).pipe(Effect.ignore);
+  fs
+    .remove(target, { recursive: true, force: true })
+    .pipe(Effect.ignore({ log: 'Warn', message: `could not remove ${target}` }));
 
 /**
  * Remove every path, one failure at a time.
@@ -454,14 +519,18 @@ const ensureDirectory = (
   Effect.gen(function* () {
     const missing: Array<string> = [];
     let current = directory;
+
     while (true) {
       const exists = yield* fs.exists(current).pipe(Effect.orElseSucceed(() => true));
+
       if (exists) break;
       missing.push(current);
       const parent = path.dirname(current);
+
       if (parent === current) break;
       current = parent;
     }
+
     yield* fs
       .makeDirectory(directory, { recursive: true })
       .pipe(Effect.mapError((cause) => `sync: cannot create '${directory}': ${reasonOf(cause)}`));
@@ -489,6 +558,7 @@ const stageFile = (
     yield* fs
       .writeFile(temp, bytes)
       .pipe(Effect.mapError((cause) => `sync: cannot write '${to}': ${reasonOf(cause)}`));
+
     return { to, temp };
   });
 
@@ -572,6 +642,7 @@ const writeStaged = (
           fs,
           applied.filter((to) => !backedUp.has(to)),
         );
+
         for (const backup of backups.toReversed()) {
           yield* fs.rename(backup.path, backup.to).pipe(
             // A rename within one directory should not fail; if it does, copy
@@ -579,9 +650,10 @@ const writeStaged = (
             Effect.catch(() =>
               fs.copyFile(backup.path, backup.to).pipe(Effect.andThen(discard(fs, backup.path))),
             ),
-            Effect.ignore,
+            Effect.ignore({ log: 'Warn', message: `could not restore ${backup.to}` }),
           );
         }
+
         yield* discardStaging;
       }),
     );
@@ -596,6 +668,7 @@ const writeStaged = (
       (file) =>
         Effect.gen(function* () {
           const existing = yield* fs.stat(file.to).pipe(Effect.orElseSucceed(() => undefined));
+
           if (existing === undefined || existing.type === 'Directory') return;
           const backup = siblingBackup(path, file.to, stamp);
           yield* fs
@@ -645,7 +718,9 @@ const syncSkill = (
     const source = path.join(sourceRoot, name);
     const target = path.join(targetRoot, name);
     const markdown = yield* readTextIfPresent(fs, path.join(source, 'SKILL.md'));
+
     if (markdown === undefined) return undefined;
+
     if (isInternalSkill(markdown)) {
       return {
         name,
@@ -656,6 +731,7 @@ const syncSkill = (
         files: [],
       };
     }
+
     if (owned.has(name)) {
       return {
         name,
@@ -673,6 +749,7 @@ const syncSkill = (
     // keeps its meaning from the verifier — only the target copy decides
     // whether sync overwrites it.
     const targetMarkdown = yield* readTextIfPresent(fs, path.join(target, 'SKILL.md'));
+
     if (targetMarkdown !== undefined && Skill.hasMetadataFlag(targetMarkdown, 'diverged')) {
       return {
         name,
@@ -686,7 +763,7 @@ const syncSkill = (
 
     const files = yield* filesUnder(fs, path, source);
     yield* assertInsideStore(fs, path, target, store);
-    const targetPresent = (yield* resolvePathIfPresent(fs, target)).kind === 'present';
+    const targetPresent = ResolvedPath.$is('present')(yield* resolvePathIfPresent(fs, target));
 
     // One pass decides every outcome and holds the bytes that differ, so the
     // whole skill can be staged before any of it is published.
@@ -695,17 +772,22 @@ const syncSkill = (
         const from = path.join(source, file);
         const to = path.join(target, file);
         yield* assertInsideStore(fs, path, to, store);
+
         const bytes = yield* fs
           .readFile(from)
           .pipe(Effect.mapError((cause) => `sync: cannot read '${from}': ${reasonOf(cause)}`));
+
         const existing = yield* readIfPresent(fs, to);
+
         const outcome: SyncFileOutcome =
           existing === undefined ? 'added' : sameBytes(existing, bytes) ? 'unchanged' : 'updated';
+
         return { file, outcome, to, bytes } satisfies SyncFileStatus & PlannedWrite;
       }),
     );
 
     const pending = plan.filter((file) => file.outcome !== 'unchanged');
+
     if (!check && pending.length > 0) {
       yield* writeStaged(fs, path, pending, yield* Clock.currentTimeMillis);
     }
@@ -713,6 +795,7 @@ const syncSkill = (
     const statuses = plan.map(({ file, outcome }) => ({ file, outcome }));
     const changed = statuses.some((status) => status.outcome !== 'unchanged');
     const outcome: SyncOutcome = !targetPresent ? 'added' : changed ? 'updated' : 'unchanged';
+
     return { name, outcome, source, target, files: statuses };
   });
 
@@ -728,6 +811,7 @@ const failureReport = (
   failed: string,
 ): string => {
   const done = applied.map((skill) => `${skill.name} (${skill.outcome})`).join(', ');
+
   return applied.length === 0
     ? `${message}; failed: ${failed}`
     : `${message} — already applied: ${done}; failed: ${failed}`;
@@ -751,9 +835,11 @@ export const runSync = (options: SyncOptions = {}): Effect.Effect<SyncResult, st
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const cwd = given(options.cwd);
+
     const sourceRoot =
       given(options.from) ??
       (yield* resolveDefaultSource({ packageCheckout: checkoutRoot(path), cwd }));
+
     const targetRoot = given(options.dir) ?? cwd ?? '.';
     const check = options.check === true;
     const invocation = options.invocation ?? DEFAULT_SYNC_INVOCATION;
@@ -761,6 +847,7 @@ export const runSync = (options: SyncOptions = {}): Effect.Effect<SyncResult, st
     const target = skillsStoreDir(path, targetRoot);
 
     const present = yield* fs.exists(source).pipe(Effect.orElseSucceed(() => false));
+
     if (!present) {
       return yield* Effect.fail(
         `sync: no skills store at '${source}' — check out montflow there, or point at a checkout with '${invocation} --source <checkout>'`,
@@ -772,12 +859,15 @@ export const runSync = (options: SyncOptions = {}): Effect.Effect<SyncResult, st
     const owned = yield* cliOwnedSkills(fs, path, sourceRoot);
     const skills: Array<SyncSkillStatus> = [];
     const applied: Array<SyncSkillStatus> = [];
+
     for (const name of names) {
       const status = yield* syncSkill(fs, path, name, source, target, store, check, owned).pipe(
         Effect.mapError((message) => failureReport(message, applied, name)),
       );
+
       if (status === undefined) continue;
       skills.push(status);
+
       if (status.outcome === 'added' || status.outcome === 'updated') applied.push(status);
     }
 
@@ -790,9 +880,10 @@ export const runSync = (options: SyncOptions = {}): Effect.Effect<SyncResult, st
       );
     }
 
-    const changed = skills
-      .filter((skill) => skill.outcome === 'added' || skill.outcome === 'updated')
-      .map((skill) => skill.name);
+    const changed = skills.flatMap((skill) =>
+      skill.outcome === 'added' || skill.outcome === 'updated' ? [skill.name] : [],
+    );
+
     return {
       sourceRoot,
       targetRoot,

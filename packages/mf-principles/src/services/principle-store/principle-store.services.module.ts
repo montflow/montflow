@@ -57,6 +57,7 @@ const make = Effect.gen(function* () {
    */
   const resolve = Effect.fn('PrincipleStore.resolve')(function* (root: string) {
     const [shipped, extensions] = yield* Effect.all([readAllRaw(root), readExtensionsRaw(root)]);
+
     return Extension.resolve(shipped, extensions, Principle.KIND);
   });
 
@@ -64,6 +65,7 @@ const make = Effect.gen(function* () {
 });
 
 export const Id = '@montflow/PrincipleStore';
+
 export type Id = typeof Id;
 
 export type Impl = Effect.Success<typeof make>;

@@ -16,13 +16,14 @@ const install = async (root: string, name: string, body: string): Promise<void> 
 };
 
 /** Contents of an installed skill file, or undefined when absent. */
-const readInstalled = async (root: string, name: string): Promise<string | undefined> => {
-  try {
-    return await readFile(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8');
-  } catch {
-    return undefined;
-  }
-};
+const readInstalled = (root: string, name: string): Promise<string | undefined> =>
+  Effect.tryPromise({
+    try: () => readFile(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8'),
+    catch: (cause) => cause,
+  }).pipe(
+    Effect.match({ onFailure: (): string | undefined => undefined, onSuccess: (text) => text }),
+    Effect.runPromise,
+  );
 
 Vitest.describe('Doctor.runDoctor', () => {
   Vitest.it.effect('installs every shipped skill into a bare repo', () =>
@@ -34,9 +35,11 @@ Vitest.describe('Doctor.runDoctor', () => {
       Vitest.expect(result.skills.map((skill) => skill.status)).toStrictEqual(
         Doctor.SKILL_NAMES.map(() => 'installed'),
       );
+
       for (const name of Doctor.SKILL_NAMES) {
         Vitest.expect(yield* Effect.promise(() => readInstalled(root, name))).toBeDefined();
       }
+
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
     }),
   );
@@ -99,10 +102,12 @@ Vitest.describe('Doctor.runDoctor', () => {
   Vitest.it.effect('names the caller the fix line came from', () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
+
       const checked = yield* Doctor.runDoctor(root, {
         check: true,
         invocation: 'mf-skills doctor',
       });
+
       Vitest.expect(checked.message).toContain('Run: mf-skills doctor');
       Vitest.expect(checked.message).not.toContain('Run: /mf-skills doctor');
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));

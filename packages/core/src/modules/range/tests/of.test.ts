@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Range.of', () => {
 Vitest.describe('[types] Range.of', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Range.of;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

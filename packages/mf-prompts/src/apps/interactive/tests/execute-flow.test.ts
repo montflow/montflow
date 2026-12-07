@@ -40,6 +40,7 @@ const readyRoot = (): Promise<string> =>
   Effect.gen(function* () {
     const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-prompts-')));
     yield* Doctor.runDoctor(root);
+
     return root;
   }).pipe(Effect.runPromise);
 
@@ -72,9 +73,11 @@ interface ScriptedUi {
 const scripted = (script: Script): ScriptedUi => {
   const inputs = [...(script.inputs ?? [])];
   const selects = [...(script.selects ?? [])];
+
   const ui: Interactive.InteractiveUi = {
     select: (title, options) => {
       const next = selects.shift() ?? options[0] ?? '';
+
       return Promise.resolve(next === '__cancel__' ? undefined : next);
     },
     confirm: () => Promise.resolve(false),
@@ -83,6 +86,7 @@ const scripted = (script: Script): ScriptedUi => {
       script.notifies.push(message);
     },
   };
+
   return { ui };
 };
 
@@ -92,6 +96,7 @@ const recorder =
   (request) =>
     Effect.sync(() => {
       script.runs.push(request);
+
       return 'agent replied';
     });
 
@@ -108,12 +113,14 @@ Vitest.describe('Interactive.executeFlow', () => {
   Vitest.it.effect('fills the required value and runs on the picked model', () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(readyRoot);
+
       const script: Script = {
         inputs: ['src/', ''],
         selects: ['opencode-go/fast'],
         notifies: [],
         runs: [],
       };
+
       const { ui } = scripted(script);
       yield* Interactive.executeFlow(ui, root, prompt, models, {}, recorder(script));
       Vitest.expect(script.runs.length).toBe(1);
@@ -132,17 +139,20 @@ Vitest.describe('Interactive.executeFlow', () => {
       const root = yield* Effect.promise(readyRoot);
       const asked: Array<string> = [];
       const script: Script = { inputs: ['src/'], selects: [], notifies: [], runs: [] };
+
       const ui: Interactive.InteractiveUi = {
         select: () => Promise.reject(new Error('must not ask for a model')),
         confirm: () => Promise.reject(new Error('unused')),
         input: (title: string) => {
           asked.push(title);
+
           return Promise.resolve(asked.length === 1 ? 'src/' : '');
         },
         notify: (message: string) => {
           script.notifies.push(message);
         },
       };
+
       yield* Interactive.executeFlow(ui, root, pinned, models, {}, recorder(script));
       Vitest.expect(script.runs[0]?.model).toBe('pinned/model');
       // Only the variable is asked for; the model is never a question.
@@ -154,12 +164,14 @@ Vitest.describe('Interactive.executeFlow', () => {
   Vitest.it.effect('uses the optional value when one is supplied', () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(readyRoot);
+
       const script: Script = {
         inputs: ['src/', 'packages/core'],
         selects: ['opencode-go/fast'],
         notifies: [],
         runs: [],
       };
+
       const { ui } = scripted(script);
       yield* Interactive.executeFlow(ui, root, prompt, models, {}, recorder(script));
       Vitest.expect(script.runs[0]?.text).toContain('Scope: packages/core');
@@ -172,17 +184,20 @@ Vitest.describe('Interactive.executeFlow', () => {
       const root = yield* Effect.promise(readyRoot);
       const asked: Array<string> = [];
       const script: Script = { inputs: [], selects: ['opencode-go/fast'], notifies: [], runs: [] };
+
       const ui: Interactive.InteractiveUi = {
         select: () => Promise.resolve('opencode-go/fast'),
         confirm: () => Promise.reject(new Error('unused')),
         input: (title: string) => {
           asked.push(title);
+
           return Promise.resolve('');
         },
         notify: (message: string) => {
           script.notifies.push(message);
         },
       };
+
       yield* Interactive.executeFlow(
         ui,
         root,
@@ -202,6 +217,7 @@ Vitest.describe('Interactive.executeFlow', () => {
       const root = yield* Effect.promise(bareRoot);
       const script: Script = { inputs: ['src/'], notifies: [], runs: [] };
       const { ui } = scripted(script);
+
       const error = yield* Interactive.executeFlow(
         ui,
         root,
@@ -210,6 +226,7 @@ Vitest.describe('Interactive.executeFlow', () => {
         {},
         recorder(script),
       ).pipe(Effect.flip);
+
       Vitest.expect(script.runs).toStrictEqual([]);
       Vitest.expect(error).toContain('Prompts skills are not ready');
       yield* cleanup(root);
@@ -228,6 +245,7 @@ Vitest.describe('Interactive.executeFlow', () => {
       );
       const script: Script = { inputs: ['src/'], notifies: [], runs: [] };
       const { ui } = scripted(script);
+
       const error = yield* Interactive.executeFlow(
         ui,
         root,
@@ -236,6 +254,7 @@ Vitest.describe('Interactive.executeFlow', () => {
         {},
         recorder(script),
       ).pipe(Effect.flip);
+
       Vitest.expect(script.runs).toStrictEqual([]);
       Vitest.expect(error).toContain('differs from the package');
       yield* cleanup(root);
@@ -247,6 +266,7 @@ Vitest.describe('Interactive.executeFlow', () => {
       const root = yield* Effect.promise(readyRoot);
       const script: Script = { inputs: [], notifies: [], runs: [] };
       const { ui } = scripted(script);
+
       const error = yield* Interactive.executeFlow(
         ui,
         root,
@@ -255,6 +275,7 @@ Vitest.describe('Interactive.executeFlow', () => {
         {},
         recorder(script),
       ).pipe(Effect.flip);
+
       Vitest.expect(script.runs).toStrictEqual([]);
       Vitest.expect(error).toBe(Interactive.CANCELLED);
       yield* cleanup(root);
@@ -266,6 +287,7 @@ Vitest.describe('Interactive.executeFlow', () => {
       const root = yield* Effect.promise(readyRoot);
       const script: Script = { inputs: ['src/', ''], selects: [], notifies: [], runs: [] };
       const { ui } = scripted(script);
+
       const error = yield* Interactive.executeFlow(
         ui,
         root,
@@ -274,6 +296,7 @@ Vitest.describe('Interactive.executeFlow', () => {
         {},
         failingExecutor,
       ).pipe(Effect.flip);
+
       Vitest.expect(script.runs).toStrictEqual([]);
       Vitest.expect(error).toContain("Unknown model 'nope'.");
       yield* cleanup(root);

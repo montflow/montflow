@@ -23,10 +23,12 @@ const makeContext = (seeded: readonly AgentSchema.Info[] = []) => {
 
   const reload = (): Data => {
     if (!dirty) return state;
+
     const next: Data = {
       agents: new Map(seeded.map((agent) => [agent.id, { ...agent }])),
       default: undefined,
     };
+
     const editor: AgentPort.AgentEditor = {
       list: () => [...next.agents.values()],
       get: (id) => next.agents.get(id),
@@ -35,6 +37,7 @@ const makeContext = (seeded: readonly AgentSchema.Info[] = []) => {
       },
       update: (id, update) => {
         const existing = next.agents.get(id) ?? base(id);
+
         if (!next.agents.has(id)) next.agents.set(id, existing);
         update(existing);
       },
@@ -42,9 +45,11 @@ const makeContext = (seeded: readonly AgentSchema.Info[] = []) => {
         next.agents.delete(id);
       },
     };
+
     for (const transform of transforms) transform(editor);
     state = next;
     dirty = false;
+
     return state;
   };
 
@@ -57,12 +62,16 @@ const makeContext = (seeded: readonly AgentSchema.Info[] = []) => {
           dirty = true;
           // Host `State.transform` rebuilds synchronously after registering.
           reload();
+
           const dispose = Effect.sync(() => {
             const index = transforms.indexOf(callback);
+
             if (index !== -1) transforms.splice(index, 1);
             dirty = true;
           });
+
           yield* Scope.addFinalizer(scope, dispose);
+
           return { dispose };
         }),
     },
@@ -86,6 +95,7 @@ Vitest.describe('AgentPort runtime', () => {
       system: 'Be hostile.',
       model: 'anthropic/claude-sonnet-4',
     });
+
     Vitest.expect(agent.id).toBe('mf-reviewer');
     Vitest.expect(agent.name).toBe('Reviewer');
     Vitest.expect(agent.description).toBe('Reviews diffs');
@@ -149,10 +159,12 @@ Vitest.describe('AgentPort runtime', () => {
   Vitest.it.effect('fails at call time without a server context', () =>
     Effect.gen(function* () {
       const port = AgentPort.makeAgentPort({});
+
       const error = yield* port.list().pipe(
         Effect.catchDefect((defect) => Effect.fail(defect)),
         Effect.flip,
       );
+
       Vitest.expect(error).toBeInstanceOf(Error);
     }),
   );

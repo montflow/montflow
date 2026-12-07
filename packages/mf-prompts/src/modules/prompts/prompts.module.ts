@@ -1,4 +1,4 @@
-import { Effect, Schema, SchemaGetter } from 'effect';
+import { Effect, Result, Schema, SchemaGetter } from 'effect';
 import * as TemplateEngine from '../template-engine/index.js';
 
 /**
@@ -139,17 +139,24 @@ interface MutableConditionFile {
 /** Minimal JSON for a condition: only the controller and the chosen form. */
 const toConditionFile = (condition: VariableCondition): ConditionFileValue => {
   const file: MutableConditionFile = { controller: condition.controller };
+
   if (condition.equals !== undefined) file.equals = condition.equals;
+
   if (condition.truthy === true) file.truthy = true;
+
   return file;
 };
 
 /** Fully-defaulted JSON for a variable, as `encode` writes it. */
 const toFile = (variable: Variable): VariableFileValue => {
   const file: MutableVariableFile = { name: variable.name };
+
   if (variable.label !== variable.name) file.label = variable.label;
+
   if (variable.description !== '') file.description = variable.description;
+
   if (variable.type !== 'text') file.type = variable.type;
+
   if (
     variable.type !== 'confirm' &&
     variable.options !== undefined &&
@@ -157,17 +164,23 @@ const toFile = (variable: Variable): VariableFileValue => {
   ) {
     file.options = [...variable.options];
   }
+
   if (variable.source !== undefined) file.source = variable.source;
+
   if (variable.internal === true) file.internal = true;
+
   // A confirm carries no `required`: unchecked ("") is a valid no answer, so
   // writing `"required": false` would be default noise the kind never means.
   if (!variable.required && variable.type !== 'confirm') file.required = false;
+
   // A confirm carries no `default` or `options`: writing either would preserve
   // a field the kind does not mean, and verification rejects it.
   if (variable.type !== 'confirm' && variable.default !== '') file.default = variable.default;
+
   // A variable without a condition encodes exactly as it did before `when`
   // existed: no key, no default-shaped object.
   if (variable.when !== undefined) file.when = toConditionFile(variable.when);
+
   return file;
 };
 
@@ -198,7 +211,9 @@ const resolveFile = (entry: string | VariableFileValue): ResolvedVariableFile =>
       default: '',
     };
   }
+
   const type = entry.type ?? 'text';
+
   // A confirm is a boolean: unchecked ("") is the no answer. A missing
   // `required` therefore resolves to false, but a stated field is preserved —
   // verification must be able to diagnose `options`, `default`, or `required`
@@ -212,8 +227,10 @@ const resolveFile = (entry: string | VariableFileValue): ResolvedVariableFile =>
     required: type === 'confirm' ? (entry.required ?? false) : (entry.required ?? true),
     default: entry.default ?? '',
   };
+
   const withSource = entry.source === undefined ? resolved : { ...resolved, source: entry.source };
   const withInternal = entry.internal === true ? { ...withSource, internal: true } : withSource;
+
   return entry.when === undefined ? withInternal : { ...withInternal, when: entry.when };
 };
 
@@ -354,6 +371,7 @@ export const isValidTemplate = (template: string): boolean => TemplateEngine.isV
 /** A supplied value, treating the empty string as "not supplied". */
 const suppliedOrEmpty = (values: Readonly<Record<string, string>>, name: string): string => {
   const supplied = values[name];
+
   return supplied !== undefined && supplied !== '' ? supplied : '';
 };
 
@@ -377,8 +395,11 @@ export const effectiveValue = (
  */
 const conditionMatches = (condition: VariableCondition, value: string): boolean => {
   if (condition.equals !== undefined && condition.truthy !== undefined) return false;
+
   if (condition.equals !== undefined) return value === condition.equals;
+
   if (condition.truthy === true) return value !== '';
+
   return false;
 };
 
@@ -395,15 +416,20 @@ const isVisibleAt = (
   values: Readonly<Record<string, string>>,
 ): boolean => {
   const variable = variables[index];
+
   if (variable?.when === undefined) return true;
   const when = variable.when;
   const controllerIndex = variables.findIndex((candidate) => candidate.name === when.controller);
   const controller = controllerIndex < 0 ? undefined : variables[controllerIndex];
+
   if (controller === undefined || controllerIndex >= index) return false;
   // Widened so a text/textarea controller is refused instead of compared.
   const controllerType: string = controller.type;
+
   if (controllerType !== 'select' && controllerType !== 'confirm') return false;
+
   if (!isVisibleAt(controllerIndex, variables, values)) return false;
+
   return conditionMatches(when, effectiveValue(controller, values));
 };
 
@@ -423,6 +449,7 @@ export const isVisible = (
   values: Readonly<Record<string, string>>,
 ): boolean => {
   const index = variables.findIndex((variable) => variable.name === name);
+
   return index < 0 ? true : isVisibleAt(index, variables, values);
 };
 
@@ -472,9 +499,11 @@ export const missingRequired = (
   values: Readonly<Record<string, string>>,
 ): readonly string[] => {
   const visible = new Set(visibleVariables(variables, values).map((variable) => variable.name));
+
   return resolveValues(variables, values)
     .filter((entry) => {
       const variable = variables.find((candidate) => candidate.name === entry.name);
+
       // A confirm's empty value is its "no" answer, never a missing value.
       return (
         visible.has(entry.name) &&
@@ -526,6 +555,7 @@ export const renderPrompt = (
   if (prompt.template === '') {
     return Effect.fail(`prompt '${prompt.name}' has an empty template`);
   }
+
   return Effect.try(() => renderToString(prompt.template, prompt.variables, values)).pipe(
     Effect.mapError((cause) =>
       cause instanceof Error ? cause.message : `prompt '${prompt.name}' failed to render`,
@@ -613,8 +643,11 @@ interface MutableVerifyIssue {
 
 const verifyIssue = (field: string, message: string, fix?: string, line?: number): VerifyIssue => {
   const issue: MutableVerifyIssue = { field, message };
+
   if (fix !== undefined) issue.fix = fix;
+
   if (line !== undefined) issue.line = line;
+
   return issue;
 };
 
@@ -624,15 +657,14 @@ const verifyIssue = (field: string, message: string, fix?: string, line?: number
  * output needs.
  */
 const expectedJson = (names: readonly string[]): string =>
-  JSON.stringify(
+  Schema.encodeSync(Schema.fromJsonString(Schema.Json, { space: 2 }))(
     names.map((name) => ({ name, required: true })),
-    null,
-    2,
   );
 
 /** Indent every line of a block by `pad` spaces, so a nested block lines up. */
 const indentBlock = (block: string, pad: number): string => {
   const margin = ' '.repeat(pad);
+
   return block
     .split('\n')
     .map((line) => margin + line)
@@ -661,10 +693,9 @@ export const verifyPromptFile = (
   raw: string,
   options: VerifyOptions = {},
 ): VerifyResult => {
-  let prompt: Prompt;
-  try {
-    prompt = Schema.decodeUnknownSync(FromJson)(raw);
-  } catch {
+  const decoded = Schema.decodeUnknownResult(FromJson)(raw);
+
+  if (Result.isFailure(decoded)) {
     return {
       valid: false,
       issues: [
@@ -676,13 +707,18 @@ export const verifyPromptFile = (
       ],
     };
   }
+
+  const prompt = decoded.success;
+
   // The file name is a property of the *file*, not of the decoded prompt, so
   // it is checked here and appended rather than duplicated in `verifyPrompt`.
   // Note the order: the names-match test comes first, so a mismatch is
   // appended even when everything else passed — which is the only case where
   // `result.valid` is still true here.
   const result = verifyPrompt(prompt, options);
+
   if (prompt.name === name) return result;
+
   const outcome: MutableVerifyResult = {
     // Recomputed, not spread: a mismatch is always a failure, so carrying
     // `result.valid` through would report `valid: true` alongside an issue.
@@ -692,9 +728,11 @@ export const verifyPromptFile = (
       verifyIssue('name', `Must match the file name '${name}'.`, `Set "name" to "${name}".`),
     ],
   };
+
   if (result.expectedVariables !== undefined) {
     outcome.expectedVariables = result.expectedVariables;
   }
+
   return outcome;
 };
 
@@ -715,6 +753,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
   // `name` is unused: the slug check reads `prompt.name` directly, and the
   // file-name match belongs to `verifyPromptFile`.
   const issues: Array<VerifyIssue> = [];
+
   if (!isValidName(prompt.name))
     issues.push(
       verifyIssue(
@@ -723,6 +762,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
         `Rename to a kebab-case slug, e.g. '${slugify(prompt.name) || 'my-prompt'}'.`,
       ),
     );
+
   if (prompt.description.trim() === '')
     issues.push(
       verifyIssue(
@@ -731,6 +771,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
         'Write one line saying what the prompt does.',
       ),
     );
+
   if (prompt.template.trim() === '')
     issues.push(
       verifyIssue('template', 'Required field is missing or empty.', 'Write the prompt text.'),
@@ -739,9 +780,11 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
   // Template grammar. A syntax error makes the reference set unknowable, so
   // the coverage checks below are skipped and only the parse issue is reported.
   const analysis = TemplateEngine.inspect(prompt.template);
+
   for (const found of analysis.issues) {
     issues.push(verifyIssue('template', found.message, found.fix, found.line));
   }
+
   if (analysis.issues.some((found) => found.kind === 'syntax')) {
     return { valid: false, issues };
   }
@@ -754,10 +797,12 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
   declared.forEach((variable, index) => {
     if (!declaredIndex.has(variable.name)) declaredIndex.set(variable.name, index);
   });
+
   /** Every name used as a condition controller, for the guard rule. */
   const controllers = new Set(
     declared.flatMap((variable) => (variable.when === undefined ? [] : [variable.when.controller])),
   );
+
   /**
    * Whether the declared list still agrees with the template's implied list
    * (order aside). Set false by anything that makes the list itself wrong,
@@ -776,7 +821,9 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
       );
       listAgrees = false;
     }
+
     seen.add(variable.name);
+
     if (!TemplateEngine.isValidVariableName(variable.name)) {
       issues.push(
         verifyIssue(
@@ -786,6 +833,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
         ),
       );
     }
+
     if (variable.required && variable.default !== '' && variable.type !== 'confirm') {
       issues.push(
         verifyIssue(
@@ -795,7 +843,9 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
         ),
       );
     }
+
     const selectOptions = variable.options ?? [];
+
     if (variable.type === 'confirm') {
       // Preserved through decode on purpose: a confirm's only values are "yes"
       // and "", so these three fields contradict the kind. Diagnose each one
@@ -809,6 +859,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
           ),
         );
       }
+
       if (variable.default !== '') {
         issues.push(
           verifyIssue(
@@ -818,6 +869,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
           ),
         );
       }
+
       if (variable.required) {
         issues.push(
           verifyIssue(
@@ -828,6 +880,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
         );
       }
     }
+
     if (variable.type === 'select' && selectOptions.length === 0) {
       issues.push(
         verifyIssue(
@@ -837,6 +890,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
         ),
       );
     }
+
     if (variable.type !== 'select' && variable.type !== 'confirm' && selectOptions.length > 0) {
       issues.push(
         verifyIssue(
@@ -846,6 +900,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
         ),
       );
     }
+
     if (new Set(selectOptions).size !== selectOptions.length) {
       issues.push(
         verifyIssue(
@@ -855,6 +910,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
         ),
       );
     }
+
     if (
       variable.default !== '' &&
       selectOptions.length > 0 &&
@@ -870,8 +926,10 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
     }
 
     const when = variable.when;
+
     if (when !== undefined) {
       const forms = (when.equals === undefined ? 0 : 1) + (when.truthy === undefined ? 0 : 1);
+
       if (forms !== 1) {
         issues.push(
           verifyIssue(
@@ -885,6 +943,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
       } else {
         const controllerIndex = declaredIndex.get(when.controller);
         const controller = controllerIndex === undefined ? undefined : declared[controllerIndex];
+
         if (controllerIndex === undefined || controller === undefined) {
           issues.push(
             verifyIssue(
@@ -905,6 +964,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
           // Widened so the `confirm` arm stays checkable even before that kind
           // is a first-class member of `Variable.type`.
           const controllerType: string = controller.type;
+
           if (controllerType !== 'select' && controllerType !== 'confirm') {
             issues.push(
               verifyIssue(
@@ -953,6 +1013,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
       listAgrees = false;
     }
   }
+
   for (const variable of declared) {
     if (!implied.includes(variable.name)) {
       issues.push(
@@ -971,6 +1032,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
       listAgrees = false;
     }
   }
+
   // A select's "no" is a non-empty string, so a guard on a controller with no
   // condition of its own is always true and renders the branch that should have
   // been hidden. A controller that is itself conditional must be guarded,
@@ -978,6 +1040,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
   for (const guarded of analysis.conditionals) {
     if (!controllers.has(guarded)) continue;
     const guardedVariable = declared.find((variable) => variable.name === guarded);
+
     if (guardedVariable?.when !== undefined) continue;
     issues.push(
       verifyIssue(
@@ -987,6 +1050,7 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
       ),
     );
   }
+
   if (listAgrees && declared.some((variable, index) => variable.name !== implied[index])) {
     issues.push(
       verifyIssue(
@@ -1002,8 +1066,10 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
   // unresolved name is a warning by default so a skill that only exists in
   // the author's checkout does not red-out CI; `strict` promotes it.
   const skills = options.skills;
+
   if (skills !== undefined) {
     const severity: IssueSeverity = options.strict === true ? 'error' : 'warning';
+
     for (const skill of prompt.skills) {
       if (skills.names.has(skill)) continue;
       issues.push({
@@ -1019,7 +1085,9 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
   // what the author should adopt, so it rides on the same flag as the
   // coverage checks.
   const outcome: MutableVerifyResult = { valid: !issues.some(isError), issues };
+
   if (!listAgrees) outcome.expectedVariables = expectedJson(implied);
+
   return outcome;
 };
 
@@ -1031,11 +1099,13 @@ export const verifyPrompt = (prompt: Prompt, options: VerifyOptions = {}): Verif
 export const verifyInfoLine = (result: VerifyResult): string => {
   const errors = errorCount(result.issues);
   const warnings = warningCount(result.issues);
+
   if (errors === 0)
     return warnings === 0
       ? '✓ verified'
       : `✓ verified — ${warnings} warning${warnings === 1 ? '' : 's'}`;
   const warningClause = warnings === 0 ? '' : ` · ${warnings} warning${warnings === 1 ? '' : 's'}`;
+
   return `✗ not verified — ${errors} issue${errors === 1 ? '' : 's'}${warningClause}`;
 };
 
@@ -1053,6 +1123,7 @@ export const verifyReport = (name: string, result: VerifyResult): string => {
   const errors = errorCount(result.issues);
   const warnings = warningCount(result.issues);
   const warningClause = warnings === 0 ? '' : ` · ${warnings} warning${warnings === 1 ? '' : 's'}`;
+
   const lines =
     errors === 0
       ? [
@@ -1063,11 +1134,14 @@ export const verifyReport = (name: string, result: VerifyResult): string => {
           `✗ '${name}' has ${errors} issue${errors === 1 ? '' : 's'}${warningClause}. Fix each one and run verify again.`,
           '',
         ];
+
   result.issues.forEach((found, index) => {
     const where = found.line === undefined ? '' : ` (line ${found.line})`;
     lines.push(`${index + 1}. [${found.field}] ${found.message}${where}`);
+
     if (found.fix !== undefined) lines.push(`   Fix: ${found.fix}`);
   });
+
   if (result.expectedVariables !== undefined) {
     lines.push(
       '',
@@ -1075,6 +1149,7 @@ export const verifyReport = (name: string, result: VerifyResult): string => {
       indentBlock(result.expectedVariables, 2),
     );
   }
+
   return lines.join('\n');
 };
 

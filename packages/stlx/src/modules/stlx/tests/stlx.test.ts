@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { stlx } from '../index.js';
+import { stlx } from '../stlx.module.js';
 
 describe('stlx (runtime)', () => {
   it('merges Tailwind classes correctly', () => {

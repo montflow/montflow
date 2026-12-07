@@ -13,32 +13,45 @@ import type * as Roles from '../roles/index.js';
  */
 
 export const VERSION = 1;
+
 export const REPO_STORE_DIR = ['.agents', '@montflow', 'mode'] as const;
+
 export const GLOBAL_CONFIG_SUBDIR = ['montflow'] as const;
+
 export const FILE = 'workspace.json';
+
 export const GLOBAL_CONFIG_ENV = 'MF_MODE_WORKSPACE_CONFIG';
+
 export const SETUP_SKILL = 'mf-mode-workspace-configuration-setup';
+
 export const AUTHORING_SKILL = 'mf-mode-workspace-provider';
 
 export const WORKSPACE_PRESETS = ['herdr-app', 'herdr-tui'] as const;
+
 export type WorkspacePreset = (typeof WORKSPACE_PRESETS)[number];
 
 export const ISSUE_PRESETS = ['github', 'linear'] as const;
+
 export type IssuePreset = (typeof ISSUE_PRESETS)[number];
 
 export const ALL_PRESETS = [...WORKSPACE_PRESETS, ...ISSUE_PRESETS] as const;
+
 export type BuiltinPreset = (typeof ALL_PRESETS)[number];
 
 export const DOMAINS = ['workspace', 'issue'] as const;
+
 export type ProviderDomain = (typeof DOMAINS)[number];
 
 export const WORKSPACE_SLOTS = ['workspace.open', 'agent.spawn', 'workspace.close'] as const;
+
 export type WorkspaceSlotId = (typeof WORKSPACE_SLOTS)[number];
 
 export const ISSUE_SLOTS = ['issue.create', 'issue.view'] as const;
+
 export type IssueSlotId = (typeof ISSUE_SLOTS)[number];
 
 export const ALL_SLOTS = [...WORKSPACE_SLOTS, ...ISSUE_SLOTS] as const;
+
 export type SlotId = (typeof ALL_SLOTS)[number];
 
 /**
@@ -51,6 +64,7 @@ export const WORKSPACE_NAME_PATTERN = /^(?:[0-9]+\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const WorkspaceName = Schema.String.check(Schema.isPattern(WORKSPACE_NAME_PATTERN)).pipe(
   Schema.brand('WorkspaceName'),
 );
+
 export type WorkspaceName = typeof WorkspaceName.Type;
 
 export type ParsedWorkspaceName =
@@ -64,7 +78,9 @@ export type ParsedWorkspaceName =
  */
 export const parseWorkspaceName = (raw: string): ParsedWorkspaceName => {
   const decoded = Schema.decodeUnknownResult(WorkspaceName)(raw);
+
   if (Result.isSuccess(decoded)) return { ok: true, value: decoded.success };
+
   return {
     ok: false,
     reason: `Invalid workspace name '${raw}'. Expected kebab-case slug (for example 'my-new-worktree') or issue-prefixed kebab-case slug (for example '52/my-new-worktree').`,
@@ -81,11 +97,13 @@ export const WORKTREE_TYPES = [
   'test',
   'perf',
 ] as const;
+
 export type WorktreeType = (typeof WORKTREE_TYPES)[number];
 
 export const WorktreeTypeSchema = Schema.Literals(WORKTREE_TYPES);
 
 export const DEFAULT_WORKTREE_TYPE: WorktreeType = 'feat';
+
 export const DEFAULT_WORKTREE_BASE = 'origin/main';
 
 export type ParsedWorktreeType =
@@ -94,7 +112,9 @@ export type ParsedWorktreeType =
 
 export const parseWorktreeType = (raw: string): ParsedWorktreeType => {
   const decoded = Schema.decodeUnknownResult(WorktreeTypeSchema)(raw);
+
   if (Result.isSuccess(decoded)) return { ok: true, value: decoded.success };
+
   return {
     ok: false,
     reason: `Invalid worktree type '${raw}'. Expected one of: ${WORKTREE_TYPES.join(', ')}.`,
@@ -108,9 +128,16 @@ export const workspaceFolderSlug = (name: WorkspaceName): string => name.replace
 export const workspaceBranch = (type: WorktreeType, name: WorkspaceName): string =>
   `${type}/${workspaceFolderSlug(name)}`;
 
-export type GitLayout =
-  | { readonly kind: 'bare'; readonly repoRoot: string }
-  | { readonly kind: 'plain'; readonly repoRoot: string; readonly worktreesDir: string };
+export const GitLayout = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('bare'), repoRoot: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal('plain'),
+    repoRoot: Schema.String,
+    worktreesDir: Schema.String,
+  }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type GitLayout = typeof GitLayout.Type;
 
 /**
  * Canonical worktree directory inside the repo (never in `~/.herdr/worktrees`
@@ -125,6 +152,7 @@ export const resolveWorktreePath = (
 ): string => {
   const slug = workspaceFolderSlug(name);
   const root = layout.repoRoot.replace(/\/+$/, '');
+
   return layout.kind === 'bare'
     ? `${root}/${type}/${slug}`
     : `${root}/${layout.worktreesDir}/${type}/${slug}`;
@@ -134,6 +162,7 @@ export const resolveWorktreePath = (
 export const generateHerdrSpaceId = (): string => {
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
+
   return `sp${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 };
 
@@ -151,6 +180,7 @@ export const isBuiltinPreset = (value: string): value is BuiltinPreset =>
 // ---------------------------------------------------------------------------
 
 export const EnvMap = Schema.Record(Schema.String, Schema.String);
+
 export type EnvMap = typeof EnvMap.Type;
 
 export const SlotConfig = Schema.Struct({
@@ -158,6 +188,7 @@ export const SlotConfig = Schema.Struct({
   args: Schema.optional(Schema.Array(Schema.String)),
   env: Schema.optional(EnvMap),
 });
+
 export type SlotConfig = typeof SlotConfig.Type;
 
 export const WorkspaceDomainConfig = Schema.Struct({
@@ -169,6 +200,7 @@ export const WorkspaceDomainConfig = Schema.Struct({
   close: Schema.optional(SlotConfig),
   env: Schema.optional(EnvMap),
 });
+
 export type WorkspaceDomainConfig = typeof WorkspaceDomainConfig.Type;
 
 export const IssueDomainConfig = Schema.Struct({
@@ -179,9 +211,11 @@ export const IssueDomainConfig = Schema.Struct({
   view: Schema.optional(SlotConfig),
   env: Schema.optional(EnvMap),
 });
+
 export type IssueDomainConfig = typeof IssueDomainConfig.Type;
 
 export const CommandArgv = Schema.NonEmptyArray(Schema.NonEmptyString);
+
 export type CommandArgv = typeof CommandArgv.Type;
 
 export const BootstrapStepConfig = Schema.Union([
@@ -191,18 +225,21 @@ export const BootstrapStepConfig = Schema.Union([
     cmd: CommandArgv,
   }),
 ]);
+
 export type BootstrapStepConfig = typeof BootstrapStepConfig.Type;
 
 export const WorktreeConfig = Schema.Struct({
   shell: Schema.optional(CommandArgv),
   bootstrap: Schema.optional(Schema.Array(BootstrapStepConfig)),
 });
+
 export type WorktreeConfig = typeof WorktreeConfig.Type;
 
 export const ExtendsValue = Schema.Union([
   Schema.NonEmptyString,
   Schema.Array(Schema.NonEmptyString),
 ]);
+
 export type ExtendsValue = typeof ExtendsValue.Type;
 
 export const WorkspaceConfigFile = Schema.Struct({
@@ -212,6 +249,7 @@ export const WorkspaceConfigFile = Schema.Struct({
   issue: Schema.optional(IssueDomainConfig),
   worktree: Schema.optional(WorktreeConfig),
 });
+
 export type WorkspaceConfigFile = typeof WorkspaceConfigFile.Type;
 
 export const FromJson = Schema.fromJsonString(WorkspaceConfigFile);
@@ -256,10 +294,13 @@ const pathOf = (schemaPath: string): string =>
 const schemaIssues = (message: string, sourceLabel: string): ReadonlyArray<Issue> => {
   const issues: Array<Issue> = [];
   const lines = message.split('\n');
+
   for (let index = 0; index < lines.length; index += 1) {
     const text = (lines[index] ?? '').trim();
+
     if (text.length === 0) continue;
     const next = (lines[index + 1] ?? '').trim();
+
     if (next.startsWith('at ')) {
       const fieldPath = pathOf(next.slice(3));
       issues.push(
@@ -280,6 +321,7 @@ const schemaIssues = (message: string, sourceLabel: string): ReadonlyArray<Issue
       );
     }
   }
+
   return issues;
 };
 
@@ -299,11 +341,14 @@ export const decode = (raw: string, sourceLabel = FILE): DecodedConfig => {
     onExcessProperty: 'error',
     errors: 'all',
   });
+
   if (Result.isFailure(result)) {
     return { file: undefined, issues: schemaIssues(result.failure.message, sourceLabel) };
   }
+
   const file = result.success;
   const issues: Array<Issue> = [];
+
   if (file.workspace?.preset !== undefined && !isWorkspacePreset(file.workspace.preset)) {
     issues.push(
       errorIssue(
@@ -313,6 +358,7 @@ export const decode = (raw: string, sourceLabel = FILE): DecodedConfig => {
       ),
     );
   }
+
   if (file.issue?.preset !== undefined && !isIssuePreset(file.issue.preset)) {
     issues.push(
       errorIssue(
@@ -322,10 +368,14 @@ export const decode = (raw: string, sourceLabel = FILE): DecodedConfig => {
       ),
     );
   }
+
   return { file: errorCount(issues) === 0 ? file : undefined, issues };
 };
 
-export const encode = (file: WorkspaceConfigFile): string => `${JSON.stringify(file, null, 2)}\n`;
+const FromJsonPretty = Schema.fromJsonString(WorkspaceConfigFile, { space: 2 });
+
+export const encode = (file: WorkspaceConfigFile): string =>
+  `${Schema.encodeSync(FromJsonPretty)(file)}\n`;
 
 const isString = Schema.is(Schema.String);
 
@@ -336,10 +386,13 @@ export const normalizeExtends = (value: ExtendsValue | undefined): ReadonlyArray
 // `extends` target classification
 // ---------------------------------------------------------------------------
 
-export type ExtendsTarget =
-  | { readonly kind: 'preset'; readonly preset: BuiltinPreset }
-  | { readonly kind: 'file'; readonly spec: string }
-  | { readonly kind: 'unknown-preset'; readonly name: string };
+export const ExtendsTarget = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('preset'), preset: Schema.Literals(ALL_PRESETS) }),
+  Schema.Struct({ kind: Schema.Literal('file'), spec: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal('unknown-preset'), name: Schema.String }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type ExtendsTarget = typeof ExtendsTarget.Type;
 
 /**
  * Classify one `extends` entry: path-like specs (`./`, `../`, `/`, `~/`, or
@@ -356,7 +409,9 @@ export const classifyExtends = (spec: string): ExtendsTarget => {
   ) {
     return { kind: 'file', spec };
   }
+
   if (isBuiltinPreset(spec)) return { kind: 'preset', preset: spec };
+
   return { kind: 'unknown-preset', name: spec };
 };
 
@@ -372,25 +427,30 @@ export const isPathScript = (script: string): boolean =>
 // Resolved provider model & built-in preset registry
 // ---------------------------------------------------------------------------
 
-export type ResolvedSlot =
-  | {
-      readonly kind: 'builtin';
-      readonly preset: BuiltinPreset;
-      readonly slot: SlotId;
-      readonly requiredBinary: string;
-      readonly env: Readonly<Record<string, string>>;
-      readonly source: string;
-    }
-  | {
-      readonly kind: 'script';
-      readonly slot: SlotId;
-      readonly script: string;
-      /** Absolute path when path-based; undefined when bare command on PATH. */
-      readonly resolvedPath: string | undefined;
-      readonly args: ReadonlyArray<string>;
-      readonly env: Readonly<Record<string, string>>;
-      readonly source: string;
-    };
+const EnvRecord = Schema.Record(Schema.String, Schema.String);
+
+export const ResolvedSlot = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal('builtin'),
+    preset: Schema.Literals(ALL_PRESETS),
+    slot: Schema.Literals(ALL_SLOTS),
+    requiredBinary: Schema.String,
+    env: EnvRecord,
+    source: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('script'),
+    slot: Schema.Literals(ALL_SLOTS),
+    script: Schema.String,
+    /** Absolute path when path-based; undefined when bare command on PATH. */
+    resolvedPath: Schema.UndefinedOr(Schema.String),
+    args: Schema.Array(Schema.String),
+    env: EnvRecord,
+    source: Schema.String,
+  }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+export type ResolvedSlot = typeof ResolvedSlot.Type;
 
 export interface ResolvedWorkspaceDomain {
   readonly name: string;
@@ -481,6 +541,7 @@ const builtinSlot = (preset: BuiltinPreset, slot: SlotId, source: string): Resol
 /** Expand one built-in preset into a `ResolvedConfig` fragment. */
 export const expandPreset = (preset: BuiltinPreset, source: string): ResolvedConfig => {
   const def = PRESET_REGISTRY[preset];
+
   if (def.domain === 'workspace' && isWorkspacePreset(preset)) {
     return {
       workspace: {
@@ -495,6 +556,7 @@ export const expandPreset = (preset: BuiltinPreset, source: string): ResolvedCon
       },
     };
   }
+
   if (def.domain === 'issue' && isIssuePreset(preset)) {
     return {
       issue: {
@@ -508,6 +570,7 @@ export const expandPreset = (preset: BuiltinPreset, source: string): ResolvedCon
       },
     };
   }
+
   return {};
 };
 
@@ -522,13 +585,16 @@ const mergeWorkspaceDomain = (
   override: ResolvedWorkspaceDomain | undefined,
 ): ResolvedWorkspaceDomain | undefined => {
   if (base === undefined) return override;
+
   if (override === undefined) return base;
   const env = { ...base.env, ...override.env };
   const name = override.name === 'custom' && base.name !== 'custom' ? base.name : override.name;
+
   const label =
     override.label === 'Custom workspace' && base.label !== 'Custom workspace'
       ? base.label
       : override.label;
+
   return {
     name,
     label,
@@ -546,13 +612,16 @@ const mergeIssueDomain = (
   override: ResolvedIssueDomain | undefined,
 ): ResolvedIssueDomain | undefined => {
   if (base === undefined) return override;
+
   if (override === undefined) return base;
   const env = { ...base.env, ...override.env };
   const name = override.name === 'custom' && base.name !== 'custom' ? base.name : override.name;
+
   const label =
     override.label === 'Custom issue tracker' && base.label !== 'Custom issue tracker'
       ? base.label
       : override.label;
+
   return {
     name,
     label,
@@ -569,7 +638,9 @@ const mergeWorktreeConfig = (
   override: ResolvedWorktreeConfig | undefined,
 ): ResolvedWorktreeConfig | undefined => {
   if (base === undefined) return override;
+
   if (override === undefined) return base;
+
   return {
     shell: override.shell ?? base.shell,
     bootstrap: override.bootstrap.length > 0 ? override.bootstrap : base.bootstrap,
@@ -601,10 +672,13 @@ export const resolveOwnConfig = (
 
   if (file.workspace !== undefined) {
     const ws = file.workspace;
+
     if (ws.preset !== undefined && isWorkspacePreset(ws.preset)) {
       result = mergeConfig(result, expandPreset(ws.preset, source));
     }
+
     const env = ws.env ?? {};
+
     const toSlot = (
       slot: WorkspaceSlotId,
       cfg: SlotConfig | undefined,
@@ -620,6 +694,7 @@ export const resolveOwnConfig = (
             env: { ...env, ...cfg.env },
             source,
           };
+
     const defaultName = ws.name ?? result.workspace?.name ?? 'custom';
     const defaultLabel = ws.label ?? ws.name ?? result.workspace?.label ?? 'Custom workspace';
     result = mergeConfig(result, {
@@ -638,10 +713,13 @@ export const resolveOwnConfig = (
 
   if (file.issue !== undefined) {
     const issue = file.issue;
+
     if (issue.preset !== undefined && isIssuePreset(issue.preset)) {
       result = mergeConfig(result, expandPreset(issue.preset, source));
     }
+
     const env = issue.env ?? {};
+
     const toSlot = (slot: IssueSlotId, cfg: SlotConfig | undefined): ResolvedSlot | undefined =>
       cfg === undefined
         ? undefined
@@ -654,6 +732,7 @@ export const resolveOwnConfig = (
             env: { ...env, ...cfg.env },
             source,
           };
+
     const defaultName = issue.name ?? result.issue?.name ?? 'custom';
     const defaultLabel = issue.label ?? issue.name ?? result.issue?.label ?? 'Custom issue tracker';
     result = mergeConfig(result, {
@@ -673,11 +752,13 @@ export const resolveOwnConfig = (
   if (file.worktree !== undefined) {
     const wt = file.worktree;
     const isCommandArgv = Schema.is(CommandArgv);
+
     const bootstrap: ReadonlyArray<ResolvedBootstrapStep> = (wt.bootstrap ?? []).map((step) =>
       isCommandArgv(step)
         ? { name: step.join(' '), cmd: step }
         : { name: step.name ?? step.cmd.join(' '), cmd: step.cmd },
     );
+
     result = mergeConfig(result, {
       worktree: {
         shell: wt.shell,
@@ -698,6 +779,7 @@ export const bootstrapStepPlan = (
 ): CommandPlan => {
   const argv = shell !== undefined && shell.length > 0 ? [...shell, ...step.cmd] : [...step.cmd];
   const [binary = '', ...args] = argv;
+
   return { binary, args, cwd };
 };
 
@@ -721,10 +803,12 @@ export const haltMessage = (
   paths: ConfigPaths,
 ): string => {
   const globalDisplay = paths.globalPath ?? '~/.config/montflow/workspace.json';
+
   const subject =
     target === 'all'
       ? 'No workspace/issue provider configuration found'
       : `Missing required provider configuration for '${target}'`;
+
   return [
     `HALT: ${subject}.`,
     'Stop immediately and tell the user to set up the workspace configuration before continuing. Do not guess a backend or run terminal/tracker CLIs directly.',
@@ -756,8 +840,12 @@ export interface CommandPlan {
   readonly stdin?: string | undefined;
 }
 
+const JsonStringLiteral = Schema.fromJsonString(Schema.String);
+
+const JsonStringList = Schema.fromJsonString(Schema.Array(Schema.String));
+
 const shellToken = (value: string): string =>
-  /^[A-Za-z0-9_./:=,@+-]+$/.test(value) ? value : JSON.stringify(value);
+  /^[A-Za-z0-9_./:=,@+-]+$/.test(value) ? value : Schema.encodeSync(JsonStringLiteral)(value);
 
 /** Format a command plan as a readable one-line shell command for `--dry-run`. */
 export const describePlan = (plan: CommandPlan): string =>
@@ -854,8 +942,10 @@ const HcListOutput = Schema.fromJsonString(
 /** Parse `labels["herdr.space"]` from `hc get <id> --json` output. */
 export const parseHerdrSpace = (stdout: string): string | undefined => {
   const decoded = Schema.decodeUnknownResult(HcGetOutput)(stdout.trim());
+
   if (Result.isFailure(decoded)) return undefined;
   const space = decoded.success.labels?.['herdr.space'];
+
   return space !== undefined && space.length > 0 ? space : undefined;
 };
 
@@ -866,13 +956,17 @@ export const parseHerdrTerminalsForCwd = (
   excludeId?: string,
 ): ReadonlyArray<string> => {
   const decoded = Schema.decodeUnknownResult(HcListOutput)(stdout.trim());
+
   if (Result.isFailure(decoded)) return [];
   const normalizedTarget = cwd.replace(/\/+$/, '');
+
   return decoded.success.terminals
     .filter((terminal) => {
       if (excludeId !== undefined && terminal.address === excludeId) return false;
+
       if (terminal.state !== undefined && terminal.state !== 'live') return false;
       const terminalCwd = (terminal.cwd ?? '').replace(/\/+$/, '');
+
       return terminalCwd === normalizedTarget;
     })
     .map((terminal) => terminal.address);
@@ -895,7 +989,9 @@ export interface HerdrAppCreated {
 /** Parse JSON output from `herdr-app do space.new`. */
 export const parseHerdrAppDoOutput = (stdout: string): HerdrAppCreated => {
   const decoded = Schema.decodeUnknownResult(HerdrAppDoOutput)(stdout.trim());
+
   if (Result.isFailure(decoded)) return {};
+
   return {
     space: decoded.success.space,
     id:
@@ -915,6 +1011,7 @@ export const herdrAppLocalOpenPlan = (
   env: Readonly<Record<string, string>>,
 ): CommandPlan => {
   const machine = env['HERDR_MACHINE'];
+
   return {
     binary: 'herdr-app',
     args: [
@@ -943,6 +1040,7 @@ export const herdrAppLocalSpawnPlan = (
 ): CommandPlan => {
   const machine = env['HERDR_MACHINE'];
   const argv = request.command !== undefined ? [request.command, ...request.args] : [];
+
   return {
     binary: 'herdr-app',
     args: [
@@ -952,7 +1050,7 @@ export const herdrAppLocalSpawnPlan = (
       request.name,
       '--folder',
       request.cwd,
-      ...(argv.length > 0 ? ['--argv', JSON.stringify(argv)] : []),
+      ...(argv.length > 0 ? ['--argv', Schema.encodeSync(JsonStringList)(argv)] : []),
       ...(request.prompt !== undefined && request.prompt.length > 0
         ? ['--task', request.prompt]
         : []),
@@ -1106,15 +1204,19 @@ export interface HerdrTuiCreated {
 export const parseHerdrTuiCreateOutput = (stdout: string): HerdrTuiCreated => {
   const trimmed = stdout.trim();
   const decoded = Schema.decodeUnknownResult(HerdrTuiCreateJson)(trimmed);
+
   if (Result.isSuccess(decoded)) {
     const data = decoded.success;
+
     return {
       workspaceId: data.workspace_id ?? data.workspaceId ?? data.id,
       paneId: data.pane_id ?? data.paneId ?? data.active_pane_id,
     };
   }
+
   const paneMatch = /pane[_-]?id[=:\s]+([A-Za-z0-9_-]+)/i.exec(trimmed);
   const wsMatch = /workspace[_-]?id[=:\s]+([A-Za-z0-9_-]+)/i.exec(trimmed);
+
   return {
     workspaceId: wsMatch?.[1],
     paneId: paneMatch?.[1],
@@ -1186,6 +1288,7 @@ export const parseGithubCreatedIssue = (
   const url = URL_PATTERN.exec(stdout.trim())?.[0];
   const numberMatch = url !== undefined ? /\/issues\/(\d+)\b/.exec(url) : null;
   const id = numberMatch?.[1] !== undefined ? `#${numberMatch[1]}` : (url ?? stdout.trim());
+
   return {
     provider: 'github',
     providerLabel,
@@ -1205,6 +1308,7 @@ export const parseGithubViewedIssue = (
   fallbackId: string,
 ): IssueRecord => {
   const decoded = Schema.decodeUnknownResult(GithubIssueJson)(stdout.trim());
+
   if (Result.isFailure(decoded)) {
     return {
       provider: 'github',
@@ -1215,7 +1319,9 @@ export const parseGithubViewedIssue = (
       raw: stdout.trim(),
     };
   }
+
   const issue = decoded.success;
+
   return {
     provider: 'github',
     providerLabel,
@@ -1239,6 +1345,7 @@ export const linearCreatePlan = (
   env: Readonly<Record<string, string>>,
 ): CommandPlan => {
   const team = request.team ?? env['LINEAR_TEAM'];
+
   return {
     binary: 'linear',
     args: [
@@ -1299,8 +1406,10 @@ export const parseLinearCreatedIssue = (
 ): IssueRecord => {
   const trimmed = stdout.trim();
   const decoded = Schema.decodeUnknownResult(LinearIssueJson)(trimmed);
+
   if (Result.isSuccess(decoded)) {
     const data = decoded.success;
+
     return {
       provider: 'linear',
       providerLabel,
@@ -1313,8 +1422,10 @@ export const parseLinearCreatedIssue = (
       assignees: [],
     };
   }
+
   const url = URL_PATTERN.exec(trimmed)?.[0];
   const idMatch = LINEAR_ID_PATTERN.exec(trimmed);
+
   return {
     provider: 'linear',
     providerLabel,
@@ -1334,6 +1445,7 @@ export const parseLinearViewedIssue = (
 ): IssueRecord => {
   const trimmed = stdout.trim();
   const decoded = Schema.decodeUnknownResult(LinearIssueJson)(trimmed);
+
   if (Result.isFailure(decoded)) {
     return {
       provider: 'linear',
@@ -1344,11 +1456,15 @@ export const parseLinearViewedIssue = (
       raw: trimmed,
     };
   }
+
   const data = decoded.success;
+
   const labels = (data.labels ?? [])
     .map(linearName)
     .filter((entry): entry is string => entry !== undefined);
+
   const assignee = linearName(data.assignee);
+
   return {
     provider: 'linear',
     providerLabel,
@@ -1415,8 +1531,10 @@ export const parseScriptIssueOutput = (
 ): IssueRecord => {
   const trimmed = stdout.trim();
   const decoded = Schema.decodeUnknownResult(CustomIssueJson)(trimmed);
+
   if (Result.isSuccess(decoded)) {
     const data = decoded.success;
+
     return {
       provider,
       providerLabel,
@@ -1429,7 +1547,9 @@ export const parseScriptIssueOutput = (
       assignees: data.assignees ?? [],
     };
   }
+
   const url = URL_PATTERN.exec(trimmed)?.[0];
+
   return {
     provider,
     providerLabel,
@@ -1459,6 +1579,7 @@ export interface ScriptWorkspaceOutput {
 export const parseScriptWorkspaceOutput = (stdout: string): ScriptWorkspaceOutput => {
   const trimmed = stdout.trim();
   const decoded = Schema.decodeUnknownResult(CustomWorkspaceJson)(trimmed);
+
   if (Result.isSuccess(decoded)) {
     return {
       id: decoded.success.id,
@@ -1466,5 +1587,6 @@ export const parseScriptWorkspaceOutput = (stdout: string): ScriptWorkspaceOutpu
       output: decoded.success.message ?? trimmed,
     };
   }
+
   return { output: trimmed };
 };

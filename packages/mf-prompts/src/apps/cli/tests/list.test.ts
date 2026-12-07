@@ -6,9 +6,11 @@ import * as Renderers from '../renderers.apps.module.js';
 import * as Prompts from '../../../modules/prompts/index.js';
 import { PromptStore } from '../../../services/index.js';
 
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
+
 /** A prompt file whose template is non-empty (verifies clean). */
 const validRaw = (name: string): string =>
-  JSON.stringify({
+  toJson({
     name,
     description: 'Does X.',
     template: 'Do X.',
@@ -19,7 +21,7 @@ const validRaw = (name: string): string =>
 
 /** A prompt file whose empty template is the only verification issue. */
 const invalidRaw = (name: string): string =>
-  JSON.stringify({
+  toJson({
     name,
     description: 'Does X.',
     template: '',
@@ -46,6 +48,7 @@ const stubLayer: Layer.Layer<PromptStore.PromptStore> = Layer.succeed(
     save: () => Effect.fail(new PromptStore.StoreError({ message: 'unused' })),
     readRaw: (_cwd: string, name: string) => {
       const raw = files.get(name);
+
       return raw === undefined
         ? Effect.fail(new PromptStore.StoreError({ message: `Unknown prompt '${name}'.` }))
         : Effect.succeed(raw);

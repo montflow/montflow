@@ -22,14 +22,11 @@ const cleanup = (root: string): Promise<void> => rm(root, { recursive: true, for
 const read = (root: string, name: string, file: string): Promise<string> =>
   readFile(join(root, '.agents', 'skills', name, file), 'utf8');
 
-const fileExists = async (target: string): Promise<boolean> => {
-  try {
-    await access(target);
-    return true;
-  } catch {
-    return false;
-  }
-};
+const fileExists = (target: string): Promise<boolean> =>
+  Effect.tryPromise({ try: () => access(target), catch: (cause) => cause }).pipe(
+    Effect.match({ onFailure: () => false, onSuccess: () => true }),
+    Effect.runPromise,
+  );
 
 const exists = (target: string): Effect.Effect<boolean> => Effect.promise(() => fileExists(target));
 
@@ -47,6 +44,7 @@ Vitest.describe('Doctor.runDoctor skills', () => {
         ...Doctor.CHECK_NAMES,
       ]);
       Vitest.expect(checkNamed(result, 'skills-installed')?.status).toBe('repaired');
+
       for (const name of Doctor.SKILL_NAMES) {
         Vitest.expect(yield* Effect.promise(() => read(root, name, 'SKILL.md'))).toContain(
           `name: ${name}`,
@@ -55,6 +53,7 @@ Vitest.describe('Doctor.runDoctor skills', () => {
           '# Changelog',
         );
       }
+
       yield* Effect.promise(() => cleanup(root));
     }),
   );
@@ -153,11 +152,13 @@ Vitest.describe('Doctor.runDoctor skills', () => {
   Vitest.it.effect('warns about the retired generic skill names without failing', () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(freshRoot);
+
       for (const name of Doctor.RETIRED_SKILL_NAMES) {
         yield* Effect.promise(() =>
           mkdir(join(root, '.agents', 'skills', name), { recursive: true }),
         );
       }
+
       const result = yield* run(root);
       Vitest.expect(result.healthy).toBe(true);
       const retired = checkNamed(result, 'retired-skills');
@@ -274,6 +275,7 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
         },
       ],
     });
+
     Vitest.expect(message.split('\n').length).toBe(2);
     Vitest.expect(message).toContain('store-root');
     Vitest.expect(message).toContain('/mf-references doctor');

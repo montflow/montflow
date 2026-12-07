@@ -14,8 +14,10 @@ Vitest.describe('Uuid.fromGenerator runtime', () => {
 
   Vitest.it('calls the generator for each value', () => {
     let calls = 0;
+
     const generator = () => {
       calls += 1;
+
       return VALID;
     };
 

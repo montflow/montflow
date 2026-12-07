@@ -1,5 +1,7 @@
 import { isArray, sort } from 'effect/Array';
 import { cast, dual } from 'effect/Function';
+import { isFailure } from 'effect/Result';
+import { encodeUnknownResult, fromJsonString, Unknown } from 'effect/Schema';
 import { String as StringOrder } from 'effect/Order';
 import { isBigInt, isDate, isFunction, isObjectKeyword, isSymbol } from 'effect/Predicate';
 import { fromEntries, toEntries } from 'effect/Record';
@@ -58,6 +60,9 @@ type ValidKeys<T> = T extends readonly unknown[]
     ? never
     : keyof T & (string | number);
 
+// oxlint-disable-next-line montflow/no-native-date -- Date is an input leaf: flatten keeps it whole and keyefy serializes it to ISO, so the type must name it.
+type NativeDate = Date;
+
 /**
  * Flattens a nested object type into a single level keyed by dot notation.
  *
@@ -73,7 +78,7 @@ export type Flatten<T, TPrefix extends string = ''> = T extends
   | symbol
   | bigint
   | Function
-  | Date
+  | NativeDate
   ? {}
   : Simplify<
       {
@@ -87,7 +92,7 @@ export type Flatten<T, TPrefix extends string = ''> = T extends
             | symbol
             | bigint
             | Function
-            | Date
+            | NativeDate
             ? TPrefix extends ''
               ? `${K}`
               : `${TPrefix}.${K}`
@@ -103,7 +108,7 @@ export type Flatten<T, TPrefix extends string = ''> = T extends
           | symbol
           | bigint
           | Function
-          | Date
+          | NativeDate
           ? {}
           : Flatten<T[K], TPrefix extends '' ? `${K}` : `${TPrefix}.${K}`>;
       }[ValidKeys<T>] extends infer U
@@ -140,6 +145,7 @@ const flattenToRecord = (self: object): Record<string, unknown> => {
   };
 
   recurse(self, '');
+
   return result;
 };
 
@@ -239,6 +245,7 @@ export const hasKeys: {
     keys: Ks,
   ): self is HasKeysRefinement<S, Ks[number]> => {
     const record = cast<S, Record<PropertyKey, unknown>>(self);
+
     return keys.every((key) => key in record && record[key] !== undefined);
   },
 );
@@ -253,6 +260,9 @@ export const hasKeys: {
  */
 export const flatten = <const T extends object>(struct: T): Flatten<T> =>
   cast<Record<string, unknown>, Flatten<T>>(flattenToRecord(struct));
+
+/** JSON codec for keyefy output. `Unknown` keeps leaf validation to JSON.stringify. */
+const KeyefyJson = fromJsonString(Unknown);
 
 /**
  * Generates a deterministic string key from a nested struct. The struct is
@@ -288,16 +298,13 @@ export const keyefy = (struct: object): string => {
     return [key, value] as const;
   });
 
-  try {
-    return JSON.stringify(fromEntries(serializedEntries));
-  } catch (error) {
-    if (error instanceof TypeError) {
-      throw error;
-    }
+  const encoded = encodeUnknownResult(KeyefyJson)(fromEntries(serializedEntries));
 
-    throw new TypeError(
-      `Failed to serialize struct: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
-    );
+  if (isFailure(encoded)) {
+    throw new TypeError(`Failed to serialize struct: ${String(encoded.failure)}`, {
+      cause: encoded.failure,
+    });
   }
+
+  return encoded.success;
 };

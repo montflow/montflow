@@ -41,6 +41,7 @@ Vitest.describe('Skill.verifySkillFile', () => {
         'metadata:\n  diverged: true\n---\n\n# When To Use',
       ),
     );
+
     Vitest.expect(result).toStrictEqual({ valid: true, issues: [], diverged: true });
   });
 
@@ -49,6 +50,7 @@ Vitest.describe('Skill.verifySkillFile', () => {
       'mf-test-skill',
       validFile.replace('---\n\n# When To Use', 'diverged: true\n---\n\n# When To Use'),
     );
+
     Vitest.expect(result.diverged).toBeUndefined();
   });
 
@@ -85,6 +87,7 @@ Vitest.describe('Skill.verifySkillFile', () => {
       'mf-test-skill',
       '---\nname: mf-test-skill\ndescription: Does X.\n---\n\nBody.\n',
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues.map((found) => found.field).toSorted()).toStrictEqual([
       'author',
@@ -98,6 +101,7 @@ Vitest.describe('Skill.verifySkillFile', () => {
       'mf-test-skill',
       validFile.replace(/# When To Use[\s\S]*/, '# Test Skill\n\nApply when testing.\n'),
     );
+
     Vitest.expect(result.issues).toStrictEqual([]);
   });
 
@@ -106,6 +110,7 @@ Vitest.describe('Skill.verifySkillFile', () => {
       'mf-test-skill',
       validFile.replace(/# When To Use[\s\S]*/, ''),
     );
+
     Vitest.expect(result.issues.map((found) => found.field)).toStrictEqual(['body']);
   });
 
@@ -135,6 +140,7 @@ Vitest.describe('Skill.verifySkillFile', () => {
         '',
       ].join('\n'),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues).toStrictEqual([
       { field: 'id', message: 'Must be exactly 16 lowercase hex chars.' },
@@ -168,6 +174,7 @@ Vitest.describe('Skill.verifySkillFile', () => {
         '',
       ].join('\n'),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues).toStrictEqual([
       { field: 'name', message: "Must match the directory name 'mf-test-skill'." },
@@ -201,6 +208,7 @@ Vitest.describe('Skill.verifySkillFile', () => {
         '',
       ].join('\n'),
     );
+
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(result.issues).toStrictEqual([
       { field: 'description', message: 'Must be 1-1024 chars.' },

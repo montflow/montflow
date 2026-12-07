@@ -6,9 +6,11 @@ function unwrapChain(
   expression: ESTree.Expression | ESTree.Super,
 ): ESTree.Expression | ESTree.Super {
   let current = expression;
+
   while (current.type === 'ChainExpression') {
     current = current.expression;
   }
+
   return current;
 }
 
@@ -29,8 +31,10 @@ export const noSwitchOnTagRule = defineRule({
     return {
       SwitchStatement(node) {
         const discriminant = unwrapChain(node.discriminant);
+
         if (discriminant.type !== 'MemberExpression' || discriminant.computed) return;
         const { property } = discriminant;
+
         if (property.type !== 'Identifier' || property.name !== '_tag') return;
         context.report({ node: discriminant, messageId: 'switchOnTag' });
       },

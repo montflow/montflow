@@ -48,7 +48,7 @@ Vitest.describe('FallbackConfig.decode runtime', () => {
     Effect.gen(function* () {
       const error = yield* FallbackConfig.decode({ triggers: ['quota', 'nope'] }).pipe(Effect.flip);
 
-      Vitest.expect(error).toMatchObject({ _tag: '@montflow/ModelFallbackInvalidOptions' });
+      Vitest.expect(error).toBeInstanceOf(FallbackConfig.InvalidOptions);
       Vitest.expect(error.reason).toContain("Unknown fallback trigger 'nope'.");
     }),
   );
@@ -59,7 +59,7 @@ Vitest.describe('FallbackConfig.decode runtime', () => {
         chain: ['deepseek/deepseek-chat', 'no-slash'],
       }).pipe(Effect.flip);
 
-      Vitest.expect(error).toMatchObject({ _tag: '@montflow/ModelFallbackInvalidOptions' });
+      Vitest.expect(error).toBeInstanceOf(FallbackConfig.InvalidOptions);
       Vitest.expect(error.reason).toContain('Invalid model reference: no-slash');
     }),
   );
@@ -68,7 +68,7 @@ Vitest.describe('FallbackConfig.decode runtime', () => {
     Effect.gen(function* () {
       const error = yield* FallbackConfig.decode({ chain: [42] }).pipe(Effect.flip);
 
-      Vitest.expect(error).toMatchObject({ _tag: '@montflow/ModelFallbackInvalidOptions' });
+      Vitest.expect(error).toBeInstanceOf(FallbackConfig.InvalidOptions);
       Vitest.expect(error.reason.length).toBeGreaterThan(0);
     }),
   );
@@ -77,7 +77,7 @@ Vitest.describe('FallbackConfig.decode runtime', () => {
     Effect.gen(function* () {
       const error = yield* FallbackConfig.decode({ triggers: 'quota' }).pipe(Effect.flip);
 
-      Vitest.expect(error).toMatchObject({ _tag: '@montflow/ModelFallbackInvalidOptions' });
+      Vitest.expect(error).toBeInstanceOf(FallbackConfig.InvalidOptions);
     }),
   );
 });

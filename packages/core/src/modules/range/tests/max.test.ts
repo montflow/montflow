@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Range.max', () => {
 Vitest.describe('[types] Range.max', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Range.max;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

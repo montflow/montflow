@@ -17,6 +17,7 @@ Vitest.describe('[types] Constructor.Decenary', () => {
       never,
       symbol
     >;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

@@ -33,15 +33,19 @@ export const decode = (
   Effect.try({
     try: () => {
       const decoded = Schema.decodeUnknownSync(Options)(options);
+
       const triggers = (decoded.triggers ?? FallbackTrigger.defaults).map((id) => {
         const trigger = FallbackTrigger.from(id);
+
         if (trigger === undefined) {
           throw new Error(
             `Unknown fallback trigger '${id}'. Known triggers: ${FallbackTrigger.all.join(', ')}.`,
           );
         }
+
         return trigger;
       });
+
       return {
         chain: ModelChain.parse(decoded.chain ?? []),
         triggers: [...new Set(triggers)],

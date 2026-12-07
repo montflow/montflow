@@ -2,9 +2,11 @@ import * as Fs from 'node:fs';
 import * as Os from 'node:os';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { NodeFileSystem, NodePath as EffectNodePath } from '@effect/platform-node';
 import { WorkspaceStore } from '../index.js';
+
+const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
 
 const StoreLayer = WorkspaceStore.Default.pipe(
   Layer.provide(Layer.mergeAll(NodeFileSystem.layer, EffectNodePath.layer)),
@@ -36,26 +38,28 @@ Vitest.describe('WorkspaceStore', () => {
   Vitest.it.effect('writes git-tracked repo config without git-ignoring it and reads it back', () =>
     Effect.gen(function* () {
       const root = freshRoot();
-      try {
-        const store = yield* WorkspaceStore.WorkspaceStore;
-        const before = yield* store.readFile(store.repoFileOf(root));
-        Vitest.expect(before.exists).toBe(false);
 
-        yield* store.writeRepo(root, { version: 1, extends: ['herdr-app', 'github'] });
-        Vitest.expect(Fs.existsSync(NodePath.join(root, '.agents/@montflow/mode/.gitignore'))).toBe(
-          false,
-        );
-
-        const after = yield* store.readFile(store.repoFileOf(root));
-        Vitest.expect(after.exists).toBe(true);
-        if (after.exists) {
-          Vitest.expect(JSON.parse(after.raw)).toEqual({
-            version: 1,
-            extends: ['herdr-app', 'github'],
-          });
-        }
-      } finally {
+      Vitest.onTestFinished(() => {
         Fs.rmSync(root, { recursive: true, force: true });
+      });
+
+      const store = yield* WorkspaceStore.WorkspaceStore;
+      const before = yield* store.readFile(store.repoFileOf(root));
+      Vitest.expect(before.exists).toBe(false);
+
+      yield* store.writeRepo(root, { version: 1, extends: ['herdr-app', 'github'] });
+      Vitest.expect(Fs.existsSync(NodePath.join(root, '.agents/@montflow/mode/.gitignore'))).toBe(
+        false,
+      );
+
+      const after = yield* store.readFile(store.repoFileOf(root));
+      Vitest.expect(after.exists).toBe(true);
+
+      if (after.exists) {
+        Vitest.expect(fromJson(after.raw)).toEqual({
+          version: 1,
+          extends: ['herdr-app', 'github'],
+        });
       }
     }).pipe(Effect.provide(StoreLayer)),
   );

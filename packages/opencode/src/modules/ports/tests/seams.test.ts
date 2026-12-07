@@ -32,6 +32,7 @@ const foreignPlugin: Plugin.Plugin<ForeignR> = {
  * contract it does mirror.
  */
 type HostWithoutSlot = Omit<TuiContext, 'ui'> & { readonly ui: Omit<TuiContext['ui'], 'slot'> };
+
 type MirrorWithoutSlot = Omit<Ports.TuiPortsContext, 'ui'> & {
   readonly ui: Omit<NonNullable<Ports.TuiPortsContext['ui']>, 'slot'>;
 };

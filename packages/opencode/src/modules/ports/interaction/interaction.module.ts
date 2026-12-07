@@ -135,34 +135,46 @@ const unavailable = (): Error =>
 export const makeInteractionPort = (context: InteractionContext): InteractionPort => ({
   select: (options) => {
     const ui = context.ui;
+
     if (ui === undefined) return Effect.die(unavailable());
+
     return Effect.promise(() => ui.dialog.select(options));
   },
   confirm: (options) => {
     const ui = context.ui;
+
     if (ui === undefined) return Effect.die(unavailable());
+
     return Effect.promise(() => ui.dialog.confirm(options));
   },
   prompt: (options) => {
     const ui = context.ui;
+
     if (ui === undefined) return Effect.die(unavailable());
+
     return Effect.promise(() => ui.dialog.prompt(options));
   },
   alert: (options) => {
     const ui = context.ui;
+
     if (ui === undefined) return Effect.die(unavailable());
+
     return Effect.promise(() => ui.dialog.alert(options));
   },
   notify: (options) => {
     const ui = context.ui;
+
     if (ui === undefined) return Effect.die(unavailable());
+
     return Effect.sync(() => {
       ui.toast.show(options);
     });
   },
   attention: (options) => {
     const attention = context.attention;
+
     if (attention === undefined) return Effect.die(unavailable());
+
     return Effect.promise(() => attention.notify(options));
   },
 });

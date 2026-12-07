@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { Schema } from 'effect';
 
 /** A workspace manifest, as packing consumes it. */
 export interface Manifest {
@@ -29,7 +30,12 @@ const GROUPS = ['packages', 'apps', 'tooling'] as const;
 
 /** Read one JSON manifest. */
 export const readManifest = (file: string): Manifest => {
-  const raw: Manifest = JSON.parse(readFileSync(file, 'utf8'));
+  // SAFETY: the manifest is a package.json this repository owns; the workspace
+  // scan reads only the fields `Manifest` names and fails on a missing one.
+  const raw = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))(
+    readFileSync(file, 'utf8'),
+  ) as Manifest;
+
   return raw;
 };
 
@@ -37,7 +43,9 @@ export const readManifest = (file: string): Manifest => {
 const readPackages = (root: string): readonly WorkspacePackage[] =>
   GROUPS.flatMap((group) => {
     const directory = path.join(root, group);
+
     if (!existsSync(directory)) return [];
+
     return readdirSync(directory, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `${group}/${entry.name}`)

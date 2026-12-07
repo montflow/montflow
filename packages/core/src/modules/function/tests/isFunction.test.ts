@@ -11,6 +11,7 @@ Vitest.describe('[runtime] Function.isFunction', () => {
 Vitest.describe('[types] Function.isFunction', () => {
   Vitest.it('should be defined', () => {
     type Test = typeof Function.isFunction;
+
     Vitest.expectTypeOf<Test>().not.toEqualTypeOf<undefined>();
   });
 });

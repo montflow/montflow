@@ -10,13 +10,16 @@ const scriptedUi = (answers: {
   let si = 0;
   let ii = 0;
   let gi = 0;
+
   const base: Interactive.InteractiveUi = {
     select: () => Promise.resolve(answers.selects?.[si++]),
     confirm: () => Promise.resolve(false),
     input: () => Promise.resolve(answers.inputs?.[ii++]),
     notify: () => {},
   };
+
   if (answers.searches === undefined) return base;
+
   return { ...base, searchSelect: () => Promise.resolve(answers.searches?.[gi++]) };
 };
 
@@ -67,6 +70,7 @@ Vitest.describe('Interactive.pickModel', () => {
         selects: [Interactive.PICK_ANOTHER],
         searches: ['b/n'],
       });
+
       const label = yield* Interactive.pickModel(ui, models);
       Vitest.expect(label).toBe('b/n');
     }),
@@ -78,6 +82,7 @@ Vitest.describe('Interactive.pickModel', () => {
         selects: [Interactive.PICK_ANOTHER, 'b/n'],
         inputs: ['/n'],
       });
+
       const label = yield* Interactive.pickModel(ui, models);
       Vitest.expect(label).toBe('b/n');
     }),

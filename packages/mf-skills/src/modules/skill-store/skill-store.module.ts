@@ -20,9 +20,9 @@ export const skillFilePath = (root: string, id: string): string =>
 
 /** True when a path exists, never failing. */
 const pathExists = (target: string): Promise<boolean> =>
-  stat(target).then(
-    () => true,
-    () => false,
+  Effect.tryPromise({ try: () => stat(target), catch: (cause) => cause }).pipe(
+    Effect.match({ onFailure: () => false, onSuccess: () => true }),
+    Effect.runPromise,
   );
 
 /** Reason text for a caught value. */
@@ -36,12 +36,12 @@ const reasonOf = (cause: unknown): string =>
  * @returns Effect resolving to the sorted directory names
  */
 export const names = (root: string): Effect.Effect<ReadonlyArray<string>, never> =>
-  Effect.promise(() =>
-    readdir(skillsDir(root)).then(
-      (entries) => entries.toSorted(),
-      // A missing directory lists as empty, never fails.
-      () => [],
-    ),
+  Effect.tryPromise({ try: () => readdir(skillsDir(root)), catch: (cause) => cause }).pipe(
+    // A missing directory lists as empty, never fails.
+    Effect.match({
+      onFailure: (): ReadonlyArray<string> => [],
+      onSuccess: (entries) => entries.toSorted(),
+    }),
   );
 
 /**
@@ -54,13 +54,13 @@ export const names = (root: string): Effect.Effect<ReadonlyArray<string>, never>
 export const list = (root: string): Effect.Effect<ReadonlyArray<Skill.Skill>, never> =>
   Effect.gen(function* () {
     const entries = yield* names(root);
+
     const skills = yield* Effect.forEach(entries, (entry) =>
-      Effect.promise(() =>
-        readFile(skillFilePath(root, entry), 'utf8').then(
-          (raw) => raw,
-          () => undefined,
-        ),
-      ).pipe(
+      Effect.tryPromise({
+        try: () => readFile(skillFilePath(root, entry), 'utf8'),
+        catch: (cause) => cause,
+      }).pipe(
+        Effect.match({ onFailure: (): string | undefined => undefined, onSuccess: (raw) => raw }),
         Effect.flatMap((raw) =>
           raw === undefined
             ? Effect.succeed(undefined)
@@ -68,6 +68,7 @@ export const list = (root: string): Effect.Effect<ReadonlyArray<Skill.Skill>, ne
         ),
       ),
     );
+
     return skills
       .filter((skill): skill is Skill.Skill => skill !== undefined)
       .toSorted((a, b) => a.name.localeCompare(b.name));
@@ -82,6 +83,7 @@ export const list = (root: string): Effect.Effect<ReadonlyArray<Skill.Skill>, ne
  */
 export const readRaw = (root: string, id: string): Effect.Effect<string, string> => {
   if (!Skill.isValidName(id)) return Effect.fail(`Unknown skill '${id}'.`);
+
   return Effect.tryPromise({
     try: () => readFile(skillFilePath(root, id), 'utf8'),
     catch: () => `Unknown skill '${id}'.`,
@@ -96,6 +98,7 @@ export const readRaw = (root: string, id: string): Effect.Effect<string, string>
  */
 export const save = (root: string, skill: Skill.Skill): Effect.Effect<void, string> => {
   const dir = join(skillsDir(root), skill.id);
+
   return Effect.tryPromise({
     try: () =>
       mkdir(dir, { recursive: true }).then(() =>
@@ -116,9 +119,11 @@ export const remove = (root: string, id: string): Effect.Effect<void, string> =>
   Effect.gen(function* () {
     if (!Skill.isValidName(id)) return yield* Effect.fail(`Unknown skill '${id}'.`);
     const dir = join(skillsDir(root), id);
+
     if (!(yield* Effect.promise(() => pathExists(join(dir, 'SKILL.md'))))) {
       return yield* Effect.fail(`Unknown skill '${id}'.`);
     }
+
     yield* Effect.tryPromise({
       try: () => rm(dir, { recursive: true }),
       catch: (cause) => `Failed to delete ${dir}: ${reasonOf(cause)}`,

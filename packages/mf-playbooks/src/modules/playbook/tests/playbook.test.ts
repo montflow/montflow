@@ -5,8 +5,11 @@ import * as Playbook from '../index.js';
 const file = (frontmatter: string, body: string): string => `---\n${frontmatter}\n---\n\n${body}`;
 
 const GOOD_FM = 'name: demo\ndescription: Do the demo.';
+
 const GOOD_BODY = '# Demo\n\nFraming.\n\n1. Step one.\n2. Step two.\n\n## Reply\n\nWhat changed.\n';
+
 const AUDIT_SCRIPT = '.agents/skills/mf-mode/scripts/worktree-audit.sh';
+
 const WATCH_SCRIPT = '.agents/skills/mf-mode/scripts/watch-pr/watch-pr';
 
 const REFERENCES: Playbook.References = {
@@ -36,6 +39,7 @@ Vitest.describe('Playbook.verifyFile', () => {
       const result = Playbook.verifyFile('demo', file(`${GOOD_FM}\nkind: ${kind}`, GOOD_BODY));
       Vitest.expect(result).toStrictEqual({ valid: true, issues: [] });
     }
+
     const invalid = Playbook.verifyFile('demo', file(`${GOOD_FM}\nkind: unknown`, GOOD_BODY));
     Vitest.expect(invalid.valid).toBe(false);
     Vitest.expect(messages(invalid)).toStrictEqual([
@@ -93,6 +97,7 @@ Vitest.describe('Playbook.verifyFile', () => {
       GOOD_FM,
       '# Demo\n\nFraming.\n\n```md\n# Not a title\n1. not a step\n```\n',
     );
+
     Vitest.expect(messages(Playbook.verifyFile('demo', fenced))).toStrictEqual([
       'warning body: No list item: number the steps (`1.`) or list the rules (`-`).',
     ]);
@@ -103,6 +108,7 @@ Vitest.describe('Playbook.verifyFile', () => {
       `${GOOD_FM}\nskills:\n  - mf-mode-why\n  - ghost-skill\nprinciples:\n  - fix-root-causes\n  - ghost-principle\nplaybooks:\n  - opening-a-pr\n  - ghost-playbook`,
       GOOD_BODY,
     );
+
     Vitest.expect(messages(Playbook.verifyFile('demo', refs, REFERENCES))).toStrictEqual([
       "error skills: Skill 'ghost-skill' does not exist at /ws/.agents/skills/ghost-skill/SKILL.md.",
       "error principles: Principle 'ghost-principle' does not exist at /ws/.agents/@montflow/principles/ghost-principle/PRINCIPLE.md.",
@@ -146,6 +152,7 @@ Vitest.describe('Playbook.verifyFile', () => {
       ['c', ['a']],
       ['demo', ['a']],
     ]);
+
     const refsWithGraph: Playbook.References = { ...REFERENCES, playbookGraph: graph };
     const aFile = file('name: a\ndescription: A.\nplaybooks:\n  - b', GOOD_BODY);
     const aResult = Playbook.verifyFile('a', aFile, refsWithGraph);
@@ -166,11 +173,13 @@ Vitest.describe('Playbook.verifyFile', () => {
       ['c', ['demo']],
       ['demo', []],
     ]);
+
     const dagResult = Playbook.verifyFile(
       'a',
       file('name: a\ndescription: A.\nplaybooks:\n  - b\n  - c', GOOD_BODY),
       { ...REFERENCES, playbookGraph: dag },
     );
+
     Vitest.expect(dagResult.valid).toBe(true);
   });
 
@@ -185,6 +194,7 @@ Vitest.describe('Playbook.verifyFile', () => {
       GOOD_FM,
       `# Demo\n\n1. Run \`${AUDIT_SCRIPT}\` or \`bash ${WATCH_SCRIPT} --status-only\`.\n`,
     );
+
     Vitest.expect(Playbook.verifyFile('demo', scripts, REFERENCES).issues).toStrictEqual([]);
   });
 
@@ -193,6 +203,7 @@ Vitest.describe('Playbook.verifyFile', () => {
       GOOD_FM,
       '# Demo\n\n1. Run `scripts/worktree-audit.sh [-b <ref>]` and `.agents/skills/mf-mode/scripts/missing.sh`.\n',
     );
+
     const result = Playbook.verifyFile('demo', scripts, REFERENCES);
     Vitest.expect(result.valid).toBe(false);
     Vitest.expect(messages(result)).toStrictEqual([
@@ -213,6 +224,7 @@ Vitest.describe('Playbook.formatForDisplay', () => {
       `${GOOD_FM}\nkind: entry\nprinciples:\n  - p1\n  - p2\nskills:\n  - s1\n  - s2\nplaybooks:\n  - pb1\n  - pb2`,
       '# Demo\n\n1. Step.\n',
     );
+
     Vitest.expect(Playbook.formatForDisplay(allRefs)).toBe(
       [
         '# Demo',
@@ -253,6 +265,7 @@ Vitest.describe('Playbook.decodeFile', () => {
         'demo',
         file(`${GOOD_FM}\nkind: execution\nprinciples:\n  - fix-root-causes`, GOOD_BODY),
       );
+
       Vitest.expect(playbook.title).toBe('Demo');
       Vitest.expect(playbook.kind).toBe('execution');
       Vitest.expect(playbook.principles).toStrictEqual(['fix-root-causes']);

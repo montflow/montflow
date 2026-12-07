@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, FileSystem, Layer, Option, Path } from 'effect';
+import { Context, DateTime, Effect, FileSystem, Layer, Option, Path, Schema } from 'effect';
 import type { PlatformError } from 'effect/PlatformError';
 import * as Reference from '../reference/index.js';
 import { COMMIT_PATTERN } from '../reference/index.js';
@@ -220,14 +220,18 @@ export interface GitLifecycleImpl {
 export const hasIgnoreRule = (content: string): boolean =>
   content.split(/\r?\n/).some((line) => {
     const normalized = line.trim().replace(/^\//, '').replace(/\/$/, '');
+
     return normalized === Reference.IGNORE_RULE;
   });
 
 /** Append the ignore rule when no equivalent line exists. */
 export const appendIgnoreRule = (content: string): string => {
   if (hasIgnoreRule(content)) return content;
+
   if (content === '') return `${Reference.IGNORE_RULE}\n`;
+
   if (content.endsWith('\n')) return `${content}${Reference.IGNORE_RULE}\n`;
+
   return `${content}\n${Reference.IGNORE_RULE}\n`;
 };
 
@@ -242,7 +246,7 @@ const failure = (kind: 'refused' | 'failed', code: string, message: string): Lif
 });
 
 /** One stored entry that cannot be decoded into a usable reference. */
-export interface InvalidEntry {
+interface InvalidEntry {
   readonly slug: string;
   readonly reason: string;
   /** The entry's own url, when it decoded but failed another rule. */
@@ -284,16 +288,19 @@ const relativeClone = (slug: string): string => Reference.cloneRelativePath(slug
 /** Ref names tried only to materialize a ref the clone did not fetch. */
 const repairRefspecs = (ref: string): ReadonlyArray<string> => {
   const specs: Array<string> = [];
+
   if (isTagCandidate(ref)) {
     const name = tagName(ref);
     specs.push(`refs/tags/${name}:refs/tags/${name}`);
   }
+
   if (COMMIT_PATTERN.test(ref)) {
     specs.push(ref);
   } else if (!ref.startsWith('refs/tags/')) {
     const branch = branchName(ref);
     specs.push(`refs/heads/${branch}:refs/remotes/origin/${branch}`);
   }
+
   return specs;
 };
 
@@ -304,10 +311,15 @@ const invalidNameMessage = (name: string): string =>
 /** Purpose validation mirroring B001's verifier rules. */
 const purposeReason = (purpose: string): string | undefined => {
   if (purpose.trim() === '') return 'must not be empty';
+
   if (purpose.includes('\n') || purpose.includes('\r')) return 'must be one line';
+
   if (purpose.length > 280) return 'must be 1-280 chars';
+
   if (purpose.includes('#') || purpose.includes(': ')) return "must not contain '#' or ': '";
+
   if (!purpose.endsWith('.')) return "must end with '.'";
+
   return undefined;
 };
 
@@ -368,10 +380,13 @@ const applyFailureMessage = (
     : forceFailure(slug, applied.stage, applied.message, applied.head);
 
 /** Ownership result for one path. */
-type Ownership =
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'foreign'; readonly actual: string | undefined }
-  | { readonly kind: 'ok' };
+const OwnershipSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('missing') }),
+  Schema.Struct({ kind: Schema.Literal('foreign'), actual: Schema.UndefinedOr(Schema.String) }),
+  Schema.Struct({ kind: Schema.Literal('ok') }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+type Ownership = typeof OwnershipSchema.Type;
 
 /** What resolving one `ref` produced, including the repair attempts. */
 type TargetOutcome =
@@ -400,12 +415,15 @@ const make = Effect.gen(function* () {
     const snapshot = yield* store.scan(root);
     const entries: Array<ReferenceEntry> = [];
     const invalid: Array<InvalidEntry> = [];
+
     for (const entry of snapshot.entries) {
       if (entry.raw === undefined) {
         invalid.push({ slug: entry.slug, reason: `${Reference.ENTRY_FILE} is missing` });
         continue;
       }
+
       const decoded = Reference.decodeReferenceFileDetailed(entry.raw);
+
       if (decoded.kind === 'valid' && decoded.document.reference.name !== entry.slug) {
         invalid.push({
           slug: entry.slug,
@@ -422,6 +440,7 @@ const make = Effect.gen(function* () {
         );
       }
     }
+
     return {
       present: snapshot.present,
       entries: entries.toSorted((left, right) => left.name.localeCompare(right.name)),
@@ -435,25 +454,34 @@ const make = Effect.gen(function* () {
     reference: ReferenceEntry,
   ) {
     const link = yield* fs.readLink(clone).pipe(Effect.option);
+
     if (Option.isSome(link)) return { kind: 'foreign', actual: '(symlink)' } satisfies Ownership;
     const info = yield* fs.stat(clone).pipe(Effect.orElseSucceed(() => undefined));
+
     if (info === undefined) return { kind: 'missing' } satisfies Ownership;
+
     if (info.type !== 'Directory') {
       return { kind: 'foreign', actual: '(not a directory)' } satisfies Ownership;
     }
+
     const repo = yield* git.isRepo(clone);
+
     if (!repo.available) {
       return { kind: 'foreign', actual: '(git is not installed)' } satisfies Ownership;
     }
+
     if (!repo.workTree) {
       return { kind: 'foreign', actual: '(not a git work tree)' } satisfies Ownership;
     }
+
     const origin = yield* git.origin(clone);
     const actualKey = origin === undefined ? undefined : Reference.normalizeOriginUrl(origin);
     const expectedKey = Reference.normalizeOriginUrl(reference.url);
+
     if (actualKey === undefined || expectedKey === undefined || actualKey !== expectedKey) {
       return { kind: 'foreign', actual: origin ?? '(none)' } satisfies Ownership;
     }
+
     return { kind: 'ok' } satisfies Ownership;
   });
 
@@ -464,15 +492,19 @@ const make = Effect.gen(function* () {
     allowFetch: boolean,
   ) {
     let resolution = yield* git.resolveRef(clone, ref);
+
     if (!resolution.resolved && allowFetch) {
       for (const refspec of repairRefspecs(ref)) {
         yield* git.fetchRef(clone, refspec);
       }
+
       resolution = yield* git.resolveRef(clone, ref);
     }
+
     if (!resolution.resolved) {
       return { ok: false, message: 'ref does not resolve' } satisfies TargetOutcome;
     }
+
     return { ok: true, resolution } satisfies TargetOutcome;
   });
 
@@ -483,6 +515,7 @@ const make = Effect.gen(function* () {
     force: boolean,
   ) {
     const before = yield* git.head(clone);
+
     if (!resolution.resolved || resolution.sha === undefined) {
       return {
         ok: false,
@@ -491,7 +524,9 @@ const make = Effect.gen(function* () {
         head: before,
       } satisfies ApplyOutcome;
     }
+
     const checkedOut = yield* git.checkoutDetached(clone, resolution.sha, force);
+
     if (!checkedOut.ok) {
       return {
         ok: false,
@@ -500,8 +535,10 @@ const make = Effect.gen(function* () {
         head: before,
       } satisfies ApplyOutcome;
     }
+
     if (force) {
       const reset = yield* git.resetHard(clone, resolution.sha);
+
       if (!reset.ok) {
         return {
           ok: false,
@@ -510,7 +547,9 @@ const make = Effect.gen(function* () {
           head: yield* git.head(clone),
         } satisfies ApplyOutcome;
       }
+
       const cleaned = yield* git.clean(clone);
+
       if (!cleaned.ok) {
         return {
           ok: false,
@@ -520,7 +559,9 @@ const make = Effect.gen(function* () {
         } satisfies ApplyOutcome;
       }
     }
+
     const after = yield* git.head(clone);
+
     if (after !== resolution.sha) {
       return {
         ok: false,
@@ -529,6 +570,7 @@ const make = Effect.gen(function* () {
         head: after,
       } satisfies ApplyOutcome;
     }
+
     return { ok: true, sha: resolution.sha, head: after } satisfies ApplyOutcome;
   });
 
@@ -538,7 +580,9 @@ const make = Effect.gen(function* () {
     const ignoreFile = path.join(root, '.gitignore');
     const current = yield* fs.readFileString(ignoreFile).pipe(Effect.orElseSucceed(() => ''));
     const next = appendIgnoreRule(current);
+
     if (next !== current) yield* fs.writeFileString(ignoreFile, next);
+
     return undefined;
   });
 
@@ -550,6 +594,7 @@ const make = Effect.gen(function* () {
     const clone = Reference.clonePath(root, reference.name);
     yield* fs.makeDirectory(path.dirname(clone), { recursive: true });
     const result = yield* git.clone(reference.url, clone);
+
     return { clone, result } as const;
   });
 
@@ -567,17 +612,21 @@ const make = Effect.gen(function* () {
     yield* fs
       .remove(clone, { recursive: true, force: true })
       .pipe(Effect.orElseSucceed(() => undefined));
+
     if (wroteEntry) {
       yield* fs
         .remove(path.join(entryDir, Reference.ENTRY_FILE), { force: true })
         .pipe(Effect.orElseSucceed(() => undefined));
     }
+
     yield* fs
       .remove(path.join(entryDir, '.REFERENCE.md.tmp'), { force: true })
       .pipe(Effect.orElseSucceed(() => undefined));
+
     const remaining = yield* fs
       .readDirectory(entryDir)
       .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+
     if (remaining.length === 0) {
       yield* fs.remove(entryDir, { force: true }).pipe(Effect.orElseSucceed(() => undefined));
     }
@@ -589,6 +638,7 @@ const make = Effect.gen(function* () {
     reference: ReferenceEntry,
   ) {
     const { clone, result } = yield* cloneInto(root, reference);
+
     if (!result.ok) {
       return failure(
         'failed',
@@ -596,9 +646,12 @@ const make = Effect.gen(function* () {
         `failed: clone ${reference.url} -> ${relativeClone(reference.name)}: ${result.message}`,
       ) satisfies LifecycleFailure;
     }
+
     const ref = reference.ref?.trim() ?? '';
+
     if (ref !== '') {
       const targetOutcome = yield* resolveTarget(clone, ref, true);
+
       if (!targetOutcome.ok) {
         return failureWithSlug(
           'refused',
@@ -607,7 +660,9 @@ const make = Effect.gen(function* () {
           unresolvableMessage(reference.name, ref, reference.url),
         ) satisfies LifecycleFailure;
       }
+
       const applied = yield* applyTarget(clone, targetOutcome.resolution, false);
+
       if (!applied.ok) {
         return failureWithSlug(
           'failed',
@@ -617,8 +672,10 @@ const make = Effect.gen(function* () {
         ) satisfies LifecycleFailure;
       }
     }
+
     const head = yield* git.head(clone);
     const branch = ref === '' ? yield* git.defaultBranch(clone) : undefined;
+
     const created: UpdateCreated = {
       kind: 'created',
       slug: reference.name,
@@ -632,6 +689,7 @@ const make = Effect.gen(function* () {
           ? `created ${reference.name} ${reference.url}`
           : `created ${reference.name} ${reference.url} @ ${reference.ref.trim()}`,
     };
+
     return created satisfies UpdateResult;
   });
 
@@ -643,6 +701,7 @@ const make = Effect.gen(function* () {
     const invocation = invocationOf(options.invocation);
     const force = options.force === true;
     const classification = classifyTarget(target);
+
     if (classification.kind === 'invalid-url') {
       return failure(
         'refused',
@@ -650,21 +709,26 @@ const make = Effect.gen(function* () {
         `refused: invalid url '${target}': ${classification.reason}`,
       );
     }
+
     if (
       classification.kind === 'name' &&
       (!Reference.isValidName(classification.value) || classification.value.length > 64)
     ) {
       return failure('refused', 'invalid-name', invalidNameMessage(classification.value));
     }
+
     const loaded = yield* loadReferences(root);
+
     if (!loaded.present) return storeMissingFailure(invocation);
     const entries = loaded.entries;
+
     const reference =
       classification.kind === 'url'
         ? entries.find(
             (entry) => Reference.normalizeUrl(entry.url) === Reference.normalizeUrl(target),
           )
         : entries.find((entry) => entry.name === classification.value);
+
     if (reference === undefined) {
       const unusable =
         classification.kind === 'name'
@@ -674,7 +738,9 @@ const make = Effect.gen(function* () {
                 entry.url !== undefined &&
                 Reference.normalizeUrl(entry.url) === Reference.normalizeUrl(target),
             );
+
       if (unusable !== undefined) return invalidEntryFailure('refused', unusable, invocation);
+
       if (classification.kind === 'url') {
         return failure(
           'refused',
@@ -682,6 +748,7 @@ const make = Effect.gen(function* () {
           `refused: unknown url ${target}; run '${invocation} add ${target}' first`,
         );
       }
+
       return failure(
         'refused',
         'unknown-reference',
@@ -691,7 +758,9 @@ const make = Effect.gen(function* () {
 
     const clone = Reference.clonePath(root, reference.name);
     const ownership = yield* checkOwnershipAt(clone, reference);
+
     if (ownership.kind === 'missing') return yield* materialize(root, reference);
+
     if (ownership.kind === 'foreign') {
       return failureWithSlug(
         'refused',
@@ -702,6 +771,7 @@ const make = Effect.gen(function* () {
     }
 
     const dirty = yield* git.isDirty(clone);
+
     if (!dirty.ok) {
       return failureWithSlug(
         'failed',
@@ -710,6 +780,7 @@ const make = Effect.gen(function* () {
         statusFailure(reference.name, dirty.error ?? 'git status did not complete'),
       );
     }
+
     if (dirty.count > 0 && !force) {
       return failureWithSlug(
         'refused',
@@ -720,8 +791,10 @@ const make = Effect.gen(function* () {
     }
 
     const fetched = yield* git.fetch(clone);
+
     if (!fetched.ok) {
       const current = yield* git.head(clone);
+
       return failureWithSlug(
         'failed',
         'fetch-failure',
@@ -735,6 +808,7 @@ const make = Effect.gen(function* () {
     // entry to the new target. The write happens only after validation.
     const wantsRef = options.ref !== undefined && options.ref !== '';
     const wantsLatest = options.latest === true;
+
     if (wantsRef && wantsLatest) {
       return failureWithSlug(
         'refused',
@@ -743,10 +817,13 @@ const make = Effect.gen(function* () {
         `refused: --ref and --latest are mutually exclusive for ${reference.name}; pass one target`,
       );
     }
+
     let effectiveReference = reference;
     let refDiff: ReferenceDiff | undefined;
+
     if (wantsRef || wantsLatest) {
       const newRef = wantsRef ? (options.ref?.trim() ?? '') : '';
+
       if (wantsRef && !Reference.isValidRef(newRef)) {
         return failureWithSlug(
           'refused',
@@ -755,8 +832,10 @@ const make = Effect.gen(function* () {
           `refused: invalid ref '${newRef}': must be a branch, tag, or 7-40 char commit id`,
         );
       }
+
       if (wantsRef) {
         const targetOutcome = yield* resolveTarget(clone, newRef, true);
+
         if (!targetOutcome.ok) {
           return failureWithSlug(
             'refused',
@@ -765,32 +844,40 @@ const make = Effect.gen(function* () {
             unresolvableMessage(reference.name, newRef, reference.url),
           );
         }
+
         const expanded = targetOutcome.resolution.sha ?? newRef;
+
         const document = Reference.decodeReferenceFileDetailed(
           yield* store.readRaw(root, reference.name),
         );
+
         if (document.kind === 'valid') {
           const mutated = Reference.withRef(document.document, expanded);
           yield* store.write(root, mutated.reference, mutated.body);
           effectiveReference = mutated.reference;
         }
+
         refDiff = { old: reference.ref, new: expanded };
       } else {
         const document = Reference.decodeReferenceFileDetailed(
           yield* store.readRaw(root, reference.name),
         );
+
         if (document.kind === 'valid') {
           const mutated = Reference.withRef(document.document, undefined);
           yield* store.write(root, mutated.reference, mutated.body);
           effectiveReference = mutated.reference;
         }
+
         refDiff = { old: reference.ref, new: undefined };
       }
     }
 
     const ref = effectiveReference.ref?.trim() ?? '';
+
     if (ref !== '') {
       const targetOutcome = yield* resolveTarget(clone, ref, true);
+
       if (!targetOutcome.ok) {
         return failureWithSlug(
           'refused',
@@ -799,13 +886,17 @@ const make = Effect.gen(function* () {
           unresolvableMessage(reference.name, ref, reference.url),
         );
       }
+
       const targetResolution = targetOutcome.resolution;
+
       if (targetResolution.kind === 'tag') {
         const name = tagName(ref);
+
         const remoteRows = yield* git.lsRemote(clone, [
           `refs/tags/${name}`,
           `refs/tags/${name}^{}`,
         ]);
+
         if (!remoteRows.ok) {
           return failureWithSlug(
             'failed',
@@ -814,7 +905,9 @@ const make = Effect.gen(function* () {
             `failed: ls-remote ${reference.name}: ${remoteRows.message}`,
           );
         }
+
         const remote = resolveRemoteRef(remoteRows.rows, name);
+
         if (remote === undefined) {
           return failureWithSlug(
             'refused',
@@ -823,6 +916,7 @@ const make = Effect.gen(function* () {
             unresolvableMessage(reference.name, ref, reference.url),
           );
         }
+
         if (remote !== targetResolution.sha) {
           return failureWithSlug(
             'refused',
@@ -832,9 +926,12 @@ const make = Effect.gen(function* () {
           );
         }
       }
+
       const before = yield* git.head(clone);
+
       if (before !== targetResolution.sha || force) {
         const applied = yield* applyTarget(clone, targetResolution, force);
+
         if (!applied.ok) {
           return failureWithSlug(
             'failed',
@@ -843,6 +940,7 @@ const make = Effect.gen(function* () {
             applyFailureMessage(reference.name, ref, applied),
           );
         }
+
         if (before !== applied.sha) {
           return {
             kind: 'updated',
@@ -855,6 +953,7 @@ const make = Effect.gen(function* () {
           } satisfies UpdateResult;
         }
       }
+
       return {
         kind: 'present',
         slug: reference.name,
@@ -866,10 +965,12 @@ const make = Effect.gen(function* () {
     }
 
     let branch = yield* git.defaultBranch(clone);
+
     if (branch === undefined) {
       yield* git.setHeadAuto(clone);
       branch = yield* git.defaultBranch(clone);
     }
+
     if (branch === undefined) {
       return failureWithSlug(
         'refused',
@@ -878,8 +979,10 @@ const make = Effect.gen(function* () {
         `refused: ${reference.name} has no origin default branch; run '${invocation} sync ${reference.name}'`,
       );
     }
+
     const targetRef = `refs/remotes/origin/${branch}`;
     const targetResolution = yield* git.resolveRef(clone, targetRef);
+
     if (!targetResolution.resolved || targetResolution.sha === undefined) {
       return failureWithSlug(
         'failed',
@@ -888,7 +991,9 @@ const make = Effect.gen(function* () {
         `failed: ${reference.name} has no local ${targetRef}; run '${invocation} sync ${reference.name}'`,
       );
     }
+
     const counts = yield* git.counts(clone, targetRef);
+
     if (counts === undefined) {
       return failureWithSlug(
         'failed',
@@ -897,8 +1002,10 @@ const make = Effect.gen(function* () {
         `failed: cannot count ${reference.name} against ${targetRef}`,
       );
     }
+
     const before = yield* git.head(clone);
     const current = yield* git.currentBranch(clone);
+
     if (current === branch) {
       if (counts.ahead > 0 && !force) {
         return failureWithSlug(
@@ -908,8 +1015,10 @@ const make = Effect.gen(function* () {
           aheadMessage(reference.name, branch, counts.ahead, counts.behind),
         );
       }
+
       if (force) {
         const reset = yield* git.resetHard(clone, targetResolution.sha);
+
         if (!reset.ok) {
           return failureWithSlug(
             'failed',
@@ -918,7 +1027,9 @@ const make = Effect.gen(function* () {
             forceFailure(reference.name, 'reset', reset.message, yield* git.head(clone)),
           );
         }
+
         const cleaned = yield* git.clean(clone);
+
         if (!cleaned.ok) {
           return failureWithSlug(
             'failed',
@@ -929,6 +1040,7 @@ const make = Effect.gen(function* () {
         }
       } else if (counts.behind > 0) {
         const merged = yield* git.fastForward(clone, targetRef);
+
         if (!merged.ok) {
           return failureWithSlug(
             'refused',
@@ -938,7 +1050,9 @@ const make = Effect.gen(function* () {
           );
         }
       }
+
       const after = yield* git.head(clone);
+
       if (after !== targetResolution.sha) {
         return failureWithSlug(
           'failed',
@@ -947,6 +1061,7 @@ const make = Effect.gen(function* () {
           `failed: ${reference.name} HEAD is ${sha7(after)}, expected ${sha7(targetResolution.sha)}`,
         );
       }
+
       if (before !== after) {
         return {
           kind: 'updated',
@@ -959,6 +1074,7 @@ const make = Effect.gen(function* () {
           message: `updated ${reference.name} head=${sha7(after)}`,
         } satisfies UpdateResult;
       }
+
       return {
         kind: 'present',
         slug: reference.name,
@@ -977,7 +1093,9 @@ const make = Effect.gen(function* () {
         uniqueCommitsMessage(current ?? 'HEAD', counts.ahead, branch),
       );
     }
+
     const switched = yield* git.checkoutBranch(clone, branch, targetRef, force);
+
     if (!switched.ok) {
       return failureWithSlug(
         'failed',
@@ -986,8 +1104,10 @@ const make = Effect.gen(function* () {
         `failed: checkout ${reference.name} branch ${branch}: ${switched.message} (HEAD ${sha7(before)})`,
       );
     }
+
     if (force) {
       const reset = yield* git.resetHard(clone, targetResolution.sha);
+
       if (!reset.ok) {
         return failureWithSlug(
           'failed',
@@ -996,7 +1116,9 @@ const make = Effect.gen(function* () {
           forceFailure(reference.name, 'reset', reset.message, yield* git.head(clone)),
         );
       }
+
       const cleaned = yield* git.clean(clone);
+
       if (!cleaned.ok) {
         return failureWithSlug(
           'failed',
@@ -1006,7 +1128,9 @@ const make = Effect.gen(function* () {
         );
       }
     }
+
     const after = yield* git.head(clone);
+
     if (after !== targetResolution.sha) {
       return failureWithSlug(
         'failed',
@@ -1015,6 +1139,7 @@ const make = Effect.gen(function* () {
         `failed: ${reference.name} HEAD is ${sha7(after)}, expected ${sha7(targetResolution.sha)}`,
       );
     }
+
     return {
       kind: 'updated',
       slug: reference.name,
@@ -1030,9 +1155,11 @@ const make = Effect.gen(function* () {
   const add = Effect.fn('GitLifecycle.add')(function* (root: string, input: AddInput) {
     const invocation = invocationOf(input.invocation);
     const repo = yield* git.isRepo(root);
+
     if (!repo.available) {
       return failure('failed', 'git-missing', 'failed: git is not installed or not on PATH');
     }
+
     if (!repo.workTree) {
       return failure(
         'failed',
@@ -1042,6 +1169,7 @@ const make = Effect.gen(function* () {
     }
 
     const validation = Reference.validateUrl(input.url);
+
     if (!validation.valid) {
       return failure(
         'refused',
@@ -1056,6 +1184,7 @@ const make = Effect.gen(function* () {
     ) {
       return failure('refused', 'invalid-name', invalidNameMessage(input.name));
     }
+
     if (input.ref !== undefined && !Reference.isValidRef(input.ref.trim())) {
       return failure(
         'refused',
@@ -1063,9 +1192,12 @@ const make = Effect.gen(function* () {
         `refused: invalid ref '${input.ref}': must be a branch, tag, or 7-40 char commit id`,
       );
     }
+
     const purpose = input.purpose?.trim();
+
     if (purpose !== undefined) {
       const reason = purposeReason(purpose);
+
       if (reason !== undefined) {
         return failure(
           'refused',
@@ -1079,11 +1211,14 @@ const make = Effect.gen(function* () {
     const loaded = yield* loadReferences(root);
     const entries = loaded.entries;
     const storeNames = yield* store.names(root);
+
     const alreadyRegistered = entries.find(
       (entry) => Reference.normalizeUrl(entry.url) === Reference.normalizeUrl(url),
     );
+
     if (alreadyRegistered !== undefined) {
       const requestedRef = input.ref?.trim() ?? '';
+
       if (requestedRef !== '' && requestedRef !== (alreadyRegistered.ref ?? '')) {
         return failure(
           'refused',
@@ -1093,8 +1228,10 @@ const make = Effect.gen(function* () {
           } — edit the pin in ${Reference.STORE_DIR}/${alreadyRegistered.name}/${Reference.ENTRY_FILE}`,
         );
       }
+
       const notice = `routed add -> update ${alreadyRegistered.name}: ${url} is already registered as ${alreadyRegistered.name}`;
       const updateResult = yield* update(root, alreadyRegistered.name, { invocation });
+
       return {
         kind: 'routed',
         slug: alreadyRegistered.name,
@@ -1104,14 +1241,17 @@ const make = Effect.gen(function* () {
         message: notice,
       } satisfies AddResult;
     }
+
     const unusable = loaded.invalid.find(
       (entry) =>
         entry.url !== undefined &&
         Reference.normalizeUrl(entry.url) === Reference.normalizeUrl(url),
     );
+
     if (unusable !== undefined) return invalidEntryFailure('refused', unusable, invocation);
 
     const slug = input.name ?? Reference.deriveSlug(url);
+
     if (slug === undefined) {
       return failure(
         'refused',
@@ -1119,10 +1259,13 @@ const make = Effect.gen(function* () {
         `refused: cannot derive a slug from ${url}; pass --name <slug>`,
       );
     }
+
     const occupied = entries.find((entry) => entry.name === slug);
+
     if (occupied !== undefined) {
       return failure('refused', 'slug-collision', collisionMessage(slug, occupied.url, url));
     }
+
     if (storeNames.includes(slug)) {
       return failure(
         'refused',
@@ -1130,6 +1273,7 @@ const make = Effect.gen(function* () {
         `refused: slug '${slug}' already has an entry directory at ${Reference.entryPath(slug)} that does not decode; fix that entry, remove it, or pass --name <other-slug> to register ${url} under a different name`,
       );
     }
+
     if (purpose === undefined) {
       return failure(
         'refused',
@@ -1144,19 +1288,23 @@ const make = Effect.gen(function* () {
     // An existing clone of the same URL is adopted, pinned at its HEAD: this is
     // how a workspace registers the checkout it was bootstrapped from.
     const existingOrigin = exists && Option.isNone(link) ? yield* git.origin(clone) : undefined;
+
     const adopt =
       existingOrigin !== undefined &&
       Reference.normalizeUrl(existingOrigin) === Reference.normalizeUrl(url);
+
     if ((exists || Option.isSome(link)) && !adopt) {
       return failure('refused', 'orphan-path', entryExistsMessage(slug, invocation));
     }
 
     const scaffolded = yield* scaffold(root);
+
     if (scaffolded !== undefined) return scaffolded;
 
     if (adopt) {
       const head = yield* git.head(clone);
       const pin = input.ref?.trim() || head;
+
       if (pin === undefined || pin === '') {
         return failure(
           'failed',
@@ -1164,8 +1312,10 @@ const make = Effect.gen(function* () {
           `failed: cannot read HEAD of the existing clone at ${relativeClone(slug)}`,
         );
       }
+
       if (input.ref !== undefined && input.ref.trim() !== '') {
         const resolution = yield* resolveTarget(clone, pin, true);
+
         if (!resolution.ok) {
           return failure(
             'refused',
@@ -1173,21 +1323,27 @@ const make = Effect.gen(function* () {
             `refused: ${slug} ref '${pin}' does not resolve in the existing clone; nothing was written`,
           );
         }
+
         const applied = yield* applyTarget(clone, resolution.resolution, false);
+
         if (!applied.ok)
           return failure('failed', 'checkout-failure', applyFailureMessage(slug, pin, applied));
       }
-      const now = yield* Clock.currentTimeMillis;
+
+      const now = yield* DateTime.now;
+
       const reference = Reference.Reference.make({
         name: slug,
         url,
         purpose,
-        added: new Date(now).toISOString().slice(0, 10),
+        added: DateTime.formatIsoDateUtc(now),
         ref: pin,
       });
+
       const written = yield* store
         .write(root, reference, '\n# Notes\n')
         .pipe(Effect.match({ onFailure: (error) => error, onSuccess: () => undefined }));
+
       if (written !== undefined) {
         return failure(
           'failed',
@@ -1195,6 +1351,7 @@ const make = Effect.gen(function* () {
           `failed: could not write ${Reference.STORE_DIR}/${slug}/${Reference.ENTRY_FILE}: ${written.reason}; the clone was left in place`,
         );
       }
+
       return {
         kind: 'created',
         slug,
@@ -1206,8 +1363,10 @@ const make = Effect.gen(function* () {
     }
 
     const cloned = yield* git.clone(url, clone);
+
     if (!cloned.ok) {
       yield* rollbackAdd(root, slug, false);
+
       return failure(
         'failed',
         'clone-failure',
@@ -1216,44 +1375,55 @@ const make = Effect.gen(function* () {
     }
 
     const ref = input.ref?.trim();
+
     if (ref !== undefined && ref !== '') {
       const resolution = yield* resolveTarget(clone, ref, true);
+
       if (!resolution.ok) {
         yield* rollbackAdd(root, slug, false);
+
         return failure(
           'refused',
           'ref-unresolvable',
           `refused: ${slug} ref '${ref}' does not resolve in ${url}; nothing was written`,
         );
       }
+
       const applied = yield* applyTarget(clone, resolution.resolution, false);
+
       if (!applied.ok) {
         yield* rollbackAdd(root, slug, false);
+
         return failure('failed', 'checkout-failure', applyFailureMessage(slug, ref, applied));
       }
     }
 
-    const now = yield* Clock.currentTimeMillis;
-    const added = new Date(now).toISOString().slice(0, 10);
+    const now = yield* DateTime.now;
+    const added = DateTime.formatIsoDateUtc(now);
     const fields = { name: slug, url, purpose, added };
+
     const reference =
       ref === undefined || ref === ''
         ? Reference.Reference.make(fields)
         : Reference.Reference.make({ ...fields, ref });
+
     const written = yield* store.write(root, reference, '\n# Notes\n').pipe(
       Effect.match({
         onFailure: (error) => error,
         onSuccess: () => undefined,
       }),
     );
+
     if (written !== undefined) {
       yield* rollbackAdd(root, slug, false);
+
       return failure(
         'failed',
         'write-failure',
         `failed: could not write ${Reference.STORE_DIR}/${slug}/${Reference.ENTRY_FILE}: ${written.reason}; clone removed`,
       );
     }
+
     return {
       kind: 'created',
       slug,
@@ -1266,18 +1436,23 @@ const make = Effect.gen(function* () {
 
   const sync = Effect.fn('GitLifecycle.sync')(function* (root: string, options: SyncOptions = {}) {
     const invocation = invocationOf(options.invocation);
+
     if (
       options.name !== undefined &&
       (!Reference.isValidName(options.name) || options.name.length > 64)
     ) {
       return failure('refused', 'invalid-name', invalidNameMessage(options.name));
     }
+
     const loaded = yield* loadReferences(root);
+
     if (!loaded.present) return storeMissingFailure(invocation);
     const entries = loaded.entries;
+
     if (options.name !== undefined && options.all === true) {
       return failure('refused', 'usage', 'usage: pass either <name> or --all, not both');
     }
+
     if (options.name === undefined && options.all !== true) {
       return failure(
         'refused',
@@ -1285,18 +1460,24 @@ const make = Effect.gen(function* () {
         `usage: ${invocation} sync <name> (or ${invocation} sync --all)`,
       );
     }
+
     let selected: ReadonlyArray<ReferenceEntry>;
+
     if (options.name !== undefined) {
       const one = entries.find((entry) => entry.name === options.name);
+
       if (one === undefined) {
         const unusable = loaded.invalid.find((entry) => entry.slug === options.name);
+
         if (unusable !== undefined) return invalidEntryFailure('refused', unusable, invocation);
+
         return failure(
           'refused',
           'unknown-reference',
           `refused: unknown reference '${options.name}'; run '${invocation} list'`,
         );
       }
+
       selected = [one];
     } else {
       selected = entries;
@@ -1304,11 +1485,14 @@ const make = Effect.gen(function* () {
 
     yield* fs.makeDirectory(path.join(root, Reference.STORE_DIR), { recursive: true });
     const results: Array<SyncEntry> = [];
+
     for (const reference of selected) {
       const clone = Reference.clonePath(root, reference.name);
       const ownership = yield* checkOwnershipAt(clone, reference);
+
       if (ownership.kind === 'missing') {
         const { result } = yield* cloneInto(root, reference);
+
         if (!result.ok) {
           results.push({
             kind: 'failed',
@@ -1317,9 +1501,12 @@ const make = Effect.gen(function* () {
           });
           continue;
         }
+
         const ref = reference.ref?.trim() ?? '';
+
         if (ref !== '') {
           const target = yield* resolveTarget(clone, ref, false);
+
           if (!target.ok) {
             results.push({
               kind: 'skipped',
@@ -1328,7 +1515,9 @@ const make = Effect.gen(function* () {
             });
             continue;
           }
+
           const applied = yield* applyTarget(clone, target.resolution, false);
+
           if (!applied.ok) {
             results.push({
               kind: 'failed',
@@ -1338,6 +1527,7 @@ const make = Effect.gen(function* () {
             continue;
           }
         }
+
         results.push({
           kind: 'created',
           slug: reference.name,
@@ -1349,6 +1539,7 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       if (ownership.kind === 'foreign') {
         results.push({
           kind: 'skipped',
@@ -1357,7 +1548,9 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       const dirty = yield* git.isDirty(clone);
+
       if (!dirty.ok) {
         results.push({
           kind: 'failed',
@@ -1366,6 +1559,7 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       if (dirty.count > 0) {
         results.push({
           kind: 'skipped',
@@ -1374,9 +1568,12 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       const ref = reference.ref?.trim() ?? '';
+
       if (ref !== '') {
         const resolution = yield* git.resolveRef(clone, ref);
+
         if (!resolution.resolved) {
           results.push({
             kind: 'skipped',
@@ -1385,9 +1582,12 @@ const make = Effect.gen(function* () {
           });
           continue;
         }
+
         const current = yield* git.head(clone);
+
         if (current !== resolution.sha) {
           const applied = yield* applyTarget(clone, resolution, false);
+
           if (!applied.ok) {
             results.push({
               kind: 'failed',
@@ -1396,6 +1596,7 @@ const make = Effect.gen(function* () {
             });
             continue;
           }
+
           results.push({
             kind: 'updated',
             slug: reference.name,
@@ -1404,6 +1605,7 @@ const make = Effect.gen(function* () {
           });
           continue;
         }
+
         results.push({
           kind: 'ok',
           slug: reference.name,
@@ -1417,6 +1619,7 @@ const make = Effect.gen(function* () {
       // stale `refs/remotes/origin/main` and makes `origin/HEAD` detectable as
       // dangling, which is what `setHeadAuto` then repairs.
       const fetched = yield* git.fetch(clone);
+
       if (!fetched.ok) {
         results.push({
           kind: 'failed',
@@ -1425,11 +1628,14 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       let branch = yield* git.defaultBranch(clone);
+
       if (branch === undefined) {
         yield* git.setHeadAuto(clone);
         branch = yield* git.defaultBranch(clone);
       }
+
       if (branch === undefined) {
         results.push({
           kind: 'skipped',
@@ -1438,7 +1644,9 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       const currentBranchName = yield* git.currentBranch(clone);
+
       if (currentBranchName === branch) {
         results.push({
           kind: 'ok',
@@ -1448,8 +1656,10 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       const targetRef = `refs/remotes/origin/${branch}`;
       const targetResolution = yield* git.resolveRef(clone, targetRef);
+
       if (!targetResolution.resolved || targetResolution.sha === undefined) {
         results.push({
           kind: 'skipped',
@@ -1458,7 +1668,9 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       const counts = yield* git.counts(clone, targetRef);
+
       if (counts !== undefined && counts.ahead > 0) {
         results.push({
           kind: 'skipped',
@@ -1467,7 +1679,9 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       const switched = yield* git.checkoutBranch(clone, branch, targetRef, false);
+
       if (!switched.ok) {
         results.push({
           kind: 'failed',
@@ -1476,7 +1690,9 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       const after = yield* git.head(clone);
+
       if (after !== targetResolution.sha) {
         results.push({
           kind: 'failed',
@@ -1485,6 +1701,7 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       results.push({
         kind: 'updated',
         slug: reference.name,
@@ -1492,6 +1709,7 @@ const make = Effect.gen(function* () {
         message: `updated ${reference.name} branch ${branch}`,
       });
     }
+
     if (options.name === undefined) {
       for (const entry of loaded.invalid) {
         results.push({
@@ -1501,6 +1719,7 @@ const make = Effect.gen(function* () {
         });
       }
     }
+
     return {
       entries: results,
       failed: results.some((entry) => entry.kind === 'skipped' || entry.kind === 'failed'),
@@ -1512,45 +1731,57 @@ const make = Effect.gen(function* () {
     options: StatusOptions = {},
   ) {
     const invocation = invocationOf(options.invocation);
+
     if (
       options.name !== undefined &&
       (!Reference.isValidName(options.name) || options.name.length > 64)
     ) {
       return failure('refused', 'invalid-name', invalidNameMessage(options.name));
     }
+
     const loaded = yield* loadReferences(root);
+
     if (!loaded.present) return storeMissingFailure(invocation);
     const entries = loaded.entries;
     let selected: ReadonlyArray<ReferenceEntry>;
+
     if (options.name !== undefined) {
       const one = entries.find((entry) => entry.name === options.name);
+
       if (one === undefined) {
         const unusable = loaded.invalid.find((entry) => entry.slug === options.name);
+
         if (unusable !== undefined) return invalidEntryFailure('refused', unusable, invocation);
+
         return failure(
           'refused',
           'unknown-reference',
           `refused: unknown reference '${options.name}'; run '${invocation} list'`,
         );
       }
+
       selected = [one];
     } else {
       selected = entries;
     }
 
     const rows: Array<StatusRow> = [];
+
     const details = new Map<
       string,
       { origin?: string | undefined; head?: string | undefined; upstream?: string | undefined }
     >();
+
     for (const reference of selected) {
       const observed = yield* probe.probe(root, reference);
       const slug = reference.name;
       details.set(slug, { origin: observed.origin, head: observed.head });
+
       if (!observed.present) {
         rows.push({ slug, state: 'missing', message: `missing ${slug}`, refused: false });
         continue;
       }
+
       if (!observed.isDirectory || !observed.gitWorkTree) {
         rows.push({
           slug,
@@ -1560,6 +1791,7 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       if (!observed.matchesOrigin) {
         rows.push({
           slug,
@@ -1569,6 +1801,7 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       if (observed.dirtyError !== undefined) {
         rows.push({
           slug,
@@ -1584,6 +1817,7 @@ const make = Effect.gen(function* () {
         });
         continue;
       }
+
       if (observed.dirtyPaths > 0) {
         rows.push({
           slug,
@@ -1596,6 +1830,7 @@ const make = Effect.gen(function* () {
 
       const ref = reference.ref?.trim() ?? '';
       let row: StatusRow;
+
       if (ref !== '') {
         if (observed.refResolved === false) {
           row = {
@@ -1623,10 +1858,13 @@ const make = Effect.gen(function* () {
         }
       } else {
         const branch = observed.defaultBranch;
+
         if (branch !== undefined) {
           details.set(slug, { ...details.get(slug), upstream: `origin/${branch}` });
         }
+
         const comparison = compareUnpinned(observed.currentRef, branch);
+
         if (comparison.kind === 'no-upstream') {
           row = {
             slug,
@@ -1655,6 +1893,7 @@ const make = Effect.gen(function* () {
 
       if (options.fetch === true && row.state === 'present') {
         const fetched = yield* git.fetch(observed.path);
+
         if (!fetched.ok) {
           row = {
             ...row,
@@ -1668,6 +1907,7 @@ const make = Effect.gen(function* () {
           };
         } else if (ref === '') {
           const branch = yield* git.defaultBranch(observed.path);
+
           if (branch === undefined) {
             details.set(slug, { ...details.get(slug), upstream: undefined });
             row = {
@@ -1678,6 +1918,7 @@ const make = Effect.gen(function* () {
             };
           } else {
             const counts = yield* git.counts(observed.path, `refs/remotes/origin/${branch}`);
+
             if (counts !== undefined) {
               row = {
                 ...row,
@@ -1689,12 +1930,15 @@ const make = Effect.gen(function* () {
           }
         } else {
           const resolution = yield* git.resolveRef(observed.path, ref);
+
           if (resolution.kind === 'tag') {
             const name = tagName(ref);
+
             const remoteRows = yield* git.lsRemote(observed.path, [
               `refs/tags/${name}`,
               `refs/tags/${name}^{}`,
             ]);
+
             if (!remoteRows.ok) {
               row = {
                 ...row,
@@ -1708,6 +1952,7 @@ const make = Effect.gen(function* () {
               };
             } else {
               const remote = resolveRemoteRef(remoteRows.rows, name);
+
               if (remote === undefined) {
                 row = {
                   slug,
@@ -1741,6 +1986,7 @@ const make = Effect.gen(function* () {
           }
         }
       }
+
       rows.push(row);
     }
 
@@ -1761,6 +2007,7 @@ const make = Effect.gen(function* () {
       path: relativeClone(row.slug),
       ...details.get(row.slug),
     }));
+
     const missing = enriched.filter((row) => row.state === 'missing').length;
     const present = enriched.filter((row) => row.state === 'present').length;
     const dirty = enriched.filter((row) => row.state === 'dirty').length;
@@ -1768,6 +2015,7 @@ const make = Effect.gen(function* () {
     const foreign = enriched.filter((row) => row.state === 'foreign').length;
     const invalidRows = enriched.filter((row) => row.state === 'invalid').length;
     const summary = `summary total=${enriched.length} missing=${missing} present=${present} dirty=${dirty} ref-mismatch=${mismatch} foreign=${foreign} invalid=${invalidRows}`;
+
     return {
       rows: enriched,
       summary,
@@ -1779,10 +2027,13 @@ const make = Effect.gen(function* () {
 });
 
 /** Classify one `update` target as a URL, a name, or an invalid URL. */
-type TargetClassification =
-  | { readonly kind: 'url' }
-  | { readonly kind: 'name'; readonly value: string }
-  | { readonly kind: 'invalid-url'; readonly reason: string };
+const TargetClassificationSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('url') }),
+  Schema.Struct({ kind: Schema.Literal('name'), value: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal('invalid-url'), reason: Schema.String }),
+]).pipe(Schema.toTaggedUnion('kind'));
+
+type TargetClassification = typeof TargetClassificationSchema.Type;
 
 const classifyTarget = (target: string): TargetClassification => {
   const looksLikeUrl =
@@ -1792,18 +2043,20 @@ const classifyTarget = (target: string): TargetClassification => {
     target.startsWith('./') ||
     target.startsWith('../') ||
     target.startsWith('~/');
+
   if (!looksLikeUrl) return { kind: 'name', value: target };
   const validation = Reference.validateUrl(target);
+
   if (validation.valid) return { kind: 'url' };
+
   return { kind: 'invalid-url', reason: validation.reason ?? 'invalid url' };
 };
 
-export const Id = '@montflow/GitLifecycle';
-export type Id = typeof Id;
+const Id = '@montflow/GitLifecycle';
 
-export type Impl = GitLifecycleImpl;
+type Id = typeof Id;
 
 /** Store/git lifecycle operations over one workspace root. */
 export class GitLifecycle extends Context.Service<GitLifecycle, GitLifecycleImpl>()(Id) {}
 
-export const Default = Layer.effect(GitLifecycle, make);
+export const GitLifecycleDefault = Layer.effect(GitLifecycle, make);
