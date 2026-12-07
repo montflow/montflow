@@ -4,13 +4,33 @@
 #
 #   bun run hooks:install
 #
-# Bypass intentionally with `git push --no-verify` or `LEFTHOOK=0`.
+# Hooks:
 #
-# The guard matters because Lefthook installs the hook into the shared common
-# hooks directory (`.bare/hooks` in this bare-repo worktree layout), so a push
-# from a sibling worktree that does not contain this script would otherwise
-# fail. This repo's `core.hooksPath` stays unset; Lefthook writes to whatever
-# `git rev-parse --git-path hooks` reports.
+#   commit-msg -> `packages/mf-mode/scripts/commit-check.ts` rejects any
+#                 `Co-authored-by:` trailer. It needs only bun, no
+#                 node_modules. There is no opt-out for the rule itself.
+#   pre-push   -> `bun run mf-gate:fast`.
+#
+# `git commit --no-verify`, `git push --no-verify` or `LEFTHOOK=0` skip the
+# hooks; CI is the backstop (the `Commit messages` job in
+# `.github/workflows/verify.yml` checks every commit of a pull request or
+# merge group).
+#
+# The guards matter because Lefthook installs the hooks into the shared common
+# hooks directory (`.bare/hooks` in this bare-repo worktree layout), so a
+# commit or push from a sibling worktree that does not contain the script
+# would otherwise fail. This repo's `core.hooksPath` stays unset; Lefthook
+# writes to whatever `git rev-parse --git-path hooks` reports.
+commit-msg:
+  commands:
+    co-author:
+      run: |
+        if [ -f packages/mf-mode/scripts/commit-check.ts ]; then
+          bun packages/mf-mode/scripts/commit-check.ts {1}
+        else
+          echo "packages/mf-mode/scripts/commit-check.ts not present in this worktree; skipping commit-msg check"
+        fi
+
 pre-push:
   commands:
     verify:
