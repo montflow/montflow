@@ -3,7 +3,7 @@ name: mf-mode-swarm
 description: "Fan out N parallel workers, drain them, and return one report. Use for /mf-mode-swarm, 'swarm this', or parallel coverage, races, gauntlets, and exploration."
 id: 92920e03a0009845
 author: Lauren Tan
-version: 0.15.46
+version: 0.15.47
 license: MIT
 disable-model-invocation: true
 ---

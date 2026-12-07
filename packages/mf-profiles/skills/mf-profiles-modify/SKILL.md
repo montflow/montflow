@@ -3,7 +3,7 @@ name: mf-profiles-modify
 description: Modifies, updates, extends, or audits existing agent profiles in .agents/@montflow/profiles/. Use when the user wants to edit an existing profile, add content to a profile, audit a profile for quality, or update profile metadata.
 id: 6be1129292870a51
 author: Daniel
-version: 1.2.1
+version: 1.2.2
 license: MIT
 groups:
   - profiles
@@ -78,8 +78,7 @@ bun run --cwd apps/cli cli profiles verify <name> --dir "$PWD"
 ```
 
 A declared skill that is not installed is a **warning**, not an error: the check
-prints `1 warning` and still exits 0 (`mf profiles verify` and `mf-prompts
-verify` behave the same). Treat every warning as a fix item before the gate
+prints `1 warning` and still exits 0 (`mf profiles verify` and `mf prompts verify` behave the same). Treat every warning as a fix item before the gate
 passes — a check mark alone does not validate a declared skill. Then run through
 [GATES.md](GATES.md) for what the verifier cannot judge, and fix any failures.
 

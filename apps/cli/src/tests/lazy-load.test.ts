@@ -1,7 +1,7 @@
 import { NodeServices } from '@effect/platform-node';
 import { Console, Effect, Result } from 'effect';
 import { afterEach, describe, expect, it } from 'vitest';
-import { type AnyDomainPackage, dispatch } from '../dispatch.ts';
+import { dispatch } from '../dispatch.ts';
 import { MissingDomainPackageError, resolveDomainPackage } from '../loader/lazy-load.ts';
 
 const REPO_ROOT = `${import.meta.dirname}/../../../..`;
@@ -16,7 +16,7 @@ const moduleNotFoundError = (specifier: string): Error => {
 
 const makeSkillsOnlyImporter = () => {
   const attempted: Array<string> = [];
-  const importer = async (specifier: string): Promise<AnyDomainPackage> => {
+  const importer = async (specifier: string) => {
     attempted.push(specifier);
     if (specifier === '@montflow/skills') {
       return await import('@montflow/skills');
@@ -69,7 +69,10 @@ describe('loader/lazy-load', () => {
       },
     };
 
-    await dispatch(['skills', 'list', '--dir', REPO_ROOT], { cwd: REPO_ROOT, importer }).pipe(
+    await dispatch(['--no-update-check', 'skills', 'list', '--dir', REPO_ROOT], {
+      cwd: REPO_ROOT,
+      importer,
+    }).pipe(
       Effect.provideService(Console.Console, testConsole),
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
@@ -92,7 +95,10 @@ describe('loader/lazy-load', () => {
       },
     };
 
-    await dispatch(['prompts', 'list', '--dir', REPO_ROOT], { cwd: REPO_ROOT, importer }).pipe(
+    await dispatch(['--no-update-check', 'prompts', 'list', '--dir', REPO_ROOT], {
+      cwd: REPO_ROOT,
+      importer,
+    }).pipe(
       Effect.provideService(Console.Console, testConsole),
       Effect.provide(NodeServices.layer),
       Effect.runPromise,

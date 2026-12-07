@@ -10,11 +10,15 @@ const MAIN_PATH = `${CLI_DIR}/src/main.ts`;
 
 const runCli = (args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
-    const handle = yield* ChildProcess.make('bun', ['run', MAIN_PATH, ...args], {
-      cwd: REPO_ROOT,
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
+    const handle = yield* ChildProcess.make(
+      'bun',
+      ['run', MAIN_PATH, '--no-update-check', ...args],
+      {
+        cwd: REPO_ROOT,
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
+    );
     const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
     const stderr = yield* handle.stderr.pipe(Stream.decodeText(), Stream.mkString);
     const exitCode = yield* handle.exitCode;
@@ -55,7 +59,7 @@ describe('mf CLI end-to-end', () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain('@montflow/skills');
     expect(result.stdout).toContain('@montflow/playbooks');
-    expect(result.stdout).toContain('@montflow/model-fallback');
+    expect(result.stdout).not.toContain('@montflow/model-fallback');
   });
 
   it('runs `mf skills verify` against the repo', async () => {

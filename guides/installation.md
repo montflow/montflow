@@ -74,21 +74,21 @@ commit):
 From the root of your repository:
 
 ```bash
-git clone https://github.com/montflow/montflow.git .agents/references/montflow
-bun install --cwd .agents/references/montflow --ignore-scripts
-bun run .agents/references/montflow/scripts/setup.ts
+git clone https://github.com/montflow/montflow.git .agents/@montflow/references/montflow/source
+bun install --cwd .agents/@montflow/references/montflow/source --ignore-scripts
+bun run .agents/@montflow/references/montflow/source/scripts/setup.ts
 ```
 
 To install only selected utilities, pass `--only`:
 
 ```bash
-bun run .agents/references/montflow/scripts/setup.ts --only skills,mode,profiles
+bun run .agents/@montflow/references/montflow/source/scripts/setup.ts --only skills,mode,profiles
 ```
 
 When `mf` is not on your `PATH`, invoke any domain command through the checkout:
 
 ```bash
-bun run --cwd .agents/references/montflow/apps/cli cli <domain> <args> --dir "$PWD"
+bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli <domain> <args> --dir "$PWD"
 ```
 
 ## Updating

@@ -64,7 +64,8 @@
     "@effect/platform-node": "4.0.1",
     "@montflow/opencode": "workspace:*",
     "@montflow/payload": "workspace:*",
-    "@montflow/skills": "workspace:*"
+    "@montflow/skills": "workspace:*",
+    "@montflow/version": "workspace:*"
   },
   "devDependencies": {
     "@effect/vitest": "4.0.1",

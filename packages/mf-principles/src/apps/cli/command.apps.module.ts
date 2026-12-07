@@ -1,19 +1,10 @@
 import { Console, Effect, Option } from 'effect';
-import { Argument, Command, Flag } from 'effect/cli';
+import { Argument, Command } from 'effect/cli';
+import { exitFailed, optionalBoolean, optionalString } from '@montflow/version/cli';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
 
 const INVOCATION = 'mf principles';
-
-const exitFailed = Effect.sync(() => {
-  process.exitCode = 1;
-});
-
-const optionalString = (name: string, description: string) =>
-  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);
-
-const optionalBoolean = (name: string, description: string) =>
-  Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');

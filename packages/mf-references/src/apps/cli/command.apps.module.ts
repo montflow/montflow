@@ -1,5 +1,11 @@
 import { Console, Effect, Option } from 'effect';
-import { Argument, Command, Flag } from 'effect/cli';
+import { Argument, Command } from 'effect/cli';
+import {
+  exitFailed,
+  optionalBoolean,
+  optionalString,
+  reportCommandResult,
+} from '@montflow/version/cli';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- the CLI is the update-wizard composition seam; only it touches stdin.
 import { createInterface } from 'node:readline';
 import * as Engines from './engines.apps.module.js';
@@ -8,15 +14,7 @@ import * as UpdateWizard from './update-wizard/index.js';
 
 const INVOCATION = 'mf references';
 
-const opt = (value: Option.Option<string>): string | undefined => Option.getOrUndefined(value);
-
 const isInteractiveCli = (): boolean => process.stdin.isTTY ?? false;
-
-const optionalString = (name: string, description: string) =>
-  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);
-
-const optionalBoolean = (name: string, description: string) =>
-  Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 const humanFlag = optionalBoolean('human', 'Render readable tables and prose.');
@@ -30,26 +28,11 @@ const renderMode = (config: {
   verbose: config.verbose,
 });
 
-const exitFailed = Effect.sync(() => {
-  process.exitCode = 1;
-});
-
 const usage = (message: string): Effect.Effect<void> =>
   Console.log(message).pipe(Effect.andThen(exitFailed));
 
 const refuse = (message: string): Effect.Effect<void> =>
   Console.log(message).pipe(Effect.andThen(exitFailed));
-
-const report = <A, R>(
-  self: Effect.Effect<A, string, R>,
-  render: (value: A) => string,
-): Effect.Effect<void, never, R> =>
-  self.pipe(
-    Effect.matchEffect({
-      onFailure: refuse,
-      onSuccess: (value) => Console.log(render(value)),
-    }),
-  );
 
 const writeRaw = (text: string): Effect.Effect<void> =>
   Effect.sync(() => {
@@ -78,12 +61,12 @@ const readLineReader: UpdateWizard.WizardInput['readLine'] = (prompt) =>
     return Effect.void;
   });
 
-export const makeCommand = () => {
-  const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
-    cwd: process.cwd(),
-    dir: opt(dir),
-  });
+const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
+  cwd: process.cwd(),
+  dir: Option.getOrUndefined(dir),
+});
 
+export const makeCommand = () => {
   const doctorCommand = Command.make(
     'doctor',
     {
@@ -117,8 +100,11 @@ export const makeCommand = () => {
       dir: dirFlag,
     },
     (config) =>
-      report(
-        Engines.list(scope(config.dir), { status: opt(config.status), invocation: INVOCATION }),
+      reportCommandResult(
+        Engines.list(scope(config.dir), {
+          status: Option.getOrUndefined(config.status),
+          invocation: INVOCATION,
+        }),
         (rows) => Renderers.list(rows, renderMode(config)),
       ),
   ).pipe(Command.withDescription('List every reference with its clone presence and purpose.'));
@@ -150,7 +136,7 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const reportValue = yield* Engines.verify(scope(config.dir), {
-          name: opt(config.name),
+          name: Option.getOrUndefined(config.name),
           all: config.all,
           clones: config.clones,
           invocation: INVOCATION,
@@ -178,9 +164,9 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const result = yield* Engines.add(scope(config.dir), config.url, {
-          name: opt(config.name),
-          ref: opt(config.ref),
-          purpose: opt(config.purpose),
+          name: Option.getOrUndefined(config.name),
+          ref: Option.getOrUndefined(config.ref),
+          purpose: Option.getOrUndefined(config.purpose),
           invocation: INVOCATION,
         });
         yield* Console.log(Renderers.added(result, renderMode(config)));
@@ -209,7 +195,7 @@ export const makeCommand = () => {
     },
     (config) =>
       Effect.gen(function* () {
-        const target = opt(config.target);
+        const target = Option.getOrUndefined(config.target);
         if (config.all && target !== undefined) {
           return yield* usage('usage: pass either <name|url> or --all, not both');
         }
@@ -230,7 +216,7 @@ export const makeCommand = () => {
         if (config.all) {
           const reportValue = yield* Engines.updateAll(scope(config.dir), {
             force: config.force,
-            ref: opt(config.ref),
+            ref: Option.getOrUndefined(config.ref),
             latest: config.latest,
             invocation: INVOCATION,
           });
@@ -240,7 +226,8 @@ export const makeCommand = () => {
         }
         if (target === undefined) return;
         const result =
-          config.wizard || (opt(config.ref) === undefined && !config.latest && isInteractiveCli())
+          config.wizard ||
+          (Option.getOrUndefined(config.ref) === undefined && !config.latest && isInteractiveCli())
             ? yield* Engines.updateWizard(scope(config.dir), target, {
                 force: config.force,
                 invocation: INVOCATION,
@@ -248,7 +235,7 @@ export const makeCommand = () => {
               })
             : yield* Engines.update(scope(config.dir), target, {
                 force: config.force,
-                ref: opt(config.ref),
+                ref: Option.getOrUndefined(config.ref),
                 latest: config.latest,
                 invocation: INVOCATION,
               });
@@ -276,7 +263,7 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const result = yield* Engines.sync(scope(config.dir), {
-          name: opt(config.name),
+          name: Option.getOrUndefined(config.name),
           all: config.all,
           invocation: INVOCATION,
         });
@@ -307,7 +294,7 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const result = yield* Engines.status(scope(config.dir), {
-          name: opt(config.name),
+          name: Option.getOrUndefined(config.name),
           fetch: config.fetch,
           invocation: INVOCATION,
         });
@@ -336,7 +323,7 @@ export const makeCommand = () => {
       dir: dirFlag,
     },
     (config) =>
-      report(
+      reportCommandResult(
         Engines.remove(scope(config.dir), config.name, {
           keepClone: config['keep-clone'],
           invocation: INVOCATION,

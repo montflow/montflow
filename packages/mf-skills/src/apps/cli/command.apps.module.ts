@@ -1,20 +1,18 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
+import {
+  exitFailed,
+  optionalBoolean,
+  optionalString,
+  reportCommandResult,
+} from '@montflow/version/cli';
 import * as Doctor from '../doctor/index.js';
 import * as Sync from '../sync/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
 
-const opt = (value: Option.Option<string>): string | undefined => Option.getOrUndefined(value);
-
 const firstGiven = (...values: ReadonlyArray<string | undefined>): string | undefined =>
   values.find((value) => value !== undefined && value !== '');
-
-const optionalString = (name: string, description: string) =>
-  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);
-
-const optionalBoolean = (name: string, description: string) =>
-  Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString(
   'dir',
@@ -55,27 +53,12 @@ const editFlags = {
   dependencies: optionalString('dependencies', 'Comma-separated skill names to load first.'),
 };
 
-const exitFailed = Effect.sync(() => {
-  process.exitCode = 1;
+const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
+  cwd: process.cwd(),
+  dir: Option.getOrUndefined(dir),
 });
 
-const report = <A, R>(
-  self: Effect.Effect<A, string, R>,
-  render: (value: A) => string,
-): Effect.Effect<void, never, R> =>
-  self.pipe(
-    Effect.matchEffect({
-      onFailure: (message) => Console.log(message).pipe(Effect.andThen(exitFailed)),
-      onSuccess: (value) => Console.log(render(value)),
-    }),
-  );
-
 export const makeCommand = () => {
-  const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
-    cwd: process.cwd(),
-    dir: opt(dir),
-  });
-
   const doctorCommand = Command.make(
     'doctor',
     {
@@ -85,7 +68,7 @@ export const makeCommand = () => {
     },
     (config) =>
       Effect.gen(function* () {
-        const root = opt(config.dir) ?? process.cwd();
+        const root = Option.getOrUndefined(config.dir) ?? process.cwd();
         const result = yield* Doctor.runDoctor(root, {
           check: config.check,
           invocation: 'mf skills doctor',
@@ -107,17 +90,21 @@ export const makeCommand = () => {
       verbose: verboseFlag,
     },
     (config) =>
-      report(
+      reportCommandResult(
         Effect.gen(function* () {
-          const status = yield* Engines.resolveListStatus(opt(config.status));
+          const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
           return yield* Engines.list(scope(config.dir), { status });
         }),
-        (skills) => Renderers.list(skills, { verbose: config.verbose, status: opt(config.status) }),
+        (skills) =>
+          Renderers.list(skills, {
+            verbose: config.verbose,
+            status: Option.getOrUndefined(config.status),
+          }),
       ),
   ).pipe(Command.withDescription('List stored skill names.'));
 
   const showCommand = Command.make('show', { dir: dirFlag, name: nameArg }, (config) =>
-    report(Engines.load(scope(config.dir), config.name), Renderers.show),
+    reportCommandResult(Engines.load(scope(config.dir), config.name), Renderers.show),
   ).pipe(Command.withDescription('Print a skill raw SKILL.md.'));
 
   const verifyCommand = Command.make(
@@ -132,7 +119,7 @@ export const makeCommand = () => {
     },
     (config) =>
       Effect.gen(function* () {
-        const result = yield* Engines.verify(scope(config.dir), opt(config.name));
+        const result = yield* Engines.verify(scope(config.dir), Option.getOrUndefined(config.name));
         yield* Console.log(Renderers.verify(result, { verbose: config.verbose }));
         if (!result.valid) yield* exitFailed;
         return yield* Effect.void;
@@ -149,30 +136,30 @@ export const makeCommand = () => {
       ),
     },
     (config) =>
-      report(
+      reportCommandResult(
         Engines.create(scope(config.dir), {
           name: config.name,
           description: config.description,
-          body: opt(config.body) ?? '',
-          author: opt(config.author),
-          version: opt(config.version),
-          license: opt(config.license),
-          groups: csv(opt(config.groups)),
-          dependencies: csv(opt(config.dependencies)),
+          body: Option.getOrUndefined(config.body) ?? '',
+          author: Option.getOrUndefined(config.author),
+          version: Option.getOrUndefined(config.version),
+          license: Option.getOrUndefined(config.license),
+          groups: csv(Option.getOrUndefined(config.groups)),
+          dependencies: csv(Option.getOrUndefined(config.dependencies)),
         }),
         Renderers.created,
       ),
   ).pipe(Command.withDescription('Create a skill file from flags.'));
 
   const modifyCommand = Command.make('modify', { ...editFlags, name: nameArg }, (config) =>
-    report(
+    reportCommandResult(
       Engines.modify(scope(config.dir), {
         name: config.name,
-        description: opt(config.description),
-        body: opt(config.body),
-        author: opt(config.author),
-        version: opt(config.version),
-        license: opt(config.license),
+        description: Option.getOrUndefined(config.description),
+        body: Option.getOrUndefined(config.body),
+        author: Option.getOrUndefined(config.author),
+        version: Option.getOrUndefined(config.version),
+        license: Option.getOrUndefined(config.license),
         groups: Option.match(config.groups, {
           onNone: () => undefined,
           onSome: (value) => csv(value),
@@ -187,7 +174,9 @@ export const makeCommand = () => {
   ).pipe(Command.withDescription('Update a skill file in place.'));
 
   const deleteCommand = Command.make('delete', { dir: dirFlag, name: nameArg }, (config) =>
-    report(Engines.remove(scope(config.dir), config.name), () => Renderers.deleted(config.name)),
+    reportCommandResult(Engines.remove(scope(config.dir), config.name), () =>
+      Renderers.deleted(config.name),
+    ),
   ).pipe(Command.withDescription('Delete a skill directory.'));
 
   const syncCommand = Command.make(
@@ -206,8 +195,13 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const result = yield* Sync.runSync({
-          from: firstGiven(opt(config.source), opt(config.from)),
-          dir: firstGiven(opt(config.target), opt(config.dir)) ?? process.cwd(),
+          from: firstGiven(
+            Option.getOrUndefined(config.source),
+            Option.getOrUndefined(config.from),
+          ),
+          dir:
+            firstGiven(Option.getOrUndefined(config.target), Option.getOrUndefined(config.dir)) ??
+            process.cwd(),
           check: config.check,
           cwd: process.cwd(),
           invocation: 'mf skills sync',

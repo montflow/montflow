@@ -19,7 +19,7 @@ const runCli = (
     const main = fileURLToPath(new URL('../../../../../../apps/cli/src/main.ts', import.meta.url));
     execFile(
       'bun',
-      ['run', main, 'references', ...args],
+      ['run', main, '--no-update-check', 'references', ...args],
       { timeout: 60_000 },
       (error, stdout, stderr) => {
         const code = error === null ? 0 : Number(error.code ?? 1);
@@ -32,15 +32,17 @@ const freshRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'mf-references-b
 
 Vitest.describe('mf references through the CLI', () => {
   Vitest.it('never calls process.exit in either front end', async () => {
-    const [binaryText, slashText, mainText] = await Promise.all([
+    const [binaryText, slashText, mainText, helpersText] = await Promise.all([
       source('command.apps.module.ts'),
       source('slash.apps.module.ts'),
       source('../../../../../apps/cli/src/main.ts'),
+      source('../../../../version/src/modules/cli/command-helpers.module.ts'),
     ]);
     Vitest.expect(binaryText).not.toContain('process.exit(');
     Vitest.expect(slashText).not.toContain('process.exit(');
     Vitest.expect(mainText).not.toContain('process.exit(');
-    Vitest.expect(binaryText).toContain('process.exitCode = 1');
+    Vitest.expect(helpersText).not.toContain('process.exit(');
+    Vitest.expect(helpersText).toContain('process.exitCode = 1');
   });
 
   Vitest.it('exits non-zero on doctor drift and repairs without --check', async () => {

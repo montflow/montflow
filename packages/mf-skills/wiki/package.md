@@ -50,7 +50,7 @@ Storage paths and file shape are documented separately — see [storage](./stora
 
 ## Status
 
-Private `0.0.1`, source-only — OpenCode loads `.ts` directly. `bun install` from root, then `turbo test` / `ts:check` cover it.
+The npm package ships JavaScript, TypeScript declarations, and the skill payload. Install it with `mf packages install skills`.
 
 ## See also
 

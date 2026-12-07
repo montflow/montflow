@@ -73,6 +73,8 @@ const runBinary = (args: ReadonlyArray<string>) => {
   const result = spawnSync('bun', ['run', main, 'skills', ...args], {
     cwd: PACKAGE_ROOT,
     encoding: 'utf8',
+    // oxlint-disable-next-line montflow/no-process-env -- keep the runner's PATH for the spawned CLI.
+    env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
   });
   return { status: result.status, stdout: `${result.stdout}${result.stderr}` };
 };

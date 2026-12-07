@@ -14,7 +14,7 @@ dependencies:
 
 # When To Use
 
-Use when the user wants a third-party repository registered as reference code: "add this repo as a reference", "track this library's source", "pin Effect at this commit", "clone that repo so I can read it". The skill writes the committed store entry and the clone through `mf-references` / `/mf-references`; it never builds a registry table and never clones by hand.
+Use when the user wants a third-party repository registered as reference code: "add this repo as a reference", "track this library's source", "pin Effect at this commit", "clone that repo so I can read it". The skill writes the committed store entry and the clone through `mf references` / `/mf-references`; it never builds a registry table and never clones by hand.
 
 > **Prerequisite**: Load the [executing-skills](../executing-skills/SKILL.md) skill before running this pipeline. It governs how skills are loaded, executed, and verified.
 

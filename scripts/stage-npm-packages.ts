@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { chmod, cp, mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { rolldown } from 'rolldown';
+import { dts } from 'rolldown-plugin-dts';
 import { CLIS, packageDir } from '../packages/version/src/modules/release-guard/release-guard.module.ts';
 
 interface Manifest {
@@ -26,6 +28,9 @@ const packages = await Promise.all(
     return { directory, manifest };
   }),
 );
+const opencodeManifest: Manifest = await Bun.file(
+  join(root, 'packages/opencode/package.json'),
+).json();
 const versions = new Map(packages.map(({ manifest }) => [manifest.name, manifest.version]));
 
 for (const { directory, manifest } of packages) {
@@ -46,15 +51,27 @@ for (const { directory, manifest } of packages) {
     }
   }
 
+  // The bundled adapter exposes OpenCode types as part of the plugin subpaths.
+  if (manifest.dependencies?.['@montflow/opencode'] !== undefined) {
+    dependencies['@types/json-schema'] = '^7.0.15';
+    for (const name of ['@opencode/plugin', '@opencode/schema']) {
+      const range = opencodeManifest.dependencies?.[name];
+      if (range === undefined) throw new Error(`Missing OpenCode dependency ${name}`);
+      dependencies[name] = range;
+    }
+  }
+
   // Keep public dependencies shared across the CLI and its domains. Bundle the
   // private workspace helpers so consumers never have to fetch them from npm.
   const external = Object.keys({ ...dependencies, ...manifest.peerDependencies }).flatMap((name) => [
     name,
     `${name}/*`,
   ]);
+  const declarationExternal = [...Object.keys(dependencies), ...Object.keys(manifest.peerDependencies ?? {}), '@effect/platform-node'];
   const bin = manifest.bin?.mf?.replace(/^\.\//, '');
   const exports: Record<string, string | { types: string; import: string; default: string }> = {};
   const entries = new Map<string, string>();
+  const declarationEntries: Record<string, string> = {};
   for (const [name, entry] of Object.entries(manifest.exports)) {
     if (name === './package.json') {
       exports[name] = './package.json';
@@ -62,7 +79,9 @@ for (const { directory, manifest } of packages) {
     }
     const source = typeof entry === 'string' ? entry : entry.types;
     const output = typeof entry === 'string' ? './dist/index.js' : entry.import;
-    exports[name] = { types: source, import: output, default: output };
+    const entryName = basename(output, '.js');
+    exports[name] = { types: `./dist/${entryName}.d.ts`, import: output, default: output };
+    declarationEntries[entryName] = join(directory, source);
     entries.set(source, output);
   }
   if (bin !== undefined) entries.set('./src/main.ts', bin);
@@ -73,7 +92,7 @@ for (const { directory, manifest } of packages) {
     existsSync(join(directory, file)),
   );
   for (const file of new Set([...manifest.files, ...metadata])) {
-    if (file !== 'dist') await cp(join(directory, file), join(stage, file), { recursive: true });
+    if (file !== 'dist' && file !== 'src') await cp(join(directory, file), join(stage, file), { recursive: true });
   }
 
   for (const [source, output] of entries) {
@@ -86,6 +105,22 @@ for (const { directory, manifest } of packages) {
     if (artifact === undefined) throw new Error(`No npm build output for ${manifest.name}/${source}`);
     await Bun.write(join(stage, output), artifact);
   }
+  for (const [name, source] of Object.entries(declarationEntries)) {
+    const declarations = await rolldown({
+      input: { [name]: source },
+      cwd: directory,
+      external: (id) =>
+        declarationExternal.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
+      plugins: [
+        dts({ cwd: directory, dtsOnly: true, tsconfig: join(root, 'scripts/tsconfig.publish.json') }),
+      ],
+    });
+    try {
+      await declarations.write({ dir: join(stage, 'dist'), format: 'esm' });
+    } finally {
+      await declarations.close();
+    }
+  }
   if (bin !== undefined) await chmod(join(stage, bin), 0o755);
 
   await Bun.write(
@@ -95,7 +130,13 @@ for (const { directory, manifest } of packages) {
         ...manifest,
         bin: bin === undefined ? undefined : { mf: bin },
         exports,
-        dependencies,
+        files: manifest.files.filter((file) => file !== 'src'),
+        dependencies: {
+          ...dependencies,
+          ...('@effect/platform-node' in (manifest.dependencies ?? {})
+            ? { '@effect/platform-node': manifest.dependencies?.['@effect/platform-node'] }
+            : {}),
+        },
         publishConfig: { access: manifest.publishConfig.access },
         devDependencies: undefined,
         scripts: undefined,

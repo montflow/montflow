@@ -1,13 +1,16 @@
-import { Effect, FileSystem, Path, Schema, Stream } from 'effect';
+import { Effect, FileSystem, Option, Path, Schema, Stream } from 'effect';
 import { ChildProcess, type ChildProcessSpawner } from 'effect/process';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- inspecting installed package locations across local/workspace/global requires createRequire.
 import { createRequire } from 'node:module';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- global bun store probe locates ~/.bun/install/global relative to os.homedir().
-import { homedir } from 'node:os';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- dirname for createRequire node_modules guard at the composition root.
-import { dirname } from 'node:path';
-import { hasPackageInNodeModules } from '../loader/lazy-load.ts';
-import { DOMAINS, type DomainId, type DomainSpec, resolveDomain } from '../registry/domains.ts';
+import { dirname, resolve } from 'node:path';
+import { bunGlobalRoot, hasPackageInNodeModules, npmGlobalRoot } from '../loader/lazy-load.ts';
+import {
+  INSTALLABLE_DOMAINS,
+  type DomainId,
+  type DomainSpec,
+  resolveDomain,
+} from '../registry/domains.ts';
 
 export type PackageManager = 'bun' | 'npm';
 export type InstallScope = 'local' | 'global';
@@ -91,21 +94,23 @@ export const resolveTargets = (
 
     if (tokens.length === 0) {
       return yield* Effect.fail(
-        `No packages specified. Pass one or more domains (${DOMAINS.map((d) => d.id).join(', ')}) or 'all'.`,
+        `No packages specified. Pass one or more domains (${INSTALLABLE_DOMAINS.map((d) => d.id).join(', ')}) or 'all'.`,
       );
-    }
-
-    if (tokens.includes('all')) {
-      return DOMAINS;
     }
 
     const resolved: Array<DomainSpec> = [];
     const seen = new Set<DomainId>();
     for (const token of tokens) {
+      if (token === 'all') continue;
       const spec = resolveDomain(token);
       if (spec === undefined) {
         return yield* Effect.fail(
-          `Unknown Montflow package '${token}'. Valid packages: ${DOMAINS.map((d) => d.id).join(', ')}, all.`,
+          `Unknown Montflow package '${token}'. Valid packages: ${INSTALLABLE_DOMAINS.map((d) => d.id).join(', ')}, all.`,
+        );
+      }
+      if (spec.checkoutOnly) {
+        return yield* Effect.fail(
+          `Montflow domain '${spec.id}' is only available in a Montflow checkout.`,
         );
       }
       if (!seen.has(spec.id)) {
@@ -113,7 +118,7 @@ export const resolveTargets = (
         resolved.push(spec);
       }
     }
-    return resolved;
+    return tokens.includes('all') ? INSTALLABLE_DOMAINS : resolved;
   });
 
 const checkBinaryOnPath = (
@@ -250,70 +255,58 @@ const readVersionFromManifest = (
     return parsed.version;
   }).pipe(Effect.orElseSucceed(() => undefined));
 
-export const defaultDomainProbe: DomainProbe = (spec, dir) =>
+const probeDomain = (
+  spec: DomainSpec,
+  dir: string,
+  npmRoot: string | undefined,
+): ReturnType<DomainProbe> =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const localManifest = tryResolveManifestPath(path.join(dir, 'package.json'), spec.packageName);
-    if (localManifest !== undefined) {
-      const version = yield* readVersionFromManifest(localManifest);
-      return {
-        id: spec.id,
-        packageName: spec.packageName,
-        description: spec.description,
-        installed: true,
-        version,
-        scope: 'local',
-        location: path.dirname(localManifest),
-      };
-    }
-
-    const globalManifest = tryResolveManifestPath(
-      path.join(homedir(), '.bun', 'install', 'global', 'package.json'),
-      spec.packageName,
-    );
-    if (globalManifest !== undefined) {
-      const version = yield* readVersionFromManifest(globalManifest);
-      return {
-        id: spec.id,
-        packageName: spec.packageName,
-        description: spec.description,
-        installed: true,
-        version,
-        scope: 'global',
-        location: path.dirname(globalManifest),
-      };
-    }
-
-    const ambientManifest = tryResolveManifestPath(import.meta.url, spec.packageName);
-    if (ambientManifest !== undefined) {
-      const version = yield* readVersionFromManifest(ambientManifest);
-      return {
-        id: spec.id,
-        packageName: spec.packageName,
-        description: spec.description,
-        installed: true,
-        version,
-        scope: 'workspace',
-        location: path.dirname(ambientManifest),
-      };
-    }
-
+    const local = tryResolveManifestPath(resolve(dir, 'package.json'), spec.packageName);
+    const global = yield* Effect.findFirst(
+      npmRoot === undefined ? [bunGlobalRoot] : [bunGlobalRoot, npmRoot],
+      (root) =>
+        fs
+          .exists(path.join(root, spec.packageName, 'package.json'))
+          .pipe(Effect.orElseSucceed(() => false)),
+    ).pipe(Effect.map(Option.getOrUndefined));
+    const ambient = tryResolveManifestPath(import.meta.url, spec.packageName);
+    const manifest =
+      local ??
+      (global === undefined ? ambient : path.join(global, spec.packageName, 'package.json'));
     return {
       id: spec.id,
       packageName: spec.packageName,
       description: spec.description,
-      installed: false,
-      version: undefined,
-      scope: undefined,
-      location: undefined,
+      installed: manifest !== undefined,
+      version: manifest === undefined ? undefined : yield* readVersionFromManifest(manifest),
+      scope:
+        local !== undefined
+          ? 'local'
+          : global !== undefined
+            ? 'global'
+            : ambient !== undefined
+              ? 'workspace'
+              : undefined,
+      location: manifest === undefined ? undefined : path.dirname(manifest),
     };
   });
 
+export const defaultDomainProbe: DomainProbe = (spec, dir) =>
+  Effect.suspend(() => probeDomain(spec, dir, npmGlobalRoot()));
+
 export const listDomains = (
   dir: string,
-  probe: DomainProbe = defaultDomainProbe,
+  probe?: DomainProbe,
 ): Effect.Effect<ReadonlyArray<DomainInstallInfo>, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.forEach(DOMAINS, (spec) => probe(spec, dir));
+  Effect.suspend(() => {
+    const npmRoot = probe === undefined ? npmGlobalRoot() : undefined;
+    return Effect.forEach(
+      INSTALLABLE_DOMAINS,
+      (spec) => probe?.(spec, dir) ?? probeDomain(spec, dir, npmRoot),
+    );
+  });
 
 export interface StatusOptions {
   readonly pm?: PackageManager | undefined;

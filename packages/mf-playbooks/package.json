@@ -46,7 +46,8 @@
     "ts:check": "tsc --noEmit"
   },
   "dependencies": {
-    "@effect/platform-node": "4.0.1"
+    "@effect/platform-node": "4.0.1",
+    "@montflow/version": "workspace:*"
   },
   "devDependencies": {
     "@effect/vitest": "4.0.1",

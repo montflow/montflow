@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.1] - 2026-12-07
+
+### Changed
+
+- Unified CLI examples for discovering skills.
+
 ## [1.2.0] - 2026-11-03
 
 ### Changed

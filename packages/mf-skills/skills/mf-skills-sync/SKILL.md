@@ -3,7 +3,7 @@ name: mf-skills-sync
 description: Copies this repo's public skills into a workspace's `.agents/skills/` store with the in-repo `mf skills sync` command. Resolves the source checkout (a local clone or a registered reference), syncs project-locally, verifies with `--check`, and reports each skill's outcome. Use when the user wants to install, sync, or update skills from this repo.
 id: 2eb6346337a80569
 author: Daniel Montilla
-version: 4.0.0
+version: 4.0.1
 license: MIT
 metadata:
   internal: true

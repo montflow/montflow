@@ -5,6 +5,7 @@ import {
   type PayloadDoctorResult,
   loadManifest,
   namesOf,
+  doctorPackageRoot,
   runPayloadDoctor,
 } from '@montflow/payload';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
@@ -59,7 +60,7 @@ export interface DoctorOptions {
 export const runDoctor = (root: string, options: DoctorOptions = {}): Effect.Effect<DoctorResult> =>
   runPayloadDoctor(root, MANIFEST, {
     check: options.check === true,
-    packageRoot: `${import.meta.dirname}/../../..`,
+    packageRoot: doctorPackageRoot(import.meta.dirname),
     embedded: EMBEDDED_PAYLOAD,
     invocation: options.invocation ?? DEFAULT_DOCTOR_INVOCATION,
     subject: 'profiles',

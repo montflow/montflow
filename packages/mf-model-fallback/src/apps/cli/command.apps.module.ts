@@ -1,16 +1,14 @@
 import { Console, Effect, Option } from 'effect';
 import { Command, Flag } from 'effect/cli';
+import {
+  exitFailed,
+  optionalBoolean,
+  optionalString,
+  reportCommandResult,
+} from '@montflow/version/cli';
 import * as Engines from './engines.apps.module.js';
 import { ModelChain } from '../../modules/index.js';
 import * as Renderers from './renderers.apps.module.js';
-
-const opt = (value: Option.Option<string>): string | undefined => Option.getOrUndefined(value);
-
-const optionalString = (name: string, description: string) =>
-  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);
-
-const optionalBoolean = (name: string, description: string) =>
-  Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 const serverFlag = optionalString(
@@ -19,26 +17,16 @@ const serverFlag = optionalString(
 );
 const jsonFlag = optionalBoolean('json', 'Print the result as JSON.');
 
-const exitFailed = Effect.sync(() => {
-  process.exitCode = 1;
-});
-
-const report = <A, R>(
+const reportModelResult = <A, R>(
   self: Effect.Effect<A, string, R>,
   render: (value: A) => string,
   json: boolean,
   serialize: (value: A) => string = (value) => JSON.stringify(value, null, 2),
-): Effect.Effect<void, never, R> =>
-  self.pipe(
-    Effect.matchEffect({
-      onFailure: (message) => Console.log(message).pipe(Effect.andThen(exitFailed)),
-      onSuccess: (value) => Console.log(json ? serialize(value) : render(value)),
-    }),
-  );
+) => reportCommandResult(self, json ? serialize : render);
 
 const scopeOf = (dir: Option.Option<string>, server: Option.Option<string>): Engines.Scope => {
-  const cwd = opt(dir) ?? process.cwd();
-  const url = opt(server);
+  const cwd = Option.getOrUndefined(dir) ?? process.cwd();
+  const url = Option.getOrUndefined(server);
   return url === undefined ? { cwd } : { cwd, server: url };
 };
 
@@ -49,8 +37,11 @@ const withLabels = <A extends { readonly chain: ReadonlyArray<ModelChain.Ref> }>
 
 export const makeCommand = () => {
   const showCommand = Command.make('show', { dir: dirFlag, json: jsonFlag }, (config) =>
-    report(Engines.show(scopeOf(config.dir, Option.none())), Renderers.show, config.json, (value) =>
-      JSON.stringify(withLabels(value), null, 2),
+    reportModelResult(
+      Engines.show(scopeOf(config.dir, Option.none())),
+      Renderers.show,
+      config.json,
+      (value) => JSON.stringify(withLabels(value), null, 2),
     ),
   );
 
@@ -92,7 +83,7 @@ export const makeCommand = () => {
       ),
     },
     (config) =>
-      report(
+      reportModelResult(
         Engines.models(scopeOf(config.dir, config.server), config.limit),
         Renderers.models,
         config.json,
@@ -118,16 +109,16 @@ export const makeCommand = () => {
       json: jsonFlag,
     },
     (config) =>
-      report(
+      reportModelResult(
         Engines.set(scopeOf(config.dir, config.server), {
           chain: config.chain
             .split(',')
             .map((entry) => entry.trim())
             .filter((entry) => entry !== ''),
           triggers:
-            opt(config.trigger) === undefined
+            Option.getOrUndefined(config.trigger) === undefined
               ? undefined
-              : (opt(config.trigger) ?? '')
+              : (Option.getOrUndefined(config.trigger) ?? '')
                   .split(',')
                   .map((entry) => entry.trim())
                   .filter((entry) => entry !== ''),
@@ -140,7 +131,7 @@ export const makeCommand = () => {
   );
 
   const migrateCommand = Command.make('migrate', { dir: dirFlag, json: jsonFlag }, (config) =>
-    report(
+    reportModelResult(
       Engines.migrate(scopeOf(config.dir, Option.none())),
       Renderers.migrate,
       config.json,
@@ -152,7 +143,7 @@ export const makeCommand = () => {
     'verify',
     { dir: dirFlag, server: serverFlag, json: jsonFlag },
     (config) =>
-      report(
+      reportModelResult(
         Engines.verify(scopeOf(config.dir, config.server)),
         Renderers.verify,
         config.json,
@@ -178,7 +169,11 @@ export const makeCommand = () => {
   );
 
   const removeCommand = Command.make('remove', { dir: dirFlag, json: jsonFlag }, (config) =>
-    report(Engines.remove(scopeOf(config.dir, Option.none())), Renderers.remove, config.json),
+    reportModelResult(
+      Engines.remove(scopeOf(config.dir, Option.none())),
+      Renderers.remove,
+      config.json,
+    ),
   );
 
   return Command.make('model-fallback').pipe(

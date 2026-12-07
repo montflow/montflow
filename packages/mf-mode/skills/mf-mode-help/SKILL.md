@@ -3,7 +3,7 @@ name: mf-mode-help
 description: "Guides users through mfstack setup, /mf-mode, and picking the skill, playbook, or principle for a task. Type /mf-mode-help with a question."
 id: 1a1e1ba7472101ab
 author: Lauren Tan
-version: 0.15.46
+version: 0.15.47
 license: MIT
 disable-model-invocation: true
 ---

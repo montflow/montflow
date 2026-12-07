@@ -125,13 +125,13 @@ const withSandbox = async <A>(
 };
 
 Vitest.describe('cli update notice runtime', () => {
-  Vitest.it('prints one line when the cached verdict is behind', () =>
-    withSandbox(async ({ home, harness }) => {
+  Vitest.it('prints one notice for a domain command when the cached verdict is behind', () =>
+    withSandbox(async ({ home }) => {
       await seedCache(home, {
         verdict: { state: 'behind', available: '9.9.9', basis: 'tag' },
       });
 
-      const stale = runScript(harness, home, ['list']);
+      const stale = runScript(MF_MAIN, home, ['mode', 'pr', 'template']);
 
       Vitest.expect(stale.status).toBe(0);
       Vitest.expect(stale.stderr).toContain(`mf ${VERSION} is behind 9.9.9 in ${REPO_ROOT}`);
@@ -169,13 +169,13 @@ Vitest.describe('cli update notice runtime', () => {
     }),
   );
 
-  Vitest.it('accepts --no-update-check and stays silent', () =>
-    withSandbox(async ({ home, harness }) => {
+  Vitest.it('accepts --no-update-check on a packages command', () =>
+    withSandbox(async ({ home }) => {
       await seedCache(home, {
         verdict: { state: 'behind', available: '9.9.9', basis: 'tag' },
       });
 
-      const result = runScript(harness, home, ['list', '--no-update-check']);
+      const result = runScript(MF_MAIN, home, ['packages', 'list', '--no-update-check']);
 
       Vitest.expect(result.status).toBe(0);
       Vitest.expect(result.stderr).toBe('');

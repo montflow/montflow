@@ -1,4 +1,6 @@
 import { Data, Effect, Result } from 'effect';
+// oxlint-disable-next-line montflow/no-node-platform-imports -- npm reports its active global root at the package resolution boundary.
+import { spawnSync } from 'node:child_process';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- guard createRequire against missing node_modules so Bun never triggers auto-install.
 import { existsSync } from 'node:fs';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- dynamic package resolution at the CLI composition root requires Node's createRequire.
@@ -6,7 +8,7 @@ import { createRequire } from 'node:module';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- global store fallback locates ~/.bun/install/global relative to os.homedir().
 import { homedir } from 'node:os';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- path joining for createRequire anchor files at the composition root.
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- dynamic import() of resolved filesystem paths requires file:// URLs.
 import { pathToFileURL } from 'node:url';
 import { type DomainId, resolveDomain } from '../registry/domains.ts';
@@ -14,10 +16,10 @@ import { type DomainId, resolveDomain } from '../registry/domains.ts';
 export class MissingDomainPackageError extends Data.TaggedError('MissingDomainPackageError')<{
   readonly domain: DomainId;
   readonly packageName: string;
-  readonly installCommand: string;
+  readonly installHint: string;
 }> {
   override get message(): string {
-    return `Package ${this.packageName} is not installed (required by \`mf ${this.domain}\`).\nInstall it with:\n  ${this.installCommand}`;
+    return `Package ${this.packageName} is not installed (required by \`mf ${this.domain}\`).\n${this.installHint}`;
   }
 }
 
@@ -86,13 +88,13 @@ const tryResolveFromAnchor = (anchorFile: string, packageName: string): string |
  */
 export const defaultSpecifiers = (packageName: string, cwd: string): ReadonlyArray<string> => {
   const candidates: Array<string> = [];
-  const localHref = tryResolveFromAnchor(join(cwd, 'package.json'), packageName);
+  const localHref = tryResolveFromAnchor(resolve(cwd, 'package.json'), packageName);
   if (localHref !== undefined) {
     candidates.push(localHref);
   }
   candidates.push(packageName);
   const globalBunHref = tryResolveFromAnchor(
-    join(homedir(), '.bun', 'install', 'global', 'package.json'),
+    join(bunGlobalRoot, '..', 'package.json'),
     packageName,
   );
   if (globalBunHref !== undefined && !candidates.includes(globalBunHref)) {
@@ -100,6 +102,27 @@ export const defaultSpecifiers = (packageName: string, cwd: string): ReadonlyArr
   }
   return candidates;
 };
+
+export const bunGlobalRoot = join(homedir(), '.bun', 'install', 'global', 'node_modules');
+
+export const npmGlobalRoot = (): string | undefined => {
+  const result = spawnSync('npm', ['root', '--global'], {
+    encoding: 'utf8',
+    timeout: 2_000,
+    shell: process.platform === 'win32',
+  });
+  const root = result.stdout?.trim();
+  return result.status === 0 && root !== undefined && isAbsolute(root) ? root : undefined;
+};
+
+function* defaultCandidates(packageName: string, cwd: string): Iterable<string> {
+  const candidates = defaultSpecifiers(packageName, cwd);
+  yield* candidates;
+  const npmRoot = npmGlobalRoot();
+  if (npmRoot === undefined || !existsSync(join(npmRoot, packageName))) return;
+  const href = tryResolveFromAnchor(join(npmRoot, '..', 'package.json'), packageName);
+  if (href !== undefined && !candidates.includes(href)) yield href;
+}
 
 const defaultImport = <P>(specifier: string): Promise<P> =>
   // SAFETY: dynamic import of a known @montflow/* domain package is typed by the caller's `import type` contract.
@@ -124,7 +147,7 @@ export const resolveDomainPackage = <P>(
     const importer: ModuleImporter<P> = options?.importer ?? defaultImport;
     const getSpecifiers =
       options?.specifiers ??
-      (options?.importer !== undefined ? (pkg: string) => [pkg] : defaultSpecifiers);
+      (options?.importer !== undefined ? (pkg: string) => [pkg] : defaultCandidates);
     const candidates = getSpecifiers(canonicalPackage, cwd);
 
     for (const candidate of candidates) {
@@ -152,7 +175,9 @@ export const resolveDomainPackage = <P>(
       new MissingDomainPackageError({
         domain,
         packageName: canonicalPackage,
-        installCommand: `mf packages install ${domain}`,
+        installHint: spec?.checkoutOnly
+          ? `Run \`mf ${domain}\` from a Montflow checkout with workspace dependencies installed.`
+          : `Install it with:\n  mf packages install ${domain}`,
       }),
     );
   });

@@ -21,12 +21,12 @@ const fakeProbe =
     });
 
 describe('packages/engines', () => {
-  it('lists all 8 domains with install status', async () => {
+  it('lists all 7 published domains with install status', async () => {
     const rows = await Packages.listDomains(REPO_ROOT, fakeProbe(new Set(['skills', 'mode']))).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(7);
     expect(rows.find((row) => row.id === 'skills')?.installed).toBe(true);
     expect(rows.find((row) => row.id === 'mode')?.installed).toBe(true);
     expect(rows.find((row) => row.id === 'prompts')?.installed).toBe(false);
@@ -44,10 +44,10 @@ describe('packages/engines', () => {
     expect(report.packageManager).toBe('bun');
     expect(report.scope).toBe('local');
     expect(report.installedCount).toBe(3);
-    expect(report.totalCount).toBe(8);
+    expect(report.totalCount).toBe(7);
     const rendered = Renderers.status(report);
     expect(rendered).toContain('package-manager  bun');
-    expect(rendered).toContain('installed        3/8');
+    expect(rendered).toContain('installed        3/7');
   });
 
   it('installs local and global packages with bun and npm without hitting the network', async () => {
@@ -102,7 +102,6 @@ describe('packages/engines', () => {
           '@montflow/principles',
           '@montflow/playbooks',
           '@montflow/mode',
-          '@montflow/model-fallback',
         ],
         cwd: REPO_ROOT,
       },
@@ -139,6 +138,16 @@ describe('packages/engines', () => {
       { command: 'npm', args: ['uninstall', '@montflow/skills'], cwd: REPO_ROOT },
       { command: 'npm', args: ['uninstall', '--global', '@montflow/skills'], cwd: REPO_ROOT },
     ]);
+  });
+
+  it('refuses checkout-only targets even alongside all', async () => {
+    const result = await Packages.resolveTargets(['all', '@montflow/model-fallback']).pipe(
+      Effect.result,
+      Effect.runPromise,
+    );
+    expect(result).toEqual(
+      Result.fail("Montflow domain 'model-fallback' is only available in a Montflow checkout."),
+    );
   });
 
   it('refuses unknown package names before invoking the package manager', async () => {

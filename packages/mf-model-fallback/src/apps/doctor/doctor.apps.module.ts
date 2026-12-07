@@ -6,6 +6,7 @@ import {
   type PayloadInstall,
   loadManifest,
   nameAt,
+  doctorPackageRoot,
   runPayloadDoctor,
 } from '@montflow/payload';
 // eslint-disable-next-line montflow/no-node-platform-imports -- doctor installs artifacts into the workspace, outside an Effect platform layer.
@@ -69,7 +70,7 @@ export const run = (
     }
     const result = yield* runPayloadDoctor(root, MANIFEST, {
       check: options.check === true,
-      packageRoot: `${import.meta.dirname}/../../..`,
+      packageRoot: doctorPackageRoot(import.meta.dirname),
       embedded: EMBEDDED_PAYLOAD,
       invocation: options.invocation ?? 'mf model-fallback doctor',
       subject: 'prompt templates',

@@ -3,7 +3,7 @@ name: mf-prompts-create
 description: Creates and modifies reusable prompt templates for the @montflow/prompts plugin, stored as JSON under .agents/@montflow/prompts/. Use when an agent must author a new prompt, or change an existing one, from the rules below and verify it with the CLI.
 id: 1f2ac0720ecc0742
 author: Daniel Montilla
-version: 3.3.1
+version: 3.3.2
 license: MIT
 dependencies:
   - executing-skills

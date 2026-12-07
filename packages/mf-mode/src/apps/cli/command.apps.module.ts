@@ -1,5 +1,6 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
+import { exitFailed, optionalBoolean, optionalString } from '@montflow/version/cli';
 import { Pr } from '../../modules/index.js';
 import { Roles } from '../../modules/index.js';
 import * as Engines from './engines.apps.module.js';
@@ -10,20 +11,10 @@ import * as ReportRenderers from './report-renderers.apps.module.js';
 import * as WorkspaceEngines from './workspace-engines.apps.module.js';
 import * as WorkspaceRenderers from './workspace-renderers.apps.module.js';
 
-const exitFailed = Effect.sync(() => {
-  process.exitCode = 1;
-});
-
 const exitWith = (code: number) =>
   Effect.sync(() => {
     process.exitCode = code;
   });
-
-const optionalString = (name: string, description: string) =>
-  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);
-
-const optionalBoolean = (name: string, description: string) =>
-  Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');
@@ -34,6 +25,7 @@ const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir
 const refuse = (message: string): Effect.Effect<void> =>
   Console.log(message).pipe(Effect.andThen(exitFailed));
 
+/** Preserve the template bytes so the output can be redirected into a PR body file. */
 const writeRaw = (text: string): Effect.Effect<void> =>
   Effect.sync(() => {
     process.stdout.write(text);
@@ -114,6 +106,7 @@ export const makeCommand = () => {
     ),
   ).pipe(Command.withDescription('Remove one role, so it resolves to the mf mode defaults.'));
 
+  // Principles and playbooks have their own verify commands. This checks roles and workspace config.
   const verifyCommand = Command.make(
     'verify',
     { human: humanFlag, verbose: verboseFlag, dir: dirFlag },

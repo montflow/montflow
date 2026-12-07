@@ -3,7 +3,7 @@ name: mf-profiles-create
 description: Guides the creation, formatting, and refinement of agent profiles (PROFILE.md). Use when the user wants to write a new profile, convert a role description into a profile, or audit an existing profile.
 id: 34d1cf4fc4c93cc8
 author: Daniel Montilla
-version: 1.3.1
+version: 1.3.2
 license: MIT
 groups:
   - profiles

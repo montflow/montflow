@@ -135,8 +135,7 @@ sequenceDiagram
 
 - **`native`**: the seat runs on the harness you are already in, so the lead
   spawns it with its own subagent tool.
-- **`dispatch`**: the seat runs on another installed harness. `mf-mode
-dispatch` starts it headless in the repository and returns its report.
+- **`dispatch`**: the seat runs on another installed harness. `mf mode dispatch` starts it headless in the repository and returns its report.
 - **`dropped`**: no harness in the seat's list is available. The lead skips it
   and says so.
 

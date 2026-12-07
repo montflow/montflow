@@ -1,16 +1,14 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
+import {
+  exitFailed,
+  optionalBoolean,
+  optionalString,
+  reportCommandResult,
+} from '@montflow/version/cli';
 import { PromptStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
-
-const opt = (value: Option.Option<string>): string | undefined => Option.getOrUndefined(value);
-
-const optionalString = (name: string, description: string) =>
-  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);
-
-const optionalBoolean = (name: string, description: string) =>
-  Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 const verboseFlag = optionalBoolean('verbose', 'Show per-item detail. Default is token-lean.');
@@ -40,26 +38,11 @@ const editFlags = {
 const BINARY_EXECUTE_INVOCATION = 'mf prompts execute';
 const BINARY_DOCTOR_INVOCATION = 'mf prompts doctor';
 
-const exitFailed = Effect.sync(() => {
-  process.exitCode = 1;
+const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
+  cwd: Option.getOrUndefined(dir) ?? process.cwd(),
 });
 
-const report = <A, R>(
-  self: Effect.Effect<A, string, R>,
-  render: (value: A) => string,
-): Effect.Effect<void, never, R> =>
-  self.pipe(
-    Effect.matchEffect({
-      onFailure: (message) => Console.log(message).pipe(Effect.andThen(exitFailed)),
-      onSuccess: (value) => Console.log(render(value)),
-    }),
-  );
-
 export const makeCommand = () => {
-  const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
-    cwd: opt(dir) ?? process.cwd(),
-  });
-
   const valuesArg = Argument.String('values').pipe(
     Argument.variadic,
     Argument.map(Engines.keyValues),
@@ -78,7 +61,7 @@ export const makeCommand = () => {
     },
     (config) =>
       Effect.gen(function* () {
-        const root = opt(config.dir) ?? process.cwd();
+        const root = Option.getOrUndefined(config.dir) ?? process.cwd();
         const result = yield* Engines.doctor(root, config.check, BINARY_DOCTOR_INVOCATION);
         yield* Console.log(Renderers.doctor(result));
         if (!result.healthy) yield* exitFailed;
@@ -97,13 +80,16 @@ export const makeCommand = () => {
       verbose: verboseFlag,
     },
     (config) =>
-      report(
+      reportCommandResult(
         Effect.gen(function* () {
-          const status = yield* Engines.resolveListStatus(opt(config.status));
+          const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
           return yield* Engines.list(scope(config.dir), { status });
         }),
         (prompts) =>
-          Renderers.list(prompts, { verbose: config.verbose, status: opt(config.status) }),
+          Renderers.list(prompts, {
+            verbose: config.verbose,
+            status: Option.getOrUndefined(config.status),
+          }),
       ),
   ).pipe(Command.withDescription('List stored prompt names.'));
 
@@ -111,7 +97,7 @@ export const makeCommand = () => {
     'inspect',
     { dir: dirFlag, name: nameArg, values: valuesArg },
     (config) =>
-      report(Engines.inspect(scope(config.dir), config.name, config.values), (found) =>
+      reportCommandResult(Engines.inspect(scope(config.dir), config.name, config.values), (found) =>
         Renderers.inspect(found.summary),
       ),
   ).pipe(
@@ -128,7 +114,7 @@ export const makeCommand = () => {
         const resolved = yield* Engines.plan(
           {
             ...scope(config.dir),
-            model: opt(config.model),
+            model: Option.getOrUndefined(config.model),
             values: config.values,
             invocation: BINARY_EXECUTE_INVOCATION,
             doctorInvocation: BINARY_DOCTOR_INVOCATION,
@@ -136,7 +122,7 @@ export const makeCommand = () => {
           config.name,
         );
         if (!resolved.ok) {
-          return yield* report(Effect.fail(resolved.message), (text: string) => text);
+          return yield* reportCommandResult(Effect.fail(resolved.message), (text: string) => text);
         }
         yield* Console.log(`Rendered for ${resolved.model}:\n\n${resolved.text}`);
         return yield* Effect.void;
@@ -148,7 +134,7 @@ export const makeCommand = () => {
   );
 
   const showCommand = Command.make('show', { dir: dirFlag, name: nameArg }, (config) =>
-    report(Engines.load(scope(config.dir), config.name), Renderers.show),
+    reportCommandResult(Engines.load(scope(config.dir), config.name), Renderers.show),
   ).pipe(Command.withDescription('Print a prompt raw template.'));
 
   const verifyCommand = Command.make(
@@ -168,7 +154,7 @@ export const makeCommand = () => {
     },
     (config) =>
       Effect.gen(function* () {
-        const name = opt(config.name);
+        const name = Option.getOrUndefined(config.name);
         if (config.all || name === undefined) {
           const all = yield* Engines.verifyAll(scope(config.dir), { strict: config.strict });
           yield* Console.log(Renderers.verifyAll(all, { verbose: config.verbose }));
@@ -190,7 +176,10 @@ export const makeCommand = () => {
     'render',
     { dir: dirFlag, name: nameArg, values: valuesArg },
     (config) =>
-      report(Engines.render(scope(config.dir), config.name, config.values), (text) => text),
+      reportCommandResult(
+        Engines.render(scope(config.dir), config.name, config.values),
+        (text) => text,
+      ),
   ).pipe(Command.withDescription('Render a prompt to text without running an agent.'));
 
   const createCommand = Command.make(
@@ -201,15 +190,15 @@ export const makeCommand = () => {
       template: Flag.String('template').pipe(Flag.withDescription('Prompt text. Required.')),
     },
     (config) =>
-      report(
+      reportCommandResult(
         Engines.create({
           ...scope(config.dir),
           name: config.name,
           template: config.template,
-          description: opt(config.description),
-          model: opt(config.model),
-          skills: Engines.variableFlag(opt(config.skills)),
-          variables: Engines.variableFlag(opt(config.variables)),
+          description: Option.getOrUndefined(config.description),
+          model: Option.getOrUndefined(config.model),
+          skills: Engines.variableFlag(Option.getOrUndefined(config.skills)),
+          variables: Engines.variableFlag(Option.getOrUndefined(config.variables)),
         }),
         Renderers.created,
       ),
@@ -223,22 +212,24 @@ export const makeCommand = () => {
       template: optionalString('template', 'Replacement prompt text. Omit to keep it.'),
     },
     (config) =>
-      report(
+      reportCommandResult(
         Engines.modify({
           ...scope(config.dir),
           name: config.name,
-          template: opt(config.template),
-          description: opt(config.description),
-          model: opt(config.model),
-          skills: Engines.variableFlag(opt(config.skills)),
-          variables: Engines.variableFlag(opt(config.variables)),
+          template: Option.getOrUndefined(config.template),
+          description: Option.getOrUndefined(config.description),
+          model: Option.getOrUndefined(config.model),
+          skills: Engines.variableFlag(Option.getOrUndefined(config.skills)),
+          variables: Engines.variableFlag(Option.getOrUndefined(config.variables)),
         }),
         Renderers.saved,
       ),
   ).pipe(Command.withDescription('Update a prompt file in place.'));
 
   const deleteCommand = Command.make('delete', { dir: dirFlag, name: nameArg }, (config) =>
-    report(Engines.remove(scope(config.dir), config.name), () => Renderers.deleted(config.name)),
+    reportCommandResult(Engines.remove(scope(config.dir), config.name), () =>
+      Renderers.deleted(config.name),
+    ),
   ).pipe(Command.withDescription('Delete a prompt file.'));
 
   return Command.make('prompts').pipe(

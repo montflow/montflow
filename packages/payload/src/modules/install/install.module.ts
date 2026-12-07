@@ -17,6 +17,10 @@ import type { EmbeddedPayload, PayloadFiles } from '../embed/index.js';
  * packaged bytes, so a payload cannot be installable but unverifiable.
  */
 
+/** Locate the package from a doctor source module or its flat dist bundle. */
+export const doctorPackageRoot = (moduleDir: string): string =>
+  /(?:^|[/\\])dist$/.test(moduleDir) ? `${moduleDir}/..` : `${moduleDir}/../../..`;
+
 /** Stable codes for every failure a payload can report. */
 export type DoctorCode =
   | 'doctor.manifest-missing'

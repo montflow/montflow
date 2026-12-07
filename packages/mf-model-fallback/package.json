@@ -47,6 +47,7 @@
     "@montflow/opencode": "workspace:*",
     "@montflow/payload": "workspace:*",
     "@montflow/prompts": "workspace:*",
+    "@montflow/version": "workspace:*",
     "@opencode/client": "2.0.18",
     "@opencode/plugin": "2.0.18",
     "@opencode/schema": "2.0.18",

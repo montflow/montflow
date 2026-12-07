@@ -129,7 +129,12 @@ interface Spawned {
 /** Run `src/apps/cli/main.ts` the way a user does: the real binary, real argv. */
 const runBinary = (args: ReadonlyArray<string>, cwd = PACKAGE_ROOT): Spawned => {
   const main = resolve(PACKAGE_ROOT, '../../apps/cli/src/main.ts');
-  const result = spawnSync('bun', ['run', main, 'skills', ...args], { cwd, encoding: 'utf8' });
+  const result = spawnSync('bun', ['run', main, 'skills', ...args], {
+    cwd,
+    encoding: 'utf8',
+    // oxlint-disable-next-line montflow/no-process-env -- keep the runner's PATH for the spawned CLI.
+    env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
+  });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 };
 

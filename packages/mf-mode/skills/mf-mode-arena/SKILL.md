@@ -3,7 +3,7 @@ name: mf-mode-arena
 description: "Spawn N parallel candidates at the same task, pick a base, graft the strongest parts of the losers into it. Use for /mf-mode-arena, 'arena this', 'throw it in the arena', or when one attempt at a non-trivial artifact would lock in the wrong shape."
 id: ec1dc0c527a513e4
 author: Lauren Tan
-version: 0.15.46
+version: 0.15.47
 license: MIT
 disable-model-invocation: true
 ---

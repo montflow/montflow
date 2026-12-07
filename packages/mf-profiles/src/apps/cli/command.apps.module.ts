@@ -1,20 +1,14 @@
 import { Console, Effect, Option } from 'effect';
-import { Argument, Command, Flag } from 'effect/cli';
+import { Argument, Command } from 'effect/cli';
+import {
+  exitFailed,
+  optionalBoolean,
+  optionalString,
+  reportCommandResult,
+} from '@montflow/version/cli';
 import { ProfileStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
-
-const exitFailed = Effect.sync(() => {
-  process.exitCode = 1;
-});
-
-const opt = (value: Option.Option<string>): string | undefined => Option.getOrUndefined(value);
-
-const optionalString = (name: string, description: string) =>
-  Flag.String(name).pipe(Flag.withDescription(description), Flag.optional);
-
-const optionalBoolean = (name: string, description: string) =>
-  Flag.Boolean(name).pipe(Flag.withDescription(description), Flag.withDefault(false));
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
@@ -27,7 +21,7 @@ const namesArg: Argument.Argument<ReadonlyArray<string>> = Argument.String('name
   Argument.withDescription('Profile names; omit to verify the whole store.'),
 );
 
-const scope = (dir: Option.Option<string>): string => opt(dir) ?? process.cwd();
+const scope = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
 const csv = (value: string | undefined): ReadonlyArray<string> =>
   value === undefined || value === ''
@@ -52,23 +46,12 @@ const fieldsOf = (config: {
   readonly instructions: Option.Option<string>;
   readonly checklist: Option.Option<string>;
 }): Engines.ProfileFields => ({
-  description: opt(config.description),
-  model: opt(config.model),
-  skills: csv(opt(config.skills)),
-  instructions: opt(config.instructions),
-  checklist: checklist(opt(config.checklist)),
+  description: Option.getOrUndefined(config.description),
+  model: Option.getOrUndefined(config.model),
+  skills: csv(Option.getOrUndefined(config.skills)),
+  instructions: Option.getOrUndefined(config.instructions),
+  checklist: checklist(Option.getOrUndefined(config.checklist)),
 });
-
-const report = <A, R>(
-  self: Effect.Effect<A, string, R>,
-  render: (value: A) => string,
-): Effect.Effect<void, never, R> =>
-  self.pipe(
-    Effect.matchEffect({
-      onFailure: (message) => Console.log(message).pipe(Effect.andThen(exitFailed)),
-      onSuccess: (value) => Console.log(render(value)),
-    }),
-  );
 
 export const makeCommand = () => {
   const listCommand = Command.make(
@@ -83,7 +66,7 @@ export const makeCommand = () => {
     (config) =>
       Effect.gen(function* () {
         const cwd = scope(config.dir);
-        const status = yield* Engines.resolveListStatus(opt(config.status));
+        const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
         const profiles = yield* Engines.list(cwd);
         const shown =
           status === undefined
@@ -99,7 +82,7 @@ export const makeCommand = () => {
   ).pipe(Command.withDescription('List stored profile names.'));
 
   const showCommand = Command.make('show', { dir: dirFlag, name: nameArg }, (config) =>
-    report(Engines.show(scope(config.dir), config.name), Renderers.show),
+    reportCommandResult(Engines.show(scope(config.dir), config.name), Renderers.show),
   ).pipe(
     Command.withDescription(
       'Print a profile: description, model, skills, instructions, checklist.',
@@ -165,7 +148,10 @@ export const makeCommand = () => {
       checklist: optionalString('checklist', 'Semicolon-separated review checklist items.'),
     },
     (config) =>
-      report(Engines.create(scope(config.dir), config.name, fieldsOf(config)), Renderers.saved),
+      reportCommandResult(
+        Engines.create(scope(config.dir), config.name, fieldsOf(config)),
+        Renderers.saved,
+      ),
   ).pipe(Command.withDescription('Create a profile file.'));
 
   const modifyCommand = Command.make(
@@ -183,11 +169,14 @@ export const makeCommand = () => {
       checklist: optionalString('checklist', 'Replacement checklist items. Omit to keep.'),
     },
     (config) =>
-      report(Engines.modify(scope(config.dir), config.name, fieldsOf(config)), Renderers.saved),
+      reportCommandResult(
+        Engines.modify(scope(config.dir), config.name, fieldsOf(config)),
+        Renderers.saved,
+      ),
   ).pipe(Command.withDescription('Update a profile file in place.'));
 
   const deleteCommand = Command.make('delete', { dir: dirFlag, name: nameArg }, (config) =>
-    report(Engines.remove(scope(config.dir), config.name), (profile) =>
+    reportCommandResult(Engines.remove(scope(config.dir), config.name), (profile) =>
       Renderers.deleted(profile.name),
     ),
   ).pipe(Command.withDescription('Delete a profile directory.'));
