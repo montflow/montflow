@@ -105,6 +105,10 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
 - `mf-gate:fast` drops the test suite and the smoke. The Lefthook
   `pre-push` hook runs it; install once per clone with
   `bun run hooks:install`, bypass with `git push --no-verify` or `LEFTHOOK=0`.
+- No commit carries a `Co-authored-by:` trailer, with no opt-out: the Lefthook
+  `commit-msg` hook rejects one locally, and the `Commit messages` job in
+  `verify.yml` (`packages/mf-mode/scripts/commit-check.ts --range`) fails any
+  pull request or merge group that holds one.
 - Utility verifies, each runnable alone: `mf-release:check`,
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
   `mf-model-fallback:check`, `mf-references:check`,
