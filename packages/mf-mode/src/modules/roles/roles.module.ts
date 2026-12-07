@@ -30,6 +30,7 @@ export const ROLES = [
   'hillclimb',
   'judgment',
   'swarm-workers',
+  'orchestrator',
   'arena-runners',
   'arena-judges',
   'interrogate-reviewers',

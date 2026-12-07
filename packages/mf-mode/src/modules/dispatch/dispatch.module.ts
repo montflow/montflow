@@ -5,7 +5,8 @@ import * as Roles from '../roles/index.js';
  *
  * Pure: builds argv, never spawns. Every harness runs its own one-shot mode
  * (`claude -p`, `codex exec`, `opencode run`, `pi -p`, `agy -p`) in the workspace, with
- * the brief as the prompt, and prints its final report on stdout.
+ * the brief as the prompt, and prints its final report on stdout. `launch`
+ * builds the interactive session `workspace spawn` starts instead.
  */
 
 /** What the dispatched worker may do. */
@@ -109,6 +110,54 @@ export const plan = (candidate: Roles.Candidate, prompt: string, access: Access)
           access === 'write' ? 'auto' : 'plan',
         ],
       };
+  }
+};
+
+/** Who runs an interactive session: a harness, plus the model and effort a role set, if any. */
+export interface Target {
+  readonly harness: Roles.Harness;
+  readonly model?: string | undefined;
+  readonly effort?: string | undefined;
+}
+
+/** `[flag, value]` when the value is set, else nothing. */
+const option = (flag: string, value: string | undefined): ReadonlyArray<string> =>
+  value === undefined ? [] : [flag, value];
+
+/**
+ * The interactive command for a target, as argv: `env MF_MODE_HARNESS=<h> <binary> …flags [prompt]`.
+ * The harness rides inside argv because a terminal multiplexer may not forward
+ * the caller's environment. OpenCode's TUI takes its prompt as `--prompt` (its
+ * positional is a directory) and has no model or effort flag, so both are dropped.
+ * @param target - the harness, and the model and effort when a role set them
+ * @param prompt - the kickoff, omitted when undefined or empty
+ * @returns argv, starting with `env`
+ */
+export const launch = (
+  target: Target,
+  prompt: string | undefined,
+): readonly [string, ...ReadonlyArray<string>] => {
+  const { harness, model, effort } = target;
+  const text = prompt === undefined || prompt.length === 0 ? [] : [prompt];
+  const head = ['env', `${Roles.HARNESS_ENV}=${harness}`, Roles.BINARIES[harness]] as const;
+  switch (harness) {
+    case 'claude-code':
+    case 'antigravity':
+      return [...head, ...option('--model', model), ...option('--effort', effort), ...text];
+    case 'codex':
+      return [
+        ...head,
+        ...option('--model', model),
+        ...option(
+          '--config',
+          effort === undefined ? undefined : `model_reasoning_effort="${effort}"`,
+        ),
+        ...text,
+      ];
+    case 'opencode':
+      return [...head, ...text.flatMap((value) => ['--prompt', value])];
+    case 'pi':
+      return [...head, ...option('--model', model), ...option('--thinking', effort), ...text];
   }
 };
 

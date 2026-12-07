@@ -150,6 +150,7 @@ dispatch` starts it headless in the repository and returns its report.
 | `hillclimb`             | Hillclimb playbook                                  | 1       |
 | `judgment`              | Prose and judgment calls                            | 1       |
 | `swarm-workers`         | Mechanical edits, swarm workers, every verification | 1       |
+| `orchestrator`          | The session `mf-mode workspace spawn` launches      | 1       |
 | `arena-runners`         | `mf-mode-arena` candidates                          | a panel |
 | `arena-judges`          | `mf-mode-arena`'s cross-judge                       | a panel |
 | `interrogate-reviewers` | `mf-mode-interrogate` adversaries                   | a panel |
@@ -313,13 +314,16 @@ mf-mode pr attach <file>... [--branch <b>] [--remote <r>] [--repo owner/name]
 mf-mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
 mf-mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
 mf-mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
-mf-mode workspace spawn --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--command <c>] [--arg <a>...] [--prompt <p>] [--focus] [--space <s>] [--dry-run]
+mf-mode workspace spawn --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--prompt <p>] [--harness <h>] [--focus] [--space <s>] [--dry-run]
+                                                                  # escape hatch: [--command <c>] [--arg <a>...] launches a raw command instead
 mf-mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
 mf-mode workspace bootstrap [--cwd <p>] [--dry-run]              # run configured worktree.bootstrap steps inside worktree.shell
 mf-mode issue [resolve] [--human] [--verbose] [--dir <root>]      # active issue-tracker provider and slot readiness
 mf-mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
 mf-mode issue view <id> [--repo <r>] [--json] [--human] [--dry-run]
 ```
+
+`workspace spawn` launches the `orchestrator` role's harness, model and effort, or the harness you run in when that role is unset, with `--prompt` as its first message; pass `--harness` only when that harness cannot be detected.
 
 ### Workspace and issue-tracker providers
 
