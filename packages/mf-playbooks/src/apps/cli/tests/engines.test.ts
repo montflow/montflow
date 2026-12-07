@@ -1,32 +1,37 @@
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
 import { NodeFileSystem, NodePath as PlatformPath } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Effect, FileSystem, Layer, Path } from 'effect';
 import { Engines, Renderers } from '../index.js';
 
-const TestLive = Layer.provide(
+const TestLive = Layer.provideMerge(
   Engines.Live,
   Layer.mergeAll(NodeFileSystem.layer, PlatformPath.layer),
 );
 
-const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-cli-'));
+/** A fresh temp root, removed when the test's scope closes. */
+const freshRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+
+  return yield* fs.makeTempDirectoryScoped({ prefix: 'mf-playbooks-cli-' });
+});
 
 const SHIPPED = ['.agents', '@montflow', 'playbooks'];
 
 const EXTENSIONS = ['.agents', '@montflow', 'playbooks', 'extensions'];
 
-const put = (root: string, parts: ReadonlyArray<string>, file: string, text: string): void => {
-  const dir = NodePath.join(root, ...parts);
-  Fs.mkdirSync(dir, { recursive: true });
-  Fs.writeFileSync(NodePath.join(dir, file), text);
-};
+const put = (root: string, parts: ReadonlyArray<string>, file: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = path.join(root, ...parts);
+    yield* fs.makeDirectory(dir, { recursive: true });
+    yield* fs.writeFileString(path.join(dir, file), text);
+  });
 
-const write = (root: string, name: string, text: string): void =>
+const write = (root: string, name: string, text: string) =>
   put(root, [...SHIPPED, name], 'PLAYBOOK.md', text);
 
-const extend = (root: string, name: string, text: string): void =>
+const extend = (root: string, name: string, text: string) =>
   put(root, [...EXTENSIONS, name], 'PLAYBOOK.md', text);
 
 const GOOD = (name: string): string =>
@@ -39,9 +44,9 @@ const VERBOSE: Renderers.RenderOptions = { human: false, verbose: true };
 Vitest.describe('engines and renderers', () => {
   Vitest.it.effect('list renders one index line per playbook', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
-      write(root, 'beta', GOOD('beta'));
-      write(root, 'alpha', GOOD('alpha'));
+      const root = yield* freshRoot;
+      yield* write(root, 'beta', GOOD('beta'));
+      yield* write(root, 'alpha', GOOD('alpha'));
       const rows = yield* Engines.list(root);
       Vitest.expect(Renderers.list(rows)).toBe('alpha: Run alpha.\nbeta: Run beta.');
       Vitest.expect(Renderers.list(rows, VERBOSE)).toContain(
@@ -50,7 +55,6 @@ Vitest.describe('engines and renderers', () => {
       Vitest.expect(Renderers.list(rows, HUMAN)).toMatch(/^NAME {2,}DESCRIPTION {2,}SOURCE\n/);
       Vitest.expect(Renderers.list(rows, HUMAN)).toMatch(/^alpha {2,}Run alpha\. {2,}shipped$/m);
       Vitest.expect(Renderers.list([])).toBe('No playbooks.');
-      Fs.rmSync(root, { recursive: true, force: true });
     }).pipe(Effect.provide(TestLive)),
   );
 
@@ -58,14 +62,14 @@ Vitest.describe('engines and renderers', () => {
     'show strips frontmatter, appends context footer, supports 3-item batch reads, and refuses unknown names',
     () =>
       Effect.gen(function* () {
-        const root = freshRoot();
-        write(
+        const root = yield* freshRoot;
+        yield* write(
           root,
           'alpha',
           '---\nname: alpha\ndescription: Run alpha.\nprinciples:\n  - p1\n  - p2\nskills:\n  - s1\n---\n\n# Alpha\n\n1. Step A.\n',
         );
-        write(root, 'beta', GOOD('beta'));
-        write(
+        yield* write(root, 'beta', GOOD('beta'));
+        yield* write(
           root,
           'gamma',
           '---\nname: gamma\ndescription: Run gamma.\nplaybooks:\n  - alpha\n  - beta\n---\n\n# Gamma\n\n1. Step G.\n',
@@ -120,7 +124,6 @@ Vitest.describe('engines and renderers', () => {
         Vitest.expect(refusal).toBe(
           "Unknown playbook 'nope'. Run `mf-playbooks list` to see the store.",
         );
-        Fs.rmSync(root, { recursive: true, force: true });
       }).pipe(Effect.provide(TestLive)),
   );
 
@@ -128,9 +131,11 @@ Vitest.describe('engines and renderers', () => {
     'verify warns when principles are not installed, errors once principles store exists, and detects cycles',
     () =>
       Effect.gen(function* () {
-        const root = freshRoot();
-        write(root, 'alpha', GOOD('alpha'));
-        write(
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* freshRoot;
+        yield* write(root, 'alpha', GOOD('alpha'));
+        yield* write(
           root,
           'needs-principle',
           '---\nname: needs-principle\ndescription: Needs principle.\nprinciples:\n  - ghost\n---\n\n# B\n\n1. Step.\n',
@@ -144,7 +149,7 @@ Vitest.describe('engines and renderers', () => {
         );
 
         // Once .agents/@montflow/principles exists, missing principle becomes an error.
-        Fs.mkdirSync(NodePath.join(root, '.agents', '@montflow', 'principles'), {
+        yield* fs.makeDirectory(path.join(root, '.agents', '@montflow', 'principles'), {
           recursive: true,
         });
         const all = yield* Engines.verify(root);
@@ -157,17 +162,17 @@ Vitest.describe('engines and renderers', () => {
         );
 
         // Creating the principle resolves it.
-        put(root, ['.agents', '@montflow', 'principles', 'ghost'], 'PRINCIPLE.md', 'x');
+        yield* put(root, ['.agents', '@montflow', 'principles', 'ghost'], 'PRINCIPLE.md', 'x');
         const resolved = yield* Engines.verify(root, { name: 'needs-principle' });
         Vitest.expect(resolved.issueCount).toBe(0);
 
         // Add a cycle: cyc-a -> cyc-b -> cyc-a.
-        write(
+        yield* write(
           root,
           'cyc-a',
           '---\nname: cyc-a\ndescription: A.\nplaybooks:\n  - cyc-b\n---\n\n# A\n\n1. Step.\n',
         );
-        write(
+        yield* write(
           root,
           'cyc-b',
           '---\nname: cyc-b\ndescription: B.\nplaybooks:\n  - cyc-a\n---\n\n# B\n\n1. Step.\n',
@@ -182,7 +187,6 @@ Vitest.describe('engines and renderers', () => {
         Vitest.expect(missing.issueCount).toBe(1);
         const both = yield* Engines.verify(root, { name: 'alpha', all: true }).pipe(Effect.flip);
         Vitest.expect(both).toContain('not both');
-        Fs.rmSync(root, { recursive: true, force: true });
       }).pipe(Effect.provide(TestLive)),
   );
 
@@ -190,18 +194,18 @@ Vitest.describe('engines and renderers', () => {
     'extensions under .agents/@montflow/playbooks/extensions extend, replace, and add',
     () =>
       Effect.gen(function* () {
-        const root = freshRoot();
-        write(root, 'alpha', GOOD('alpha'));
-        write(root, 'beta', GOOD('beta'));
-        write(root, 'kept', GOOD('kept'));
-        extend(
+        const root = yield* freshRoot;
+        yield* write(root, 'alpha', GOOD('alpha'));
+        yield* write(root, 'beta', GOOD('beta'));
+        yield* write(root, 'kept', GOOD('kept'));
+        yield* extend(
           root,
           'alpha',
           '---\nname: alpha\nextends: alpha\nprinciples:\n  - local-rule\n---\n\n- Also check.\n',
         );
-        extend(root, 'beta', GOOD('beta').replace('Run beta.', 'Ours.'));
-        extend(root, 'gamma', GOOD('gamma'));
-        put(
+        yield* extend(root, 'beta', GOOD('beta').replace('Run beta.', 'Ours.'));
+        yield* extend(root, 'gamma', GOOD('gamma'));
+        yield* put(
           root,
           ['.agents', '@montflow', 'principles', 'extensions', 'local-rule'],
           'PRINCIPLE.md',
@@ -253,12 +257,11 @@ Vitest.describe('engines and renderers', () => {
         ]);
         Vitest.expect(clean.issueCount).toBe(0);
 
-        extend(root, 'delta', '---\nname: delta\nextends: ghost\n---\n');
+        yield* extend(root, 'delta', '---\nname: delta\nextends: ghost\n---\n');
         const broken = yield* Engines.verify(root);
         Vitest.expect(Renderers.verify(broken)).toContain(
           "error extension/delta [extends] Must name a shipped playbook; 'ghost' is not one.",
         );
-        Fs.rmSync(root, { recursive: true, force: true });
       }).pipe(Effect.provide(TestLive)),
   );
 });

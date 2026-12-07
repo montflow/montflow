@@ -1,12 +1,6 @@
 import { OpenCode } from '@opencode/client';
 import { discover, headers, type Endpoint } from '@opencode/client/service';
-import { Config, Data, Effect, Schema } from 'effect';
-// eslint-disable-next-line montflow/no-node-platform-imports -- the CLI reads the host's model-preference file from disk.
-import { readFile } from 'node:fs/promises';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: resolving the user state directory.
-import { homedir } from 'node:os';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: joining the preference path.
-import { join } from 'node:path';
+import { Config, Data, Effect, FileSystem, Path, Schema } from 'effect';
 import type { ModelChain } from '../model-chain/index.js';
 
 /** One model the machine can actually run, as the live catalog reports it. */
@@ -50,27 +44,41 @@ const PreferenceFile = Schema.Struct({
 const reasonOf = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
 
-/** State directory the host writes `model.json` into. */
-const stateDirectory = (): Effect.Effect<string> =>
+/**
+ * State directory the host writes `model.json` into. Undefined when neither
+ * XDG_STATE_HOME nor HOME is set, so there is nothing to read.
+ */
+const stateDirectory = (): Effect.Effect<string | undefined, never, Path.Path> =>
   Effect.gen(function* () {
+    const path = yield* Path.Path;
     const xdg = yield* Config.String('XDG_STATE_HOME').pipe(Effect.orElseSucceed(() => ''));
 
-    return xdg === '' ? join(homedir(), '.local', 'state') : xdg;
+    if (xdg !== '') return xdg;
+
+    const home = yield* Config.String('HOME').pipe(Effect.orElseSucceed(() => ''));
+
+    return home === '' ? undefined : path.join(home, '.local', 'state');
   });
 
 const label = (input: { readonly providerID: string; readonly modelID: string }): string =>
   `${input.providerID}/${input.modelID}`;
 
 /** Read the host's favorite/recent models. Missing or malformed files read as empty. */
-export const preferences = (): Effect.Effect<Preferences> =>
+export const preferences = (): Effect.Effect<
+  Preferences,
+  never,
+  FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
     const empty: Preferences = { favorite: [], recent: [], variant: new Map() };
     const directory = yield* stateDirectory();
-    const file = join(directory, 'opencode', 'model.json');
 
-    const raw = yield* Effect.tryPromise(() => readFile(file, 'utf8')).pipe(
-      Effect.orElseSucceed(() => ''),
-    );
+    if (directory === undefined) return empty;
+    const file = path.join(directory, 'opencode', 'model.json');
+
+    const raw = yield* fs.readFileString(file, 'utf8').pipe(Effect.orElseSucceed(() => ''));
 
     if (raw === '') return empty;
     const fallback: typeof PreferenceFile.Type = { recent: [], favorite: [], variant: {} };

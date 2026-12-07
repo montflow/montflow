@@ -1,4 +1,3 @@
-import * as Fs from 'node:fs';
 import { NodeFileSystem, NodePath } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
@@ -52,7 +51,7 @@ Vitest.describe('PromptStore.list runtime', () => {
       const unreadable = path.join(dir, 'hidden.json');
       yield* fs.writeFileString(readable, validPrompt('commit'));
       yield* fs.writeFileString(unreadable, validPrompt('hidden'));
-      Fs.chmodSync(unreadable, 0o000);
+      yield* fs.chmod(unreadable, 0o000);
 
       const store = yield* PromptStore.PromptStore;
       const error = yield* store.list(cwd).pipe(Effect.flip);
@@ -60,7 +59,7 @@ Vitest.describe('PromptStore.list runtime', () => {
       Vitest.expect(error.message).toContain(`Cannot read '${unreadable}'`);
       Vitest.expect(error.cause).toBeDefined();
 
-      Fs.chmodSync(unreadable, 0o644);
+      yield* fs.chmod(unreadable, 0o644);
     }).pipe(Effect.provide(StoreLive)),
   );
 });

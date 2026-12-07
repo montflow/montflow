@@ -1,42 +1,61 @@
-import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect, Schema } from 'effect';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import { FallbackStore, FallbackTrigger, ModelChain } from '../../../modules/index.js';
 import { migrate } from '../index.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
 
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    return yield* use(root);
   });
 
 /** Write the legacy plugin options entry the host used to read. */
-const seedOptions = (root: string, options: string): Effect.Effect<void> =>
-  Effect.promise(() =>
-    writeFile(
-      join(root, 'opencode.jsonc'),
+const seedOptions = (root: string, options: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.writeFileString(
+      path.join(root, 'opencode.jsonc'),
       `{"plugins":[{"package":"@montflow/model-fallback","options":${options}}]}\n`,
-      'utf8',
-    ),
-  );
+    );
+  });
 
-const readJson = (path: string): Effect.Effect<unknown> =>
-  Effect.promise(() => readFile(path, 'utf8')).pipe(
+/** Write a raw opencode.jsonc body, for the cases that need a non-plugin or invalid file. */
+const seedRaw = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.writeFileString(path.join(root, 'opencode.jsonc'), text);
+  });
+
+const exists = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+  });
+
+const readText = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.readFileString(file);
+  });
+
+const readJson = (file: string) =>
+  readText(file).pipe(
     Effect.map((text) => Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(text)),
   );
 
 const labels = (chain: ReadonlyArray<ModelChain.Ref>): ReadonlyArray<string> =>
   chain.map((ref) => ModelChain.label(ref));
 
-Vitest.describe('Engines.migrate runtime', () => {
-  Vitest.it.effect('fails with nothing to migrate on an empty workspace', () =>
+Vitest.layer(NodeServices.layer)('Engines.migrate runtime', (it) => {
+  it.effect('fails with nothing to migrate on an empty workspace', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const error = yield* migrate({ cwd: root }).pipe(Effect.flip);
@@ -44,68 +63,65 @@ Vitest.describe('Engines.migrate runtime', () => {
         Vitest.expect(error).toBe(
           'Nothing to migrate: no chain in opencode.jsonc options. Write one with `set`.',
         );
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('fails when opencode.jsonc is not valid JSONC', () =>
+  it.effect('fails when opencode.jsonc is not valid JSONC', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() =>
-          writeFile(join(root, 'opencode.jsonc'), '{ "plugins": [ }', 'utf8'),
-        );
+        yield* seedRaw(root, '{ "plugins": [ }');
 
         const error = yield* migrate({ cwd: root }).pipe(Effect.flip);
 
         Vitest.expect(error).toContain('not valid JSONC');
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('fails when opencode.jsonc has no options for this plugin', () =>
+  it.effect('fails when opencode.jsonc has no options for this plugin', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() =>
-          writeFile(join(root, 'opencode.jsonc'), '{"plugins":["other-plugin"]}\n', 'utf8'),
-        );
+        yield* seedRaw(root, '{"plugins":["other-plugin"]}\n');
 
         const error = yield* migrate({ cwd: root }).pipe(Effect.flip);
 
         Vitest.expect(error).toContain('Nothing to migrate');
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('writes the store from legacy options and clears them from opencode.jsonc', () =>
+  it.effect('writes the store from legacy options and clears them from opencode.jsonc', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
+        const path = yield* Path.Path;
         yield* seedOptions(root, '{"chain":["a/one","b/two"],"triggers":["auth"]}');
 
         const result = yield* migrate({ cwd: root });
 
         Vitest.expect(result).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           changed: true,
           chain: ModelChain.parse(['a/one', 'b/two']),
           triggers: ['auth'],
           cleared: true,
         });
-        Vitest.expect(yield* readJson(FallbackStore.file(root))).toStrictEqual({
+        Vitest.expect(yield* readJson(yield* FallbackStore.file(root))).toStrictEqual({
           version: 1,
           chain: ['a/one', 'b/two'],
           triggers: ['auth'],
         });
-        Vitest.expect(yield* readJson(join(root, 'opencode.jsonc'))).toStrictEqual({
+        Vitest.expect(yield* readJson(path.join(root, 'opencode.jsonc'))).toStrictEqual({
           plugins: [{ package: '@montflow/model-fallback' }],
         });
       }),
     ),
   );
 
-  Vitest.it.effect('migrates options that omit triggers with the default triggers', () =>
+  it.effect('migrates options that omit triggers with the default triggers', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedOptions(root, '{"chain":["a/one"]}');
@@ -121,29 +137,24 @@ Vitest.describe('Engines.migrate runtime', () => {
     ),
   );
 
-  Vitest.it.effect('refuses when a valid store already exists, leaving both files unchanged', () =>
+  it.effect('refuses when a valid store already exists, leaving both files unchanged', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
+        const path = yield* Path.Path;
         yield* seedOptions(root, '{"chain":["b/two"]}');
         yield* FallbackStore.write(root, {
           chain: ModelChain.parse(['a/one']),
           triggers: ['auth'],
         });
-        const storeBefore = yield* Effect.promise(() => readFile(FallbackStore.file(root), 'utf8'));
+        const storeBefore = yield* readText(yield* FallbackStore.file(root));
 
-        const optionsBefore = yield* Effect.promise(() =>
-          readFile(join(root, 'opencode.jsonc'), 'utf8'),
-        );
+        const optionsBefore = yield* readText(path.join(root, 'opencode.jsonc'));
 
         const error = yield* migrate({ cwd: root }).pipe(Effect.flip);
 
         Vitest.expect(error).toContain('already valid');
-        Vitest.expect(yield* Effect.promise(() => readFile(FallbackStore.file(root), 'utf8'))).toBe(
-          storeBefore,
-        );
-        Vitest.expect(
-          yield* Effect.promise(() => readFile(join(root, 'opencode.jsonc'), 'utf8')),
-        ).toBe(optionsBefore);
+        Vitest.expect(yield* readText(yield* FallbackStore.file(root))).toBe(storeBefore);
+        Vitest.expect(yield* readText(path.join(root, 'opencode.jsonc'))).toBe(optionsBefore);
       }),
     ),
   );

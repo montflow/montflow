@@ -5,11 +5,8 @@
  * and repair its payload when the package directory is not on disk.
  */
 
-// oxlint-disable-next-line montflow/no-node-platform-imports -- build-time composition root: the generator runs from a package script, not an Effect runtime.
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- same build-time boundary as above.
-import { dirname, join } from 'node:path';
-import { Schema } from 'effect';
+import { Effect, FileSystem, Path, Schema } from 'effect';
+import type { PlatformError } from 'effect/PlatformError';
 import {
   PAYLOAD_FORMS,
   REQUIRED_TREE_FILE,
@@ -52,47 +49,74 @@ export interface GenerateEmbeddedPayloadOptions {
   readonly output: string;
 }
 
+/** Services the generator reads from and writes to the filesystem through. */
+type EmbedServices = FileSystem.FileSystem | Path.Path;
+
 /**
  * Resolve every file of a tree artifact, nested directories included. Keys are
  * `/`-separated paths relative to the tree root (`references/notes.md`).
  * Dot entries are skipped at every level.
  */
-const readTree = async (dir: string, prefix = ''): Promise<PayloadFiles> => {
-  const entries = (await readdir(dir)).filter((entry) => !entry.startsWith('.')).toSorted();
+const readTree = (
+  dir: string,
+  prefix = '',
+): Effect.Effect<PayloadFiles, PlatformError, EmbedServices> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
 
-  const resolved = await Promise.all(
-    entries.map(async (entry): Promise<ReadonlyArray<readonly [string, string]>> => {
-      const path = join(dir, entry);
-      const info = await stat(path);
+    const entries = (yield* fs.readDirectory(dir))
+      .filter((entry) => !entry.startsWith('.'))
+      .toSorted();
 
-      if (info.isDirectory()) return Object.entries(await readTree(path, `${prefix}${entry}/`));
+    const resolved = yield* Effect.forEach(
+      entries,
+      (
+        entry,
+      ): Effect.Effect<ReadonlyArray<readonly [string, string]>, PlatformError, EmbedServices> =>
+        Effect.gen(function* () {
+          const file = path.join(dir, entry);
+          const info = yield* fs.stat(file);
 
-      return [[`${prefix}${entry}`, await readFile(path, 'utf8')] as const];
-    }),
-  );
+          if (info.type === 'Directory') {
+            return Object.entries(yield* readTree(file, `${prefix}${entry}/`));
+          }
 
-  return Object.fromEntries(resolved.flat());
-};
+          return [[`${prefix}${entry}`, yield* fs.readFileString(file)] as const];
+        }),
+      { concurrency: 'unbounded' },
+    );
+
+    return Object.fromEntries(resolved.flat());
+  });
 
 /** Resolve one manifest entry to its files, refusing an incomplete tree. */
-const readEntry = async (packageRoot: string, entry: PayloadEntry): Promise<PayloadFiles> => {
-  const source = join(packageRoot, entry.source);
+const readEntry = (
+  packageRoot: string,
+  entry: PayloadEntry,
+): Effect.Effect<PayloadFiles, PlatformError | Error, EmbedServices> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const source = path.join(packageRoot, entry.source);
 
-  if (PAYLOAD_FORMS[entry.kind] === 'tree') {
-    const files = await readTree(source);
-    const required = REQUIRED_TREE_FILE[entry.kind];
+    if (PAYLOAD_FORMS[entry.kind] === 'tree') {
+      const files = yield* readTree(source);
+      const required = REQUIRED_TREE_FILE[entry.kind];
 
-    if (required !== undefined && files[required] === undefined) {
-      throw new Error(`${entry.kind} '${entry.name}' has no ${required} at '${source}'`);
+      if (required !== undefined && files[required] === undefined) {
+        return yield* Effect.fail(
+          new Error(`${entry.kind} '${entry.name}' has no ${required} at '${source}'`),
+        );
+      }
+
+      return files;
     }
 
-    return files;
-  }
+    const basename = entry.source.split('/').at(-1) ?? entry.source;
 
-  const basename = entry.source.split('/').at(-1) ?? entry.source;
-
-  return { [basename]: await readFile(source, 'utf8') };
-};
+    return { [basename]: yield* fs.readFileString(source) };
+  });
 
 /** Human-readable summary of what was embedded. */
 const describe = (manifest: PayloadManifest, embedded: EmbeddedBuckets): string => {
@@ -122,25 +146,28 @@ const describe = (manifest: PayloadManifest, embedded: EmbeddedBuckets): string 
  * The filesystem wins at runtime, so this copy is a fallback for a compiled
  * binary only; a test per package asserts it equals the packaged bytes.
  * @param options - package root, validated manifest, and output path
- * @returns a summary of what was written
+ * @returns an Effect resolving to a summary of what was written
  */
-export const generateEmbeddedPayload = async (
+export const generateEmbeddedPayload = (
   options: GenerateEmbeddedPayloadOptions,
-): Promise<string> => {
-  const buckets = emptyBuckets();
+): Effect.Effect<string, PlatformError | Error, EmbedServices> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const buckets = emptyBuckets();
 
-  const resolved = await Promise.all(
-    options.manifest.payloads.map(async (entry) => ({
-      entry,
-      files: await readEntry(options.packageRoot, entry),
-    })),
-  );
+    const resolved = yield* Effect.forEach(
+      options.manifest.payloads,
+      (entry) =>
+        readEntry(options.packageRoot, entry).pipe(Effect.map((files) => ({ entry, files }))),
+      { concurrency: 'unbounded' },
+    );
 
-  for (const { entry, files } of resolved) {
-    buckets[entry.kind][entry.name] = files;
-  }
+    for (const { entry, files } of resolved) {
+      buckets[entry.kind][entry.name] = files;
+    }
 
-  const body = `/**
+    const body = `/**
  * DO NOT EDIT — generated by \`bun run generate:payload\`.
  *
  * The packaged payload, embedded verbatim so this package's compiled binary is
@@ -154,8 +181,8 @@ export const generateEmbeddedPayload = async (
 export const EMBEDDED_PAYLOAD: Readonly<Record<'skill' | 'profile' | 'prompt' | 'principle' | 'playbook', Readonly<Record<string, Readonly<Record<string, string>>>>>> = ${Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))(buckets)};
 `;
 
-  await mkdir(dirname(options.output), { recursive: true });
-  await writeFile(options.output, body, 'utf8');
+    yield* fs.makeDirectory(path.dirname(options.output), { recursive: true });
+    yield* fs.writeFileString(options.output, body);
 
-  return describe(options.manifest, buckets);
-};
+    return describe(options.manifest, buckets);
+  });

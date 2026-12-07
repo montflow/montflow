@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import * as PromptExecute from '../../modules/prompt-execute/index.js';
 import * as Prompts from '../../modules/prompts/index.js';
 import * as SkillCheck from '../../modules/skill-check/index.js';
@@ -183,7 +183,11 @@ export const resolveListStatus = (
 export const list = (
   scope: StoreScope,
   options: ListOptions = {},
-): Effect.Effect<ReadonlyArray<PromptListEntry>, string, PromptStore.PromptStore> =>
+): Effect.Effect<
+  ReadonlyArray<PromptListEntry>,
+  string,
+  PromptStore.PromptStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
 
@@ -218,7 +222,11 @@ export const list = (
 export const load = (
   scope: StoreScope,
   name: string,
-): Effect.Effect<Prompts.Prompt, string, PromptStore.PromptStore> =>
+): Effect.Effect<
+  Prompts.Prompt,
+  string,
+  PromptStore.PromptStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     if (!Prompts.isValidName(name)) {
       return yield* Effect.fail(
@@ -238,7 +246,7 @@ export const load = (
 export const readRaw = (
   scope: StoreScope,
   name: string,
-): Effect.Effect<string, string, PromptStore.PromptStore> =>
+): Effect.Effect<string, string, PromptStore.PromptStore | FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
 
@@ -257,7 +265,11 @@ export const verify = (
   scope: StoreScope,
   name: string,
   options: VerifyOptions = {},
-): Effect.Effect<Prompts.VerifyResult, string, PromptStore.PromptStore> =>
+): Effect.Effect<
+  Prompts.VerifyResult,
+  string,
+  PromptStore.PromptStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const raw = yield* readRaw(scope, name);
     const skills = yield* SkillCheck.resolveSkills(scope.cwd);
@@ -290,7 +302,11 @@ export interface VerifyAllReport {
 export const verifyAll = (
   scope: StoreScope,
   options: VerifyOptions = {},
-): Effect.Effect<VerifyAllReport, string, PromptStore.PromptStore> =>
+): Effect.Effect<
+  VerifyAllReport,
+  string,
+  PromptStore.PromptStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const store = yield* PromptStore.PromptStore;
 
@@ -322,7 +338,11 @@ export const inspect = (
   scope: StoreScope,
   name: string,
   values: ValuesByName = {},
-): Effect.Effect<InspectResult, string, PromptStore.PromptStore> =>
+): Effect.Effect<
+  InspectResult,
+  string,
+  PromptStore.PromptStore | FileSystem.FileSystem | Path.Path
+> =>
   load(scope, name).pipe(
     Effect.map((prompt) => ({
       summary: PromptExecute.inspect({ prompt, values }),
@@ -335,7 +355,7 @@ export const render = (
   scope: StoreScope,
   name: string,
   values: ValuesByName = {},
-): Effect.Effect<string, string, PromptStore.PromptStore> =>
+): Effect.Effect<string, string, PromptStore.PromptStore | FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const prompt = yield* load(scope, name);
     // Render must refuse exactly what execute refuses. A malformed `when`
@@ -390,7 +410,11 @@ export interface ExecutionOptions extends StoreScope {
 export const plan = (
   options: ExecutionOptions,
   name: string,
-): Effect.Effect<PromptExecute.ExecutePlan, string, PromptStore.PromptStore> =>
+): Effect.Effect<
+  PromptExecute.ExecutePlan,
+  string,
+  PromptStore.PromptStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const gate = yield* Doctor.runDoctor(options.cwd, { check: true });
 
@@ -429,7 +453,11 @@ export interface CreateFields extends StoreScope {
 /** Build and persist a new prompt. */
 export const create = (
   fields: CreateFields,
-): Effect.Effect<Prompts.Prompt, string, PromptStore.PromptStore> =>
+): Effect.Effect<
+  Prompts.Prompt,
+  string,
+  PromptStore.PromptStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     if (!Prompts.isValidName(fields.name)) {
       return yield* Effect.fail(
@@ -475,7 +503,11 @@ export interface ModifyFields extends StoreScope {
 /** Update an existing prompt in place. */
 export const modify = (
   fields: ModifyFields,
-): Effect.Effect<Prompts.Prompt, string, PromptStore.PromptStore> =>
+): Effect.Effect<
+  Prompts.Prompt,
+  string,
+  PromptStore.PromptStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const prompt = yield* load(fields, fields.name);
     const template = fields.template ?? prompt.template;
@@ -510,7 +542,7 @@ export const modify = (
 export const remove = (
   scope: StoreScope,
   name: string,
-): Effect.Effect<void, string, PromptStore.PromptStore> =>
+): Effect.Effect<void, string, PromptStore.PromptStore | FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const prompt = yield* load(scope, name);
     const store = yield* PromptStore.PromptStore;

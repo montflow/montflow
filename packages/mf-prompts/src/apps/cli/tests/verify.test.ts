@@ -1,3 +1,4 @@
+import { NodeServices } from '@effect/platform-node';
 import { Effect, Exit, Layer, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Cli from '../index.js';
@@ -103,6 +104,7 @@ Vitest.describe('Cli.run runtime', () => {
       const notifies: Array<string> = [];
       yield* Cli.run('verify commit', scriptedUi(notifies), '/repo', unusedExecutor).pipe(
         Effect.provide(stubLayer(validRaw)),
+        Effect.provide(NodeServices.layer),
       );
       Vitest.expect(notifies).toStrictEqual(["✓ 'commit' matches the standard format."]);
     }),
@@ -117,7 +119,11 @@ Vitest.describe('Cli.run runtime', () => {
         scriptedUi(notifies),
         '/repo',
         unusedExecutor,
-      ).pipe(Effect.provide(stubLayer(invalidRaw)), Effect.flip);
+      ).pipe(
+        Effect.provide(stubLayer(invalidRaw)),
+        Effect.provide(NodeServices.layer),
+        Effect.flip,
+      );
 
       Vitest.expect(error).toContain('failed verification');
       Vitest.expect(notifies.length).toBe(1);
@@ -142,6 +148,7 @@ Vitest.describe('Cli.run runtime', () => {
 
       yield* Cli.run('verify audit', scriptedUi(notifies), '/repo', unusedExecutor).pipe(
         Effect.provide(stubLayer(unordered)),
+        Effect.provide(NodeServices.layer),
         Effect.flip,
       );
       Vitest.expect(notifies[0]).toContain('first-appearance order');

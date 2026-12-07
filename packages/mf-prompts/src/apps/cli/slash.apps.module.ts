@@ -1,4 +1,4 @@
-import { Effect, Schema } from 'effect';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as PromptExecute from '../../modules/prompt-execute/index.js';
 import { PromptStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
@@ -324,7 +324,7 @@ export const run = (
   ui: CliUi,
   cwd: string,
   execute: PromptExecute.PromptExecutor,
-): Effect.Effect<void, string, PromptStore.PromptStore> => {
+): Effect.Effect<void, string, PromptStore.PromptStore | FileSystem.FileSystem | Path.Path> => {
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
 

@@ -1,9 +1,8 @@
-import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { Effect } from 'effect';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, FileSystem, Path, Stream } from 'effect';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
+import * as SkillStore from '../../../modules/skill-store/index.js';
 import * as Slash from '../slash.apps.module.js';
 
 /**
@@ -14,46 +13,56 @@ import * as Slash from '../slash.apps.module.js';
  * runs, so a bare `--dir` cannot delete or create in the session workspace.
  */
 
+/** Platform services a sandboxed test may use: the store plus child processes. */
+type Platform = SkillStore.StoreServices | ChildProcessSpawner.ChildProcessSpawner;
+
 /** One temp area: the workspace the slash command resolves paths against. */
 interface Sandbox {
   readonly root: string;
   readonly workspace: string;
 }
 
-/** Build a throwaway workspace and remove it afterwards. */
-const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
-  Effect.acquireUseRelease(
-    Effect.promise(async () => {
-      const root = await mkdtemp(join(tmpdir(), 'mf-skills-flags-'));
-      const workspace = join(root, 'workspace');
-      await mkdir(workspace, { recursive: true });
+/** Build a throwaway workspace, removed when the use scope closes. */
+const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E, Platform>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-skills-flags-' });
+    const workspace = path.join(root, 'workspace');
+    yield* fs.makeDirectory(workspace, { recursive: true });
 
-      return { root, workspace };
-    }),
-    use,
-    (sandbox) =>
-      Effect.promise(() =>
-        rm(sandbox.root, { recursive: true, force: true }).then(() => undefined),
-      ),
-  );
+    return yield* use({ root, workspace });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 /** A minimal SKILL.md, enough for `delete` and `list` to see a skill. */
 const skillFile = (name: string): string =>
   `---\nname: ${name}\ndescription: ${name} skill.\n---\n\n# When To Use\n\nBody.\n`;
 
 /** Write a skill into a root's `.agents/skills` store. */
-const writeSkill = (root: string, name: string): Promise<void> => {
-  const file = join(root, '.agents', 'skills', name, 'SKILL.md');
-
-  return mkdir(dirname(file), { recursive: true }).then(() => writeFile(file, skillFile(name)));
-};
+const writeSkill = (root: string, name: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = path.join(root, '.agents', 'skills', name);
+    yield* fs.makeDirectory(dir, { recursive: true });
+    yield* fs.writeFileString(path.join(dir, 'SKILL.md'), skillFile(name));
+  });
 
 /** True when a path exists. */
-const pathExists = (target: string): Promise<boolean> =>
-  Effect.tryPromise({ try: () => stat(target), catch: (cause) => cause }).pipe(
-    Effect.match({ onFailure: () => false, onSuccess: () => true }),
-    Effect.runPromise,
-  );
+const pathExists = (target: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.exists(target);
+  });
+
+/** Joins path segments with the platform Path service. */
+const join = (...segments: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+
+    return path.join(...segments);
+  });
 
 /** Capture what a slash command notifies, in order. */
 const recorder = () => {
@@ -68,27 +77,37 @@ const recorder = () => {
   return { ui, messages };
 };
 
-/** This package's root: the working directory `bun run --cwd packages/mf-skills` uses. */
-const PACKAGE_ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
-
 /** Run `src/apps/cli/main.ts` the way a user does: the real binary, real argv. */
-const runBinary = (args: ReadonlyArray<string>) => {
-  const main = resolve(PACKAGE_ROOT, 'src/apps/cli/main.ts');
+const runBinary = (args: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    // This package's root: the working directory `bun run --cwd packages/mf-skills` uses.
+    const packageRoot = path.resolve(import.meta.dirname, '..', '..', '..', '..');
+    const main = path.resolve(packageRoot, 'src/apps/cli/main.ts');
 
-  const result = spawnSync('bun', ['run', main, ...args], {
-    cwd: PACKAGE_ROOT,
-    encoding: 'utf8',
-  });
+    const handle = yield* spawner.spawn(
+      ChildProcess.make('bun', ['run', main, ...args], { cwd: packageRoot }),
+    );
 
-  return { status: result.status, stdout: `${result.stdout}${result.stderr}` };
-};
+    const [stdout, stderr, status] = yield* Effect.all(
+      [
+        handle.stdout.pipe(Stream.decodeText(), Stream.mkString),
+        handle.stderr.pipe(Stream.decodeText(), Stream.mkString),
+        handle.exitCode,
+      ],
+      { concurrency: 'unbounded' },
+    );
+
+    return { status, stdout: `${stdout}${stderr}` };
+  }).pipe(Effect.scoped);
 
 Vitest.describe('slash flag grammar', () => {
   Vitest.it.effect('delete --dir refuses without deleting the skill', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeSkill(sandbox.workspace, 'alpha'));
-        const target = join(sandbox.workspace, '.agents', 'skills', 'alpha');
+        yield* writeSkill(sandbox.workspace, 'alpha');
+        const target = yield* join(sandbox.workspace, '.agents', 'skills', 'alpha');
         const { ui, messages } = recorder();
 
         const failure = yield* Slash.run('delete alpha --dir', ui, sandbox.workspace).pipe(
@@ -97,7 +116,7 @@ Vitest.describe('slash flag grammar', () => {
 
         Vitest.expect(failure).toBe(Slash.USAGE);
         Vitest.expect(messages).toStrictEqual([]);
-        Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(true);
+        Vitest.expect(yield* pathExists(target)).toBe(true);
       }),
     ),
   );
@@ -116,9 +135,7 @@ Vitest.describe('slash flag grammar', () => {
         Vitest.expect(failure).toBe(Slash.USAGE);
         Vitest.expect(messages).toStrictEqual([]);
         Vitest.expect(
-          yield* Effect.promise(() =>
-            pathExists(join(sandbox.workspace, '.agents', 'skills', 'alpha')),
-          ),
+          yield* pathExists(yield* join(sandbox.workspace, '.agents', 'skills', 'alpha')),
         ).toBe(false);
       }),
     ),
@@ -148,7 +165,8 @@ Vitest.describe('slash flag grammar', () => {
   Vitest.it.effect('a malformed delete leaves an existing skill in place', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeSkill(sandbox.workspace, 'alpha'));
+        const fs = yield* FileSystem.FileSystem;
+        yield* writeSkill(sandbox.workspace, 'alpha');
 
         // `--dir` with no value is the dangerous shape: a parser that defaults
         // it would delete from the session workspace.
@@ -160,8 +178,8 @@ Vitest.describe('slash flag grammar', () => {
 
         Vitest.expect(failure).toBe(Slash.USAGE);
         Vitest.expect(
-          yield* Effect.promise(() =>
-            readFile(join(sandbox.workspace, '.agents', 'skills', 'alpha', 'SKILL.md'), 'utf8'),
+          yield* fs.readFileString(
+            yield* join(sandbox.workspace, '.agents', 'skills', 'alpha', 'SKILL.md'),
           ),
         ).toBe(skillFile('alpha'));
       }),
@@ -187,7 +205,7 @@ Vitest.describe('slash flag grammar', () => {
           yield* Slash.run(`doctor --verbose --dir ${sandbox.workspace}`, ui, sandbox.workspace);
           Vitest.expect(messages).not.toStrictEqual([Slash.USAGE]);
           Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(sandbox.workspace, '.agents', 'skills'))),
+            yield* pathExists(yield* join(sandbox.workspace, '.agents', 'skills')),
           ).toBe(true);
         }),
       ),
@@ -201,23 +219,24 @@ Vitest.describe('relative paths resolve against the session directory', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          const session = join(sandbox.root, 'session');
-          const host = join(sandbox.root, 'host');
-          yield* Effect.promise(() =>
-            Promise.all([mkdir(session, { recursive: true }), mkdir(host, { recursive: true })]),
-          );
-          yield* Effect.promise(() =>
-            Promise.all([
+          const fs = yield* FileSystem.FileSystem;
+          const session = yield* join(sandbox.root, 'session');
+          const host = yield* join(sandbox.root, 'host');
+          yield* fs.makeDirectory(session, { recursive: true });
+          yield* fs.makeDirectory(host, { recursive: true });
+          yield* Effect.all(
+            [
               writeSkill(session, 'shared'),
               writeSkill(session, 'sessiononly'),
               writeSkill(session, 'gamma'),
               writeSkill(host, 'shared'),
               writeSkill(host, 'hostonly'),
-            ]),
+            ],
+            { discard: true },
           );
-          const sessionStore = join(session, '.agents', 'skills');
-          const hostStore = join(host, '.agents', 'skills');
-          const sessionSkill = (name: string): string => join(sessionStore, name, 'SKILL.md');
+          const sessionStore = yield* join(session, '.agents', 'skills');
+          const hostStore = yield* join(host, '.agents', 'skills');
+          const sessionSkill = (name: string) => join(sessionStore, name, 'SKILL.md');
           const original = process.cwd();
 
           // Everything inside runs with the process launch directory at `host`
@@ -244,12 +263,8 @@ Vitest.describe('relative paths resolve against the session directory', () => {
 
             // create writes the session store.
             yield* Slash.run('create fresh --description "new" --dir .', recorder().ui, session);
-            Vitest.expect(
-              yield* Effect.promise(() => pathExists(join(sessionStore, 'fresh'))),
-            ).toBe(true);
-            Vitest.expect(yield* Effect.promise(() => pathExists(join(hostStore, 'fresh')))).toBe(
-              false,
-            );
+            Vitest.expect(yield* pathExists(yield* join(sessionStore, 'fresh'))).toBe(true);
+            Vitest.expect(yield* pathExists(yield* join(hostStore, 'fresh'))).toBe(false);
 
             // modify writes the session store.
             yield* Slash.run(
@@ -257,27 +272,21 @@ Vitest.describe('relative paths resolve against the session directory', () => {
               recorder().ui,
               session,
             );
-            Vitest.expect(
-              yield* Effect.promise(() => readFile(sessionSkill('sessiononly'), 'utf8')),
-            ).toContain('edited');
+            Vitest.expect(yield* fs.readFileString(yield* sessionSkill('sessiononly'))).toContain(
+              'edited',
+            );
 
             // delete removes from the session store, never the host store.
             yield* Slash.run('delete shared --dir .', recorder().ui, session);
-            Vitest.expect(
-              yield* Effect.promise(() => pathExists(join(sessionStore, 'shared'))),
-            ).toBe(false);
-            Vitest.expect(yield* Effect.promise(() => pathExists(join(hostStore, 'shared')))).toBe(
-              true,
-            );
+            Vitest.expect(yield* pathExists(yield* join(sessionStore, 'shared'))).toBe(false);
+            Vitest.expect(yield* pathExists(yield* join(hostStore, 'shared'))).toBe(true);
 
             // sync reads the session checkout, not the host one.
             const synced = recorder();
             yield* Slash.run('sync --source . --target .', synced.ui, session);
             Vitest.expect(synced.messages.join('\n')).toContain('Unchanged');
             Vitest.expect(synced.messages.join('\n')).not.toContain('hostonly');
-            Vitest.expect(
-              yield* Effect.promise(() => pathExists(join(sessionStore, 'hostonly'))),
-            ).toBe(false);
+            Vitest.expect(yield* pathExists(yield* join(sessionStore, 'hostonly'))).toBe(false);
           }).pipe(
             // `process.chdir` is process-wide: always hand the original
             // directory back, even when an assertion above throws.
@@ -296,7 +305,7 @@ Vitest.describe('effect/cli lexer parity', () => {
       withSandbox((sandbox) =>
         Effect.gen(function* () {
           for (const value of ['-x', '- bullet']) {
-            const target = join(sandbox.workspace, '.agents', 'skills', 'alpha');
+            const target = yield* join(sandbox.workspace, '.agents', 'skills', 'alpha');
             const { ui, messages } = recorder();
 
             const failure = yield* Slash.run(
@@ -307,11 +316,16 @@ Vitest.describe('effect/cli lexer parity', () => {
 
             Vitest.expect(failure).toBe(Slash.USAGE);
             Vitest.expect(messages).toStrictEqual([]);
-            Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(false);
+            Vitest.expect(yield* pathExists(target)).toBe(false);
 
-            const binary = yield* Effect.sync(() =>
-              runBinary(['create', 'alpha', '--description', value, '--dir', sandbox.workspace]),
-            );
+            const binary = yield* runBinary([
+              'create',
+              'alpha',
+              '--description',
+              value,
+              '--dir',
+              sandbox.workspace,
+            ]);
 
             Vitest.expect(binary.status).toBe(1);
 
@@ -319,7 +333,7 @@ Vitest.describe('effect/cli lexer parity', () => {
               Vitest.expect(binary.stdout).toContain('Missing value for flag --description');
             }
 
-            Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(false);
+            Vitest.expect(yield* pathExists(target)).toBe(false);
           }
         }),
       ),
@@ -331,24 +345,22 @@ Vitest.describe('effect/cli lexer parity', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.workspace, 'alpha'));
-          const target = join(sandbox.workspace, '.agents', 'skills', 'alpha');
+          yield* writeSkill(sandbox.workspace, 'alpha');
+          const target = yield* join(sandbox.workspace, '.agents', 'skills', 'alpha');
 
           yield* Slash.run(
             `delete --dir ${sandbox.workspace} -- alpha`,
             recorder().ui,
             sandbox.workspace,
           );
-          Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(false);
+          Vitest.expect(yield* pathExists(target)).toBe(false);
 
-          yield* Effect.promise(() => writeSkill(sandbox.workspace, 'alpha'));
+          yield* writeSkill(sandbox.workspace, 'alpha');
 
-          const binary = yield* Effect.sync(() =>
-            runBinary(['delete', '--dir', sandbox.workspace, '--', 'alpha']),
-          );
+          const binary = yield* runBinary(['delete', '--dir', sandbox.workspace, '--', 'alpha']);
 
           Vitest.expect(binary.status).toBe(0);
-          Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(false);
+          Vitest.expect(yield* pathExists(target)).toBe(false);
         }),
       ),
     30_000,
@@ -359,30 +371,32 @@ Vitest.describe('effect/cli lexer parity', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          const slashWorkspace = join(sandbox.root, 'slash-empty');
-          const binaryWorkspace = join(sandbox.root, 'binary-empty');
-          yield* Effect.promise(() =>
-            Promise.all([
-              mkdir(slashWorkspace, { recursive: true }),
-              mkdir(binaryWorkspace, { recursive: true }),
-            ]),
-          );
+          const fs = yield* FileSystem.FileSystem;
+          const slashWorkspace = yield* join(sandbox.root, 'slash-empty');
+          const binaryWorkspace = yield* join(sandbox.root, 'binary-empty');
+          yield* fs.makeDirectory(slashWorkspace, { recursive: true });
+          yield* fs.makeDirectory(binaryWorkspace, { recursive: true });
 
           yield* Slash.run('create alpha --description ""', recorder().ui, slashWorkspace);
           Vitest.expect(
-            yield* Effect.promise(() =>
-              pathExists(join(slashWorkspace, '.agents', 'skills', 'alpha', 'SKILL.md')),
+            yield* pathExists(
+              yield* join(slashWorkspace, '.agents', 'skills', 'alpha', 'SKILL.md'),
             ),
           ).toBe(true);
 
-          const binary = yield* Effect.sync(() =>
-            runBinary(['create', 'alpha', '--description', '', '--dir', binaryWorkspace]),
-          );
+          const binary = yield* runBinary([
+            'create',
+            'alpha',
+            '--description',
+            '',
+            '--dir',
+            binaryWorkspace,
+          ]);
 
           Vitest.expect(binary.status).toBe(0);
           Vitest.expect(
-            yield* Effect.promise(() =>
-              pathExists(join(binaryWorkspace, '.agents', 'skills', 'alpha', 'SKILL.md')),
+            yield* pathExists(
+              yield* join(binaryWorkspace, '.agents', 'skills', 'alpha', 'SKILL.md'),
             ),
           ).toBe(true);
         }),
@@ -395,40 +409,38 @@ Vitest.describe('effect/cli lexer parity', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          const first = join(sandbox.root, 'first');
-          const second = join(sandbox.root, 'second');
-          yield* Effect.promise(() =>
-            Promise.all([mkdir(first, { recursive: true }), mkdir(second, { recursive: true })]),
-          );
-          yield* Effect.promise(() =>
-            Promise.all([writeSkill(first, 'alpha'), writeSkill(second, 'alpha')]),
-          );
+          const fs = yield* FileSystem.FileSystem;
+          const first = yield* join(sandbox.root, 'first');
+          const second = yield* join(sandbox.root, 'second');
+          yield* fs.makeDirectory(first, { recursive: true });
+          yield* fs.makeDirectory(second, { recursive: true });
+          yield* Effect.all([writeSkill(first, 'alpha'), writeSkill(second, 'alpha')], {
+            discard: true,
+          });
 
           yield* Slash.run(
             `delete alpha --dir ${first} --dir ${second}`,
             recorder().ui,
             sandbox.workspace,
           );
-          Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(first, '.agents', 'skills', 'alpha'))),
-          ).toBe(false);
-          Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(second, '.agents', 'skills', 'alpha'))),
-          ).toBe(true);
-
-          yield* Effect.promise(() => writeSkill(first, 'alpha'));
-
-          const binary = yield* Effect.sync(() =>
-            runBinary(['delete', 'alpha', '--dir', first, '--dir', second]),
+          Vitest.expect(yield* pathExists(yield* join(first, '.agents', 'skills', 'alpha'))).toBe(
+            false,
+          );
+          Vitest.expect(yield* pathExists(yield* join(second, '.agents', 'skills', 'alpha'))).toBe(
+            true,
           );
 
+          yield* writeSkill(first, 'alpha');
+
+          const binary = yield* runBinary(['delete', 'alpha', '--dir', first, '--dir', second]);
+
           Vitest.expect(binary.status).toBe(0);
-          Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(first, '.agents', 'skills', 'alpha'))),
-          ).toBe(false);
-          Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(second, '.agents', 'skills', 'alpha'))),
-          ).toBe(true);
+          Vitest.expect(yield* pathExists(yield* join(first, '.agents', 'skills', 'alpha'))).toBe(
+            false,
+          );
+          Vitest.expect(yield* pathExists(yield* join(second, '.agents', 'skills', 'alpha'))).toBe(
+            true,
+          );
         }),
       ),
     30_000,
@@ -441,10 +453,10 @@ Vitest.describe('flag parity with the binary', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.workspace, 'alpha'));
-          const target = join(sandbox.workspace, '.agents', 'skills', 'alpha');
+          yield* writeSkill(sandbox.workspace, 'alpha');
+          const target = yield* join(sandbox.workspace, '.agents', 'skills', 'alpha');
 
-          const binary = yield* Effect.sync(() => runBinary(['delete', 'alpha', '--dir']));
+          const binary = yield* runBinary(['delete', 'alpha', '--dir']);
           Vitest.expect(binary.status).toBe(1);
           Vitest.expect(binary.stdout).toContain('Missing value for flag --dir');
 
@@ -455,7 +467,7 @@ Vitest.describe('flag parity with the binary', () => {
           ).pipe(Effect.flip);
 
           Vitest.expect(slash).toBe(Slash.USAGE);
-          Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(true);
+          Vitest.expect(yield* pathExists(target)).toBe(true);
         }),
       ),
     20_000,
@@ -466,26 +478,21 @@ Vitest.describe('flag parity with the binary', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          const binaryWorkspace = join(sandbox.root, 'binary-workspace');
-          const slashWorkspace = join(sandbox.root, 'slash-workspace');
-          yield* Effect.promise(() =>
-            Promise.all([
-              mkdir(binaryWorkspace, { recursive: true }),
-              mkdir(slashWorkspace, { recursive: true }),
-            ]),
-          );
+          const fs = yield* FileSystem.FileSystem;
+          const binaryWorkspace = yield* join(sandbox.root, 'binary-workspace');
+          const slashWorkspace = yield* join(sandbox.root, 'slash-workspace');
+          yield* fs.makeDirectory(binaryWorkspace, { recursive: true });
+          yield* fs.makeDirectory(slashWorkspace, { recursive: true });
 
-          const binary = yield* Effect.sync(() =>
-            runBinary(['doctor', '--verbose', `--dir=${binaryWorkspace}`]),
-          );
+          const binary = yield* runBinary(['doctor', '--verbose', `--dir=${binaryWorkspace}`]);
 
           Vitest.expect(binary.status).toBe(0);
           Vitest.expect(binary.stdout).not.toContain('Unrecognized flag');
 
           yield* Slash.run(`doctor --verbose --dir ${slashWorkspace}`, recorder().ui, sandbox.root);
-          Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(slashWorkspace, '.agents', 'skills'))),
-          ).toBe(true);
+          Vitest.expect(yield* pathExists(yield* join(slashWorkspace, '.agents', 'skills'))).toBe(
+            true,
+          );
         }),
       ),
     30_000,

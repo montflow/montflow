@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import * as Doctor from '../doctor/index.js';
 import * as Profiles from '../../modules/profiles/index.js';
 import * as SkillCheck from '../../modules/skill-check/index.js';
@@ -87,7 +87,11 @@ export const verifyAll = (
   cwd: string,
   names?: ReadonlyArray<string>,
   options: VerifyOptions = {},
-): Effect.Effect<ProfileVerifyReport, string, ProfileStore.ProfileStore> =>
+): Effect.Effect<
+  ProfileVerifyReport,
+  string,
+  ProfileStore.ProfileStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const store = yield* ProfileStore.ProfileStore;
 
@@ -345,7 +349,11 @@ export const filterByStatus = (
   cwd: string,
   profiles: ReadonlyArray<Profiles.Profile>,
   status: ListStatus,
-): Effect.Effect<ReadonlyArray<ProfileListEntry>, never, ProfileStore.ProfileStore> =>
+): Effect.Effect<
+  ReadonlyArray<ProfileListEntry>,
+  never,
+  ProfileStore.ProfileStore | FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
     const store = yield* ProfileStore.ProfileStore;
     const wanted = status === 'valid';

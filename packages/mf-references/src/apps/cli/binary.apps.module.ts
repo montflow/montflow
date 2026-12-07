@@ -1,7 +1,6 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- the binary is the update-wizard composition seam; only it touches stdin.
-import { createInterface } from 'node:readline';
+import { Stdio } from 'effect/Stdio';
 import packageJson from '../../../package.json' with { type: 'json' };
 import { Cli } from '@montflow/version';
 import type { BuildInfo } from '@montflow/version';
@@ -32,22 +31,6 @@ const opt = (value: Option.Option<string>): string | undefined => Option.getOrUn
 
 /** True when stdin is a real terminal, so `update <name>` can auto-wizard. */
 const isInteractiveCli = (): boolean => process.stdin.isTTY ?? false;
-
-/** Read one line from stdin; the binary's sole interactive input seam. */
-const readLineReader: UpdateWizard.WizardInput['readLine'] = (prompt) =>
-  Effect.callback<string, UpdateWizard.WizardCancel>((resume) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    rl.question(prompt, (line: string) => {
-      rl.close();
-      resume(Effect.succeed(line));
-    });
-    rl.on('SIGINT', () => {
-      rl.close();
-      resume(Effect.fail(new UpdateWizard.WizardCancel('cancel')));
-    });
-
-    return Effect.void;
-  });
 
 /** Optional string flag. */
 const optionalString = (name: string, description: string) =>
@@ -258,6 +241,7 @@ const updateCommand = Command.make(
   (config) =>
     Effect.gen(function* () {
       const target = opt(config.target);
+      const stdio = yield* Stdio;
 
       if (config.all && target !== undefined) {
         return yield* usage(`usage: pass either <name|url> or --all, not both`);
@@ -303,7 +287,7 @@ const updateCommand = Command.make(
           ? yield* Engines.updateWizard(scope(config.dir), target, {
               force: config.force,
               invocation: INVOCATION,
-              readLine: readLineReader,
+              readLine: (prompt) => UpdateWizard.readStdinLine(stdio, prompt),
             })
           : yield* Engines.update(scope(config.dir), target, {
               force: config.force,

@@ -1,6 +1,6 @@
-// oxlint-disable-next-line montflow/no-node-platform-imports -- Git.Default is the package's single git composition seam; every command is argv-only and no other module spawns a process.
-import { spawn } from 'node:child_process';
-import { Context, Effect, Layer, Schema } from 'effect';
+import { Context, Effect, Layer, Option, Predicate, Schema, Stream } from 'effect';
+import type { PlatformError } from 'effect/PlatformError';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import { COMMIT_PATTERN } from '../reference/index.js';
 
 /**
@@ -230,70 +230,77 @@ export const resolveRemoteRef = (
   rows.find((row) => row.ref === `refs/heads/${ref}`)?.sha ??
   rows.find((row) => row.ref === `refs/remotes/origin/${ref}`)?.sha;
 
-/** Run one `git` command with the stable `C` locale. Interruption kills the child. */
-const runGit = (
+/** Collect one child stream as UTF-8 text. */
+const collectText = (
+  stream: Stream.Stream<Uint8Array, PlatformError>,
+): Effect.Effect<string, PlatformError> =>
+  stream.pipe(
+    Stream.decodeText,
+    Stream.runCollect,
+    Effect.map((chunks) => chunks.join('')),
+  );
+
+/** The result a timed-out git call reports, as the old abort signal did. */
+const TIMED_OUT: GitCommandResult = {
+  ok: false,
+  stdout: '',
+  stderr: '',
+  message: 'The operation was aborted due to timeout',
+  missingBinary: false,
+};
+
+/** Encode a spawn failure; a missing `git` executable is its own refusal. */
+const spawnFailure = (error: PlatformError): GitCommandResult => {
+  const missingBinary = Predicate.isTagged(error.reason, 'NotFound');
+
+  return {
+    ok: false,
+    stdout: '',
+    stderr: '',
+    message: missingBinary ? 'git is not installed or not on PATH' : firstLine(error.message),
+    missingBinary,
+  };
+};
+
+/**
+ * Run one `git` command with the stable `C` locale. The child is scoped, so
+ * a timeout or interruption kills it.
+ */
+const runGitWith = (
+  spawner: ChildProcessSpawner.ChildProcessSpawner['Service'],
   args: ReadonlyArray<string>,
   timeout = TIMEOUT_MS,
 ): Effect.Effect<GitCommandResult> =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      // oxlint-disable-next-line montflow/no-process-env -- Git.Default is the one composition seam that spawns git; LC_ALL=C keeps stderr text stable for messages.
-      const env = { ...process.env, LC_ALL: 'C' };
-
-      return spawn('git', [...args], {
-        env,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        signal: AbortSignal.timeout(timeout),
-      });
-    }),
-    (child) =>
-      Effect.callback<GitCommandResult>((resume) => {
-        let stdout = '';
-        let stderr = '';
-        let settled = false;
-
-        const settle = (result: GitCommandResult): void => {
-          if (settled) return;
-          settled = true;
-          resume(Effect.succeed(result));
-        };
-
-        child.stdout?.on('data', (chunk: Buffer) => {
-          stdout += chunk.toString();
-        });
-        child.stderr?.on('data', (chunk: Buffer) => {
-          stderr += chunk.toString();
-        });
-        child.on('error', (error: NodeJS.ErrnoException) => {
-          const missingBinary = error.code === 'ENOENT';
-          settle({
-            ok: false,
-            stdout: stdout.trim(),
-            stderr: stderr.trim(),
-            message: missingBinary
-              ? 'git is not installed or not on PATH'
-              : firstLine(error.message),
-            missingBinary,
-          });
-        });
-        child.on('close', (code) => {
-          const out = stdout.trim();
-          const err = stderr.trim();
-          settle({
-            ok: code === 0,
-            stdout: out,
-            stderr: err,
-            message: firstLine(err) || (code === 0 ? '' : `git exited with code ${code ?? 'null'}`),
-            missingBinary: false,
-          });
-        });
-
-        return Effect.void;
+  Effect.gen(function* () {
+    const child = yield* spawner.spawn(
+      ChildProcess.make('git', [...args], {
+        env: { LC_ALL: 'C' },
+        extendEnv: true,
+        stdin: 'ignore',
+        stdout: 'pipe',
+        stderr: 'pipe',
       }),
-    (child) =>
-      Effect.sync(() => {
-        if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-      }),
+    );
+
+    const [stdout, stderr, code] = yield* Effect.all(
+      [collectText(child.stdout), collectText(child.stderr), child.exitCode],
+      { concurrency: 'unbounded' },
+    );
+
+    const err = stderr.trim();
+
+    return {
+      ok: code === 0,
+      stdout: stdout.trim(),
+      stderr: err,
+      message: firstLine(err) || (code === 0 ? '' : `git exited with code ${code}`),
+      missingBinary: false,
+    } satisfies GitCommandResult;
+  }).pipe(
+    Effect.scoped,
+    Effect.timeoutOption(timeout),
+    Effect.map(Option.getOrElse(() => TIMED_OUT)),
+    Effect.catch((error: PlatformError) => Effect.succeed(spawnFailure(error))),
   );
 
 /** Parse `ls-remote` lines into verbatim rows. */
@@ -381,7 +388,12 @@ export interface GitPortImpl {
   ) => Effect.Effect<GitCommandResult>;
 }
 
-const make = Effect.sync(() => {
+const make = Effect.gen(function* () {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+  const runGit = (args: ReadonlyArray<string>, timeout?: number) =>
+    runGitWith(spawner, args, timeout);
+
   const isRepo = Effect.fn('Git.isRepo')(function* (path: string) {
     const result = yield* runGit(['-C', path, 'rev-parse', '--is-inside-work-tree']);
 

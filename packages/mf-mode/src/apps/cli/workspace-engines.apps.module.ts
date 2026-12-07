@@ -1,5 +1,4 @@
 import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
 import * as Dispatch from '../../modules/dispatch/index.js';
 import type * as Roles from '../../modules/roles/index.js';
 import * as Workspace from '../../modules/workspace/index.js';
@@ -17,12 +16,7 @@ const JsonStringList = Schema.fromJsonString(Schema.Array(Schema.String));
  * custom provider scripts through `Host`.
  */
 
-const PlatformLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
-
-export const StoreLive = Layer.mergeAll(
-  WorkspaceStore.Default.pipe(Layer.provide(PlatformLive)),
-  Engines.StoreLive,
-);
+export const StoreLive = Layer.mergeAll(WorkspaceStore.Default, Engines.StoreLive);
 
 export type Services =
   | WorkspaceStore.WorkspaceStore

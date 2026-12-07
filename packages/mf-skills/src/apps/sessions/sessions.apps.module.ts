@@ -165,7 +165,7 @@ export const makeSkillSessionPorts = (
    */
   const modifyCompletion =
     (root: string, sessionId: string, skillId: string, beforeRaw: string | undefined) =>
-    (): Effect.Effect<void> =>
+    (): Effect.Effect<void, never, SkillStore.StoreServices> =>
       Effect.gen(function* () {
         const store = options.storeFor(root);
 
@@ -223,7 +223,7 @@ export const makeSkillSessionPorts = (
    */
   const authorCompletion =
     (root: string, sessionId: string, beforeIds: ReadonlyArray<string>) =>
-    (reply: string | undefined): Effect.Effect<void> =>
+    (reply: string | undefined): Effect.Effect<void, never, SkillStore.StoreServices> =>
       Effect.gen(function* () {
         const store = options.storeFor(root);
 
@@ -287,8 +287,8 @@ export const makeSkillSessionPorts = (
   const watch = (
     root: string,
     sessionId: SessionId,
-    completion: (reply: string | undefined) => Effect.Effect<void>,
-  ): Effect.Effect<void> =>
+    completion: (reply: string | undefined) => Effect.Effect<void, never, SkillStore.StoreServices>,
+  ): Effect.Effect<void, never, SkillStore.StoreServices> =>
     ports.session.wait(sessionId).pipe(
       // A failed wait means the session did not settle, so the completion hook
       // must not run; only a missing reply degrades to `undefined`.
@@ -304,8 +304,10 @@ export const makeSkillSessionPorts = (
   /** Start one native session and hand its id back as soon as it is prompted. */
   const start = (
     request: DispatchRequest,
-    completionFor: (sessionId: SessionId) => (reply: string | undefined) => Effect.Effect<void>,
-  ): Effect.Effect<SessionId, string> =>
+    completionFor: (
+      sessionId: SessionId,
+    ) => (reply: string | undefined) => Effect.Effect<void, never, SkillStore.StoreServices>,
+  ): Effect.Effect<SessionId, string, SkillStore.StoreServices> =>
     Effect.gen(function* () {
       const label = request.modelLabel?.trim() ?? '';
 

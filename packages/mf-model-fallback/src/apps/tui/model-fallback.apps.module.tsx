@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import type { TuiPorts } from '@montflow/opencode';
-import { Effect, Schema } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Crypto, Effect, FileSystem, Path, Schema } from 'effect';
 import { ModelCatalog } from '../../modules/index.js';
 import * as Engines from '../cli/engines.apps.module.js';
 
@@ -14,7 +15,9 @@ interface Outcome {
 }
 
 /** Run a host-side effect from the dialog flow. */
-const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => effect.pipe(Effect.runPromise);
+const run = <A, E>(
+  effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Crypto.Crypto>,
+): Promise<A> => effect.pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
 
 const contextLabel = (tokens: number): string =>
   tokens >= 1000 ? `${Math.round(tokens / 1000)}k ctx` : `${tokens} ctx`;

@@ -1,5 +1,5 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Effect, Layer } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -46,9 +46,6 @@ const scriptedUi = (answers: {
     },
   };
 };
-
-/** Platform layers for the detail-panel skill-resolution test. */
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
 
 const testProfile = Profiles.decodeUnknown({
   name: 'code-reviewer',
@@ -146,7 +143,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
           options: ['Show', 'Modify', 'Re-verify', 'Delete', 'Fix to standard', 'Back'],
         },
       ]);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('re-verify notifies the issue list and returns to the menu', () =>
@@ -172,7 +169,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
       Vitest.expect(notifies.length).toBe(1);
       Vitest.expect(notifies[0]).toContain("✗ 'code-reviewer' has 3 issues:");
       Vitest.expect(notifies[0]).toContain('[body]');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('fix runs the fixer with model picker and optional extra prompt', () =>
@@ -219,7 +216,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
       Vitest.expect(saved).toStrictEqual(['code-reviewer']);
       Vitest.expect(notifies).toContain("Saved profile 'code-reviewer'.");
       Vitest.expect(seen.length).toBe(2);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it('verifies a valid file', () => {
@@ -291,6 +288,6 @@ Vitest.describe('Interactive.detail verify panel', () => {
         () => Effect.fail('unused'),
       );
       Vitest.expect(seen[0]?.info).toStrictEqual(['✓ verified — 1 warning']);
-    }).pipe(Effect.provide(NodeLive), Effect.scoped),
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 });

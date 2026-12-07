@@ -1,12 +1,9 @@
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
 import { NodeFileSystem, NodePath as PlatformPath } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import { Effect, FileSystem, Layer, Path } from 'effect';
 import { PlaybookStore } from '../index.js';
 
-const TestLive = Layer.provide(
+const TestLive = Layer.provideMerge(
   PlaybookStore.Default,
   Layer.mergeAll(NodeFileSystem.layer, PlatformPath.layer),
 );
@@ -15,13 +12,21 @@ const SHIPPED = ['.agents', '@montflow', 'playbooks'];
 
 const EXTENSIONS = ['.agents', '@montflow', 'playbooks', 'extensions'];
 
-const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-store-'));
+/** A fresh temp root, removed when the test's scope closes. */
+const freshRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
 
-const write = (root: string, store: ReadonlyArray<string>, name: string, text: string): void => {
-  const dir = NodePath.join(root, ...store, name);
-  Fs.mkdirSync(dir, { recursive: true });
-  Fs.writeFileSync(NodePath.join(dir, 'PLAYBOOK.md'), text);
-};
+  return yield* fs.makeTempDirectoryScoped({ prefix: 'mf-playbooks-store-' });
+});
+
+const write = (root: string, store: ReadonlyArray<string>, name: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = path.join(root, ...store, name);
+    yield* fs.makeDirectory(dir, { recursive: true });
+    yield* fs.writeFileString(path.join(dir, 'PLAYBOOK.md'), text);
+  });
 
 const GOOD = (name: string): string =>
   `---\nname: ${name}\ndescription: Run ${name}.\n---\n\n# T\n\nBody.\n`;
@@ -30,11 +35,10 @@ Vitest.describe('PlaybookStore', () => {
   Vitest.it.effect('a missing store reads as empty', () =>
     Effect.gen(function* () {
       const store = yield* PlaybookStore.PlaybookStore;
-      const root = freshRoot();
+      const root = yield* freshRoot;
       Vitest.expect(yield* store.readAllRaw(root)).toStrictEqual([]);
       Vitest.expect(yield* store.readExtensionsRaw(root)).toStrictEqual([]);
       Vitest.expect(yield* store.resolve(root)).toStrictEqual({ entries: [], issues: [] });
-      Fs.rmSync(root, { recursive: true, force: true });
     }).pipe(Effect.provide(TestLive)),
   );
 
@@ -43,12 +47,14 @@ Vitest.describe('PlaybookStore', () => {
     () =>
       Effect.gen(function* () {
         const store = yield* PlaybookStore.PlaybookStore;
-        const root = freshRoot();
-        write(root, SHIPPED, 'b-good', GOOD('b-good'));
-        write(root, SHIPPED, 'a-broken', '# no frontmatter\n');
-        write(root, EXTENSIONS, 'local-ext', GOOD('local-ext'));
-        Fs.mkdirSync(NodePath.join(root, ...SHIPPED, 'c-empty'));
-        Fs.writeFileSync(NodePath.join(root, ...SHIPPED, 'README.md'), 'x');
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* freshRoot;
+        yield* write(root, SHIPPED, 'b-good', GOOD('b-good'));
+        yield* write(root, SHIPPED, 'a-broken', '# no frontmatter\n');
+        yield* write(root, EXTENSIONS, 'local-ext', GOOD('local-ext'));
+        yield* fs.makeDirectory(path.join(root, ...SHIPPED, 'c-empty'));
+        yield* fs.writeFileString(path.join(root, ...SHIPPED, 'README.md'), 'x');
         const raws = yield* store.readAllRaw(root);
         Vitest.expect(raws.map((entry) => entry.name)).toStrictEqual([
           'a-broken',
@@ -56,7 +62,6 @@ Vitest.describe('PlaybookStore', () => {
           'c-empty',
         ]);
         Vitest.expect(raws[2]?.raw).toBe('');
-        Fs.rmSync(root, { recursive: true, force: true });
       }).pipe(Effect.provide(TestLive)),
   );
 
@@ -65,11 +70,11 @@ Vitest.describe('PlaybookStore', () => {
     () =>
       Effect.gen(function* () {
         const store = yield* PlaybookStore.PlaybookStore;
-        const root = freshRoot();
-        write(root, SHIPPED, 'demo', GOOD('demo'));
-        write(root, SHIPPED, 'kept', GOOD('kept'));
-        write(root, EXTENSIONS, 'demo', 'mine\n');
-        write(root, EXTENSIONS, 'extra', GOOD('extra'));
+        const root = yield* freshRoot;
+        yield* write(root, SHIPPED, 'demo', GOOD('demo'));
+        yield* write(root, SHIPPED, 'kept', GOOD('kept'));
+        yield* write(root, EXTENSIONS, 'demo', 'mine\n');
+        yield* write(root, EXTENSIONS, 'extra', GOOD('extra'));
         const extensions = yield* store.readExtensionsRaw(root);
         Vitest.expect(extensions).toStrictEqual([
           { name: 'demo', raw: 'mine\n' },
@@ -81,7 +86,6 @@ Vitest.describe('PlaybookStore', () => {
           { name: 'extra', source: { kind: 'extension', mode: 'adds' }, text: GOOD('extra') },
           { name: 'kept', source: { kind: 'shipped' }, text: GOOD('kept') },
         ]);
-        Fs.rmSync(root, { recursive: true, force: true });
       }).pipe(Effect.provide(TestLive)),
   );
 });
@@ -92,19 +96,22 @@ Vitest.describe('PlaybookStore.references', () => {
     () =>
       Effect.gen(function* () {
         const store = yield* PlaybookStore.PlaybookStore;
-        const root = freshRoot();
-        write(root, SHIPPED, 'demo', GOOD('demo'));
-        write(root, EXTENSIONS, 'local-flow', GOOD('local-flow'));
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* freshRoot;
+        yield* write(root, SHIPPED, 'demo', GOOD('demo'));
+        yield* write(root, EXTENSIONS, 'local-flow', GOOD('local-flow'));
 
-        const entry = (parts: ReadonlyArray<string>, file: string): void => {
-          Fs.mkdirSync(NodePath.join(root, ...parts), { recursive: true });
-          Fs.writeFileSync(NodePath.join(root, ...parts, file), 'x');
-        };
+        const entry = (parts: ReadonlyArray<string>, file: string) =>
+          Effect.gen(function* () {
+            yield* fs.makeDirectory(path.join(root, ...parts), { recursive: true });
+            yield* fs.writeFileString(path.join(root, ...parts, file), 'x');
+          });
 
-        entry(['.agents', 'skills', 'mf-mode-why'], 'SKILL.md');
-        entry(['.agents', 'skills', 'mf-mode-why', 'scripts', 'nested'], 'run.sh');
-        entry(['.agents', 'skills', 'mf-mode-why', 'scripts', '.nested'], '.run.sh');
-        entry(
+        yield* entry(['.agents', 'skills', 'mf-mode-why'], 'SKILL.md');
+        yield* entry(['.agents', 'skills', 'mf-mode-why', 'scripts', 'nested'], 'run.sh');
+        yield* entry(['.agents', 'skills', 'mf-mode-why', 'scripts', '.nested'], '.run.sh');
+        yield* entry(
           ['.agents', 'skills', 'mf-mode-why', 'scripts', 'node_modules', 'dependency'],
           'cli.js',
         );
@@ -113,10 +120,15 @@ Vitest.describe('PlaybookStore.references', () => {
         Vitest.expect(beforePrinciples.principles).toBeUndefined();
 
         // Once principles (shipped or extension) exist, references.principles is populated.
-        entry(['.agents', '@montflow', 'principles', 'fix-root-causes'], 'PRINCIPLE.md');
-        entry(['.agents', '@montflow', 'principles', 'extensions', 'local-rule'], 'PRINCIPLE.md');
+        yield* entry(['.agents', '@montflow', 'principles', 'fix-root-causes'], 'PRINCIPLE.md');
+        yield* entry(
+          ['.agents', '@montflow', 'principles', 'extensions', 'local-rule'],
+          'PRINCIPLE.md',
+        );
         // A directory without its entry file does not count.
-        Fs.mkdirSync(NodePath.join(root, '.agents', 'skills', 'empty'), { recursive: true });
+        yield* fs.makeDirectory(path.join(root, '.agents', 'skills', 'empty'), {
+          recursive: true,
+        });
         const references = yield* store.references(root);
         Vitest.expect(references.root).toBe(root);
         Vitest.expect([...(references.skills ?? [])]).toStrictEqual(['mf-mode-why']);
@@ -134,11 +146,10 @@ Vitest.describe('PlaybookStore.references', () => {
             '.agents/skills/mf-mode-why/scripts/.nested/.run.sh',
           ]),
         );
-        const bare = yield* store.references(NodePath.join(root, 'missing'));
+        const bare = yield* store.references(path.join(root, 'missing'));
         Vitest.expect(bare.skills?.size).toBe(0);
         Vitest.expect(bare.principles).toBeUndefined();
         Vitest.expect(bare.scripts.size).toBe(0);
-        Fs.rmSync(root, { recursive: true, force: true });
       }).pipe(Effect.provide(TestLive)),
   );
 });

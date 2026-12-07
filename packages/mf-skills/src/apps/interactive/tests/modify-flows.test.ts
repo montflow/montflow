@@ -1,3 +1,5 @@
+import { NodeServices } from '@effect/platform-node';
+import type { StoreServices } from '../../../modules/skill-store/index.js';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -58,8 +60,15 @@ const memoryStore = (installed: ReadonlyArray<Skill.Skill>): Interactive.SkillSt
 
 const noInstaller: Interactive.SkillInstaller = () => Effect.fail('installer should not run');
 
+/** `it.effect` with the platform services the skill store reads through. */
+const itEffect = <A, E>(
+  name: string,
+  self: () => Effect.Effect<A, E, StoreServices>,
+  timeout?: number,
+) => Vitest.it.effect(name, () => self().pipe(Effect.provide(NodeServices.layer)), timeout);
+
 Vitest.describe('Interactive.modifyManual', () => {
-  Vitest.it.effect('edits the description of the named skill', () =>
+  itEffect('edits the description of the named skill', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({ inputs: ['Reviews code thoroughly.'] });
       const updated = yield* Interactive.modifyManual(ui, [...skills], 'code-reviewer');
@@ -68,7 +77,7 @@ Vitest.describe('Interactive.modifyManual', () => {
     }),
   );
 
-  Vitest.it.effect('picks the skill when unnamed', () =>
+  itEffect('picks the skill when unnamed', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({ selects: ['code-reviewer'], inputs: ['New description.'] });
       const updated = yield* Interactive.modifyManual(ui, [...skills], undefined);
@@ -78,7 +87,7 @@ Vitest.describe('Interactive.modifyManual', () => {
 });
 
 Vitest.describe('Interactive.modifySkill', () => {
-  Vitest.it.effect('offers the agentic path first', () =>
+  itEffect('offers the agentic path first', () =>
     Effect.gen(function* () {
       const options: Array<ReadonlyArray<string>> = [];
 
@@ -103,7 +112,7 @@ Vitest.describe('Interactive.modifySkill', () => {
     }),
   );
 
-  Vitest.it.effect('dispatches to the manual flow', () =>
+  itEffect('dispatches to the manual flow', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({
         selects: ['Modify manually'],
@@ -124,7 +133,7 @@ Vitest.describe('Interactive.modifySkill', () => {
     }),
   );
 
-  Vitest.it.effect('dispatches to the agentic flow with the picked model', () =>
+  itEffect('dispatches to the agentic flow with the picked model', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({
         selects: ['Modify with agent', 'Continue with checked skills'],

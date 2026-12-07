@@ -1,3 +1,4 @@
+import type { NodeServices } from '@effect/platform-node';
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 import { Cli } from '@montflow/version';
@@ -235,7 +236,7 @@ const verifyAllCommand = Command.make(
         readonly run: Effect.Effect<
           { readonly text: string; readonly errors: number },
           string,
-          never
+          NodeServices.NodeServices
         >;
       }> = [
         {

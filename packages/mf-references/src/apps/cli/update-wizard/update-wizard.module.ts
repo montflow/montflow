@@ -1,4 +1,5 @@
-import { Data, Effect } from 'effect';
+import { Data, Effect, Stream } from 'effect';
+import type { Stdio } from 'effect/Stdio';
 import type { GitPortImpl } from '../../../modules/git/index.js';
 import { COMMIT_PATTERN } from '../../../modules/reference/index.js';
 
@@ -36,6 +37,34 @@ export class WizardCancel {
 export interface WizardInput {
   readonly readLine: (prompt: string) => Effect.Effect<string, WizardCancel>;
 }
+
+/**
+ * Write `prompt` to the `Stdio` stdout, then read one line from its stdin.
+ * End of input is an `eof` cancel; a Ctrl-C byte is a `cancel`.
+ */
+export const readStdinLine = (stdio: Stdio, prompt: string): Effect.Effect<string, WizardCancel> =>
+  Effect.gen(function* () {
+    yield* Stream.make(prompt).pipe(
+      Stream.run(stdio.stdout()),
+      Effect.mapError((error) => new WizardCancel('unreadable', error.message)),
+    );
+
+    const lines = yield* stdio.stdin.pipe(
+      Stream.decodeText,
+      Stream.splitLines,
+      Stream.take(1),
+      Stream.runCollect,
+      Effect.mapError((error) => new WizardCancel('unreadable', error.message)),
+    );
+
+    const line = lines[0];
+
+    if (line === undefined) return yield* Effect.fail(new WizardCancel('eof', 'input ended'));
+
+    if (line.includes('\u0003')) return yield* Effect.fail(new WizardCancel('cancel'));
+
+    return line;
+  });
 
 /** The target a wizard run chooses. */
 export type WizardTarget = Data.TaggedEnum<{

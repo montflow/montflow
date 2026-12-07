@@ -1,4 +1,4 @@
-import { Effect, Schema } from 'effect';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import { ProfileStore } from '../../services/index.js';
 import * as Interactive from '../interactive/index.js';
 import {
@@ -268,7 +268,7 @@ export const run = (
   args: string,
   ui: Interactive.InteractiveUi,
   cwd: string,
-): Effect.Effect<void, string, ProfileStore.ProfileStore> => {
+): Effect.Effect<void, string, ProfileStore.ProfileStore | FileSystem.FileSystem | Path.Path> => {
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
 

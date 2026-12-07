@@ -58,6 +58,7 @@
   "devDependencies": {
     "@effect/vitest": "4.0.1",
     "@types/node": "^26.1.2",
+    "commander": "14.0.0",
     "effect": "4.0.1",
     "oxfmt": "0.63.0",
     "oxlint": "1.91.0",

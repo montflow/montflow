@@ -1,3 +1,5 @@
+import { NodeServices } from '@effect/platform-node';
+import type { StoreServices } from '../../../modules/skill-store/index.js';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -28,6 +30,13 @@ const models: ReadonlyArray<Interactive.ModelOption> = [
   { label: 'b/n', current: false },
 ];
 
+/** `it.effect` with the platform services the skill store reads through. */
+const itEffect = <A, E>(
+  name: string,
+  self: () => Effect.Effect<A, E, StoreServices>,
+  timeout?: number,
+) => Vitest.it.effect(name, () => self().pipe(Effect.provide(NodeServices.layer)), timeout);
+
 Vitest.describe('Interactive.matchesFilter', () => {
   Vitest.it('matches subsequences case-insensitively', () => {
     Vitest.expect(Interactive.matchesFilter('anthropic/claude-sonnet-4-5', 'snt')).toBe(true);
@@ -56,7 +65,7 @@ Vitest.describe('Interactive.modelOptions', () => {
 });
 
 Vitest.describe('Interactive.pickModel', () => {
-  Vitest.it.effect('returns the menu pick directly', () =>
+  itEffect('returns the menu pick directly', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({ selects: ['a/m (current)'] });
       const label = yield* Interactive.pickModel(ui, models);
@@ -64,7 +73,7 @@ Vitest.describe('Interactive.pickModel', () => {
     }),
   );
 
-  Vitest.it.effect('searches live when provided', () =>
+  itEffect('searches live when provided', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({
         selects: [Interactive.PICK_ANOTHER],
@@ -76,7 +85,7 @@ Vitest.describe('Interactive.pickModel', () => {
     }),
   );
 
-  Vitest.it.effect('falls back to input filter without a search dialog', () =>
+  itEffect('falls back to input filter without a search dialog', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({
         selects: [Interactive.PICK_ANOTHER, 'b/n'],

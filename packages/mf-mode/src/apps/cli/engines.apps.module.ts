@@ -1,5 +1,4 @@
 import { Effect, Layer } from 'effect';
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
 import * as Doctor from '../doctor/index.js';
 import * as Dispatch from '../../modules/dispatch/index.js';
 import * as Roles from '../../modules/roles/index.js';
@@ -14,18 +13,11 @@ import { Host, RolesStore, WorkspaceStore } from '../../services/index.js';
  * which harness it runs in, which seat wins, and the exact headless command.
  */
 
-/** The layers every engine needs, minus the host (the binary adds `Host.Default`). */
-const PlatformLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
-
-export const StoreLive = RolesStore.Default.pipe(Layer.provide(PlatformLive));
+/** The roles store. The platform services it needs come from the binary's composition root. */
+export const StoreLive = RolesStore.Default;
 
 /** Every store the binary's commands read: roles and workspace config. */
-export const Live = Layer.mergeAll(
-  StoreLive,
-  PlatformLive,
-  Host.Default,
-  WorkspaceStore.Default.pipe(Layer.provide(PlatformLive)),
-);
+export const Live = Layer.mergeAll(StoreLive, Host.Default, WorkspaceStore.Default);
 
 export type Services = RolesStore.RolesStore | Host.Host;
 

@@ -31,7 +31,9 @@ const args = (() => {
 })();
 
 const range = args.values.range;
+
 const file = args.positionals[0];
+
 if ((range === undefined) === (file === undefined) || args.positionals.length > 1) {
   fail('give exactly one message file or one --range');
 }
@@ -45,18 +47,22 @@ const checkFile = (path: string): number => {
       return fail(error instanceof Error ? error.message : String(error));
     }
   })();
+
   const findings = coAuthorLines(message);
+
   if (findings.length === 0) return 0;
   console.error(render(path, findings));
   console.error(
     `\n${RULE} Delete the line above and commit again; git kept your message in ${path}, so \`git commit -e -F ${path}\` reopens it.`,
   );
+
   return 1;
 };
 
 /** CI mode: every commit in `<base>..<head>`, merge commits included. */
 const checkRange = (spec: string): number => {
   const [base, head] = spec.split('..');
+
   if (
     base === undefined ||
     base === '' ||
@@ -66,26 +72,32 @@ const checkRange = (spec: string): number => {
   ) {
     fail(`--range must be <base>..<head>, got "${spec}"`);
   }
+
   // -z separates commits with NUL and %x00 splits sha from message; a commit
   // message cannot hold NUL, so the fields split safely.
   const log = Bun.spawnSync(['git', 'log', '-z', '--format=%h%x00%B', spec, '--'], {
     stdout: 'pipe',
     stderr: 'pipe',
   });
+
   if (log.exitCode !== 0) fail(`git log ${spec} failed: ${log.stderr.toString().trim()}`);
   const fields = log.stdout.toString().split('\0');
   let offenders = 0;
+
   for (let index = 0; index + 1 < fields.length; index += 2) {
     const sha = fields[index] ?? '';
     const findings = coAuthorLines(fields[index + 1] ?? '');
+
     if (findings.length === 0) continue;
     offenders += 1;
     console.error(render(sha, findings));
   }
+
   if (offenders === 0) return 0;
   console.error(
     `\n${RULE} Reword each commit above with \`git rebase -i ${base}\` (mark it reword, delete the line), then force-push the PR branch with \`git push --force-with-lease\`.`,
   );
+
   return 1;
 };
 

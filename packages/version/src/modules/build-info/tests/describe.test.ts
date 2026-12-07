@@ -1,9 +1,8 @@
-import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { NodeServices } from '@effect/platform-node';
-import { Effect, Schema } from 'effect';
+import { Effect, Schema, Stream } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
+import { Path } from 'effect/Path';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import * as Vitest from '@effect/vitest';
 import * as BuildInfo from '../index.js';
 
@@ -21,69 +20,105 @@ interface Sandbox {
   readonly root: string;
 }
 
+/** The exit status and decoded output of a finished child process. */
+interface RunResult {
+  readonly status: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** Run a command to completion and collect its exit status and both output streams. */
+const runProcess = (
+  command: string,
+  args: ReadonlyArray<string>,
+  options?: ChildProcess.CommandOptions,
+) =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+    const child = yield* spawner.spawn(
+      ChildProcess.make(command, args, { ...options, stdin: 'ignore' }),
+    );
+
+    const [status, stdout, stderr] = yield* Effect.all(
+      [
+        child.exitCode,
+        Stream.mkString(Stream.decodeText(child.stdout)),
+        Stream.mkString(Stream.decodeText(child.stderr)),
+      ],
+      { concurrency: 'unbounded' },
+    );
+
+    return { status, stdout, stderr } satisfies RunResult;
+  }).pipe(Effect.scoped);
+
 /**
  * Build a throwaway package directory and remove it afterwards. The root is
  * canonicalized: git reports the checkout's real path, and on macOS the temp
  * directory sits behind the `/var` -> `/private/var` symlink.
  */
-const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
-  Effect.acquireUseRelease(
-    Effect.promise(async () => {
-      const root = await realpath(await mkdtemp(join(tmpdir(), 'mf-build-info-')));
+const withSandbox = <A, E, R>(use: (sandbox: Sandbox) => Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-build-info-' });
 
-      return { root };
-    }),
-    use,
-    (sandbox) => Effect.promise(() => rm(sandbox.root, { recursive: true, force: true })),
-  );
+    return yield* use({ root: yield* fs.realPath(dir) });
+  });
 
 /** Write a `package.json` with the given name and version. */
-const writeManifest = (root: string, name: string, version: string): Promise<void> =>
-  writeFile(join(root, 'package.json'), `${toPrettyJson({ name, version })}\n`);
+const writeManifest = (root: string, name: string, version: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = yield* Path;
+
+    yield* fs.writeFileString(
+      path.join(root, 'package.json'),
+      `${toPrettyJson({ name, version })}\n`,
+    );
+  });
 
 /** Run git in a directory and fail loudly when the fixture cannot be built. */
-const git = (
-  cwd: string,
-  args: ReadonlyArray<string>,
-  env?: Readonly<Record<string, string>>,
-): string => {
-  const result =
-    env === undefined
-      ? spawnSync('git', args, { cwd, encoding: 'utf8' })
-      : spawnSync('git', args, { cwd, encoding: 'utf8', env });
+const git = (cwd: string, args: ReadonlyArray<string>, env?: Readonly<Record<string, string>>) =>
+  Effect.gen(function* () {
+    const result = yield* runProcess('git', args, env === undefined ? { cwd } : { cwd, env });
 
-  if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+    if (result.status !== 0)
+      return yield* Effect.die(new Error(`git ${args.join(' ')} failed: ${result.stderr}`));
 
-  return result.stdout.trim();
-};
+    return result.stdout.trim();
+  });
 
 /** Initialise a repository with one commit holding `file`. */
-const initRepo = async (root: string, file: string, contents: string): Promise<void> => {
-  await writeFile(join(root, file), contents);
-  git(root, ['init', '-b', 'main']);
-  git(root, ['add', '.']);
-  git(root, [
-    '-c',
-    'user.name=Test',
-    '-c',
-    'user.email=test@example.com',
-    'commit',
-    '-m',
-    'initial',
-  ]);
-};
+const initRepo = (root: string, file: string, contents: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = yield* Path;
+
+    yield* fs.writeFileString(path.join(root, file), contents);
+    yield* git(root, ['init', '-b', 'main']);
+    yield* git(root, ['add', '.']);
+    yield* git(root, [
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.com',
+      'commit',
+      '-m',
+      'initial',
+    ]);
+  });
 
 /** The identity effect with the Node platform layer every CLI provides. */
 const identity = (packageRoot: string, env?: Readonly<Record<string, string | undefined>>) =>
   BuildInfo.describe({ packageRoot, env }).pipe(Effect.provide(NodeServices.layer));
 
-Vitest.describe('BuildInfo.describe runtime', () => {
-  Vitest.it.effect('reports the package version and the checkout commit', () =>
+Vitest.layer(NodeServices.layer)('BuildInfo.describe runtime', (it) => {
+  it.effect('reports the package version and the checkout commit', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeManifest(sandbox.root, '@montflow/skills', '1.2.3'));
-        yield* Effect.promise(() => initRepo(sandbox.root, 'SKILL.md', '# skill\n'));
-        const expected = git(sandbox.root, ['rev-parse', 'HEAD']);
+        yield* writeManifest(sandbox.root, '@montflow/skills', '1.2.3');
+        yield* initRepo(sandbox.root, 'SKILL.md', '# skill\n');
+        const expected = yield* git(sandbox.root, ['rev-parse', 'HEAD']);
 
         const found = yield* identity(sandbox.root);
 
@@ -100,12 +135,15 @@ Vitest.describe('BuildInfo.describe runtime', () => {
     ),
   );
 
-  Vitest.it.effect('marks a checkout with an edited file dirty', () =>
+  it.effect('marks a checkout with an edited file dirty', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeManifest(sandbox.root, '@montflow/prompts', '0.4.0'));
-        yield* Effect.promise(() => initRepo(sandbox.root, 'README.md', '# clean\n'));
-        yield* Effect.promise(() => writeFile(join(sandbox.root, 'README.md'), '# edited\n'));
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+
+        yield* writeManifest(sandbox.root, '@montflow/prompts', '0.4.0');
+        yield* initRepo(sandbox.root, 'README.md', '# clean\n');
+        yield* fs.writeFileString(path.join(sandbox.root, 'README.md'), '# edited\n');
 
         const found = yield* identity(sandbox.root);
 
@@ -114,16 +152,19 @@ Vitest.describe('BuildInfo.describe runtime', () => {
     ),
   );
 
-  Vitest.it.effect('marks an untracked file dirty even when git config hides it', () =>
+  it.effect('marks an untracked file dirty even when git config hides it', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        const config = join(sandbox.root, 'gitconfig');
-        yield* Effect.promise(() => writeFile(config, '[status]\n  showUntrackedFiles = no\n'));
-        const packageRoot = join(sandbox.root, 'package');
-        yield* Effect.promise(() => mkdir(packageRoot, { recursive: true }));
-        yield* Effect.promise(() => writeManifest(packageRoot, '@montflow/skills', '1.2.3'));
-        yield* Effect.promise(() => initRepo(packageRoot, 'SKILL.md', '# skill\n'));
-        yield* Effect.promise(() => writeFile(join(packageRoot, 'notes.md'), '# untracked\n'));
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+
+        const config = path.join(sandbox.root, 'gitconfig');
+        yield* fs.writeFileString(config, '[status]\n  showUntrackedFiles = no\n');
+        const packageRoot = path.join(sandbox.root, 'package');
+        yield* fs.makeDirectory(packageRoot, { recursive: true });
+        yield* writeManifest(packageRoot, '@montflow/skills', '1.2.3');
+        yield* initRepo(packageRoot, 'SKILL.md', '# skill\n');
+        yield* fs.writeFileString(path.join(packageRoot, 'notes.md'), '# untracked\n');
 
         const found = yield* identity(packageRoot, { GIT_CONFIG_GLOBAL: config });
 
@@ -132,10 +173,10 @@ Vitest.describe('BuildInfo.describe runtime', () => {
     ),
   );
 
-  Vitest.it.effect('degrades to name, version, and checkout outside git', () =>
+  it.effect('degrades to name, version, and checkout outside git', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeManifest(sandbox.root, '@montflow/prompts', '2.0.0'));
+        yield* writeManifest(sandbox.root, '@montflow/prompts', '2.0.0');
 
         const found = yield* identity(sandbox.root);
 
@@ -151,24 +192,31 @@ Vitest.describe('BuildInfo.describe runtime', () => {
     ),
   );
 
-  Vitest.it.effect('fails with a readable message when package.json is absent', () =>
+  it.effect('fails with a readable message when package.json is absent', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => mkdir(join(sandbox.root, 'nested'), { recursive: true }));
+        const fs = yield* FileSystem;
+        const path = yield* Path;
 
-        const error = yield* identity(join(sandbox.root, 'nested')).pipe(Effect.flip);
+        const nested = path.join(sandbox.root, 'nested');
+        yield* fs.makeDirectory(nested, { recursive: true });
+
+        const error = yield* identity(nested).pipe(Effect.flip);
         Vitest.expect(error.message).toContain('build-info: cannot read a package.json');
-        Vitest.expect(error.message).toContain(join(sandbox.root, 'nested'));
+        Vitest.expect(error.message).toContain(nested);
       }),
     ),
   );
 
-  Vitest.it.effect('uses a generated identity without borrowing the enclosing checkout', () =>
+  it.effect('uses a generated identity without borrowing the enclosing checkout', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => initRepo(sandbox.root, 'README.md', '# repo\n'));
-        const packageRoot = join(sandbox.root, 'compiled');
-        yield* Effect.promise(() => mkdir(packageRoot, { recursive: true }));
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+
+        yield* initRepo(sandbox.root, 'README.md', '# repo\n');
+        const packageRoot = path.join(sandbox.root, 'compiled');
+        yield* fs.makeDirectory(packageRoot, { recursive: true });
 
         const found = yield* BuildInfo.describe({
           packageRoot,
@@ -184,12 +232,12 @@ Vitest.describe('BuildInfo.describe runtime', () => {
     ),
   );
 
-  Vitest.it.effect('ignores ambient GIT_DIR exported by the caller', () =>
+  it.effect('ignores ambient GIT_DIR exported by the caller', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeManifest(sandbox.root, '@montflow/skills', '1.2.3'));
-        yield* Effect.promise(() => initRepo(sandbox.root, 'SKILL.md', '# skill\n'));
-        const expected = git(sandbox.root, ['rev-parse', 'HEAD']);
+        yield* writeManifest(sandbox.root, '@montflow/skills', '1.2.3');
+        yield* initRepo(sandbox.root, 'SKILL.md', '# skill\n');
+        const expected = yield* git(sandbox.root, ['rev-parse', 'HEAD']);
 
         const found = yield* identity(sandbox.root, { GIT_DIR: '.git' });
 
@@ -200,12 +248,12 @@ Vitest.describe('BuildInfo.describe runtime', () => {
     ),
   );
 
-  Vitest.it.effect('ignores GIT_CEILING_DIRECTORIES from the caller', () =>
+  it.effect('ignores GIT_CEILING_DIRECTORIES from the caller', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeManifest(sandbox.root, '@montflow/skills', '1.2.3'));
-        yield* Effect.promise(() => initRepo(sandbox.root, 'SKILL.md', '# skill\n'));
-        const expected = git(sandbox.root, ['rev-parse', 'HEAD']);
+        yield* writeManifest(sandbox.root, '@montflow/skills', '1.2.3');
+        yield* initRepo(sandbox.root, 'SKILL.md', '# skill\n');
+        const expected = yield* git(sandbox.root, ['rev-parse', 'HEAD']);
 
         const found = yield* identity(sandbox.root, {
           GIT_CEILING_DIRECTORIES: sandbox.root,
@@ -217,20 +265,23 @@ Vitest.describe('BuildInfo.describe runtime', () => {
     ),
   );
 
-  Vitest.it.effect('ignores an absolute GIT_DIR pointing at another repository', () =>
+  it.effect('ignores an absolute GIT_DIR pointing at another repository', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        const other = join(sandbox.root, 'other');
-        const packageRoot = join(sandbox.root, 'package');
-        yield* Effect.promise(() => mkdir(packageRoot, { recursive: true }));
-        yield* Effect.promise(() => writeManifest(packageRoot, '@montflow/profiles', '1.0.0'));
-        yield* Effect.promise(() => initRepo(packageRoot, 'profile.md', '# profile\n'));
-        yield* Effect.promise(() => mkdir(other, { recursive: true }));
-        yield* Effect.promise(() => initRepo(other, 'other.md', '# other\n'));
-        const expected = git(packageRoot, ['rev-parse', 'HEAD']);
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+
+        const other = path.join(sandbox.root, 'other');
+        const packageRoot = path.join(sandbox.root, 'package');
+        yield* fs.makeDirectory(packageRoot, { recursive: true });
+        yield* writeManifest(packageRoot, '@montflow/profiles', '1.0.0');
+        yield* initRepo(packageRoot, 'profile.md', '# profile\n');
+        yield* fs.makeDirectory(other, { recursive: true });
+        yield* initRepo(other, 'other.md', '# other\n');
+        const expected = yield* git(packageRoot, ['rev-parse', 'HEAD']);
 
         const found = yield* identity(packageRoot, {
-          GIT_DIR: join(other, '.git'),
+          GIT_DIR: path.join(other, '.git'),
           GIT_WORK_TREE: other,
         });
 
@@ -240,26 +291,27 @@ Vitest.describe('BuildInfo.describe runtime', () => {
     ),
   );
 
-  Vitest.it.effect('does not write the git index while reading identity', () =>
+  it.effect('does not write the git index while reading identity', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeManifest(sandbox.root, '@montflow/profiles', '0.0.1'));
-        yield* Effect.promise(() => initRepo(sandbox.root, 'profile.md', '# profile\n'));
-        yield* Effect.promise(() => writeFile(join(sandbox.root, 'profile.md'), '# edited\n'));
-        const index = join(sandbox.root, '.git', 'index');
+        const fs = yield* FileSystem;
+        const path = yield* Path;
 
-        const [beforeBytes, beforeStat] = yield* Effect.promise(() =>
-          readFile(index).then(async (bytes) => [bytes, await stat(index)] as const),
-        );
+        yield* writeManifest(sandbox.root, '@montflow/profiles', '0.0.1');
+        yield* initRepo(sandbox.root, 'profile.md', '# profile\n');
+        yield* fs.writeFileString(path.join(sandbox.root, 'profile.md'), '# edited\n');
+        const index = path.join(sandbox.root, '.git', 'index');
+
+        const beforeBytes = yield* fs.readFile(index);
+        const beforeStat = yield* fs.stat(index);
 
         yield* identity(sandbox.root);
 
-        const [afterBytes, afterStat] = yield* Effect.promise(() =>
-          readFile(index).then(async (bytes) => [bytes, await stat(index)] as const),
-        );
+        const afterBytes = yield* fs.readFile(index);
+        const afterStat = yield* fs.stat(index);
 
-        Vitest.expect(afterBytes.equals(beforeBytes)).toBe(true);
-        Vitest.expect(afterStat.mtimeMs).toBe(beforeStat.mtimeMs);
+        Vitest.expect(afterBytes).toStrictEqual(beforeBytes);
+        Vitest.expect(afterStat.mtime).toStrictEqual(beforeStat.mtime);
       }),
     ),
   );

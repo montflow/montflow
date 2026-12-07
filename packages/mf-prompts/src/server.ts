@@ -4,7 +4,7 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
 import * as NodePath from '@effect/platform-node/NodePath';
 import { defineTool, entry, type ServerPorts } from '@montflow/opencode';
-import { Effect, Layer, Schema } from 'effect';
+import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
 // The slash module, not the `apps/cli` barrel: the barrel also exports the
 // binary, whose `effect/unstable/cli` import reaches `effect/dist/...`, which
 // the OpenCode plugin loader refuses.
@@ -24,11 +24,12 @@ export const COMMAND_NAME = Cli.COMMAND_NAME;
 /** Help text shown for the slash command. */
 export const COMMAND_DESCRIPTION = Cli.COMMAND_DESCRIPTION;
 
-/** File-backed store with its platform dependencies hidden. */
-const Live: Layer.Layer<PromptStore.PromptStore> = Layer.provide(
-  PromptStore.Default,
-  Layer.merge(NodeFileSystem.layer, NodePath.layer),
-);
+/** Node platform services, provided at this entry for the file-backed store. */
+const Platform = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+
+/** File-backed store; the platform services stay available to the engines it runs. */
+const Live: Layer.Layer<PromptStore.PromptStore | FileSystem.FileSystem | Path.Path> =
+  Layer.provideMerge(PromptStore.Default, Platform);
 
 /** Log a command result where the server host can see it. */
 const notify = (message: string): void => {

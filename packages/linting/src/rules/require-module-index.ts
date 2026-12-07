@@ -1,19 +1,20 @@
-import { basename, dirname, relative, resolve, sep } from 'node:path';
+import { Effect, Path } from 'effect';
 
 import { defineRule } from '@oxlint/plugins';
 
 import type { ESTree } from '@oxlint/plugins';
 
-function toModuleName(directory: string) {
-  return basename(directory)
+function toModuleName(path: Path.Path, directory: string) {
+  return path
+    .basename(directory)
     .split(/[^a-zA-Z0-9]+/)
     .filter(Boolean)
     .map((part) => `${part[0]?.toUpperCase() ?? ''}${part.slice(1)}`)
     .join('');
 }
 
-function toImportPath(path: string) {
-  const normalized = path.split(sep).join('/');
+function toImportPath(path: Path.Path, value: string) {
+  const normalized = value.split(path.sep).join('/');
 
   return (() => {
     if (normalized.startsWith('.')) return normalized;
@@ -36,28 +37,31 @@ export const requireModuleIndexRule = defineRule({
     schema: [],
   },
   create(context) {
+    const path = Effect.service(Path.Path).pipe(Effect.provide(Path.layer), Effect.runSync);
+
     const checkSource = (sourceNode: ESTree.StringLiteral) => {
       const source = sourceNode.value;
 
       if (!source.startsWith('.') || !source.endsWith('.module.ts')) return;
 
-      if (basename(context.filename).endsWith('.module.ts')) return;
+      if (path.basename(context.filename).endsWith('.module.ts')) return;
 
-      const importerDirectory = dirname(context.filename);
-      const implementationPath = resolve(importerDirectory, source);
-      const implementationDirectory = dirname(implementationPath);
+      const importerDirectory = path.dirname(context.filename);
+      const implementationPath = path.resolve(importerDirectory, source);
+      const implementationDirectory = path.dirname(implementationPath);
 
       if (
-        basename(context.filename) === 'index.ts' &&
-        resolve(importerDirectory) === implementationDirectory
+        path.basename(context.filename) === 'index.ts' &&
+        path.resolve(importerDirectory) === implementationDirectory
       ) {
         return;
       }
 
-      const moduleName = toModuleName(implementationDirectory);
-      const indexPath = relative(importerDirectory, implementationDirectory);
+      const moduleName = toModuleName(path, implementationDirectory);
+      const indexPath = path.relative(importerDirectory, implementationDirectory);
 
       const suggestion = toImportPath(
+        path,
         (() => {
           if (indexPath) return `${indexPath}/index.ts`;
 

@@ -1,7 +1,8 @@
 import type { Plugin } from '@opencode/plugin/effect';
 import type { Model } from '@opencode/schema/model';
 import type { Session } from '@opencode/schema/session';
-import { Effect, Ref, Stream, type Scope } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Path, Ref, Stream, type Scope } from 'effect';
 import { FallbackNotice, FallbackStore, FallbackTrigger, ModelChain } from '../../modules/index.js';
 import { FallbackState } from '../../services/index.js';
 
@@ -212,7 +213,7 @@ export const reload = (
   root: string,
   options: Context['options'],
   current: Ref.Ref<FallbackStore.Config>,
-): Effect.Effect<void> =>
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const previous = yield* Ref.get(current);
     const next = yield* FallbackStore.resolve(root, options);
@@ -232,7 +233,11 @@ export const reload = (
 /** Resolve the store at activation, then register hooks and the change watcher. */
 const run = (
   context: Context,
-): Effect.Effect<void, never, FallbackState.FallbackState | Scope.Scope> =>
+): Effect.Effect<
+  void,
+  never,
+  FallbackState.FallbackState | FileSystem.FileSystem | Path.Path | Scope.Scope
+> =>
   Effect.gen(function* () {
     const root = context.location.directory;
     const initial = yield* FallbackStore.resolve(root, context.options);
@@ -249,4 +254,4 @@ const run = (
 
 /** Activate the plugin: store-backed config, retry hook, and terminal-failure resume. */
 export const activate = (context: Context): Effect.Effect<void, never, Scope.Scope> =>
-  run(context).pipe(Effect.provide(FallbackState.Default));
+  run(context).pipe(Effect.provide(FallbackState.Default), Effect.provide(NodeServices.layer));

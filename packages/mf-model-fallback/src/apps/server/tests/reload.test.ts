@@ -1,26 +1,25 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect, Ref } from 'effect';
+import { Effect, FileSystem, Path, Ref } from 'effect';
 import { FallbackStore, FallbackTrigger, ModelChain } from '../../../modules/index.js';
 import { reload } from '../model-fallback.apps.module.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
 
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    return yield* use(root);
   });
 
-const seedStore = (root: string, text: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const target = FallbackStore.file(root);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, text, 'utf8');
+const seedStore = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = yield* FallbackStore.file(root);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFileString(target, text);
   });
 
 /** The `options` block the host parses from the legacy `opencode.jsonc` plugin entry. */
@@ -32,8 +31,8 @@ const inForce = (): FallbackStore.Config => ({
   triggers: ['auth'],
 });
 
-Vitest.describe('server reload runtime', () => {
-  Vitest.it.effect('replaces the active chain when a valid store appears', () =>
+Vitest.layer(NodeServices.layer)('server reload runtime', (it) => {
+  it.effect('replaces the active chain when a valid store appears', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const current = yield* Ref.make<FallbackStore.Config>(FallbackStore.idle);
@@ -50,7 +49,7 @@ Vitest.describe('server reload runtime', () => {
     ),
   );
 
-  Vitest.it.effect('keeps the chain in force when the store has a shape issue', () =>
+  it.effect('keeps the chain in force when the store has a shape issue', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const current = yield* Ref.make<FallbackStore.Config>(inForce());
@@ -66,7 +65,7 @@ Vitest.describe('server reload runtime', () => {
     ),
   );
 
-  Vitest.it.effect('keeps the chain in force when the store is malformed JSON', () =>
+  it.effect('keeps the chain in force when the store is malformed JSON', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const current = yield* Ref.make<FallbackStore.Config>(inForce());
@@ -79,7 +78,7 @@ Vitest.describe('server reload runtime', () => {
     ),
   );
 
-  Vitest.it.effect('falls back to the legacy options when the store is deleted', () =>
+  it.effect('falls back to the legacy options when the store is deleted', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const current = yield* Ref.make<FallbackStore.Config>(FallbackStore.idle);
@@ -98,7 +97,7 @@ Vitest.describe('server reload runtime', () => {
     ),
   );
 
-  Vitest.it.effect('falls back to idle when the store is deleted and no options exist', () =>
+  it.effect('falls back to idle when the store is deleted and no options exist', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const current = yield* Ref.make<FallbackStore.Config>(FallbackStore.idle);

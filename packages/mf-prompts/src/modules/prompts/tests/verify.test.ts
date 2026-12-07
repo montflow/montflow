@@ -1,20 +1,20 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { Schema } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Prompts from '../index.js';
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 /** Raw contents of the repo's model `commit` prompt, read at test time. */
-const modelRaw = readFileSync(
-  resolve(
-    dirname(fileURLToPath(import.meta.url)),
-    '../../../../../../.agents/@montflow/prompts/commit.json',
-  ),
-  'utf8',
-);
+const modelRaw = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const here = yield* path.fromFileUrl(new URL(import.meta.url));
+
+  return yield* fs.readFileString(
+    path.resolve(path.dirname(here), '../../../../../../.agents/@montflow/prompts/commit.json'),
+  );
+});
 
 /** Optional fields a test may set on a `variables` entry. */
 interface VariableOverride {
@@ -58,12 +58,16 @@ const promptFile = (fields: {
   });
 
 Vitest.describe('Prompts.verifyPromptFile runtime', () => {
-  Vitest.it('accepts the repo model prompt file', () => {
-    Vitest.expect(Prompts.verifyPromptFile('commit', modelRaw)).toStrictEqual({
-      valid: true,
-      issues: [],
-    });
-  });
+  Vitest.it.effect('accepts the repo model prompt file', () =>
+    Effect.gen(function* () {
+      const raw = yield* modelRaw;
+
+      Vitest.expect(Prompts.verifyPromptFile('commit', raw)).toStrictEqual({
+        valid: true,
+        issues: [],
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   Vitest.it('reports unparseable JSON as a single json issue', () => {
     const result = Prompts.verifyPromptFile('commit', 'not json');

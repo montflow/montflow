@@ -1,5 +1,5 @@
 import { Prompts } from '@montflow/prompts';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import {
   type LoadedManifest,
   type PayloadEntry,
@@ -8,10 +8,6 @@ import {
   nameAt,
   runPayloadDoctor,
 } from '@montflow/payload';
-// eslint-disable-next-line montflow/no-node-platform-imports -- doctor installs artifacts into the workspace, outside an Effect platform layer.
-import { existsSync } from 'node:fs';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary as above.
-import { join, resolve } from 'node:path';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
@@ -22,15 +18,32 @@ export const MANIFEST: LoadedManifest = loadManifest(manifestJson, '@montflow/mo
 export const PROMPT_NAMES = [nameAt(MANIFEST, 'prompt', 0)] as const;
 
 /** Directory of the package's readable prompt sources. Absent in a compiled binary. */
-export const shippedPromptsDir = (): string =>
-  join(resolve(import.meta.dirname, '..', '..', '..'), 'prompts');
+export const shippedPromptsDir = (): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+
+    return path.join(path.resolve(import.meta.dirname, '..', '..', '..'), 'prompts');
+  });
 
 /** Directory `doctor` installs prompt templates into. */
-export const installedPromptsDir = (root: string): string => join(root, ...Prompts.STORE_SEGMENTS);
+export const installedPromptsDir = (root: string): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+
+    return path.join(root, ...Prompts.STORE_SEGMENTS);
+  });
 
 /** Where one installed prompt lives. */
-export const installedPrompt = (root: string, name: string): string =>
-  join(installedPromptsDir(root), `${name}.json`);
+export const installedPrompt = (
+  root: string,
+  name: string,
+): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const dir = yield* installedPromptsDir(root);
+
+    return path.join(dir, `${name}.json`);
+  });
 
 /** How one shipped artifact compares to the workspace copy. */
 export type ArtifactStatus = PayloadInstall;
@@ -63,9 +76,11 @@ const validatePrompt = (entry: PayloadEntry, text: string): string | undefined =
 export const run = (
   root: string,
   options: DoctorOptions = {},
-): Effect.Effect<DoctorResult, string> =>
+): Effect.Effect<DoctorResult, string, FileSystem.FileSystem> =>
   Effect.gen(function* () {
-    if (!existsSync(root)) {
+    const fs = yield* FileSystem.FileSystem;
+
+    if (!(yield* fs.exists(root).pipe(Effect.orElseSucceed(() => false)))) {
       return yield* Effect.fail(`Workspace root not found: ${root}`);
     }
 

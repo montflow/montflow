@@ -1,7 +1,7 @@
-import { NodePath } from '@effect/platform-node';
 import { Effect, Path, Schema } from 'effect';
 import * as Doctor from '../doctor/index.js';
 import * as Sync from '../sync/index.js';
+import type { StoreServices as SkillStoreServices } from '../../modules/skill-store/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
 
@@ -518,7 +518,11 @@ export type CliUi = {
  * @param cwd - project working directory
  * @returns Effect completing once done, failing with a displayable message
  */
-export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, string> => {
+export const run = (
+  args: string,
+  ui: CliUi,
+  cwd: string,
+): Effect.Effect<void, string, SkillStoreServices> => {
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
 
@@ -547,7 +551,7 @@ export const run = (args: string, ui: CliUi, cwd: string): Effect.Effect<void, s
         source: undefined,
         target: undefined,
       };
-    }).pipe(Effect.provide(NodePath.layer));
+    });
 
     switch (action.kind) {
       case 'Help':

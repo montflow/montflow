@@ -1,7 +1,5 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Effect, Layer, Result, Schema } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Layer, Path, Result, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Cli from '../index.js';
 import * as Interactive from '../../interactive/index.js';
@@ -98,19 +96,20 @@ const decode = (raw: string, name: string): Prompts.Prompt => {
  * A repo root with the shipped skills installed, so the `execute` doctor gate
  * passes. Most cases need that; the gate itself has its own cases below.
  */
-const readyRoot = (): Promise<string> =>
-  Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-prompts-scratch-')));
-    yield* Doctor.runDoctor(root);
+const readyRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-prompts-scratch-' });
+  yield* Doctor.runDoctor(root);
 
-    return root;
-  }).pipe(Effect.runPromise);
+  return root;
+});
 
 /** A repo root with no `.agents/skills/` at all. */
-const bareRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'mf-prompts-bare-'));
+const bareRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
 
-const cleanup = (root: string): Effect.Effect<void> =>
-  Effect.promise(() => rm(root, { recursive: true, force: true }));
+  return yield* fs.makeTempDirectoryScoped({ prefix: 'mf-prompts-bare-' });
+});
 
 /** Notify-only UI: dialogs reject so any prompt attempt fails the test. */
 const scriptedUi = (notifies: Array<string>): Interactive.InteractiveUi => ({
@@ -192,7 +191,7 @@ Vitest.describe('Cli.parseCliArgs execute and inspect', () => {
 Vitest.describe('Cli.run inspect', () => {
   Vitest.it.effect('notifies a table of the variables and their effective values', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const notifies: Array<string> = [];
       yield* Cli.run(
         'inspect commit-message files=src/',
@@ -207,13 +206,12 @@ Vitest.describe('Cli.run inspect', () => {
       Vitest.expect(table).toContain('files');
       Vitest.expect(table).toContain('src/');
       Vitest.expect(table).toContain('1 required, 1 optional');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('names the required values that are still missing', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const notifies: Array<string> = [];
       yield* Cli.run(
         'inspect commit-message',
@@ -222,13 +220,12 @@ Vitest.describe('Cli.run inspect', () => {
         recordingExecutor([]),
       ).pipe(Effect.provide(stubLayer({ 'commit-message': promptRaw })));
       Vitest.expect(notifies[0]).toContain('Missing required values: files');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('fails for an unknown prompt', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
 
       const error = yield* Cli.run(
         'inspect nope',
@@ -238,15 +235,14 @@ Vitest.describe('Cli.run inspect', () => {
       ).pipe(Effect.provide(stubLayer({})), Effect.flip);
 
       Vitest.expect(error).toContain("Unknown prompt 'nope'");
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
 
 Vitest.describe('Cli.run execute', () => {
   Vitest.it.effect('runs the prompt on the given model and notifies the reply', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const notifies: Array<string> = [];
       const seen: Array<PromptExecute.ExecutionRequest> = [];
       yield* Cli.run(
@@ -261,13 +257,12 @@ Vitest.describe('Cli.run execute', () => {
       // The optional scope is unanswered, so the else branch is what runs.
       Vitest.expect(seen[0]?.text).toContain('Scope: all.');
       Vitest.expect(notifies).toStrictEqual(['agent replied']);
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('takes the then branch when the optional value is supplied', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
       yield* Cli.run(
         'execute commit-message --model p/m files=src scope=packages/core',
@@ -276,13 +271,12 @@ Vitest.describe('Cli.run execute', () => {
         recordingExecutor(seen),
       ).pipe(Effect.provide(stubLayer({ 'commit-message': promptRaw })));
       Vitest.expect(seen[0]?.text).toContain('Scope: packages/core');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('fails with the model message when neither caller nor prompt pins one', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
 
       const error = yield* Cli.run(
         'execute commit-message files=src',
@@ -293,13 +287,12 @@ Vitest.describe('Cli.run execute', () => {
 
       Vitest.expect(error).toContain('has no model');
       Vitest.expect(error).toContain('--model provider/model-id');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('runs on the prompt pinned model when the caller passes none', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
       yield* Cli.run(
         'execute commit-message files=src',
@@ -308,13 +301,12 @@ Vitest.describe('Cli.run execute', () => {
         recordingExecutor(seen),
       ).pipe(Effect.provide(stubLayer({ 'commit-message': pinnedRaw })));
       Vitest.expect(seen[0]?.model).toBe('pinned/model');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('fails with the variables message, naming each gap and the fix', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
 
       const error = yield* Cli.run(
@@ -328,13 +320,12 @@ Vitest.describe('Cli.run execute', () => {
       Vitest.expect(error).toContain('needs 1 required value.');
       Vitest.expect(error).toContain('files=<value>');
       Vitest.expect(error).toContain('"required": false');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('stops at the doctor gate, before any run, when skills are absent', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(bareRoot);
+      const root = yield* bareRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
 
       const error = yield* Cli.run(
@@ -347,19 +338,17 @@ Vitest.describe('Cli.run execute', () => {
       Vitest.expect(seen).toStrictEqual([]);
       Vitest.expect(error).toContain('Prompts skills are not ready');
       Vitest.expect(error).toContain(Doctor.SKILL_NAMES[0]);
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('stops at the doctor gate when an installed skill has drifted', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
-      yield* Effect.promise(() =>
-        writeFile(
-          join(root, '.agents', 'skills', Doctor.SKILL_NAMES[0], 'SKILL.md'),
-          'out of date\n',
-          'utf8',
-        ),
+      const root = yield* readyRoot;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* fs.writeFileString(
+        path.join(root, '.agents', 'skills', Doctor.SKILL_NAMES[0], 'SKILL.md'),
+        'out of date\n',
       );
       const seen: Array<PromptExecute.ExecutionRequest> = [];
 
@@ -372,15 +361,14 @@ Vitest.describe('Cli.run execute', () => {
 
       Vitest.expect(seen).toStrictEqual([]);
       Vitest.expect(error).toContain('differs from the package');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
 
 Vitest.describe('Cli.run doctor', () => {
   Vitest.it.effect('fails with the gate message in check mode on a bare repo', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(bareRoot);
+      const root = yield* bareRoot;
       const notifies: Array<string> = [];
 
       const error = yield* Cli.run(
@@ -392,27 +380,25 @@ Vitest.describe('Cli.run doctor', () => {
 
       Vitest.expect(notifies[0]).toContain('not usable');
       Vitest.expect(error).toContain('Prompts skills are not ready');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('repairs and succeeds without --check', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(bareRoot);
+      const root = yield* bareRoot;
       const notifies: Array<string> = [];
       yield* Cli.run('doctor', scriptedUi(notifies), root, recordingExecutor([])).pipe(
         Effect.provide(stubLayer({})),
       );
       Vitest.expect(notifies[0]).toContain('repaired');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
 
 Vitest.describe('Cli.run conditional render and execute', () => {
   Vitest.it.effect('renders the yes path exactly as the interactive answers', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const notifies: Array<string> = [];
       yield* Cli.run(
         'render branch isolated=yes origin=main',
@@ -421,13 +407,12 @@ Vitest.describe('Cli.run conditional render and execute', () => {
         recordingExecutor([]),
       ).pipe(Effect.provide(stubLayer({ branch: branchRaw })));
       Vitest.expect(notifies[0]).toBe('Isolated: yes. Origin: main.');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('ignores a value for a hidden variable when rendering', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const notifies: Array<string> = [];
       yield* Cli.run(
         'render branch isolated=no origin=main',
@@ -436,13 +421,12 @@ Vitest.describe('Cli.run conditional render and execute', () => {
         recordingExecutor([]),
       ).pipe(Effect.provide(stubLayer({ branch: branchRaw })));
       Vitest.expect(notifies[0]).toBe('Isolated: no. No origin.');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('refuses a select value outside its options when rendering', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
 
       const error = yield* Cli.run(
         'render branch isolated=yes origin=maybe',
@@ -455,13 +439,12 @@ Vitest.describe('Cli.run conditional render and execute', () => {
       Vitest.expect(error).toContain("'origin'");
       Vitest.expect(error).toContain('select');
       Vitest.expect(error).toContain('current, main');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('executes the yes path with the same rendered text as render', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
       yield* Cli.run(
         'execute branch --model p/m isolated=yes origin=main',
@@ -470,13 +453,12 @@ Vitest.describe('Cli.run conditional render and execute', () => {
         recordingExecutor(seen),
       ).pipe(Effect.provide(stubLayer({ branch: branchRaw })));
       Vitest.expect(seen[0]?.text).toBe('Isolated: yes. Origin: main.');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('executes the no path and drops the hidden answer', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
       yield* Cli.run(
         'execute branch --model p/m isolated=no origin=main',
@@ -485,13 +467,12 @@ Vitest.describe('Cli.run conditional render and execute', () => {
         recordingExecutor(seen),
       ).pipe(Effect.provide(stubLayer({ branch: branchRaw })));
       Vitest.expect(seen[0]?.text).toBe('Isolated: no. No origin.');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('refuses a select value outside its options when executing', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
 
       const error = yield* Cli.run(
@@ -505,15 +486,14 @@ Vitest.describe('Cli.run conditional render and execute', () => {
       Vitest.expect(error).toContain("'maybe'");
       Vitest.expect(error).toContain("'origin'");
       Vitest.expect(error).toContain('current, main');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
 
 Vitest.describe('Cli.run confirm render and execute', () => {
   Vitest.it.effect('renders the yes path and gates the dependent', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const notifies: Array<string> = [];
       yield* Cli.run(
         'render confirm flag=yes child=extra',
@@ -522,13 +502,12 @@ Vitest.describe('Cli.run confirm render and execute', () => {
         recordingExecutor([]),
       ).pipe(Effect.provide(stubLayer({ confirm: confirmRaw })));
       Vitest.expect(notifies[0]).toBe('Flag: yes. Child: extra.');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('accepts an unchecked confirm as the empty answer', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const notifies: Array<string> = [];
       yield* Cli.run(
         'render confirm flag=',
@@ -537,13 +516,12 @@ Vitest.describe('Cli.run confirm render and execute', () => {
         recordingExecutor([]),
       ).pipe(Effect.provide(stubLayer({ confirm: confirmRaw })));
       Vitest.expect(notifies[0]).toBe('Flag: .');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('refuses any other confirm value when rendering', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
 
       const error = yield* Cli.run(
         'render confirm flag=no',
@@ -556,13 +534,12 @@ Vitest.describe('Cli.run confirm render and execute', () => {
       Vitest.expect(error).toContain("'flag'");
       Vitest.expect(error).toContain('confirm');
       Vitest.expect(error).toContain("'yes'");
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('executes the yes path with the same rendered text as render', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
       yield* Cli.run(
         'execute confirm --model p/m flag=yes child=extra',
@@ -571,13 +548,12 @@ Vitest.describe('Cli.run confirm render and execute', () => {
         recordingExecutor(seen),
       ).pipe(Effect.provide(stubLayer({ confirm: confirmRaw })));
       Vitest.expect(seen[0]?.text).toBe('Flag: yes. Child: extra.');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('refuses any other confirm value when executing', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const seen: Array<PromptExecute.ExecutionRequest> = [];
 
       const error = yield* Cli.run(
@@ -591,7 +567,6 @@ Vitest.describe('Cli.run confirm render and execute', () => {
       Vitest.expect(error).toContain("'no'");
       Vitest.expect(error).toContain("'flag'");
       Vitest.expect(error).toContain('confirm');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });

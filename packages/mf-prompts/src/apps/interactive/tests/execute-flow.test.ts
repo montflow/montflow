@@ -1,7 +1,5 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Effect } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, FileSystem, Path } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Doctor from '../../doctor/index.js';
 import * as Interactive from '../index.js';
@@ -36,19 +34,20 @@ const pinned: Prompts.Prompt = Prompts.make(
 );
 
 /** A repo root with the shipped skills installed, so the doctor gate passes. */
-const readyRoot = (): Promise<string> =>
-  Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-prompts-')));
-    yield* Doctor.runDoctor(root);
+const readyRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-prompts-' });
+  yield* Doctor.runDoctor(root);
 
-    return root;
-  }).pipe(Effect.runPromise);
+  return root;
+});
 
 /** A repo root with no installed skills. */
-const bareRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'mf-prompts-bare-'));
+const bareRoot = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
 
-const cleanup = (root: string): Effect.Effect<void> =>
-  Effect.promise(() => rm(root, { recursive: true, force: true }));
+  return yield* fs.makeTempDirectoryScoped({ prefix: 'mf-prompts-bare-' });
+});
 
 /** One scripted dialog answer, and everything it was asked. */
 interface Script {
@@ -112,7 +111,7 @@ const models: ReadonlyArray<Interactive.ModelOption> = [
 Vitest.describe('Interactive.executeFlow', () => {
   Vitest.it.effect('fills the required value and runs on the picked model', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
 
       const script: Script = {
         inputs: ['src/', ''],
@@ -130,13 +129,12 @@ Vitest.describe('Interactive.executeFlow', () => {
       // The optional scope is asked for but may be left blank.
       Vitest.expect(script.runs[0]?.text).toContain('Scope: all.');
       Vitest.expect(script.notifies).toContain('agent replied');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('uses the prompt pinned model without asking', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const asked: Array<string> = [];
       const script: Script = { inputs: ['src/'], selects: [], notifies: [], runs: [] };
 
@@ -157,13 +155,12 @@ Vitest.describe('Interactive.executeFlow', () => {
       Vitest.expect(script.runs[0]?.model).toBe('pinned/model');
       // Only the variable is asked for; the model is never a question.
       Vitest.expect(asked).toStrictEqual(['files (1 of 1)']);
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('uses the optional value when one is supplied', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
 
       const script: Script = {
         inputs: ['src/', 'packages/core'],
@@ -175,13 +172,12 @@ Vitest.describe('Interactive.executeFlow', () => {
       const { ui } = scripted(script);
       yield* Interactive.executeFlow(ui, root, prompt, models, {}, recorder(script));
       Vitest.expect(script.runs[0]?.text).toContain('Scope: packages/core');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('does not ask for a value supplied on the command line', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const asked: Array<string> = [];
       const script: Script = { inputs: [], selects: ['opencode-go/fast'], notifies: [], runs: [] };
 
@@ -208,13 +204,12 @@ Vitest.describe('Interactive.executeFlow', () => {
       );
       Vitest.expect(asked).toStrictEqual([]);
       Vitest.expect(script.runs[0]?.text).toContain('Scope: src/');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('fails before filling when the skills are not ready', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(bareRoot);
+      const root = yield* bareRoot;
       const script: Script = { inputs: ['src/'], notifies: [], runs: [] };
       const { ui } = scripted(script);
 
@@ -229,19 +224,17 @@ Vitest.describe('Interactive.executeFlow', () => {
 
       Vitest.expect(script.runs).toStrictEqual([]);
       Vitest.expect(error).toContain('Prompts skills are not ready');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('fails before running when a skill has drifted', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
-      yield* Effect.promise(() =>
-        writeFile(
-          join(root, '.agents', 'skills', Doctor.SKILL_NAMES[0], 'SKILL.md'),
-          'out of date\n',
-          'utf8',
-        ),
+      const root = yield* readyRoot;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* fs.writeFileString(
+        path.join(root, '.agents', 'skills', Doctor.SKILL_NAMES[0], 'SKILL.md'),
+        'out of date\n',
       );
       const script: Script = { inputs: ['src/'], notifies: [], runs: [] };
       const { ui } = scripted(script);
@@ -257,13 +250,12 @@ Vitest.describe('Interactive.executeFlow', () => {
 
       Vitest.expect(script.runs).toStrictEqual([]);
       Vitest.expect(error).toContain('differs from the package');
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('fails with the required-value message when the user cancels that field', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const script: Script = { inputs: [], notifies: [], runs: [] };
       const { ui } = scripted(script);
 
@@ -278,13 +270,12 @@ Vitest.describe('Interactive.executeFlow', () => {
 
       Vitest.expect(script.runs).toStrictEqual([]);
       Vitest.expect(error).toBe(Interactive.CANCELLED);
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('surfaces a model error rather than running with an unusable label', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(readyRoot);
+      const root = yield* readyRoot;
       const script: Script = { inputs: ['src/', ''], selects: [], notifies: [], runs: [] };
       const { ui } = scripted(script);
 
@@ -299,8 +290,7 @@ Vitest.describe('Interactive.executeFlow', () => {
 
       Vitest.expect(script.runs).toStrictEqual([]);
       Vitest.expect(error).toContain("Unknown model 'nope'.");
-      yield* cleanup(root);
-    }),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
 

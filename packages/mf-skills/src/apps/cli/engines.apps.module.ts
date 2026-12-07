@@ -87,7 +87,7 @@ export const resolveListStatus = (
 export const list = (
   scope: StoreScope,
   options: ListOptions = {},
-): Effect.Effect<ReadonlyArray<Skill.Skill>, never> =>
+): Effect.Effect<ReadonlyArray<Skill.Skill>, never, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const skills = yield* SkillStore.list(rootOf(scope));
     const status = options.status;
@@ -111,7 +111,10 @@ export const list = (
  * @param name - skill directory name
  * @returns Effect resolving to the file contents, failing on unknown names
  */
-export const load = (scope: StoreScope, name: string): Effect.Effect<string, string> =>
+export const load = (
+  scope: StoreScope,
+  name: string,
+): Effect.Effect<string, string, SkillStore.StoreServices> =>
   SkillStore.readRaw(rootOf(scope), name);
 
 /** Verification outcome for one skill. */
@@ -144,7 +147,7 @@ const missingSkill: Skill.VerifyResult = {
 export const verify = (
   scope: StoreScope,
   name: string | undefined,
-): Effect.Effect<VerifyReport, string> =>
+): Effect.Effect<VerifyReport, string, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const root = rootOf(scope);
     const targets = name === undefined ? yield* SkillStore.names(root) : [name];
@@ -179,7 +182,10 @@ export const verify = (
  * @param input - skill fields
  * @returns Effect resolving to the saved skill, failing on invalid fields
  */
-export const create = (scope: StoreScope, input: CreateInput): Effect.Effect<Skill.Skill, string> =>
+export const create = (
+  scope: StoreScope,
+  input: CreateInput,
+): Effect.Effect<Skill.Skill, string, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     if (!Skill.isValidName(input.name)) {
       return yield* Effect.fail(
@@ -212,7 +218,10 @@ export const create = (scope: StoreScope, input: CreateInput): Effect.Effect<Ski
  * @param input - fields to change
  * @returns Effect resolving to the saved skill, failing on unknown names
  */
-export const modify = (scope: StoreScope, input: ModifyInput): Effect.Effect<Skill.Skill, string> =>
+export const modify = (
+  scope: StoreScope,
+  input: ModifyInput,
+): Effect.Effect<Skill.Skill, string, SkillStore.StoreServices> =>
   Effect.gen(function* () {
     const root = rootOf(scope);
     const skills = yield* SkillStore.list(root);
@@ -247,5 +256,7 @@ export const modify = (scope: StoreScope, input: ModifyInput): Effect.Effect<Ski
  * @param name - skill directory name
  * @returns Effect completing once removed, failing on unknown names
  */
-export const remove = (scope: StoreScope, name: string): Effect.Effect<void, string> =>
-  SkillStore.remove(rootOf(scope), name);
+export const remove = (
+  scope: StoreScope,
+  name: string,
+): Effect.Effect<void, string, SkillStore.StoreServices> => SkillStore.remove(rootOf(scope), name);

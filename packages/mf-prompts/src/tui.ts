@@ -1,10 +1,8 @@
-// oxlint-disable-next-line montflow/no-node-platform-imports -- this TUI entry is the composition root for its plugin store.
-import { readdir, readFile } from 'node:fs/promises';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- the TUI entry resolves its store path during host setup.
-import path from 'node:path';
 import type { TuiPlugin } from '@montflow/opencode';
 import { type PickerContext, registerPicker } from '@montflow/opencode/tui';
-import { Cause, Effect, Result, Schema } from 'effect';
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
+import * as NodePath from '@effect/platform-node/NodePath';
+import { Cause, Effect, FileSystem, Layer, Path, Result, Schema } from 'effect';
 import * as Prompts from './modules/prompts/index.js';
 import { ID, COMMAND_NAME } from './server.js';
 
@@ -14,59 +12,63 @@ const PROMPTS_DIR = ['.agents', '@montflow', 'prompts'] as const;
 /** Legacy store directory segments. */
 const LEGACY_PROMPTS_DIR = ['.agents', '@montflow', 'pi-prompts'] as const;
 
-/** A prompt file could not be read; the picker skips it. */
-class PromptFileUnreadable extends Schema.TaggedError<PromptFileUnreadable>()(
-  'Tui.PromptFileUnreadable',
-  { cause: Schema.Unknown },
-) {}
-
-/** A prompt store directory could not be listed; the picker treats it as absent. */
-class PromptStoreUnreadable extends Schema.TaggedError<PromptStoreUnreadable>()(
-  'Tui.PromptStoreUnreadable',
-  { cause: Schema.Unknown },
-) {}
+/** Platform services for the plugin's store reads, provided at this entry. */
+const PlatformLive = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
 /** Read one prompt file, or undefined when it is absent or not decodable. */
-const readPrompt = async (root: string, file: string): Promise<Prompts.Prompt | undefined> => {
-  const raw = await Effect.tryPromise({
-    try: () => readFile(path.join(root, file), 'utf8'),
-    catch: (cause) => new PromptFileUnreadable({ cause }),
-  }).pipe(
-    Effect.orElseSucceed(() => undefined),
-    Effect.runPromise,
-  );
+const readPrompt = (
+  root: string,
+  file: string,
+): Effect.Effect<Prompts.Prompt | undefined, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
 
-  if (raw === undefined) return undefined;
+    const raw = yield* fs
+      .readFileString(path.join(root, file))
+      .pipe(Effect.orElseSucceed(() => undefined));
 
-  const decoded = Schema.decodeUnknownResult(Prompts.FromJson)(raw);
+    if (raw === undefined) return undefined;
 
-  return Result.isSuccess(decoded) ? decoded.success : undefined;
-};
+    const decoded = Schema.decodeUnknownResult(Prompts.FromJson)(raw);
+
+    return Result.isSuccess(decoded) ? decoded.success : undefined;
+  });
 
 /** Read every prompt under a store root, or undefined when the root is absent. */
-const readPrompts = async (root: string): Promise<ReadonlyArray<Prompts.Prompt> | undefined> => {
-  const entries = await Effect.tryPromise({
-    try: () => readdir(root),
-    catch: (cause) => new PromptStoreUnreadable({ cause }),
-  }).pipe(
-    Effect.orElseSucceed(() => undefined),
-    Effect.runPromise,
-  );
+const readPrompts = (
+  root: string,
+): Effect.Effect<
+  ReadonlyArray<Prompts.Prompt> | undefined,
+  never,
+  FileSystem.FileSystem | Path.Path
+> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const entries = yield* fs.readDirectory(root).pipe(Effect.orElseSucceed(() => undefined));
 
-  if (entries === undefined) return undefined;
-  const files = entries.filter((entry) => entry.endsWith('.json')).toSorted();
-  const prompts = await Promise.all(files.map((file) => readPrompt(root, file)));
+    if (entries === undefined) return undefined;
 
-  return prompts.filter((prompt): prompt is Prompts.Prompt => prompt !== undefined);
-};
+    const files = entries.filter((entry) => entry.endsWith('.json')).toSorted();
 
-const loadPrompts = async (directory: string): Promise<ReadonlyArray<Prompts.Prompt>> => {
-  const current = await readPrompts(path.join(directory, ...PROMPTS_DIR));
+    const prompts = yield* Effect.forEach(files, (file) => readPrompt(root, file), {
+      concurrency: 'unbounded',
+    });
 
-  if (current !== undefined) return current;
+    return prompts.filter((prompt): prompt is Prompts.Prompt => prompt !== undefined);
+  });
 
-  return (await readPrompts(path.join(directory, ...LEGACY_PROMPTS_DIR))) ?? [];
-};
+const loadPrompts = (
+  directory: string,
+): Effect.Effect<ReadonlyArray<Prompts.Prompt>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const current = yield* readPrompts(path.join(directory, ...PROMPTS_DIR));
+
+    if (current !== undefined) return current;
+
+    return (yield* readPrompts(path.join(directory, ...LEGACY_PROMPTS_DIR))) ?? [];
+  });
 
 /** Ask for a text variable, re-asking when a required answer is blank. */
 const askText = async (
@@ -99,7 +101,8 @@ export default {
       title: 'Prompts',
       description: 'Pick a stored prompt',
       group: 'Prompts',
-      loadItems: loadPrompts,
+      loadItems: (directory) =>
+        loadPrompts(directory).pipe(Effect.provide(PlatformLive), Effect.runPromise),
       formatItem: (prompt: Prompts.Prompt) => ({
         title: prompt.name,
         value: prompt,

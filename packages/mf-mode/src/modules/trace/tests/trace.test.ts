@@ -1,12 +1,8 @@
-import * as Fs from 'node:fs';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, Path } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
 import { buildModel, parseTrace } from '../index.js';
-
-const EXAMPLE = NodePath.resolve(
-  import.meta.dirname,
-  '../../../../skills/mf-mode-observe/references/example.trace.jsonl',
-);
 
 /** A trace written by hand: two overlapping workers, one open phase, one bad line. */
 const HAND = [
@@ -173,45 +169,61 @@ Vitest.describe('trace', () => {
     });
   });
 
-  Vitest.it('reads the shipped example: three workers, CI, three PRs', () => {
-    const model = buildModel(parseTrace(Fs.readFileSync(EXAMPLE, 'utf8')));
-    Vitest.expect(model.problems).toEqual([]);
-    Vitest.expect(model.lanes.map((lane) => lane.id)).toEqual(['lead', 'w23', 'w24', 'w25', 'ci']);
-    Vitest.expect(model.workers.map((w) => [w.id, w.outputs])).toEqual([
-      ['w23', ['pr:#55']],
-      ['w24', ['pr:#57']],
-      ['w25', ['pr:#56']],
-    ]);
-    Vitest.expect(model.leadCalls).toBe(33);
-    const { story } = model;
-    Vitest.expect(story.playbook).toBe('feature');
-    Vitest.expect(story.steps.map((step) => step.id)).toEqual([
-      'investigate',
-      'spawn-23',
-      'watch-23',
-      'spawn-24-25',
-      'watch',
-      'verify',
-    ]);
-    const step = (id: string) => story.steps.find((s) => s.id === id);
-    Vitest.expect(step('spawn-23')?.workers).toMatchObject([
-      {
-        id: 'w23',
-        outputs: [
-          { ref: 'branch:feat/provider-integration' },
-          { ref: 'pr:#55', note: 'CI passed', fail: false },
-        ],
-      },
-    ]);
-    Vitest.expect(step('spawn-24-25')?.workers.map((w) => w.id)).toEqual(['w24', 'w25']);
-    Vitest.expect(step('spawn-24-25')?.workers[1]?.outputs).toEqual([
-      { ref: 'branch:feat/provider-gaps', note: '', fail: false },
-      { ref: 'issue:#34', note: 'no provider delete', fail: true },
-      { ref: 'pr:#56', note: 'CI passed', fail: false },
-    ]);
-    Vitest.expect(story.links).toEqual([
-      { from: 'pr:#55', to: 'pr:#56', label: 'stacked on', fail: false },
-      { from: 'pr:#55', to: 'pr:#57', label: 'stacked on', fail: false },
-    ]);
-  });
+  Vitest.it.effect('reads the shipped example: three workers, CI, three PRs', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+
+      const example = path.resolve(
+        import.meta.dirname,
+        '../../../../skills/mf-mode-observe/references/example.trace.jsonl',
+      );
+
+      const model = buildModel(parseTrace(yield* fs.readFileString(example)));
+      Vitest.expect(model.problems).toEqual([]);
+      Vitest.expect(model.lanes.map((lane) => lane.id)).toEqual([
+        'lead',
+        'w23',
+        'w24',
+        'w25',
+        'ci',
+      ]);
+      Vitest.expect(model.workers.map((w) => [w.id, w.outputs])).toEqual([
+        ['w23', ['pr:#55']],
+        ['w24', ['pr:#57']],
+        ['w25', ['pr:#56']],
+      ]);
+      Vitest.expect(model.leadCalls).toBe(33);
+      const { story } = model;
+      Vitest.expect(story.playbook).toBe('feature');
+      Vitest.expect(story.steps.map((step) => step.id)).toEqual([
+        'investigate',
+        'spawn-23',
+        'watch-23',
+        'spawn-24-25',
+        'watch',
+        'verify',
+      ]);
+      const step = (id: string) => story.steps.find((s) => s.id === id);
+      Vitest.expect(step('spawn-23')?.workers).toMatchObject([
+        {
+          id: 'w23',
+          outputs: [
+            { ref: 'branch:feat/provider-integration' },
+            { ref: 'pr:#55', note: 'CI passed', fail: false },
+          ],
+        },
+      ]);
+      Vitest.expect(step('spawn-24-25')?.workers.map((w) => w.id)).toEqual(['w24', 'w25']);
+      Vitest.expect(step('spawn-24-25')?.workers[1]?.outputs).toEqual([
+        { ref: 'branch:feat/provider-gaps', note: '', fail: false },
+        { ref: 'issue:#34', note: 'no provider delete', fail: true },
+        { ref: 'pr:#56', note: 'CI passed', fail: false },
+      ]);
+      Vitest.expect(story.links).toEqual([
+        { from: 'pr:#55', to: 'pr:#56', label: 'stacked on', fail: false },
+        { from: 'pr:#55', to: 'pr:#57', label: 'stacked on', fail: false },
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

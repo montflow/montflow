@@ -13,9 +13,6 @@ export default defineConfig({
     // tests that consume it (see @montflow/prompts' embedded-payload test).
     '**/*.generated.ts',
     '**/node_modules/**',
-    // Build-time scripts are composition roots, not library code: they run
-    // once, never ship, and are free to touch the platform directly.
-    '**/scripts/**',
     'tooling/oxlint/anti-slop/**',
   ],
   env: {
@@ -82,7 +79,66 @@ export default defineConfig({
     'montflow/no-math-random': 'error',
     'montflow/no-native-date': 'error',
     'montflow/no-native-json': 'error',
-    'montflow/no-node-platform-imports': 'error',
+    'montflow/no-bun-global': 'error',
+    // Ban every Node and Bun built-in import. Each specific group names its
+    // Effect replacement; the catch-all covers the rest. oxlint reports every
+    // pattern that matches, and it has no negative lookahead, so the catch-all
+    // enumerates the built-ins it covers and omits the seven with their own group.
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            regex: '^(?:node:)?fs(?:/.*)?$',
+            caseSensitive: true,
+            message: 'Use the `FileSystem` service from "effect/FileSystem", provided at the composition root.',
+          },
+          {
+            regex: '^(?:node:)?path(?:/.*)?$',
+            caseSensitive: true,
+            message: 'Use the `Path` service from "effect/Path", provided at the composition root.',
+          },
+          {
+            regex: '^(?:node:)?url$',
+            caseSensitive: true,
+            message: 'Use `Path.fromFileUrl` or `Path.toFileUrl` from "effect/Path". The global `URL` class needs no import.',
+          },
+          {
+            regex: '^(?:node:)?crypto(?:/.*)?$',
+            caseSensitive: true,
+            message: 'Use the Effect crypto modules from "effect/Crypto" (`Digest`, `SecureRandom`), or "effect/Random" for random values.',
+          },
+          {
+            regex: '^(?:node:)?child_process(?:/.*)?$',
+            caseSensitive: true,
+            message: 'Use `ChildProcessSpawner` from "effect/process/ChildProcessSpawner", provided at the composition root.',
+          },
+          {
+            regex: '^(?:node:)?sqlite(?:/.*)?$|^bun:sqlite$',
+            caseSensitive: true,
+            message: 'Use `SqlClient` from "effect/sql" with a driver layer, provided at the composition root.',
+          },
+          {
+            regex: '^(?:node:)?os(?:/.*)?$',
+            caseSensitive: true,
+            message: 'Use "effect/Config" for environment values and "effect/net" for network interfaces.',
+          },
+          {
+            regex: '^bun$',
+            caseSensitive: true,
+            message: 'Use the Effect service that wraps the operation (search "effect/" and "@effect/platform-bun"), provided at the composition root.',
+          },
+          {
+            regex: '^(?:node:(?:test|sea)|(?:node:)?(?:assert|async_hooks|buffer|cluster|console|constants|dgram|diagnostics_channel|dns|domain|events|http|http2|https|inspector|module|net|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|util|v8|vm|wasi|worker_threads|zlib))(?:/.*)?$',
+            message: 'Use the Effect service that wraps this module (search "effect/" and "@effect/platform-node" or "@effect/platform-bun"), provided at the composition root.',
+          },
+          {
+            regex: '^bun(?::(?:test|ffi|jsc|wrap))?$',
+            message: 'Use the Effect service that wraps this Bun module (search "effect/" and "@effect/platform-bun"), provided at the composition root.',
+          },
+        ],
+      },
+    ],
     'montflow/no-process-env': 'error',
     'montflow/no-silent-ignore': 'error',
     'montflow/no-switch-on-tag': 'error',
@@ -91,7 +147,6 @@ export default defineConfig({
       'error',
       { packages: [{ name: 'effect', barrels: ['effect', 'effect/testing', 'effect/*'] }] },
     ],
-    'montflow/require-colocated-module-tests': 'error',
     'montflow/require-module-index': 'error',
     // Enabled per package through overrides, see the rollout in issue #75.
     'montflow/no-nullish-types': 'off',
@@ -131,27 +186,6 @@ export default defineConfig({
         'montflow/no-clock-access': 'off',
         'montflow/no-math-random': 'off',
         'montflow/no-timers': 'off',
-      },
-    },
-    {
-      // @montflow/tooling-pack is a composition root: its whole job is reading
-      // workspace manifests from disk and generating Git-install artifacts.
-      // There is no Effect runtime to provide a platform layer to, and the rule
-      // explicitly sanctions suppressing it where the platform is touched at
-      // the root.
-      files: ['tooling/pack/**'],
-      rules: {
-        'montflow/no-node-platform-imports': 'off',
-      },
-    },
-    {
-      // Oxlint rule visitors run synchronously inside the linter process.
-      // There is no Effect runtime to provide FileSystem or Path to.
-      files: ['packages/linting/src/rules/**'],
-      rules: {
-        'montflow/no-node-platform-imports': 'off',
-        // Each rule's RuleTester lives beside the rule, as no-timers.test.ts does.
-        'montflow/require-colocated-module-tests': 'off',
       },
     },
   ],

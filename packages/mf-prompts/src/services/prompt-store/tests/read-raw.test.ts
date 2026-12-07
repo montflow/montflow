@@ -1,6 +1,5 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Path } from 'effect';
-import * as Fs from 'node:fs';
 import * as Vitest from '@effect/vitest';
 import { PromptStore } from '../index.js';
 
@@ -60,7 +59,7 @@ Vitest.describe('PromptStore.readRaw runtime', () => {
       yield* fs.makeDirectory(dir, { recursive: true });
       const file = path.join(dir, 'commit.json');
       yield* fs.writeFileString(file, '{"name":"commit"}\n');
-      Fs.chmodSync(file, 0o000);
+      yield* fs.chmod(file, 0o000);
 
       const store = yield* PromptStore.PromptStore;
       const error = yield* store.readRaw(cwd, 'commit').pipe(Effect.flip);
@@ -70,7 +69,7 @@ Vitest.describe('PromptStore.readRaw runtime', () => {
       Vitest.expect(error.path).toBe(file);
       Vitest.expect(error.cause).toBeDefined();
 
-      Fs.chmodSync(file, 0o644);
+      yield* fs.chmod(file, 0o644);
     }).pipe(Effect.provide(StoreLive)),
   );
 });

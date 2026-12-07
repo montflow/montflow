@@ -1,8 +1,8 @@
+import { NodeStdio } from '@effect/platform-node';
 import type { ServerPorts } from '@montflow/opencode';
 import { Effect, Schema } from 'effect';
 import type { Scope } from 'effect';
-// oxlint-disable-next-line montflow/no-node-platform-imports -- the slash command is the update-wizard composition seam; only it touches stdin.
-import { createInterface } from 'node:readline';
+import { Stdio } from 'effect/Stdio';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
 import * as UpdateWizard from './update-wizard/index.js';
@@ -559,22 +559,6 @@ const renderMode = (action: {
 /** True when stdin is a real terminal, so a bare `update <name>` can auto-wizard. */
 const isTtyNow = (): boolean => process.stdin.isTTY ?? false;
 
-/** Read one line from stdin; the slash command's sole interactive input seam. */
-const readLineReader: UpdateWizard.WizardInput['readLine'] = (prompt) =>
-  Effect.callback<string, UpdateWizard.WizardCancel>((resume) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    rl.question(prompt, (line: string) => {
-      rl.close();
-      resume(Effect.succeed(line));
-    });
-    rl.on('SIGINT', () => {
-      rl.close();
-      resume(Effect.fail(new UpdateWizard.WizardCancel('cancel')));
-    });
-
-    return Effect.void;
-  });
-
 /**
  * Run one parsed args string end to end: parse, execute, render, notify.
  * @param args - raw slash-command args
@@ -586,7 +570,7 @@ export const run = (
   args: string,
   ui: CliUi,
   cwd: string,
-): Effect.Effect<void, string, Engines.EngineDeps> => {
+): Effect.Effect<void, string, Engines.EngineDeps | Stdio> => {
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
 
@@ -692,12 +676,14 @@ export const run = (
         if (action.target === undefined)
           return yield* Effect.fail('usage: update requires a target');
 
+        const stdio = yield* Stdio;
+
         const result =
           action.wizard || (action.ref === undefined && !action.latest && isTtyNow())
             ? yield* Engines.updateWizard({ cwd, dir: action.dir }, action.target, {
                 force: action.force,
                 invocation: INVOCATION,
-                readLine: readLineReader,
+                readLine: (prompt) => UpdateWizard.readStdinLine(stdio, prompt),
               })
             : yield* Engines.update({ cwd, dir: action.dir }, action.target, {
                 force: action.force,
@@ -802,6 +788,7 @@ export const register = (ports: ServerPorts): Effect.Effect<void, never, Scope.S
     execute: (invocation) =>
       run(invocation.prompt.text, { notify }, ports.cwd).pipe(
         Effect.provide(Engines.Live),
+        Effect.provide(NodeStdio.layer),
         Effect.catch((message) => Effect.sync(() => notify(message))),
       ),
   });

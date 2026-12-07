@@ -1,40 +1,40 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import { FallbackStore, FallbackTrigger, ModelChain } from '../../../modules/index.js';
 import { status } from '../index.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
 
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    return yield* use(root);
   });
 
-const seedStore = (root: string, text: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const target = FallbackStore.file(root);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, text, 'utf8');
+const seedStore = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = yield* FallbackStore.file(root);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFileString(target, text);
   });
 
 /** Write the legacy plugin options entry the host used to read. */
-const seedOptions = (root: string, options: string): Effect.Effect<void> =>
-  Effect.promise(() =>
-    writeFile(
-      join(root, 'opencode.jsonc'),
+const seedOptions = (root: string, options: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.writeFileString(
+      path.join(root, 'opencode.jsonc'),
       `{"plugins":[{"package":"@montflow/model-fallback","options":${options}}]}\n`,
-      'utf8',
-    ),
-  );
+    );
+  });
 
-Vitest.describe('Engines.status runtime', () => {
-  Vitest.it.effect('reports ok for a valid store, with the full shape', () =>
+Vitest.layer(NodeServices.layer)('Engines.status runtime', (it) => {
+  it.effect('reports ok for a valid store, with the full shape', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
@@ -43,7 +43,7 @@ Vitest.describe('Engines.status runtime', () => {
 
         Vitest.expect(result).toStrictEqual({
           ok: true,
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: true,
           source: 'store',
           chain: ModelChain.parse(['a/one']),
@@ -55,19 +55,19 @@ Vitest.describe('Engines.status runtime', () => {
     ),
   );
 
-  Vitest.it.effect('ignores a malformed host config when a valid store exists', () =>
+  it.effect('ignores a malformed host config when a valid store exists', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
-        yield* Effect.promise(() =>
-          writeFile(join(root, 'opencode.jsonc'), '{ "plugins": [ }', 'utf8'),
-        );
+        yield* fs.writeFileString(path.join(root, 'opencode.jsonc'), '{ "plugins": [ }');
 
         const result = yield* status({ cwd: root });
 
         Vitest.expect(result).toStrictEqual({
           ok: true,
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: true,
           source: 'store',
           chain: ModelChain.parse(['a/one']),
@@ -79,14 +79,14 @@ Vitest.describe('Engines.status runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports ok for a workspace with no store at all', () =>
+  it.effect('reports ok for a workspace with no store at all', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const result = yield* status({ cwd: root });
 
         Vitest.expect(result).toStrictEqual({
           ok: true,
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: false,
           source: 'none',
           chain: [],
@@ -98,7 +98,7 @@ Vitest.describe('Engines.status runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports ok for legacy options while no store exists', () =>
+  it.effect('reports ok for legacy options while no store exists', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedOptions(root, '{"chain":["b/two"]}');
@@ -113,7 +113,7 @@ Vitest.describe('Engines.status runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports ok when a valid store shadows legacy options', () =>
+  it.effect('reports ok when a valid store shadows legacy options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
@@ -129,7 +129,7 @@ Vitest.describe('Engines.status runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports not ok when a store exists with an unusable chain', () =>
+  it.effect('reports not ok when a store exists with an unusable chain', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"chain":[]}\n');
@@ -138,7 +138,7 @@ Vitest.describe('Engines.status runtime', () => {
 
         Vitest.expect(result).toStrictEqual({
           ok: false,
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: true,
           source: 'none',
           chain: [],
@@ -156,7 +156,7 @@ Vitest.describe('Engines.status runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports not ok when the store is not valid JSON', () =>
+  it.effect('reports not ok when the store is not valid JSON', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{ "chain": [ }\n');
@@ -175,7 +175,7 @@ Vitest.describe('Engines.status runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports not ok when a store names an unknown trigger', () =>
+  it.effect('reports not ok when a store names an unknown trigger', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"chain":["a/one"],"triggers":["nope"]}\n');
@@ -194,25 +194,26 @@ Vitest.describe('Engines.status runtime', () => {
     ),
   );
 
-  Vitest.it.effect('scopes the store lookup to the given directory', () =>
+  it.effect('scopes the store lookup to the given directory', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
+        const path = yield* Path.Path;
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
-        const nested = join(root, 'workspace');
+        const nested = path.join(root, 'workspace');
 
         const atRoot = yield* status({ cwd: root });
         const atNested = yield* status({ cwd: nested });
 
-        Vitest.expect(atRoot.path).toBe(FallbackStore.file(root));
+        Vitest.expect(atRoot.path).toBe(yield* FallbackStore.file(root));
         Vitest.expect(atRoot.present).toBe(true);
-        Vitest.expect(atNested.path).toBe(FallbackStore.file(nested));
+        Vitest.expect(atNested.path).toBe(yield* FallbackStore.file(nested));
         Vitest.expect(atNested.present).toBe(false);
         Vitest.expect(atNested.source).toBe('none');
       }),
     ),
   );
 
-  Vitest.it.effect('never needs a catalog host, even when a server is passed', () =>
+  it.effect('never needs a catalog host, even when a server is passed', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"version":1,"chain":["z/offline"],"triggers":["auth"]}\n');

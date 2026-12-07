@@ -1,29 +1,43 @@
-import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import { PROMPT_NAMES, installedPrompt, run, shippedPromptsDir } from '../index.js';
 
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
 
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    return yield* use(root);
   });
 
 const promptName = PROMPT_NAMES[0];
 
-const shipped = join(shippedPromptsDir(), `${promptName}.json`);
+const shippedFile = () =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const dir = yield* shippedPromptsDir();
 
-const readFileText = (file: string): Effect.Effect<string> =>
-  Effect.promise(() => readFile(file, 'utf8'));
+    return path.join(dir, `${promptName}.json`);
+  });
 
-Vitest.describe('Doctor.run runtime', () => {
-  Vitest.it.effect('check reports the prompt as missing and writes nothing', () =>
+const exists = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+  });
+
+const readFileText = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.readFileString(file);
+  });
+
+Vitest.layer(NodeServices.layer)('Doctor.run runtime', (it) => {
+  it.effect('check reports the prompt as missing and writes nothing', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const result = yield* run(root, { check: true });
@@ -33,12 +47,12 @@ Vitest.describe('Doctor.run runtime', () => {
         Vitest.expect(result.artifacts[0]?.name).toBe('mf-model-fallback-setup');
         Vitest.expect(result.artifacts[0]?.status).toBe('missing');
         Vitest.expect(result.artifacts[0]?.detail).toBe('not installed');
-        Vitest.expect(existsSync(installedPrompt(root, promptName))).toBe(false);
+        Vitest.expect(yield* exists(yield* installedPrompt(root, promptName))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('installs the prompt template and reports a repair', () =>
+  it.effect('installs the prompt template and reports a repair', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const result = yield* run(root);
@@ -46,13 +60,13 @@ Vitest.describe('Doctor.run runtime', () => {
         Vitest.expect(result.healthy).toBe(true);
         Vitest.expect(result.status).toBe('installed');
         Vitest.expect(result.artifacts[0]?.status).toBe('installed');
-        Vitest.expect(result.artifacts[0]?.target).toBe(installedPrompt(root, promptName));
-        Vitest.expect(existsSync(installedPrompt(root, promptName))).toBe(true);
+        Vitest.expect(result.artifacts[0]?.target).toBe(yield* installedPrompt(root, promptName));
+        Vitest.expect(yield* exists(yield* installedPrompt(root, promptName))).toBe(true);
       }),
     ),
   );
 
-  Vitest.it.effect('a check after install is ok and byte-identical to the packaged template', () =>
+  it.effect('a check after install is ok and byte-identical to the packaged template', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* run(root);
@@ -62,8 +76,8 @@ Vitest.describe('Doctor.run runtime', () => {
         Vitest.expect(checked.healthy).toBe(true);
         Vitest.expect(checked.status).toBe('ok');
         Vitest.expect(checked.artifacts[0]?.status).toBe('ok');
-        Vitest.expect(yield* readFileText(installedPrompt(root, promptName))).toBe(
-          yield* readFileText(shipped),
+        Vitest.expect(yield* readFileText(yield* installedPrompt(root, promptName))).toBe(
+          yield* readFileText(yield* shippedFile()),
         );
       }),
     ),

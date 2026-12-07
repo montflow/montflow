@@ -1,4 +1,4 @@
-import { Effect, Schema } from 'effect';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as Profiles from '../../modules/profiles/index.js';
 import * as SkillCheck from '../../modules/skill-check/index.js';
 
@@ -1500,7 +1500,7 @@ export const run = (
   generate: ProfileGenerator,
   modify: ProfileModifier,
   transform?: ProfileModifier | undefined,
-): Effect.Effect<void, string> =>
+): Effect.Effect<void, string, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const ui = env.ui;
     const models = env.models;

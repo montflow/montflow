@@ -23,5 +23,7 @@ const flags = (() => {
 })();
 
 const report = check({ body: await Bun.stdin.text(), title: flags.title });
+
 console.log(render(report, { human: flags.human }));
+
 process.exitCode = report.errors > 0 ? 1 : 0;

@@ -1,4 +1,4 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
+import { NodeChildProcessSpawner, NodeFileSystem, NodePath } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Option, Path } from 'effect';
 import type { PlatformError } from 'effect/PlatformError';
 import * as Git from '../../modules/git/index.js';
@@ -729,7 +729,8 @@ const NodeLive = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
 const StoreLive = Layer.provide(ReferenceStore.Default, NodeLive);
 
-const GitLive = Git.Default;
+/** Git over the Node child-process spawner, which needs the filesystem and path. */
+const GitLive = Layer.provide(Git.Default, Layer.provide(NodeChildProcessSpawner.layer, NodeLive));
 
 const ProbeLive = Layer.provide(CloneProbe.Default, Layer.mergeAll(GitLive, NodeLive));
 

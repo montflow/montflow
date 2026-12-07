@@ -1,3 +1,5 @@
+import { NodeServices } from '@effect/platform-node';
+import type { StoreServices } from '../../../modules/skill-store/index.js';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -35,8 +37,15 @@ const skillInput = (id: string, dependencies: ReadonlyArray<string> = []) => ({
 
 const required = ['mf-skills-create'];
 
+/** `it.effect` with the platform services the skill store reads through. */
+const itEffect = <A, E>(
+  name: string,
+  self: () => Effect.Effect<A, E, StoreServices>,
+  timeout?: number,
+) => Vitest.it.effect(name, () => self().pipe(Effect.provide(NodeServices.layer)), timeout);
+
 Vitest.describe('Interactive.ensureRequirements', () => {
-  Vitest.it.effect('returns installed skills with dependencies first', () =>
+  itEffect('returns installed skills with dependencies first', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(
         skillInput('mf-skills-create', ['executing-skills']),
@@ -67,7 +76,7 @@ Vitest.describe('Interactive.ensureRequirements', () => {
     }),
   );
 
-  Vitest.it.effect('unchecking skips injection', () =>
+  itEffect('unchecking skips injection', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(skillInput('mf-skills-create'));
 
@@ -94,7 +103,7 @@ Vitest.describe('Interactive.ensureRequirements', () => {
     }),
   );
 
-  Vitest.it.effect('installs missing skills before continuing', () =>
+  itEffect('installs missing skills before continuing', () =>
     Effect.gen(function* () {
       const authoring = yield* Skill.decodeUnknown(skillInput('mf-skills-create'));
       const installed: Array<Skill.Skill> = [];
@@ -131,7 +140,7 @@ Vitest.describe('Interactive.ensureRequirements', () => {
     }),
   );
 
-  Vitest.it.effect('picking a missing skill hints at install, then continues without it', () =>
+  itEffect('picking a missing skill hints at install, then continues without it', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
 
@@ -162,7 +171,7 @@ Vitest.describe('Interactive.ensureRequirements', () => {
     }),
   );
 
-  Vitest.it.effect('lists continue first so one keystroke keeps going', () =>
+  itEffect('lists continue first so one keystroke keeps going', () =>
     Effect.gen(function* () {
       const options: Array<ReadonlyArray<string>> = [];
 
@@ -195,7 +204,7 @@ Vitest.describe('Interactive.ensureRequirements', () => {
     }),
   );
 
-  Vitest.it.effect('fails with cancellation when the dialog is dismissed', () =>
+  itEffect('fails with cancellation when the dialog is dismissed', () =>
     Effect.gen(function* () {
       const ui = scriptedUi({ selects: [undefined] });
 

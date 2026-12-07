@@ -1,15 +1,26 @@
-import { spawn } from "node:child_process";
+import { Effect } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 export const killGroup = (pid: number) =>
-  new Promise<void>((resolve) => {
+  Effect.gen(function* () {
     if (process.platform === "win32") {
-      spawn("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" })
-        .on("error", () => resolve())
-        .on("exit", () => resolve());
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+      yield* spawner
+        .exitCode(
+          ChildProcess.make("taskkill", ["/pid", String(pid), "/t", "/f"], {
+            stdin: "ignore",
+            stdout: "ignore",
+            stderr: "ignore",
+          }),
+        )
+        .pipe(Effect.ignore({ log: "Debug", message: "taskkill failed" }));
+
       return;
     }
-    try {
-      process.kill(-pid, "SIGKILL");
-    } catch {}
-    resolve();
+
+    yield* Effect.try({
+      try: () => process.kill(-pid, "SIGKILL"),
+      catch: (error) => error,
+    }).pipe(Effect.ignore({ log: "Debug", message: "process group already gone" }));
   });

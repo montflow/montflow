@@ -1,7 +1,6 @@
-import { Schema } from 'effect';
-import * as Fs from 'node:fs';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, FileSystem, Path, Schema } from 'effect';
 import {
   INSTALL_ROOT,
   PAYLOAD_KINDS,
@@ -11,10 +10,18 @@ import {
   namesOf,
 } from '../index.js';
 
+const TestLive = NodeServices.layer;
+
 const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
-/** Repo root, six levels up from src/modules/manifest/tests. */
-const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+/** A path under the repo root, six levels up from src/modules/manifest/tests. */
+const repoPath = (...parts: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const root = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+
+    return path.join(root, ...parts);
+  });
 
 const PACKAGES = [
   'mf-skills',
@@ -26,16 +33,23 @@ const PACKAGES = [
 ] as const;
 
 /** Read a package's `payload.json`, or undefined when it has none. */
-const manifestText = (pkg: string): string | undefined => {
-  const file = NodePath.join(REPO_ROOT, 'packages', pkg, 'payload.json');
+const manifestText = (pkg: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const file = yield* repoPath('packages', pkg, 'payload.json');
 
-  return Fs.existsSync(file) ? Fs.readFileSync(file, 'utf8') : undefined;
-};
+    return (yield* fs.exists(file)) ? yield* fs.readFileString(file) : undefined;
+  });
 
 /** True when the package ships a doctor in either supported layout. */
-const hasDoctor = (pkg: string): boolean =>
-  Fs.existsSync(NodePath.join(REPO_ROOT, 'packages', pkg, 'src', 'apps', 'doctor')) ||
-  Fs.existsSync(NodePath.join(REPO_ROOT, 'packages', pkg, 'src', 'modules', 'doctor'));
+const hasDoctor = (pkg: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const apps = yield* repoPath('packages', pkg, 'src', 'apps', 'doctor');
+    const modules = yield* repoPath('packages', pkg, 'src', 'modules', 'doctor');
+
+    return (yield* fs.exists(apps)) || (yield* fs.exists(modules));
+  });
 
 /** Parse a raw manifest fixture. */
 const raw = (payloads: ReadonlyArray<Record<string, string>>) => ({
@@ -45,47 +59,58 @@ const raw = (payloads: ReadonlyArray<Record<string, string>>) => ({
 });
 
 Vitest.describe('loadManifest', () => {
-  Vitest.it('accepts every package manifest and every kind has an install root', () => {
-    for (const pkg of PACKAGES) {
-      const text = manifestText(pkg);
-      Vitest.expect(text, `${pkg} has payload.json`).toBeDefined();
-      const parsed: unknown = fromJson(text ?? '');
-      // SAFETY: the fixture is a package.json this repository owns; a malformed
-      // one fails the assertion above instead of being trusted.
-      const manifest = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
-      Vitest.expect(manifest.ok, `${pkg} manifest validates`).toBe(true);
-      const count = manifest.ok ? manifest.manifest.payloads.length : 0;
-      Vitest.expect(count).toBeGreaterThan(0);
-    }
-
-    for (const kind of PAYLOAD_KINDS) {
-      Vitest.expect(INSTALL_ROOT[kind]).toBeTruthy();
-      Vitest.expect(expectedTarget(kind, 'demo')).toContain('demo');
-    }
-  });
-
-  Vitest.it('every package with a manifest has a doctor, and the reverse', () => {
-    for (const pkg of PACKAGES) {
-      Vitest.expect(manifestText(pkg) !== undefined, `${pkg} manifest`).toBe(hasDoctor(pkg));
-    }
-  });
-
-  Vitest.it('names every source and verifies the package bytes exist', () => {
-    for (const pkg of PACKAGES) {
-      const text = manifestText(pkg);
-      const parsed: unknown = fromJson(text ?? '');
-      const loaded = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
-      Vitest.expect(loaded.ok).toBe(true);
-
-      if (!loaded.ok) continue;
-
-      for (const entry of loaded.manifest.payloads) {
-        const source = NodePath.join(REPO_ROOT, 'packages', pkg, entry.source);
-        Vitest.expect(Fs.existsSync(source), `${pkg}/${entry.source} exists`).toBe(true);
-        Vitest.expect(entry.target).toBe(expectedTarget(entry.kind, entry.name));
+  Vitest.it.effect('accepts every package manifest and every kind has an install root', () =>
+    Effect.gen(function* () {
+      for (const pkg of PACKAGES) {
+        const text = yield* manifestText(pkg);
+        Vitest.expect(text, `${pkg} has payload.json`).toBeDefined();
+        const parsed: unknown = fromJson(text ?? '');
+        // SAFETY: the fixture is a package.json this repository owns; a malformed
+        // one fails the assertion above instead of being trusted.
+        const manifest = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
+        Vitest.expect(manifest.ok, `${pkg} manifest validates`).toBe(true);
+        const count = manifest.ok ? manifest.manifest.payloads.length : 0;
+        Vitest.expect(count).toBeGreaterThan(0);
       }
-    }
-  });
+
+      for (const kind of PAYLOAD_KINDS) {
+        Vitest.expect(INSTALL_ROOT[kind]).toBeTruthy();
+        Vitest.expect(expectedTarget(kind, 'demo')).toContain('demo');
+      }
+    }).pipe(Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('every package with a manifest has a doctor, and the reverse', () =>
+    Effect.gen(function* () {
+      for (const pkg of PACKAGES) {
+        const text = yield* manifestText(pkg);
+        const doctor = yield* hasDoctor(pkg);
+        Vitest.expect(text !== undefined, `${pkg} manifest`).toBe(doctor);
+      }
+    }).pipe(Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('names every source and verifies the package bytes exist', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+
+      for (const pkg of PACKAGES) {
+        const text = yield* manifestText(pkg);
+        const parsed: unknown = fromJson(text ?? '');
+        const loaded = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
+        Vitest.expect(loaded.ok).toBe(true);
+
+        if (!loaded.ok) continue;
+
+        for (const entry of loaded.manifest.payloads) {
+          const source = yield* repoPath('packages', pkg, entry.source);
+          const present = yield* fs.exists(source);
+          Vitest.expect(present, `${pkg}/${entry.source} exists`).toBe(true);
+          Vitest.expect(entry.target).toBe(expectedTarget(entry.kind, entry.name));
+        }
+      }
+    }).pipe(Effect.provide(TestLive)),
+  );
 
   Vitest.it('namesOf and nameAt read the manifest in order', () => {
     const loaded = loadManifest(

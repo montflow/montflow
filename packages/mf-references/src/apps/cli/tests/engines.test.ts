@@ -1,6 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { Effect } from 'effect';
+import { NodeServices } from '@effect/platform-node';
+import { Effect, Path } from 'effect';
 import * as Vitest from '@effect/vitest';
 import { Reference } from '../../../index.js';
 import * as Engines from '../engines.apps.module.js';
@@ -15,17 +14,23 @@ import {
   makeClone,
   makeOrigin,
   makeWorkspace,
+  mkdirp,
   pathExists,
+  readText,
   realLive,
+  removeTree,
   seedEntry,
   seedStoreRoot,
+  writeText,
 } from './fixtures.js';
 
-const cleanup = (root: string, origin?: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    await rm(root, { recursive: true, force: true });
+const nodeLive = NodeServices.layer;
 
-    if (origin !== undefined) await rm(origin, { recursive: true, force: true });
+const cleanup = (root: string, origin?: string) =>
+  Effect.gen(function* () {
+    yield* removeTree(root);
+
+    if (origin !== undefined) yield* removeTree(origin);
   });
 
 const flip = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<E, A, R> =>
@@ -34,11 +39,11 @@ const flip = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<E, A, R> =
 Vitest.describe('CLI engines list', () => {
   Vitest.it.effect('lists installed and missing entries and filters by status', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedStoreRoot(root));
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
-      yield* Effect.promise(() => seedEntry(root, { name: 'beta' }));
-      yield* Effect.promise(() => mkdir(Reference.clonePath(root, 'alpha'), { recursive: true }));
+      const root = yield* freshRoot;
+      yield* seedStoreRoot(root);
+      yield* seedEntry(root, { name: 'alpha' });
+      yield* seedEntry(root, { name: 'beta' });
+      yield* mkdirp(Reference.clonePath(root, 'alpha'));
 
       const rows = yield* Engines.list({ cwd: root });
       Vitest.expect(rows.map((row) => row.slug)).toEqual(['alpha', 'beta']);
@@ -63,11 +68,11 @@ Vitest.describe('CLI engines list', () => {
 
   Vitest.it.effect('refuses an unknown --status value and a missing store root', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const root = yield* freshRoot;
       const missingRoot = yield* flip(Engines.list({ cwd: root }));
       Vitest.expect(missingRoot).toContain('Store root .agents/@montflow/references/ is missing');
 
-      yield* Effect.promise(() => seedStoreRoot(root));
+      yield* seedStoreRoot(root);
       const bad = yield* flip(Engines.list({ cwd: root }, { status: 'present' }));
       Vitest.expect(bad).toBe("refused: unknown status 'present'; use installed or missing");
 
@@ -79,8 +84,8 @@ Vitest.describe('CLI engines list', () => {
 Vitest.describe('CLI engines show', () => {
   Vitest.it.effect('shows one entry byte for byte and refuses an unknown slug', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
+      const root = yield* freshRoot;
+      yield* seedEntry(root, { name: 'alpha' });
 
       const raw = yield* Engines.show({ cwd: root }, 'alpha', 'mf-references');
       Vitest.expect(raw).toContain('name: alpha');
@@ -96,7 +101,8 @@ Vitest.describe('CLI engines show', () => {
 
   Vitest.it.effect('returns the exact bytes, including a file without a trailing newline', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
 
       const exact = Reference.encodeReferenceFile({
         reference: Reference.Reference.make({
@@ -108,9 +114,9 @@ Vitest.describe('CLI engines show', () => {
         body: '\n# Notes',
       });
 
-      const dir = join(root, Reference.STORE_DIR, 'alpha');
-      yield* Effect.promise(() => mkdir(dir, { recursive: true }));
-      yield* Effect.promise(() => writeFile(join(dir, Reference.ENTRY_FILE), exact));
+      const dir = paths.join(root, Reference.STORE_DIR, 'alpha');
+      yield* mkdirp(dir);
+      yield* writeText(paths.join(dir, Reference.ENTRY_FILE), exact);
 
       const raw = yield* Engines.show({ cwd: root }, 'alpha');
       Vitest.expect(raw).toBe(exact);
@@ -122,10 +128,11 @@ Vitest.describe('CLI engines show', () => {
 
   Vitest.it.effect('refuses traversal, nested, and absolute names before store access', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const outside = join(root, 'secret');
-      yield* Effect.promise(() => mkdir(outside, { recursive: true }));
-      yield* Effect.promise(() => writeFile(join(outside, Reference.ENTRY_FILE), 'outside\n'));
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const outside = paths.join(root, 'secret');
+      yield* mkdirp(outside);
+      yield* writeText(paths.join(outside, Reference.ENTRY_FILE), 'outside\n');
 
       for (const name of ['../secret', 'a/b', outside]) {
         const refused = yield* flip(Engines.show({ cwd: root }, name, 'mf-references'));
@@ -142,8 +149,8 @@ Vitest.describe('CLI engines show', () => {
 Vitest.describe('CLI engines verify', () => {
   Vitest.it.effect('verifies a fresh checkout with zero clones clean', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedStoreRoot(root));
+      const root = yield* freshRoot;
+      yield* seedStoreRoot(root);
 
       const report = yield* Engines.verify({ cwd: root }, { invocation: 'mf-references' });
       Vitest.expect(report.entries).toEqual([]);
@@ -157,8 +164,8 @@ Vitest.describe('CLI engines verify', () => {
 
   Vitest.it.effect('adds clone truth only under --clones', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
+      const root = yield* freshRoot;
+      yield* seedEntry(root, { name: 'alpha' });
 
       const plain = yield* Engines.verify({ cwd: root }, { invocation: 'mf-references' });
       Vitest.expect(plain.issueCount).toBe(0);
@@ -182,9 +189,9 @@ Vitest.describe('CLI engines verify', () => {
 
   Vitest.it.effect('verifies one name, and refuses an unknown name or name plus --all', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
-      yield* Effect.promise(() => seedEntry(root, { name: 'beta' }));
+      const root = yield* freshRoot;
+      yield* seedEntry(root, { name: 'alpha' });
+      yield* seedEntry(root, { name: 'beta' });
 
       const one = yield* Engines.verify(
         { cwd: root },
@@ -211,8 +218,9 @@ Vitest.describe('CLI engines verify', () => {
 Vitest.describe('CLI engines add', () => {
   Vitest.it.effect('creates an entry through the recorded port and writes it last', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
-      const origin = yield* Effect.promise(makeOrigin);
+      const paths = yield* Path.Path;
+      const root = yield* makeWorkspace;
+      const origin = yield* makeOrigin;
       const calls = counters();
 
       yield* Effect.gen(function* () {
@@ -228,24 +236,20 @@ Vitest.describe('CLI engines add', () => {
           message: `created fixture ${URL}`,
         });
         Vitest.expect(calls.clone).toEqual([URL]);
+        Vitest.expect(yield* pathExists(Reference.clonePath(root, 'fixture'))).toBe(true);
         Vitest.expect(
-          yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'fixture'))),
-        ).toBe(true);
-        Vitest.expect(
-          yield* Effect.promise(() =>
-            pathExists(join(root, Reference.STORE_DIR, 'fixture', Reference.ENTRY_FILE)),
-          ),
+          yield* pathExists(paths.join(root, Reference.STORE_DIR, 'fixture', Reference.ENTRY_FILE)),
         ).toBe(true);
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
       yield* cleanup(root, origin.dir);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('refuses ssh, a missing purpose, and a registered URL before cloning', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
-      const origin = yield* Effect.promise(makeOrigin);
+      const root = yield* makeWorkspace;
+      const origin = yield* makeOrigin;
       const calls = counters();
 
       yield* Effect.gen(function* () {
@@ -259,7 +263,7 @@ Vitest.describe('CLI engines add', () => {
         const noPurpose = yield* Engines.add({ cwd: root }, URL, {});
         Vitest.expect(noPurpose).toMatchObject({ kind: 'refused', code: 'purpose-required' });
 
-        yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
+        yield* seedEntry(root, { name: 'fixture' });
         const routed = yield* Engines.add({ cwd: root }, URL, { invocation: 'mf-references' });
         Vitest.expect(routed).toMatchObject({
           kind: 'routed',
@@ -273,18 +277,19 @@ Vitest.describe('CLI engines add', () => {
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
       yield* cleanup(root, origin.dir);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 });
 
 Vitest.describe('CLI engines update', () => {
   Vitest.it.effect('updates a clone, is a no-op when current, and refuses a dirty one', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
-      yield* Effect.promise(() => advanceOrigin(origin.dir));
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      const clone = yield* makeClone(root, 'fixture', origin.dir, URL);
+      yield* advanceOrigin(origin.dir);
+      yield* seedEntry(root, { name: 'fixture' });
 
       const moved = yield* Engines.update({ cwd: root }, 'fixture', {
         invocation: 'mf-references',
@@ -298,7 +303,7 @@ Vitest.describe('CLI engines update', () => {
 
       Vitest.expect(present).toMatchObject({ kind: 'present', message: 'present fixture' });
 
-      yield* Effect.promise(() => writeFile(join(clone, 'file.txt'), 'local edit\n'));
+      yield* writeText(paths.join(clone, 'file.txt'), 'local edit\n');
 
       const dirty = yield* Engines.update({ cwd: root }, 'fixture', {
         invocation: 'mf-references',
@@ -318,14 +323,15 @@ Vitest.describe('CLI engines update', () => {
 
   Vitest.it.effect('updates every entry and reports partial failure', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
-      yield* Effect.promise(() => seedEntry(root, { name: 'beta' }));
-      const alpha = yield* Effect.promise(() => makeClone(root, 'alpha', origin.dir, URL));
-      const beta = yield* Effect.promise(() => makeClone(root, 'beta', origin.dir, URL));
-      yield* Effect.promise(() => advanceOrigin(origin.dir));
-      yield* Effect.promise(() => writeFile(join(beta, 'scratch.txt'), 'scratch\n'));
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* seedEntry(root, { name: 'alpha' });
+      yield* seedEntry(root, { name: 'beta' });
+      const alpha = yield* makeClone(root, 'alpha', origin.dir, URL);
+      const beta = yield* makeClone(root, 'beta', origin.dir, URL);
+      yield* advanceOrigin(origin.dir);
+      yield* writeText(paths.join(beta, 'scratch.txt'), 'scratch\n');
 
       const report = yield* Engines.updateAll({ cwd: root }, { invocation: 'mf-references' });
       Vitest.expect(report.failed).toBe(true);
@@ -340,11 +346,12 @@ Vitest.describe('CLI engines update', () => {
 
   Vitest.it.effect('update --ref pins a commit and --latest removes the ref', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
-      const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* makeClone(root, 'fixture', origin.dir, URL);
+      const second = yield* advanceOrigin(origin.dir);
+      yield* seedEntry(root, { name: 'fixture' });
 
       const pinned = yield* Engines.update({ cwd: root }, 'fixture', {
         ref: second,
@@ -357,8 +364,8 @@ Vitest.describe('CLI engines update', () => {
         Vitest.expect(pinned.entryDiff.new).toBe(second);
       }
 
-      const raw = yield* Effect.promise(() =>
-        readFile(join(root, Reference.STORE_DIR, 'fixture', Reference.ENTRY_FILE), 'utf8'),
+      const raw = yield* readText(
+        paths.join(root, Reference.STORE_DIR, 'fixture', Reference.ENTRY_FILE),
       );
 
       Vitest.expect(raw).toContain(`ref: ${second}`);
@@ -375,8 +382,8 @@ Vitest.describe('CLI engines update', () => {
         Vitest.expect(latest.entryDiff.new).toBeUndefined();
       }
 
-      const raw2 = yield* Effect.promise(() =>
-        readFile(join(root, Reference.STORE_DIR, 'fixture', Reference.ENTRY_FILE), 'utf8'),
+      const raw2 = yield* readText(
+        paths.join(root, Reference.STORE_DIR, 'fixture', Reference.ENTRY_FILE),
       );
 
       Vitest.expect(raw2).not.toContain('ref:');
@@ -387,11 +394,11 @@ Vitest.describe('CLI engines update', () => {
 
   Vitest.it.effect('update --latest fast-forwards the branch to the remote head', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
-      yield* Effect.promise(() => advanceOrigin(origin.dir));
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture', ref: origin.first }));
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* makeClone(root, 'fixture', origin.dir, URL);
+      yield* advanceOrigin(origin.dir);
+      yield* seedEntry(root, { name: 'fixture', ref: origin.first });
 
       const result = yield* Engines.update({ cwd: root }, 'fixture', {
         latest: true,
@@ -400,9 +407,7 @@ Vitest.describe('CLI engines update', () => {
 
       Vitest.expect(result).toMatchObject({ kind: 'updated', slug: 'fixture' });
 
-      const head = yield* Effect.promise(() =>
-        git(Reference.clonePath(root, 'fixture'), ['rev-parse', 'HEAD']),
-      );
+      const head = yield* git(Reference.clonePath(root, 'fixture'), ['rev-parse', 'HEAD']);
 
       Vitest.expect(head).not.toBe(origin.first);
 
@@ -414,11 +419,11 @@ Vitest.describe('CLI engines update', () => {
 Vitest.describe('CLI engines update wizard', () => {
   Vitest.it.effect('wizard latest path chooses latest and refreshes', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
-      yield* Effect.promise(() => advanceOrigin(origin.dir));
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture', ref: origin.first }));
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* makeClone(root, 'fixture', origin.dir, URL);
+      yield* advanceOrigin(origin.dir);
+      yield* seedEntry(root, { name: 'fixture', ref: origin.first });
       const answers = ['2', 'y'];
       const written: Array<string> = [];
 
@@ -446,11 +451,11 @@ Vitest.describe('CLI engines update wizard', () => {
 
   Vitest.it.effect('wizard commit path resolves, shows metadata, and pins', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
-      const second = yield* Effect.promise(() => advanceOrigin(origin.dir));
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* makeClone(root, 'fixture', origin.dir, URL);
+      const second = yield* advanceOrigin(origin.dir);
+      yield* seedEntry(root, { name: 'fixture' });
       const answers = ['1', second.slice(0, 7), 'y'];
       const written: Array<string> = [];
 
@@ -477,10 +482,10 @@ Vitest.describe('CLI engines update wizard', () => {
 
   Vitest.it.effect('wizard refuses an unresolvable commit hash', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* makeClone(root, 'fixture', origin.dir, URL);
+      yield* seedEntry(root, { name: 'fixture' });
       const answers = ['1', 'ffffffffffffffffffffffffffffffffffffffff'];
 
       const wizardError = yield* Effect.gen(function* () {
@@ -506,8 +511,8 @@ Vitest.describe('CLI engines update wizard', () => {
 
   Vitest.it.effect('wizard is a usage error when stdin is not a TTY', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
+      const root = yield* freshRoot;
+      yield* seedEntry(root, { name: 'fixture' });
 
       const refused = yield* Effect.gen(function* () {
         const result = yield* Engines.updateWizard({ cwd: root }, 'fixture', {
@@ -528,10 +533,10 @@ Vitest.describe('CLI engines update wizard', () => {
 Vitest.describe('CLI engines sync', () => {
   Vitest.it.effect('clones a missing entry and refuses neither/both selection', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
       const calls = counters();
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
+      yield* seedEntry(root, { name: 'alpha' });
 
       yield* Effect.gen(function* () {
         const result = yield* Engines.sync(
@@ -564,16 +569,17 @@ Vitest.describe('CLI engines sync', () => {
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
       yield* cleanup(root, origin.dir);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('skips a dirty clone and never writes the store', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      const clone = yield* Effect.promise(() => makeClone(root, 'fixture', origin.dir, URL));
-      yield* Effect.promise(() => writeFile(join(clone, 'scratch.txt'), 'scratch\n'));
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      const clone = yield* makeClone(root, 'fixture', origin.dir, URL);
+      yield* writeText(paths.join(clone, 'scratch.txt'), 'scratch\n');
+      yield* seedEntry(root, { name: 'fixture' });
 
       const result = yield* Engines.sync({ cwd: root }, { all: true, invocation: 'mf-references' });
 
@@ -591,11 +597,12 @@ Vitest.describe('CLI engines status', () => {
     'reports one row per entry, exits 0 on state, and orders behind before ahead',
     () =>
       Effect.gen(function* () {
-        const root = yield* Effect.promise(freshRoot);
-        const origin = yield* Effect.promise(makeOrigin);
-        yield* Effect.promise(() => seedEntry(root, { name: 'missing' }));
-        yield* Effect.promise(() => seedEntry(root, { name: 'present' }));
-        const clone = yield* Effect.promise(() => makeClone(root, 'present', origin.dir, URL));
+        const paths = yield* Path.Path;
+        const root = yield* freshRoot;
+        const origin = yield* makeOrigin;
+        yield* seedEntry(root, { name: 'missing' });
+        yield* seedEntry(root, { name: 'present' });
+        const clone = yield* makeClone(root, 'present', origin.dir, URL);
 
         const report = yield* Engines.status({ cwd: root }, { invocation: 'mf-references' });
 
@@ -607,12 +614,10 @@ Vitest.describe('CLI engines status', () => {
         );
         Vitest.expect(report.rows[1]?.path).toBe('.agents/@montflow/references/present/source');
 
-        yield* Effect.promise(() => advanceOrigin(origin.dir));
-        yield* Effect.promise(async () => {
-          await writeFile(join(clone, 'local.txt'), 'local\n');
-        });
-        yield* Effect.promise(() => git(clone, ['add', 'local.txt']));
-        yield* Effect.promise(() => git(clone, ['commit', '-m', 'local']));
+        yield* advanceOrigin(origin.dir);
+        yield* writeText(paths.join(clone, 'local.txt'), 'local\n');
+        yield* git(clone, ['add', 'local.txt']);
+        yield* git(clone, ['commit', '-m', 'local']);
 
         const fetched = yield* Engines.status(
           { cwd: root },
@@ -631,12 +636,10 @@ Vitest.describe('CLI engines status', () => {
 
   Vitest.it.effect('refuses a foreign clone and an unknown name', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => seedEntry(root, { name: 'fixture' }));
-      yield* Effect.promise(() =>
-        makeClone(root, 'fixture', origin.dir, 'https://example.test/other.git'),
-      );
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* seedEntry(root, { name: 'fixture' });
+      yield* makeClone(root, 'fixture', origin.dir, 'https://example.test/other.git');
 
       const report = yield* Engines.status({ cwd: root }, { invocation: 'mf-references' });
 
@@ -655,12 +658,13 @@ Vitest.describe('CLI engines status', () => {
 Vitest.describe('CLI engines remove', () => {
   Vitest.it.effect('removes the entry and its clone, and keeps a clone with --keep-clone', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
-      yield* Effect.promise(() => seedEntry(root, { name: 'beta' }));
-      yield* Effect.promise(() => makeClone(root, 'alpha', origin.dir, URL));
-      yield* Effect.promise(() => makeClone(root, 'beta', origin.dir, URL));
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* seedEntry(root, { name: 'alpha' });
+      yield* seedEntry(root, { name: 'beta' });
+      yield* makeClone(root, 'alpha', origin.dir, URL);
+      yield* makeClone(root, 'beta', origin.dir, URL);
 
       const removed = yield* Engines.remove({ cwd: root }, 'alpha', {
         invocation: 'mf-references',
@@ -672,22 +676,14 @@ Vitest.describe('CLI engines remove', () => {
         keptClone: false,
         message: 'removed alpha',
       });
-      Vitest.expect(
-        yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'alpha'))),
-      ).toBe(false);
-      Vitest.expect(
-        yield* Effect.promise(() => pathExists(join(root, Reference.STORE_DIR, 'alpha'))),
-      ).toBe(false);
+      Vitest.expect(yield* pathExists(Reference.clonePath(root, 'alpha'))).toBe(false);
+      Vitest.expect(yield* pathExists(paths.join(root, Reference.STORE_DIR, 'alpha'))).toBe(false);
 
       const kept = yield* Engines.remove({ cwd: root }, 'beta', { keepClone: true });
       Vitest.expect(kept.message).toBe('removed beta clone=kept');
+      Vitest.expect(yield* pathExists(Reference.clonePath(root, 'beta'))).toBe(true);
       Vitest.expect(
-        yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'beta'))),
-      ).toBe(true);
-      Vitest.expect(
-        yield* Effect.promise(() =>
-          pathExists(join(root, Reference.STORE_DIR, 'beta', Reference.ENTRY_FILE)),
-        ),
+        yield* pathExists(paths.join(root, Reference.STORE_DIR, 'beta', Reference.ENTRY_FILE)),
       ).toBe(false);
 
       yield* cleanup(root, origin.dir);
@@ -696,16 +692,15 @@ Vitest.describe('CLI engines remove', () => {
 
   Vitest.it.effect('refuses a dirty or foreign clone, and removes a missing clone', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => seedEntry(root, { name: 'dirty' }));
-      yield* Effect.promise(() => seedEntry(root, { name: 'foreign' }));
-      yield* Effect.promise(() => seedEntry(root, { name: 'missing' }));
-      const dirty = yield* Effect.promise(() => makeClone(root, 'dirty', origin.dir, URL));
-      yield* Effect.promise(() => writeFile(join(dirty, 'scratch.txt'), 'scratch\n'));
-      yield* Effect.promise(() =>
-        makeClone(root, 'foreign', origin.dir, 'https://example.test/other.git'),
-      );
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* seedEntry(root, { name: 'dirty' });
+      yield* seedEntry(root, { name: 'foreign' });
+      yield* seedEntry(root, { name: 'missing' });
+      const dirty = yield* makeClone(root, 'dirty', origin.dir, URL);
+      yield* writeText(paths.join(dirty, 'scratch.txt'), 'scratch\n');
+      yield* makeClone(root, 'foreign', origin.dir, 'https://example.test/other.git');
 
       const dirtyRefusal = yield* flip(
         Engines.remove({ cwd: root }, 'dirty', { invocation: 'mf-references' }),
@@ -720,9 +715,7 @@ Vitest.describe('CLI engines remove', () => {
       );
 
       Vitest.expect(foreignRefusal).toContain('is not a clone of');
-      Vitest.expect(
-        yield* Effect.promise(() => pathExists(join(root, Reference.STORE_DIR, 'foreign'))),
-      ).toBe(true);
+      Vitest.expect(yield* pathExists(paths.join(root, Reference.STORE_DIR, 'foreign'))).toBe(true);
 
       const removed = yield* Engines.remove({ cwd: root }, 'missing');
       Vitest.expect(removed.message).toBe('removed missing');
@@ -740,10 +733,11 @@ Vitest.describe('CLI engines security and failure paths', () => {
     'refuses traversal and absolute names for remove before touching the store',
     () =>
       Effect.gen(function* () {
-        const root = yield* Effect.promise(freshRoot);
-        const victim = join(root, 'victim');
-        yield* Effect.promise(() => mkdir(victim, { recursive: true }));
-        yield* Effect.promise(() => writeFile(join(victim, Reference.ENTRY_FILE), 'victim\n'));
+        const paths = yield* Path.Path;
+        const root = yield* freshRoot;
+        const victim = paths.join(root, 'victim');
+        yield* mkdirp(victim);
+        yield* writeText(paths.join(victim, Reference.ENTRY_FILE), 'victim\n');
 
         for (const name of ['../victim', 'nested/name', victim]) {
           const refused = yield* flip(
@@ -767,7 +761,7 @@ Vitest.describe('CLI engines security and failure paths', () => {
         Vitest.expect(verifyRefused).toBe(
           "refused: invalid name 'nested/name': must match ^[a-z0-9]+(-[a-z0-9]+)*$",
         );
-        Vitest.expect(yield* Effect.promise(() => pathExists(victim))).toBe(true);
+        Vitest.expect(yield* pathExists(victim)).toBe(true);
 
         yield* cleanup(root);
       }).pipe(Effect.provide(realLive)),
@@ -775,12 +769,13 @@ Vitest.describe('CLI engines security and failure paths', () => {
 
   Vitest.it.effect('treats an unreadable index as unsafe for status and remove', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      const clone = yield* Effect.promise(() => makeClone(root, 'alpha', origin.dir, URL));
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
-      yield* Effect.promise(() => writeFile(join(clone, '.git', 'index'), 'garbage\n'));
-      yield* Effect.promise(() => writeFile(join(clone, 'UNTRACKED.txt'), 'x\n'));
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      const clone = yield* makeClone(root, 'alpha', origin.dir, URL);
+      yield* seedEntry(root, { name: 'alpha' });
+      yield* writeText(paths.join(clone, '.git', 'index'), 'garbage\n');
+      yield* writeText(paths.join(clone, 'UNTRACKED.txt'), 'x\n');
 
       const report = yield* Engines.status({ cwd: root }, { invocation: 'mf-references' });
 
@@ -794,11 +789,9 @@ Vitest.describe('CLI engines security and failure paths', () => {
       );
 
       Vitest.expect(refused).toContain('failed alpha status:');
-      Vitest.expect(yield* Effect.promise(() => pathExists(clone))).toBe(true);
+      Vitest.expect(yield* pathExists(clone)).toBe(true);
       Vitest.expect(
-        yield* Effect.promise(() =>
-          pathExists(join(root, Reference.STORE_DIR, 'alpha', Reference.ENTRY_FILE)),
-        ),
+        yield* pathExists(paths.join(root, Reference.STORE_DIR, 'alpha', Reference.ENTRY_FILE)),
       ).toBe(true);
 
       yield* cleanup(root, origin.dir);
@@ -807,11 +800,11 @@ Vitest.describe('CLI engines security and failure paths', () => {
 
   Vitest.it.effect('renders the last-known row and a failed fetch line for status --fetch', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      yield* Effect.promise(() => makeClone(root, 'alpha', origin.dir, URL));
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
-      yield* Effect.promise(() => rm(origin.dir, { recursive: true, force: true }));
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      yield* makeClone(root, 'alpha', origin.dir, URL);
+      yield* seedEntry(root, { name: 'alpha' });
+      yield* removeTree(origin.dir);
 
       const report = yield* Engines.status(
         { cwd: root },
@@ -829,12 +822,12 @@ Vitest.describe('CLI engines security and failure paths', () => {
 
   Vitest.it.effect('verify --clones fails an unpinned clone on the wrong branch and detached', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      const origin = yield* Effect.promise(makeOrigin);
-      const clone = yield* Effect.promise(() => makeClone(root, 'alpha', origin.dir, URL));
-      yield* Effect.promise(() => seedEntry(root, { name: 'alpha' }));
+      const root = yield* freshRoot;
+      const origin = yield* makeOrigin;
+      const clone = yield* makeClone(root, 'alpha', origin.dir, URL);
+      yield* seedEntry(root, { name: 'alpha' });
 
-      yield* Effect.promise(() => git(clone, ['checkout', '-b', 'other']));
+      yield* git(clone, ['checkout', '-b', 'other']);
 
       const wrong = yield* Engines.verify(
         { cwd: root },
@@ -847,7 +840,7 @@ Vitest.describe('CLI engines security and failure paths', () => {
         "Clone is on branch 'other', expected 'main'.",
       );
 
-      yield* Effect.promise(() => git(clone, ['checkout', '--detach', 'HEAD']));
+      yield* git(clone, ['checkout', '--detach', 'HEAD']);
 
       const detached = yield* Engines.verify(
         { cwd: root },
@@ -865,20 +858,19 @@ Vitest.describe('CLI engines security and failure paths', () => {
 
   Vitest.it.effect('verify includes the committed packaged skills', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedStoreRoot(root));
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      yield* seedStoreRoot(root);
 
       const clean = yield* Engines.verify({ cwd: root }, { invocation: 'mf-references' });
       Vitest.expect(clean.skills).toHaveLength(2);
       Vitest.expect(clean.issueCount).toBe(0);
 
-      const skillsDir = yield* Effect.promise(freshRoot);
+      const skillsDir = yield* freshRoot;
 
       for (const name of ['mf-references-add', 'mf-references-find']) {
-        yield* Effect.promise(() => mkdir(join(skillsDir, name), { recursive: true }));
-        yield* Effect.promise(() =>
-          writeFile(join(skillsDir, name, 'SKILL.md'), '---\nname: broken\n---\n'),
-        );
+        yield* mkdirp(paths.join(skillsDir, name));
+        yield* writeText(paths.join(skillsDir, name, 'SKILL.md'), '---\nname: broken\n---\n');
       }
 
       const broken = yield* Engines.verify(
@@ -896,8 +888,8 @@ Vitest.describe('CLI engines security and failure paths', () => {
 
   Vitest.it.effect('refuses an invalid purpose before routing, including the empty string', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
-      const origin = yield* Effect.promise(makeOrigin);
+      const root = yield* makeWorkspace;
+      const origin = yield* makeOrigin;
       const calls = counters();
 
       yield* Effect.gen(function* () {
@@ -911,19 +903,20 @@ Vitest.describe('CLI engines security and failure paths', () => {
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
       yield* cleanup(root, origin.dir);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 
   Vitest.it.effect('refuses a pre-existing undecodable entry without touching it', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
-      const origin = yield* Effect.promise(makeOrigin);
+      const paths = yield* Path.Path;
+      const root = yield* makeWorkspace;
+      const origin = yield* makeOrigin;
       const calls = counters();
-      const dir = join(root, Reference.STORE_DIR, 'fixture');
-      const file = join(dir, Reference.ENTRY_FILE);
+      const dir = paths.join(root, Reference.STORE_DIR, 'fixture');
+      const file = paths.join(dir, Reference.ENTRY_FILE);
       const original = '---\nname: Fixture\n---\n\n# Notes\nhand-written\n';
-      yield* Effect.promise(() => mkdir(dir, { recursive: true }));
-      yield* Effect.promise(() => writeFile(file, original));
+      yield* mkdirp(dir);
+      yield* writeText(file, original);
 
       yield* Effect.gen(function* () {
         const result = yield* Engines.add({ cwd: root }, URL, {
@@ -940,27 +933,26 @@ Vitest.describe('CLI engines security and failure paths', () => {
         Vitest.expect(calls.clone).toEqual([]);
       }).pipe(Effect.provide(cloningLive(origin.dir, calls)));
 
-      Vitest.expect(yield* Effect.promise(() => pathExists(file))).toBe(true);
-      Vitest.expect(yield* Effect.promise(() => readFile(file, 'utf8'))).toBe(original);
-      Vitest.expect(
-        yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'fixture'))),
-      ).toBe(false);
+      Vitest.expect(yield* pathExists(file)).toBe(true);
+      Vitest.expect(yield* readText(file)).toBe(original);
+      Vitest.expect(yield* pathExists(Reference.clonePath(root, 'fixture'))).toBe(false);
 
       yield* cleanup(root, origin.dir);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 });
 
 Vitest.describe('CLI engines add occupancy', () => {
   Vitest.it.effect('a failed clone never deletes a pre-existing undecodable entry', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(makeWorkspace);
+      const paths = yield* Path.Path;
+      const root = yield* makeWorkspace;
       const calls = counters();
-      const dir = join(root, Reference.STORE_DIR, 'fixture');
-      const file = join(dir, Reference.ENTRY_FILE);
+      const dir = paths.join(root, Reference.STORE_DIR, 'fixture');
+      const file = paths.join(dir, Reference.ENTRY_FILE);
       const original = '---\nname: Fixture\n---\n\n# Notes\nhand-written\n';
-      yield* Effect.promise(() => mkdir(dir, { recursive: true }));
-      yield* Effect.promise(() => writeFile(file, original));
+      yield* mkdirp(dir);
+      yield* writeText(file, original);
 
       yield* Effect.gen(function* () {
         const result = yield* Engines.add({ cwd: root }, URL, {
@@ -972,57 +964,59 @@ Vitest.describe('CLI engines add occupancy', () => {
         Vitest.expect(calls.clone).toEqual([]);
       }).pipe(Effect.provide(cloningLive('/tmp/mf-references-no-such-origin', calls)));
 
-      Vitest.expect(yield* Effect.promise(() => readFile(file, 'utf8'))).toBe(original);
-      Vitest.expect(
-        yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'fixture'))),
-      ).toBe(false);
+      Vitest.expect(yield* readText(file)).toBe(original);
+      Vitest.expect(yield* pathExists(Reference.clonePath(root, 'fixture'))).toBe(false);
 
       yield* cleanup(root);
-    }),
+    }).pipe(Effect.provide(nodeLive)),
   );
 });
 
-const seedMismatch = async (root: string): Promise<void> => {
-  await seedStoreRoot(root);
-  const dir = join(root, Reference.STORE_DIR, 'wrongdir');
-  await mkdir(dir, { recursive: true });
-  await writeFile(
-    join(dir, Reference.ENTRY_FILE),
-    Reference.encodeReferenceFile({
-      reference: Reference.Reference.make({
-        name: 'alpha2',
-        url: URL,
-        purpose: PURPOSE,
-        added: '2026-10-26',
+const seedMismatch = (root: string) =>
+  Effect.gen(function* () {
+    const paths = yield* Path.Path;
+    yield* seedStoreRoot(root);
+    const dir = paths.join(root, Reference.STORE_DIR, 'wrongdir');
+    yield* mkdirp(dir);
+    yield* writeText(
+      paths.join(dir, Reference.ENTRY_FILE),
+      Reference.encodeReferenceFile({
+        reference: Reference.Reference.make({
+          name: 'alpha2',
+          url: URL,
+          purpose: PURPOSE,
+          added: '2026-10-26',
+        }),
+        body: '\n# Notes\n',
       }),
-      body: '\n# Notes\n',
-    }),
-  );
-};
+    );
+  });
 
-const seedBadPurpose = async (root: string): Promise<void> => {
-  await seedStoreRoot(root);
-  const dir = join(root, Reference.STORE_DIR, 'badpurpose');
-  await mkdir(dir, { recursive: true });
-  await writeFile(
-    join(dir, Reference.ENTRY_FILE),
-    Reference.encodeReferenceFile({
-      reference: Reference.Reference.make({
-        name: 'badpurpose',
-        url: URL,
-        purpose: 'no terminal dot',
-        added: '2026-10-26',
+const seedBadPurpose = (root: string) =>
+  Effect.gen(function* () {
+    const paths = yield* Path.Path;
+    yield* seedStoreRoot(root);
+    const dir = paths.join(root, Reference.STORE_DIR, 'badpurpose');
+    yield* mkdirp(dir);
+    yield* writeText(
+      paths.join(dir, Reference.ENTRY_FILE),
+      Reference.encodeReferenceFile({
+        reference: Reference.Reference.make({
+          name: 'badpurpose',
+          url: URL,
+          purpose: 'no terminal dot',
+          added: '2026-10-26',
+        }),
+        body: '\n# Notes\n',
       }),
-      body: '\n# Notes\n',
-    }),
-  );
-};
+    );
+  });
 
 Vitest.describe('CLI engines unusable entries', () => {
   Vitest.it.effect('lists a name/directory mismatch as an invalid entry', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedMismatch(root));
+      const root = yield* freshRoot;
+      yield* seedMismatch(root);
 
       const rows = yield* Engines.list({ cwd: root }, { invocation: 'mf-references' });
       Vitest.expect(rows[0]?.purpose).toContain("does not match directory 'wrongdir'");
@@ -1035,11 +1029,10 @@ Vitest.describe('CLI engines unusable entries', () => {
 
   Vitest.it.effect('unregisters an unusable entry and keeps its clone', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedMismatch(root));
-      yield* Effect.promise(() =>
-        mkdir(Reference.clonePath(root, 'wrongdir'), { recursive: true }),
-      );
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      yield* seedMismatch(root);
+      yield* mkdirp(Reference.clonePath(root, 'wrongdir'));
 
       const removed = yield* Engines.remove({ cwd: root }, 'wrongdir', {
         invocation: 'mf-references',
@@ -1050,13 +1043,9 @@ Vitest.describe('CLI engines unusable entries', () => {
         keptClone: true,
         message: 'removed wrongdir clone=kept (invalid entry)',
       });
+      Vitest.expect(yield* pathExists(Reference.clonePath(root, 'wrongdir'))).toBe(true);
       Vitest.expect(
-        yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'wrongdir'))),
-      ).toBe(true);
-      Vitest.expect(
-        yield* Effect.promise(() =>
-          pathExists(join(root, Reference.STORE_DIR, 'wrongdir', Reference.ENTRY_FILE)),
-        ),
+        yield* pathExists(paths.join(root, Reference.STORE_DIR, 'wrongdir', Reference.ENTRY_FILE)),
       ).toBe(false);
 
       yield* cleanup(root);
@@ -1065,11 +1054,10 @@ Vitest.describe('CLI engines unusable entries', () => {
 
   Vitest.it.effect('unregisters a decode-invalid entry and keeps any clone', () =>
     Effect.gen(function* () {
-      const root = yield* Effect.promise(freshRoot);
-      yield* Effect.promise(() => seedBadPurpose(root));
-      yield* Effect.promise(() =>
-        mkdir(Reference.clonePath(root, 'badpurpose'), { recursive: true }),
-      );
+      const paths = yield* Path.Path;
+      const root = yield* freshRoot;
+      yield* seedBadPurpose(root);
+      yield* mkdirp(Reference.clonePath(root, 'badpurpose'));
 
       const removed = yield* Engines.remove({ cwd: root }, 'badpurpose', {
         invocation: 'mf-references',
@@ -1080,12 +1068,10 @@ Vitest.describe('CLI engines unusable entries', () => {
         keptClone: true,
         message: 'removed badpurpose clone=kept (invalid entry)',
       });
+      Vitest.expect(yield* pathExists(Reference.clonePath(root, 'badpurpose'))).toBe(true);
       Vitest.expect(
-        yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'badpurpose'))),
-      ).toBe(true);
-      Vitest.expect(
-        yield* Effect.promise(() =>
-          pathExists(join(root, Reference.STORE_DIR, 'badpurpose', Reference.ENTRY_FILE)),
+        yield* pathExists(
+          paths.join(root, Reference.STORE_DIR, 'badpurpose', Reference.ENTRY_FILE),
         ),
       ).toBe(false);
 

@@ -7,9 +7,11 @@
       "devDependencies": {
         "@changesets/changelog-github": "^0.7.0",
         "@changesets/cli": "^2.31.0",
+        "@effect/platform-node": "4.0.1",
         "@effect/tsgo": "0.67.1",
         "@interfere/landmines": "0.1.1",
         "@montflow/model-fallback": "workspace:*",
+        "effect": "4.0.1",
         "lefthook": "2.1.10",
         "oxfmt": "0.63.0",
         "oxlint": "1.91.0",
@@ -62,6 +64,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@oxlint/plugins": "1.91.0",
+        "effect": "4.0.1",
       },
       "devDependencies": {
         "@types/node": "^26.1.2",
@@ -85,6 +88,7 @@
       "devDependencies": {
         "@effect/vitest": "4.0.1",
         "@types/node": "^26.1.2",
+        "commander": "14.0.0",
         "effect": "4.0.1",
         "oxfmt": "0.63.0",
         "oxlint": "1.91.0",
@@ -316,10 +320,6 @@
         "effect": "4.0.1",
       },
     },
-    "packages/shared": {
-      "name": "@montflow/shared",
-      "version": "0.0.0",
-    },
     "packages/stlx": {
       "name": "@montflow/stlx",
       "version": "0.0.1",
@@ -388,6 +388,10 @@
       "version": "0.1.0",
       "bin": {
         "mf-pack": "./src/main.ts",
+      },
+      "dependencies": {
+        "@effect/platform-node": "4.0.1",
+        "effect": "4.0.1",
       },
       "devDependencies": {
         "@types/bun": "^1.4.2",
@@ -649,8 +653,6 @@
     "@montflow/prompts": ["@montflow/prompts@workspace:packages/mf-prompts"],
 
     "@montflow/references": ["@montflow/references@workspace:packages/mf-references"],
-
-    "@montflow/shared": ["@montflow/shared@workspace:packages/shared"],
 
     "@montflow/skills": ["@montflow/skills@workspace:packages/mf-skills"],
 
@@ -1130,7 +1132,7 @@
 
     "combined-stream": ["combined-stream@1.0.8", "", { "dependencies": { "delayed-stream": "~1.0.0" } }, "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg=="],
 
-    "commander": ["commander@6.2.1", "", {}, "sha512-U7VdrJFnJgo4xjrHpTzu0yrHPGImdsmD95ZlgYSEajAn2JKzDhDTPG9kBTefmObL2w/ngeZnilk+OV9CG3d7UA=="],
+    "commander": ["commander@14.0.0", "", {}, "sha512-2uM9rYjPvyq39NwLRqaiLtWHyDC1FvryJDa2ATTVims5YAS4PupsEQsDvP14FqhFr0P49CYDugi59xaxJlTXRA=="],
 
     "common-ancestor-path": ["common-ancestor-path@2.0.0", "", {}, "sha512-dnN3ibLeoRf2HNC+OlCiNc5d2zxbLJXOtiZUudNFSXZrNSydxcCsSpRzXwfu7BBWCIfHPw+xTayeBvJCP/D8Ng=="],
 
@@ -1759,6 +1761,8 @@
     "@aws-sdk/credential-provider-cognito-identity/@smithy/core": ["@smithy/core@3.36.0", "", { "dependencies": { "@smithy/types": "^4.19.0", "tslib": "^2.6.2" } }, "sha512-3hJiwG1F5t1SoXqp/yOCmYXziyx7ZVqF63S5W6YU201e/qwVaHPex+E/3vvyY9a3ORq/b+BydeNZpP2saQ9X2g=="],
 
     "@aws-sdk/credential-provider-cognito-identity/@smithy/types": ["@smithy/types@4.19.0", "", { "dependencies": { "tslib": "^2.6.2" } }, "sha512-r7jh49VJxGerfAcTQA6gXcKc+98zOp/tqRwzYjgOE+iSQsP6cEU1hq2QzbuipmP68QtYdY9wKEhiCQZIzHgZ4Q=="],
+
+    "@babel/cli/commander": ["commander@6.2.1", "", {}, "sha512-U7VdrJFnJgo4xjrHpTzu0yrHPGImdsmD95ZlgYSEajAn2JKzDhDTPG9kBTefmObL2w/ngeZnilk+OV9CG3d7UA=="],
 
     "@babel/code-frame/@babel/helper-validator-identifier": ["@babel/helper-validator-identifier@7.29.7", "", {}, "sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg=="],
 

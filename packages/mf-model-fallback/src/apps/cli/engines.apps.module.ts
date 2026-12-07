@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Crypto, Effect, FileSystem, Path } from 'effect';
 import {
   FallbackFile,
   FallbackStore,
@@ -7,6 +7,12 @@ import {
   ModelChain,
 } from '../../modules/index.js';
 import * as Doctor from '../doctor/index.js';
+
+/** Host services the file-backed engines read through; the CLI entry provides them. */
+type Files = FileSystem.FileSystem | Path.Path;
+
+/** Files plus Crypto, for writes that name a unique temporary file. */
+type Writes = Files | Crypto.Crypto;
 
 /** What every engine needs: the workspace, and optionally an explicit server URL. */
 export interface Scope {
@@ -23,7 +29,7 @@ export interface Deps {
     readonly directory: string;
     readonly server?: string | undefined;
   }) => Effect.Effect<ReadonlyArray<ModelCatalog.Candidate>, ModelCatalog.CatalogError>;
-  readonly preferences: () => Effect.Effect<ModelCatalog.Preferences>;
+  readonly preferences: () => Effect.Effect<ModelCatalog.Preferences, never, Files>;
 }
 
 /** The live host: discover or use `--server`, then read `model.json`. */
@@ -56,7 +62,9 @@ export interface ShowResult {
 }
 
 /** The legacy `plugins[].options` chain, when it decodes. Fails on a broken file. */
-const legacyStrict = (cwd: string): Effect.Effect<FallbackStore.Config | undefined, string> =>
+const legacyStrict = (
+  cwd: string,
+): Effect.Effect<FallbackStore.Config | undefined, string, Files> =>
   FallbackFile.read(cwd).pipe(
     Effect.map((current) => (current.config.chain.length === 0 ? undefined : current.config)),
     Effect.catch((error) => Effect.fail(error.reason)),
@@ -68,10 +76,14 @@ const legacyStrict = (cwd: string): Effect.Effect<FallbackStore.Config | undefin
  */
 const legacyRead = (
   cwd: string,
-): Effect.Effect<{
-  readonly config?: FallbackStore.Config;
-  readonly issue?: FallbackStore.Issue;
-}> =>
+): Effect.Effect<
+  {
+    readonly config?: FallbackStore.Config;
+    readonly issue?: FallbackStore.Issue;
+  },
+  never,
+  Files
+> =>
   FallbackFile.read(cwd).pipe(
     Effect.map((current) => (current.config.chain.length === 0 ? {} : { config: current.config })),
     Effect.catch((error) =>
@@ -86,7 +98,7 @@ const legacyRead = (
   );
 
 /** Resolve what the plugin would act on, reporting every store issue. */
-const snapshot = (scope: Scope): Effect.Effect<FallbackStore.Snapshot, string> =>
+const snapshot = (scope: Scope): Effect.Effect<FallbackStore.Snapshot, string, Files> =>
   Effect.gen(function* () {
     const legacy = yield* legacyRead(scope.cwd);
 
@@ -104,7 +116,7 @@ const showOf = (value: FallbackStore.Snapshot): ShowResult => ({
 });
 
 /** Read the configuration in force and where it came from. */
-export const show = (scope: Scope): Effect.Effect<ShowResult, string> =>
+export const show = (scope: Scope): Effect.Effect<ShowResult, string, Files> =>
   snapshot(scope).pipe(Effect.map(showOf));
 
 /** Offline shape report: presence, source, chain, triggers, and issues. */
@@ -124,7 +136,7 @@ export interface StatusResult {
  * Validate the store without a live host. Not configured is valid; a store
  * that exists but does not match the shape is not.
  */
-export const status = (scope: Scope): Effect.Effect<StatusResult, string> =>
+export const status = (scope: Scope): Effect.Effect<StatusResult, string, Files> =>
   snapshot(scope).pipe(
     Effect.map((value) => ({
       ...showOf(value),
@@ -143,7 +155,7 @@ export const models = (
   scope: Scope,
   limit: number,
   deps: Deps = defaultDeps,
-): Effect.Effect<ModelsResult, string> =>
+): Effect.Effect<ModelsResult, string, Files> =>
   Effect.gen(function* () {
     const prefs = yield* deps.preferences();
 
@@ -226,7 +238,7 @@ export const set = (
   scope: Scope,
   input: SetInput,
   deps: Deps = defaultDeps,
-): Effect.Effect<SetResult, string> =>
+): Effect.Effect<SetResult, string, Writes> =>
   Effect.gen(function* () {
     const chain = yield* Effect.try({
       try: () => ModelChain.parse(input.chain),
@@ -280,7 +292,7 @@ export interface MigrateResult {
   readonly cleared: boolean;
 }
 
-export const migrate = (scope: Scope): Effect.Effect<MigrateResult, string> =>
+export const migrate = (scope: Scope): Effect.Effect<MigrateResult, string, Writes> =>
   Effect.gen(function* () {
     const fallback = yield* legacyStrict(scope.cwd);
 
@@ -293,8 +305,10 @@ export const migrate = (scope: Scope): Effect.Effect<MigrateResult, string> =>
     const existing = yield* FallbackStore.read(scope.cwd);
 
     if (existing.present && existing.issues.length === 0) {
+      const storePath = yield* FallbackStore.file(scope.cwd);
+
       return yield* Effect.fail(
-        `${FallbackStore.file(scope.cwd)} is already valid; remove it first if the legacy options should win.`,
+        `${storePath} is already valid; remove it first if the legacy options should win.`,
       );
     }
 
@@ -328,7 +342,7 @@ export interface VerifyResult {
 export const verify = (
   scope: Scope,
   deps: Deps = defaultDeps,
-): Effect.Effect<VerifyResult, string> =>
+): Effect.Effect<VerifyResult, string, Files> =>
   Effect.gen(function* () {
     const value = yield* snapshot(scope);
 
@@ -375,7 +389,7 @@ export interface RemoveResult {
   readonly warning?: string | undefined;
 }
 
-export const remove = (scope: Scope): Effect.Effect<RemoveResult, string> =>
+export const remove = (scope: Scope): Effect.Effect<RemoveResult, string, Files> =>
   Effect.gen(function* () {
     // Clear the legacy block first; a failure is reported, but the store is
     // still removed so "removed" means the chain is no longer in force.
@@ -388,7 +402,7 @@ export const remove = (scope: Scope): Effect.Effect<RemoveResult, string> =>
       Effect.catch((error) => Effect.fail(error.reason)),
     );
 
-    const path = FallbackStore.file(scope.cwd);
+    const path = yield* FallbackStore.file(scope.cwd);
 
     if (cleared.warning === undefined) {
       return { path, changed: store.changed, cleared: cleared.changed };
@@ -398,5 +412,8 @@ export const remove = (scope: Scope): Effect.Effect<RemoveResult, string> =>
   });
 
 /** Install or check the packaged prompt template. */
-export const doctor = (scope: Scope, check: boolean): Effect.Effect<Doctor.DoctorResult, string> =>
+export const doctor = (
+  scope: Scope,
+  check: boolean,
+): Effect.Effect<Doctor.DoctorResult, string, FileSystem.FileSystem> =>
   Doctor.run(scope.cwd, { check, invocation: 'mf-model-fallback doctor' });

@@ -1,3 +1,5 @@
+import { NodeServices } from '@effect/platform-node';
+import type { StoreServices } from '../../../modules/skill-store/index.js';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -61,8 +63,15 @@ const memoryStore = (installed: ReadonlyArray<Skill.Skill>): Interactive.SkillSt
   readRaw: () => Effect.fail('unused'),
 });
 
+/** `it.effect` with the platform services the skill store reads through. */
+const itEffect = <A, E>(
+  name: string,
+  self: () => Effect.Effect<A, E, StoreServices>,
+  timeout?: number,
+) => Vitest.it.effect(name, () => self().pipe(Effect.provide(NodeServices.layer)), timeout);
+
 Vitest.describe('Interactive.createAgentic with loading', () => {
-  Vitest.it.effect('runs generation behind the session-model message', () =>
+  itEffect('runs generation behind the session-model message', () =>
     Effect.gen(function* () {
       const skill = yield* testSkillEffect;
       const messages: Array<string> = [];
@@ -95,7 +104,7 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
     }),
   );
 
-  Vitest.it.effect('injects checked requirement skills behind the picked-model message', () =>
+  itEffect('injects checked requirement skills behind the picked-model message', () =>
     Effect.gen(function* () {
       const skill = yield* testSkillEffect;
       const authoring = yield* authoringSkillEffect;
@@ -131,7 +140,7 @@ Vitest.describe('Interactive.createAgentic with loading', () => {
 });
 
 Vitest.describe('Interactive.createSkill menu', () => {
-  Vitest.it.effect('offers the agentic path first', () =>
+  itEffect('offers the agentic path first', () =>
     Effect.gen(function* () {
       const options: Array<ReadonlyArray<string>> = [];
 
@@ -157,7 +166,7 @@ Vitest.describe('Interactive.createSkill menu', () => {
 });
 
 Vitest.describe('Interactive.run create completion', () => {
-  Vitest.it.effect('announces the saved file and lands on the skill detail menu', () =>
+  itEffect('announces the saved file and lands on the skill detail menu', () =>
     Effect.gen(function* () {
       const skill = yield* testSkillEffect;
       const authoring = yield* authoringSkillEffect;

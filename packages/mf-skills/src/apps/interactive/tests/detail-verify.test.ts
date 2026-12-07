@@ -1,3 +1,5 @@
+import { NodeServices } from '@effect/platform-node';
+import type { StoreServices } from '../../../modules/skill-store/index.js';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -98,6 +100,13 @@ const envFor = (
   transform: () => Effect.fail('unused'),
 });
 
+/** `it.effect` with the platform services the skill store reads through. */
+const itEffect = <A, E>(
+  name: string,
+  self: () => Effect.Effect<A, E, StoreServices>,
+  timeout?: number,
+) => Vitest.it.effect(name, () => self().pipe(Effect.provide(NodeServices.layer)), timeout);
+
 Vitest.describe('Interactive.detailOptions', () => {
   Vitest.it('hides the transform entry while verified', () => {
     Vitest.expect(Interactive.detailOptions({ valid: true, issues: [] })).toStrictEqual([
@@ -120,7 +129,7 @@ Vitest.describe('Interactive.detailOptions', () => {
 });
 
 Vitest.describe('Interactive.detail verify panel', () => {
-  Vitest.it.effect('shows the cross panel and transform entry for an unverified skill', () =>
+  itEffect('shows the cross panel and transform entry for an unverified skill', () =>
     Effect.gen(function* () {
       const seen: Array<{
         readonly title: string;
@@ -146,7 +155,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
     }),
   );
 
-  Vitest.it.effect('shows the check panel without transform for a verified skill', () =>
+  itEffect('shows the check panel without transform for a verified skill', () =>
     Effect.gen(function* () {
       const seen: Array<{
         readonly title: string;
@@ -172,7 +181,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
     }),
   );
 
-  Vitest.it.effect('re-verify notifies the issue list and returns to the menu', () =>
+  itEffect('re-verify notifies the issue list and returns to the menu', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
 
@@ -197,7 +206,7 @@ Vitest.describe('Interactive.detail verify panel', () => {
     }),
   );
 
-  Vitest.it.effect('transform runs the fixer with the fixed instruction and saves', () =>
+  itEffect('transform runs the fixer with the fixed instruction and saves', () =>
     Effect.gen(function* () {
       const notifies: Array<string> = [];
       const saved: Array<string> = [];

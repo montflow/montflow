@@ -1,33 +1,35 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import { FallbackConfig } from '../../fallback-config/index.js';
 import { ModelChain } from '../../model-chain/index.js';
 import { FallbackFile } from '../index.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
 
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    return yield* use(root);
   });
 
-const writeConfig = (root: string, text: string): Effect.Effect<void> =>
-  Effect.promise(() => writeFile(join(root, 'opencode.jsonc'), text, 'utf8'));
+const writeConfig = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.writeFileString(path.join(root, 'opencode.jsonc'), text);
+  });
 
-Vitest.describe('FallbackFile.read runtime', () => {
-  Vitest.it.effect('reports an idle, absent config when no file exists', () =>
+Vitest.layer(NodeServices.layer)('FallbackFile.read runtime', (it) => {
+  it.effect('reports an idle, absent config when no file exists', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
+        const path = yield* Path.Path;
         const current = yield* FallbackFile.read(root);
 
         Vitest.expect(current.present).toBe(false);
-        Vitest.expect(current.path).toBe(join(root, 'opencode.jsonc'));
+        Vitest.expect(current.path).toBe(path.join(root, 'opencode.jsonc'));
         Vitest.expect(current.path.endsWith('opencode.jsonc')).toBe(true);
         Vitest.expect(current.config).toStrictEqual(FallbackConfig.idle);
         Vitest.expect(current.config.chain).toStrictEqual([]);
@@ -35,7 +37,7 @@ Vitest.describe('FallbackFile.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect('decodes the chain and triggers of an existing object entry', () =>
+  it.effect('decodes the chain and triggers of an existing object entry', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* writeConfig(
@@ -66,7 +68,7 @@ Vitest.describe('FallbackFile.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect('decodes a bare string entry as an idle config', () =>
+  it.effect('decodes a bare string entry as an idle config', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* writeConfig(root, '{ "plugins": ["@montflow/model-fallback"] }\n');
@@ -79,7 +81,7 @@ Vitest.describe('FallbackFile.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect('stays idle when the file exists but has no matching entry', () =>
+  it.effect('stays idle when the file exists but has no matching entry', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* writeConfig(root, '{ "plugins": ["some-other-plugin"] }\n');
@@ -92,7 +94,7 @@ Vitest.describe('FallbackFile.read runtime', () => {
     ),
   );
 
-  Vitest.it.effect('fails with FileError on malformed JSONC', () =>
+  it.effect('fails with FileError on malformed JSONC', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* writeConfig(root, '{ "plugins": [ { "package": } ] }\n');

@@ -1,9 +1,8 @@
-import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { Effect } from 'effect';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, FileSystem, Path, Stream } from 'effect';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
+import * as SkillStore from '../../../modules/skill-store/index.js';
 import * as Sync from '../../sync/index.js';
 import * as Renderers from '../renderers.apps.module.js';
 import * as Slash from '../slash.apps.module.js';
@@ -17,6 +16,9 @@ import * as Slash from '../slash.apps.module.js';
  * unit test noticing — an exit code here, a missing line there.
  */
 
+/** Platform services a sandboxed test may use: the store plus child processes. */
+type Platform = SkillStore.StoreServices | ChildProcessSpawner.ChildProcessSpawner;
+
 /** One temp area: the checkout to read and the workspace to write. */
 interface Sandbox {
   readonly root: string;
@@ -24,34 +26,43 @@ interface Sandbox {
   readonly workspace: string;
 }
 
+/** Joins path segments with the platform Path service. */
+const join = (...segments: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+
+    return path.join(...segments);
+  });
+
 /** A sandbox root's `.agents/skills` store. */
-const store = (root: string): string => join(root, '.agents', 'skills');
+const store = (root: string) => join(root, '.agents', 'skills');
 
-/** Build a throwaway checkout + workspace pair and remove both afterwards. */
-const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
-  Effect.acquireUseRelease(
-    Effect.promise(async () => {
-      const root = await mkdtemp(join(tmpdir(), 'mf-skills-cli-sync-'));
-      const checkout = join(root, 'checkout');
-      const workspace = join(root, 'workspace');
-      await mkdir(checkout, { recursive: true });
-      await mkdir(workspace, { recursive: true });
+/** Build a throwaway checkout + workspace pair, removed when the use scope closes. */
+const withSandbox = <A, E>(use: (sandbox: Sandbox) => Effect.Effect<A, E, Platform>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-skills-cli-sync-' });
+    const checkout = yield* join(root, 'checkout');
+    const workspace = yield* join(root, 'workspace');
+    yield* fs.makeDirectory(checkout, { recursive: true });
+    yield* fs.makeDirectory(workspace, { recursive: true });
 
-      return { root, checkout, workspace };
-    }),
-    use,
-    (sandbox) =>
-      Effect.promise(() =>
-        rm(sandbox.root, { recursive: true, force: true }).then(() => undefined),
-      ),
-  );
+    return yield* use({ root, checkout, workspace });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 /** Write one fixture file, creating its parent directories. */
-const write = (root: string, relative: string, contents: string | Uint8Array): Promise<void> => {
-  const file = join(root, relative);
+const write = (root: string, relative: string, contents: string | Uint8Array) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = path.join(root, relative);
+    yield* fs.makeDirectory(path.dirname(file), { recursive: true });
 
-  return mkdir(dirname(file), { recursive: true }).then(() => writeFile(file, contents));
-};
+    yield* fs.writeFile(
+      file,
+      contents instanceof Uint8Array ? contents : new TextEncoder().encode(contents),
+    );
+  });
 
 /** A minimal SKILL.md, with optional extra frontmatter lines. */
 const skillFile = (name: string, extraFrontmatter = ''): string =>
@@ -68,57 +79,57 @@ const writeSkill = (
     readonly internal?: boolean;
     readonly files?: Readonly<Record<string, string | Uint8Array>>;
   } = {},
-): Promise<void> => {
-  const base = `.agents/skills/${name}`;
+) =>
+  Effect.gen(function* () {
+    const base = `.agents/skills/${name}`;
 
-  return write(root, `${base}/SKILL.md`, skillFile(name, options.internal === true ? INTERNAL : ''))
-    .then(() =>
-      Promise.all(
-        Object.entries(options.files ?? {}).map(([file, contents]) =>
-          write(root, `${base}/${file}`, contents),
-        ),
-      ),
-    )
-    .then(() => undefined);
-};
+    yield* write(
+      root,
+      `${base}/SKILL.md`,
+      skillFile(name, options.internal === true ? INTERNAL : ''),
+    );
+    yield* Effect.forEach(
+      Object.entries(options.files ?? {}),
+      ([file, contents]) => write(root, `${base}/${file}`, contents),
+      { discard: true },
+    );
+  });
 
 /** One fixture file's text, or undefined when it is absent. */
-const readAt = (root: string, relative: string): Promise<string | undefined> =>
-  Effect.tryPromise({
-    try: () => readFile(join(root, relative), 'utf8'),
-    catch: (cause) => cause,
-  }).pipe(
-    Effect.match({ onFailure: (): string | undefined => undefined, onSuccess: (text) => text }),
-    Effect.runPromise,
-  );
+const readAt = (root: string, relative: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs
+      .readFileString(yield* join(root, relative))
+      .pipe(Effect.orElseSucceed((): string | undefined => undefined));
+  });
 
 /** True when a path exists. */
-const pathExists = (target: string): Promise<boolean> =>
-  Effect.tryPromise({ try: () => stat(target), catch: (cause) => cause }).pipe(
-    Effect.match({ onFailure: () => false, onSuccess: () => true }),
-    Effect.runPromise,
-  );
+const pathExists = (target: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.exists(target);
+  });
 
 /** Every entry under a directory: base64 bytes per file, `<dir>` per directory. */
-const contentsUnder = async (root: string): Promise<Record<string, string>> => {
-  const entries = (await readdir(root, { recursive: true })).toSorted();
+const contentsUnder = (root: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const entries = (yield* fs.readDirectory(root, { recursive: true })).toSorted();
 
-  const pairs = await Promise.all(
-    entries.map(async (entry) => {
-      const bytes = await Effect.tryPromise({
-        try: () => readFile(join(root, entry)),
-        catch: (cause) => cause,
-      }).pipe(
-        Effect.match({ onFailure: (): Buffer | undefined => undefined, onSuccess: (data) => data }),
-        Effect.runPromise,
-      );
+    const pairs = yield* Effect.forEach(entries, (entry) =>
+      fs.readFile(path.join(root, entry)).pipe(
+        Effect.map((bytes) => Buffer.from(bytes).toString('base64')),
+        Effect.orElseSucceed(() => '<dir>'),
+        Effect.map((value) => [entry, value] as const),
+      ),
+    );
 
-      return [entry, bytes === undefined ? '<dir>' : bytes.toString('base64')] as const;
-    }),
-  );
-
-  return Object.fromEntries(pairs);
-};
+    return Object.fromEntries(pairs);
+  });
 
 /** Capture what a slash command notifies, in order. */
 const recorder = () => {
@@ -133,9 +144,6 @@ const recorder = () => {
   return { ui, messages };
 };
 
-/** This package's root: the working directory `bun run --cwd packages/mf-skills` uses. */
-const PACKAGE_ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
-
 /** One binary invocation's exit status and output. */
 interface Spawned {
   readonly status: number | null;
@@ -144,19 +152,36 @@ interface Spawned {
 }
 
 /** Run `src/apps/cli/main.ts` the way a user does: the real binary, real argv. */
-const runBinary = (args: ReadonlyArray<string>, cwd = PACKAGE_ROOT): Spawned => {
-  const main = resolve(PACKAGE_ROOT, 'src/apps/cli/main.ts');
-  const result = spawnSync('bun', ['run', main, ...args], { cwd, encoding: 'utf8' });
+const runBinary = (args: ReadonlyArray<string>, cwd?: string) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    // This package's root: the working directory `bun run --cwd packages/mf-skills` uses.
+    const packageRoot = path.resolve(import.meta.dirname, '..', '..', '..', '..');
+    const main = path.resolve(packageRoot, 'src/apps/cli/main.ts');
 
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
-};
+    const handle = yield* spawner.spawn(
+      ChildProcess.make('bun', ['run', main, ...args], { cwd: cwd ?? packageRoot }),
+    );
+
+    const [stdout, stderr, status] = yield* Effect.all(
+      [
+        handle.stdout.pipe(Stream.decodeText(), Stream.mkString),
+        handle.stderr.pipe(Stream.decodeText(), Stream.mkString),
+        handle.exitCode,
+      ],
+      { concurrency: 'unbounded' },
+    );
+
+    return { status, stdout, stderr } satisfies Spawned;
+  }).pipe(Effect.scoped);
 
 Vitest.describe('Renderers.sync', () => {
   Vitest.it.effect('groups skills by outcome, in order, and omits empty groups', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() =>
-          Promise.all([
+        yield* Effect.all(
+          [
             writeSkill(sandbox.checkout, 'alpha'),
             writeSkill(sandbox.checkout, 'beta'),
             writeSkill(sandbox.checkout, 'gamma'),
@@ -167,7 +192,8 @@ Vitest.describe('Renderers.sync', () => {
               skillFile('beta', 'version: 0\n'),
             ),
             writeSkill(sandbox.workspace, 'gamma'),
-          ]),
+          ],
+          { discard: true },
         );
 
         const result = yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
@@ -180,7 +206,7 @@ Vitest.describe('Renderers.sync', () => {
 
         Vitest.expect(Renderers.sync(result)).toBe(
           [
-            `Synced ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
+            `Synced ${sandbox.checkout} → ${sandbox.workspace}`,
             'Created (1)',
             '  alpha',
             'Updated (1)',
@@ -188,9 +214,9 @@ Vitest.describe('Renderers.sync', () => {
             'Unchanged (1)',
             '  gamma',
             'Skipped (1)',
-            '  secret \u2014 internal',
+            '  secret — internal',
             '',
-            '1 created \u00b7 1 updated \u00b7 1 unchanged \u00b7 1 skipped',
+            '1 created · 1 updated · 1 unchanged · 1 skipped',
           ].join('\n'),
         );
       }),
@@ -200,40 +226,41 @@ Vitest.describe('Renderers.sync', () => {
   Vitest.it.effect('adds a file line per source file only under verbose', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() =>
-          Promise.all([
+        yield* Effect.all(
+          [
             writeSkill(sandbox.checkout, 'alpha', {
               files: { 'CHANGELOG.md': '# new\n' },
             }),
             writeSkill(sandbox.checkout, 'secret', { internal: true }),
             write(sandbox.workspace, '.agents/skills/alpha/SKILL.md', skillFile('alpha')),
             write(sandbox.workspace, '.agents/skills/alpha/CHANGELOG.md', '# old\n'),
-          ]),
+          ],
+          { discard: true },
         );
 
         const result = yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
         Vitest.expect(result.skills.map((skill) => skill.name)).toStrictEqual(['alpha', 'secret']);
 
         Vitest.expect(Renderers.sync(result).split('\n')).toStrictEqual([
-          `Synced ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
+          `Synced ${sandbox.checkout} → ${sandbox.workspace}`,
           'Updated (1)',
           '  alpha',
           'Skipped (1)',
-          '  secret \u2014 internal',
+          '  secret — internal',
           '',
-          '1 updated \u00b7 1 skipped',
+          '1 updated · 1 skipped',
         ]);
         Vitest.expect(Renderers.sync(result, { verbose: true })).toBe(
           [
-            `Synced ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
+            `Synced ${sandbox.checkout} → ${sandbox.workspace}`,
             'Updated (1)',
             '  alpha',
             '    CHANGELOG.md: updated',
             '    SKILL.md: unchanged',
             'Skipped (1)',
-            '  secret \u2014 internal',
+            '  secret — internal',
             '',
-            '1 updated \u00b7 1 skipped',
+            '1 updated · 1 skipped',
           ].join('\n'),
         );
       }),
@@ -242,11 +269,11 @@ Vitest.describe('Renderers.sync', () => {
   Vitest.it.effect('renders a check verdict for current and drifted stores', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() =>
-          Promise.all([
-            writeSkill(sandbox.checkout, 'alpha'),
-            writeSkill(sandbox.checkout, 'beta'),
-          ]),
+        yield* Effect.all(
+          [writeSkill(sandbox.checkout, 'alpha'), writeSkill(sandbox.checkout, 'beta')],
+          {
+            discard: true,
+          },
         );
         yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
 
@@ -258,19 +285,17 @@ Vitest.describe('Renderers.sync', () => {
 
         Vitest.expect(Renderers.sync(current)).toBe(
           [
-            `Checked ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
+            `Checked ${sandbox.checkout} → ${sandbox.workspace}`,
             'Unchanged (2)',
             '  alpha',
             '  beta',
             '',
             '2 unchanged',
-            '\u2713 current.',
+            '✓ current.',
           ].join('\n'),
         );
 
-        yield* Effect.promise(() =>
-          write(sandbox.workspace, '.agents/skills/alpha/SKILL.md', 'tampered\n'),
-        );
+        yield* write(sandbox.workspace, '.agents/skills/alpha/SKILL.md', 'tampered\n');
 
         const drift = yield* Sync.runSync({
           from: sandbox.checkout,
@@ -280,14 +305,14 @@ Vitest.describe('Renderers.sync', () => {
 
         Vitest.expect(Renderers.sync(drift)).toBe(
           [
-            `Checked ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
+            `Checked ${sandbox.checkout} → ${sandbox.workspace}`,
             'Updated (1)',
             '  alpha',
             'Unchanged (1)',
             '  beta',
             '',
-            '1 updated \u00b7 1 unchanged',
-            '\u2717 drift \u2014 1 skill would change.',
+            '1 updated · 1 unchanged',
+            '✗ drift — 1 skill would change.',
           ].join('\n'),
         );
       }),
@@ -301,11 +326,12 @@ Vitest.describe('slash sync end to end', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() =>
-            Promise.all([
+          yield* Effect.all(
+            [
               writeSkill(sandbox.checkout, 'alpha', { files: { 'CHANGELOG.md': '# changelog\n' } }),
               writeSkill(sandbox.checkout, 'secret', { internal: true }),
-            ]),
+            ],
+            { discard: true },
           );
           const { ui, messages } = recorder();
 
@@ -317,30 +343,26 @@ Vitest.describe('slash sync end to end', () => {
 
           Vitest.expect(messages).toStrictEqual([
             [
-              `Synced ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
+              `Synced ${sandbox.checkout} → ${sandbox.workspace}`,
               'Created (1)',
               '  alpha',
               'Skipped (1)',
-              '  secret \u2014 internal',
+              '  secret — internal',
               '',
-              '1 created \u00b7 1 skipped',
+              '1 created · 1 skipped',
             ].join('\n'),
           ]);
+          Vitest.expect(yield* readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
+          Vitest.expect(yield* readAt(sandbox.workspace, '.agents/skills/alpha/CHANGELOG.md')).toBe(
+            '# changelog\n',
+          );
           Vitest.expect(
-            yield* Effect.promise(() => readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
-          Vitest.expect(
-            yield* Effect.promise(() =>
-              readAt(sandbox.workspace, '.agents/skills/alpha/CHANGELOG.md'),
-            ),
-          ).toBe('# changelog\n');
-          Vitest.expect(
-            yield* Effect.promise(() =>
-              readAt(sandbox.workspace, '.agents/skills/secret/SKILL.md'),
-            ),
+            yield* readAt(sandbox.workspace, '.agents/skills/secret/SKILL.md'),
           ).toBeUndefined();
           Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(store(sandbox.workspace), 'secret'))),
+            yield* pathExists(yield* join(yield* store(sandbox.workspace), 'secret')),
           ).toBe(false);
         }),
       ),
@@ -352,16 +374,16 @@ Vitest.describe('slash sync end to end', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() =>
-            writeSkill(sandbox.checkout, 'alpha', { files: { 'CHANGELOG.md': '# changelog\n' } }),
-          );
+          yield* writeSkill(sandbox.checkout, 'alpha', {
+            files: { 'CHANGELOG.md': '# changelog\n' },
+          });
           const first = recorder();
           yield* Slash.run(
             `sync --from ${sandbox.checkout} --dir ${sandbox.workspace}`,
             first.ui,
             sandbox.workspace,
           );
-          const before = yield* Effect.promise(() => contentsUnder(store(sandbox.workspace)));
+          const before = yield* contentsUnder(yield* store(sandbox.workspace));
 
           const second = recorder();
           yield* Slash.run(
@@ -372,16 +394,16 @@ Vitest.describe('slash sync end to end', () => {
 
           Vitest.expect(second.messages).toStrictEqual([
             [
-              `Synced ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
+              `Synced ${sandbox.checkout} → ${sandbox.workspace}`,
               'Unchanged (1)',
               '  alpha',
               '',
               '1 unchanged',
             ].join('\n'),
           ]);
-          Vitest.expect(
-            yield* Effect.promise(() => contentsUnder(store(sandbox.workspace))),
-          ).toStrictEqual(before);
+          Vitest.expect(yield* contentsUnder(yield* store(sandbox.workspace))).toStrictEqual(
+            before,
+          );
         }),
       ),
     20_000,
@@ -392,15 +414,16 @@ Vitest.describe('slash sync end to end', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+          const fs = yield* FileSystem.FileSystem;
+          yield* writeSkill(sandbox.checkout, 'alpha');
           yield* Slash.run(
             `sync --from ${sandbox.checkout} --dir ${sandbox.workspace}`,
             recorder().ui,
             sandbox.workspace,
           );
-          const target = join(store(sandbox.workspace), 'alpha', 'SKILL.md');
-          yield* Effect.promise(() => writeFile(target, 'tampered\n'));
-          const before = yield* Effect.promise(() => readFile(target));
+          const target = yield* join(yield* store(sandbox.workspace), 'alpha', 'SKILL.md');
+          yield* fs.writeFileString(target, 'tampered\n');
+          const before = yield* fs.readFile(target);
 
           const { ui, messages } = recorder();
 
@@ -412,17 +435,17 @@ Vitest.describe('slash sync end to end', () => {
 
           Vitest.expect(messages).toStrictEqual([
             [
-              `Checked ${sandbox.checkout} \u2192 ${sandbox.workspace}`,
+              `Checked ${sandbox.checkout} → ${sandbox.workspace}`,
               'Updated (1)',
               '  alpha',
               '    SKILL.md: updated',
               '',
               '1 updated',
-              '\u2717 drift \u2014 1 skill would change.',
+              '✗ drift — 1 skill would change.',
             ].join('\n'),
           ]);
           Vitest.expect(failure).toBe('Re-run without --check to apply: /mf-skills sync');
-          Vitest.expect((yield* Effect.promise(() => readFile(target))).equals(before)).toBe(true);
+          Vitest.expect(yield* fs.readFile(target)).toStrictEqual(before);
         }),
       ),
     20_000,
@@ -433,7 +456,7 @@ Vitest.describe('slash sync end to end', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+          yield* writeSkill(sandbox.checkout, 'alpha');
           const { ui, messages } = recorder();
 
           yield* Slash.run('sync --source checkout --target .', ui, sandbox.root);
@@ -441,9 +464,9 @@ Vitest.describe('slash sync end to end', () => {
           Vitest.expect(messages).toHaveLength(1);
           Vitest.expect(messages[0]).toContain('Created (1)');
           Vitest.expect(messages[0]).toContain('  alpha');
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(sandbox.root, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
+          Vitest.expect(yield* readAt(sandbox.root, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
         }),
       ),
     20_000,
@@ -454,7 +477,7 @@ Vitest.describe('slash sync end to end', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+          yield* writeSkill(sandbox.checkout, 'alpha');
 
           const emptyDir = recorder();
           yield* Slash.run(
@@ -464,9 +487,9 @@ Vitest.describe('slash sync end to end', () => {
           );
           Vitest.expect(emptyDir.messages[0]).toContain('Created (1)');
           Vitest.expect(emptyDir.messages[0]).not.toContain('    SKILL.md:');
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
+          Vitest.expect(yield* readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
 
           const emptyFrom = recorder();
 
@@ -487,7 +510,8 @@ Vitest.describe('slash sync end to end', () => {
   Vitest.it.effect('refuses an empty source store on the slash surface', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => mkdir(store(sandbox.checkout), { recursive: true }));
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.makeDirectory(yield* store(sandbox.checkout), { recursive: true });
 
         const failure = yield* Slash.run(
           `sync --from ${sandbox.checkout} --dir ${sandbox.workspace}`,
@@ -506,9 +530,7 @@ Vitest.describe('slash sync end to end', () => {
       Effect.gen(function* () {
         // The store exists and has a directory, so a name-count guard passes;
         // only the filtered outcomes can tell it holds no skill.
-        yield* Effect.promise(() =>
-          write(sandbox.checkout, '.agents/skills/notes/README.md', '# notes\n'),
-        );
+        yield* write(sandbox.checkout, '.agents/skills/notes/README.md', '# notes\n');
 
         const failure = yield* Slash.run(
           `sync --from ${sandbox.checkout} --dir ${sandbox.workspace} --check`,
@@ -517,7 +539,7 @@ Vitest.describe('slash sync end to end', () => {
         ).pipe(Effect.flip);
 
         Vitest.expect(failure).toContain('no skill directories');
-        Vitest.expect(failure).toContain(store(sandbox.checkout));
+        Vitest.expect(failure).toContain(yield* store(sandbox.checkout));
         Vitest.expect(failure).toContain('--source <checkout>');
         Vitest.expect(failure).not.toContain('current');
       }),
@@ -531,30 +553,31 @@ Vitest.describe('mf-skills sync binary', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+          const fs = yield* FileSystem.FileSystem;
+          yield* writeSkill(sandbox.checkout, 'alpha');
           const args = ['sync', '--source', sandbox.checkout, '--target', sandbox.workspace];
-          const target = join(store(sandbox.workspace), 'alpha', 'SKILL.md');
+          const target = yield* join(yield* store(sandbox.workspace), 'alpha', 'SKILL.md');
 
-          const clean = yield* Effect.sync(() => runBinary(args));
+          const clean = yield* runBinary(args);
           Vitest.expect(clean.status).toBe(0);
           Vitest.expect(clean.stdout).toContain('Created (1)');
           Vitest.expect(clean.stdout).toContain('  alpha');
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
+          Vitest.expect(yield* readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
 
-          yield* Effect.promise(() => writeFile(target, 'tampered\n'));
-          const before = yield* Effect.promise(() => readFile(target));
-          const drift = yield* Effect.sync(() => runBinary([...args, '--check', '--verbose']));
+          yield* fs.writeFileString(target, 'tampered\n');
+          const before = yield* fs.readFile(target);
+          const drift = yield* runBinary([...args, '--check', '--verbose']);
           Vitest.expect(drift.status).toBe(1);
           Vitest.expect(drift.stdout).toContain('Updated (1)');
           Vitest.expect(drift.stdout).toContain('    SKILL.md: updated');
           Vitest.expect(drift.stdout).toContain('✗ drift — 1 skill would change.');
           Vitest.expect(drift.stdout).toContain('Re-run without --check to apply: mf-skills sync');
-          Vitest.expect((yield* Effect.promise(() => readFile(target))).equals(before)).toBe(true);
+          Vitest.expect(yield* fs.readFile(target)).toStrictEqual(before);
 
-          Vitest.expect((yield* Effect.sync(() => runBinary(args))).status).toBe(0);
-          const current = yield* Effect.sync(() => runBinary([...args, '--check']));
+          Vitest.expect((yield* runBinary(args)).status).toBe(0);
+          const current = yield* runBinary([...args, '--check']);
           Vitest.expect(current.status).toBe(0);
           Vitest.expect(current.stdout).toContain('✓ current.');
         }),
@@ -567,11 +590,16 @@ Vitest.describe('mf-skills sync binary', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+          yield* writeSkill(sandbox.checkout, 'alpha');
 
-          const refused = yield* Effect.sync(() =>
-            runBinary(['sync', '--from', sandbox.checkout, '--dir', sandbox.workspace, '--bogus']),
-          );
+          const refused = yield* runBinary([
+            'sync',
+            '--from',
+            sandbox.checkout,
+            '--dir',
+            sandbox.workspace,
+            '--bogus',
+          ]);
 
           Vitest.expect(refused.status).not.toBe(0);
           Vitest.expect(`${refused.stdout}${refused.stderr}`).toContain(
@@ -579,7 +607,7 @@ Vitest.describe('mf-skills sync binary', () => {
           );
           Vitest.expect(refused.stdout).not.toContain('Created (');
           Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(store(sandbox.workspace), 'alpha'))),
+            yield* pathExists(yield* join(yield* store(sandbox.workspace), 'alpha')),
           ).toBe(false);
         }),
       ),
@@ -591,38 +619,34 @@ Vitest.describe('mf-skills sync binary', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+          yield* writeSkill(sandbox.checkout, 'alpha');
 
-          const check = yield* Effect.sync(() =>
-            runBinary([
-              'sync',
-              `--source=${sandbox.checkout}`,
-              `--target=${sandbox.workspace}`,
-              '--check=true',
-              '--verbose=true',
-            ]),
-          );
+          const check = yield* runBinary([
+            'sync',
+            `--source=${sandbox.checkout}`,
+            `--target=${sandbox.workspace}`,
+            '--check=true',
+            '--verbose=true',
+          ]);
 
           Vitest.expect(check.status).toBe(1);
           Vitest.expect(check.stdout).toContain('    SKILL.md: added');
           Vitest.expect(check.stdout).toContain('✗ drift');
           Vitest.expect(check.stdout).toContain('Re-run without --check to apply: mf-skills sync');
 
-          const written = yield* Effect.sync(() =>
-            runBinary([
-              'sync',
-              `--source=${sandbox.checkout}`,
-              `--target=${sandbox.workspace}`,
-              '--check=false',
-              '--verbose=false',
-            ]),
-          );
+          const written = yield* runBinary([
+            'sync',
+            `--source=${sandbox.checkout}`,
+            `--target=${sandbox.workspace}`,
+            '--check=false',
+            '--verbose=false',
+          ]);
 
           Vitest.expect(written.status).toBe(0);
           Vitest.expect(written.stdout).not.toContain('    SKILL.md:');
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
+          Vitest.expect(yield* readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
         }),
       ),
     30_000,
@@ -633,39 +657,42 @@ Vitest.describe('mf-skills sync binary', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+          const fs = yield* FileSystem.FileSystem;
+          yield* writeSkill(sandbox.checkout, 'alpha');
 
-          const aliased = yield* Effect.sync(() =>
-            runBinary(['sync', '--from', sandbox.checkout, '--dir', sandbox.workspace]),
-          );
+          const aliased = yield* runBinary([
+            'sync',
+            '--from',
+            sandbox.checkout,
+            '--dir',
+            sandbox.workspace,
+          ]);
 
           Vitest.expect(aliased.status).toBe(0);
           Vitest.expect(aliased.stdout).toContain('Created (1)');
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
+          Vitest.expect(yield* readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
 
           // `--source=` is absent, so the alias still applies gap-for-gap with
           // the slash parser.
-          const emptyCanonical = join(sandbox.root, 'empty-canonical-workspace');
-          yield* Effect.promise(() => mkdir(emptyCanonical, { recursive: true }));
+          const emptyCanonical = yield* join(sandbox.root, 'empty-canonical-workspace');
+          yield* fs.makeDirectory(emptyCanonical, { recursive: true });
 
-          const viaAlias = yield* Effect.sync(() =>
-            runBinary([
-              'sync',
-              '--source=',
-              '--from',
-              sandbox.checkout,
-              '--target=',
-              '--dir',
-              emptyCanonical,
-            ]),
-          );
+          const viaAlias = yield* runBinary([
+            'sync',
+            '--source=',
+            '--from',
+            sandbox.checkout,
+            '--target=',
+            '--dir',
+            emptyCanonical,
+          ]);
 
           Vitest.expect(viaAlias.status).toBe(0);
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(emptyCanonical, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
+          Vitest.expect(yield* readAt(emptyCanonical, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
         }),
       ),
     30_000,
@@ -676,38 +703,38 @@ Vitest.describe('mf-skills sync binary', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          const aliasCheckout = join(sandbox.root, 'alias-checkout');
-          const aliasWorkspace = join(sandbox.root, 'alias-workspace');
-          yield* Effect.promise(() =>
-            Promise.all([
+          const fs = yield* FileSystem.FileSystem;
+          const aliasCheckout = yield* join(sandbox.root, 'alias-checkout');
+          const aliasWorkspace = yield* join(sandbox.root, 'alias-workspace');
+          yield* Effect.all(
+            [
               writeSkill(sandbox.checkout, 'canonical'),
               writeSkill(aliasCheckout, 'aliased'),
-              mkdir(aliasWorkspace, { recursive: true }),
-            ]),
+              fs.makeDirectory(aliasWorkspace, { recursive: true }),
+            ],
+            { discard: true },
           );
 
-          const result = yield* Effect.sync(() =>
-            runBinary([
-              'sync',
-              '--source',
-              sandbox.checkout,
-              '--from',
-              aliasCheckout,
-              '--target',
-              sandbox.workspace,
-              '--dir',
-              aliasWorkspace,
-            ]),
-          );
+          const result = yield* runBinary([
+            'sync',
+            '--source',
+            sandbox.checkout,
+            '--from',
+            aliasCheckout,
+            '--target',
+            sandbox.workspace,
+            '--dir',
+            aliasWorkspace,
+          ]);
 
           Vitest.expect(result.status).toBe(0);
           Vitest.expect(result.stdout).toContain('  canonical');
           Vitest.expect(result.stdout).not.toContain('aliased');
           Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(store(sandbox.workspace), 'canonical'))),
+            yield* pathExists(yield* join(yield* store(sandbox.workspace), 'canonical')),
           ).toBe(true);
           Vitest.expect(
-            yield* Effect.promise(() => pathExists(join(store(aliasWorkspace), 'aliased'))),
+            yield* pathExists(yield* join(yield* store(aliasWorkspace), 'aliased')),
           ).toBe(false);
         }),
       ),
@@ -719,32 +746,34 @@ Vitest.describe('mf-skills sync binary', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+          yield* writeSkill(sandbox.checkout, 'alpha');
 
-          const explicitEmpty = yield* Effect.sync(() =>
-            runBinary(['sync', '--from=', `--dir=${sandbox.workspace}`, '--check']),
-          );
+          const explicitEmpty = yield* runBinary([
+            'sync',
+            '--from=',
+            `--dir=${sandbox.workspace}`,
+            '--check',
+          ]);
 
           Vitest.expect(explicitEmpty.status).toBe(1);
           Vitest.expect(explicitEmpty.stdout).toContain('✗ drift');
           Vitest.expect(explicitEmpty.stdout).not.toContain('no skills store');
           Vitest.expect(explicitEmpty.stdout).not.toContain('✓ current.');
 
-          const omitted = yield* Effect.sync(() =>
-            runBinary(['sync', `--dir=${sandbox.workspace}`, '--check']),
-          );
+          const omitted = yield* runBinary(['sync', `--dir=${sandbox.workspace}`, '--check']);
 
           Vitest.expect(omitted.status).toBe(1);
           Vitest.expect(omitted.stdout).toContain('✗ drift');
 
-          const dirEmpty = yield* Effect.sync(() =>
-            runBinary(['sync', `--from=${sandbox.checkout}`, '--dir='], sandbox.workspace),
+          const dirEmpty = yield* runBinary(
+            ['sync', `--from=${sandbox.checkout}`, '--dir='],
+            sandbox.workspace,
           );
 
           Vitest.expect(dirEmpty.status).toBe(0);
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
+          Vitest.expect(yield* readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
         }),
       ),
     30_000,
@@ -753,11 +782,14 @@ Vitest.describe('mf-skills sync binary', () => {
   Vitest.it.effect('refuses an empty source store', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => mkdir(store(sandbox.checkout), { recursive: true }));
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.makeDirectory(yield* store(sandbox.checkout), { recursive: true });
 
-        const refused = yield* Effect.sync(() =>
-          runBinary(['sync', `--from=${sandbox.checkout}`, `--dir=${sandbox.workspace}`]),
-        );
+        const refused = yield* runBinary([
+          'sync',
+          `--from=${sandbox.checkout}`,
+          `--dir=${sandbox.workspace}`,
+        ]);
 
         Vitest.expect(refused.status).toBe(1);
         Vitest.expect(refused.stdout).toContain('no skill directories');
@@ -769,25 +801,19 @@ Vitest.describe('mf-skills sync binary', () => {
   Vitest.it.effect('refuses a source store whose directories hold no SKILL.md', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() =>
-          write(sandbox.checkout, '.agents/skills/notes/README.md', '# notes\n'),
-        );
+        yield* write(sandbox.checkout, '.agents/skills/notes/README.md', '# notes\n');
 
-        const refused = yield* Effect.sync(() =>
-          runBinary([
-            'sync',
-            `--from=${sandbox.checkout}`,
-            `--dir=${sandbox.workspace}`,
-            '--check',
-          ]),
-        );
+        const refused = yield* runBinary([
+          'sync',
+          `--from=${sandbox.checkout}`,
+          `--dir=${sandbox.workspace}`,
+          '--check',
+        ]);
 
         Vitest.expect(refused.status).toBe(1);
         Vitest.expect(refused.stdout).toContain('no skill directories');
         Vitest.expect(refused.stdout).not.toContain('✓ current.');
-        Vitest.expect(
-          yield* Effect.promise(() => pathExists(join(sandbox.workspace, '.agents'))),
-        ).toBe(false);
+        Vitest.expect(yield* pathExists(yield* join(sandbox.workspace, '.agents'))).toBe(false);
       }),
     ),
   );
@@ -795,10 +821,10 @@ Vitest.describe('mf-skills sync binary', () => {
   Vitest.it.effect('refuses an uppercase boolean value exactly as the slash does', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+        yield* writeSkill(sandbox.checkout, 'alpha');
         const args = ['sync', `--from=${sandbox.checkout}`, `--dir=${sandbox.workspace}`];
 
-        const binary = yield* Effect.sync(() => runBinary([...args, '--check=FALSE']));
+        const binary = yield* runBinary([...args, '--check=FALSE']);
         Vitest.expect(binary.status).toBe(1);
         Vitest.expect(`${binary.stdout}${binary.stderr}`).toContain(
           'Invalid value for flag --check',
@@ -812,7 +838,7 @@ Vitest.describe('mf-skills sync binary', () => {
 
         Vitest.expect(slash).toBe(Slash.USAGE);
         Vitest.expect(
-          yield* Effect.promise(() => pathExists(join(store(sandbox.workspace), 'alpha'))),
+          yield* pathExists(yield* join(yield* store(sandbox.workspace), 'alpha')),
         ).toBe(false);
       }),
     ),
@@ -826,7 +852,7 @@ Vitest.describe('mf-skills sync binary', () => {
           const flags = ['--source', '--target', '--from', '--dir'];
 
           for (const flag of flags) {
-            const binary = yield* Effect.sync(() => runBinary(['sync', flag]));
+            const binary = yield* runBinary(['sync', flag]);
             Vitest.expect(binary.status).toBe(1);
             Vitest.expect(`${binary.stdout}${binary.stderr}`).toContain(
               `Missing value for flag ${flag}`,
@@ -837,7 +863,7 @@ Vitest.describe('mf-skills sync binary', () => {
             Vitest.expect(slash).toBe(Slash.USAGE);
             Vitest.expect(messages).toStrictEqual([]);
             Vitest.expect(
-              yield* Effect.promise(() => pathExists(join(store(sandbox.workspace), 'alpha'))),
+              yield* pathExists(yield* join(yield* store(sandbox.workspace), 'alpha')),
             ).toBe(false);
           }
         }),
@@ -852,16 +878,17 @@ Vitest.describe('sync front-end parity', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() =>
-            Promise.all([
+          yield* Effect.all(
+            [
               writeSkill(sandbox.checkout, 'alpha', { files: { 'CHANGELOG.md': '# one\n' } }),
               writeSkill(sandbox.checkout, 'secret', { internal: true }),
-            ]),
+            ],
+            { discard: true },
           );
           const args = ['sync', '--from', sandbox.checkout, '--dir', sandbox.workspace];
-          Vitest.expect((yield* Effect.sync(() => runBinary(args))).status).toBe(0);
+          Vitest.expect((yield* runBinary(args)).status).toBe(0);
 
-          const binary = yield* Effect.sync(() => runBinary([...args, '--check', '--verbose']));
+          const binary = yield* runBinary([...args, '--check', '--verbose']);
           Vitest.expect(binary.status).toBe(0);
 
           const { ui, messages } = recorder();
@@ -885,28 +912,28 @@ Vitest.describe('sync front-end parity', () => {
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
-          yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
-          const checkedWorkspace = join(sandbox.root, 'checked-workspace');
-          const binaryWorkspace = join(sandbox.root, 'binary-workspace');
-          const slashWorkspace = join(sandbox.root, 'slash-workspace');
-          yield* Effect.promise(() =>
-            Promise.all([
-              mkdir(checkedWorkspace, { recursive: true }),
-              mkdir(binaryWorkspace, { recursive: true }),
-              mkdir(slashWorkspace, { recursive: true }),
-            ]),
+          const fs = yield* FileSystem.FileSystem;
+          yield* writeSkill(sandbox.checkout, 'alpha');
+          const checkedWorkspace = yield* join(sandbox.root, 'checked-workspace');
+          const binaryWorkspace = yield* join(sandbox.root, 'binary-workspace');
+          const slashWorkspace = yield* join(sandbox.root, 'slash-workspace');
+          yield* Effect.all(
+            [
+              fs.makeDirectory(checkedWorkspace, { recursive: true }),
+              fs.makeDirectory(binaryWorkspace, { recursive: true }),
+              fs.makeDirectory(slashWorkspace, { recursive: true }),
+            ],
+            { discard: true },
           );
 
           // Same store, same flags, both report-only: the report bytes match.
-          const binaryCheck = yield* Effect.sync(() =>
-            runBinary([
-              'sync',
-              `--source=${sandbox.checkout}`,
-              `--target=${checkedWorkspace}`,
-              '--check=true',
-              '--verbose=false',
-            ]),
-          );
+          const binaryCheck = yield* runBinary([
+            'sync',
+            `--source=${sandbox.checkout}`,
+            `--target=${checkedWorkspace}`,
+            '--check=true',
+            '--verbose=false',
+          ]);
 
           Vitest.expect(binaryCheck.status).toBe(1);
           Vitest.expect(binaryCheck.stdout).not.toContain('    SKILL.md:');
@@ -925,15 +952,13 @@ Vitest.describe('sync front-end parity', () => {
           Vitest.expect(messages[0]).not.toContain('    SKILL.md:');
 
           // `--check=false` writes on both surfaces.
-          const binary = yield* Effect.sync(() =>
-            runBinary([
-              'sync',
-              `--source=${sandbox.checkout}`,
-              `--target=${binaryWorkspace}`,
-              '--check=false',
-              '--verbose=false',
-            ]),
-          );
+          const binary = yield* runBinary([
+            'sync',
+            `--source=${sandbox.checkout}`,
+            `--target=${binaryWorkspace}`,
+            '--check=false',
+            '--verbose=false',
+          ]);
 
           Vitest.expect(binary.status).toBe(0);
           Vitest.expect(binary.stdout).not.toContain('    SKILL.md:');
@@ -944,12 +969,12 @@ Vitest.describe('sync front-end parity', () => {
             slashWorkspace,
           );
 
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(binaryWorkspace, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
-          Vitest.expect(
-            yield* Effect.promise(() => readAt(slashWorkspace, '.agents/skills/alpha/SKILL.md')),
-          ).toBe(skillFile('alpha'));
+          Vitest.expect(yield* readAt(binaryWorkspace, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
+          Vitest.expect(yield* readAt(slashWorkspace, '.agents/skills/alpha/SKILL.md')).toBe(
+            skillFile('alpha'),
+          );
         }),
       ),
     30_000,
@@ -1118,7 +1143,7 @@ Vitest.describe('sync front-end parity', () => {
   Vitest.it.effect('fails a malformed sync invocation instead of reporting success', () =>
     withSandbox((sandbox) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeSkill(sandbox.checkout, 'alpha'));
+        yield* writeSkill(sandbox.checkout, 'alpha');
         const { ui, messages } = recorder();
 
         const failure = yield* Slash.run(
@@ -1132,7 +1157,7 @@ Vitest.describe('sync front-end parity', () => {
         Vitest.expect(failure).toBe(Slash.USAGE);
         Vitest.expect(messages).toStrictEqual([]);
         Vitest.expect(
-          yield* Effect.promise(() => pathExists(join(store(sandbox.workspace), 'alpha'))),
+          yield* pathExists(yield* join(yield* store(sandbox.workspace), 'alpha')),
         ).toBe(false);
       }),
     ),

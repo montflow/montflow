@@ -1,3 +1,4 @@
+import { NodeServices } from '@effect/platform-node';
 import { Effect, Layer, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Engines from '../engines.apps.module.js';
@@ -56,7 +57,11 @@ const stubLayer: Layer.Layer<PromptStore.PromptStore> = Layer.succeed(
   }),
 );
 
-const run = () => Engines.verifyAll({ cwd: '/repo' }).pipe(Effect.provide(stubLayer));
+const run = () =>
+  Engines.verifyAll({ cwd: '/repo' }).pipe(
+    Effect.provide(stubLayer),
+    Effect.provide(NodeServices.layer),
+  );
 
 Vitest.describe('Engines.verifyAll', () => {
   Vitest.it.effect('reports corrupt and invalid files that list would drop', () =>

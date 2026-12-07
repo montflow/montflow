@@ -1,27 +1,33 @@
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Cause, Effect, Exit, Layer, Schema } from 'effect';
-import { NodeFileSystem, NodePath as EffectNodePath } from '@effect/platform-node';
+import { Cause, Effect, Exit, Layer, Path, Schema } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
 import * as Workspace from '../../../modules/workspace/index.js';
 import { Host } from '../../../services/index.js';
 import { Engines, WorkspaceEngines, WorkspaceRenderers } from '../index.js';
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
-const PlatformLive = Layer.mergeAll(NodeFileSystem.layer, EffectNodePath.layer);
-
 const layer = (options: Parameters<typeof Host.fake>[0]) =>
-  Layer.mergeAll(WorkspaceEngines.StoreLive, PlatformLive, Host.fake(options));
+  Layer.mergeAll(WorkspaceEngines.StoreLive, Host.fake(options)).pipe(
+    Layer.provideMerge(NodeServices.layer),
+  );
 
-const freshDir = (prefix = 'mf-mode-ws-'): string =>
-  Fs.mkdtempSync(NodePath.join(Os.tmpdir(), prefix));
+const freshDir = Effect.fnUntraced(function* (prefix = 'mf-mode-ws-') {
+  const fs = yield* FileSystem;
 
-const writeJson = (filePath: string, data: Workspace.WorkspaceConfigFile): void => {
-  Fs.mkdirSync(NodePath.dirname(filePath), { recursive: true });
-  Fs.writeFileSync(filePath, Workspace.encode(data));
-};
+  return yield* fs.makeTempDirectoryScoped({ prefix });
+});
+
+const writeJson = Effect.fnUntraced(function* (
+  filePath: string,
+  data: Workspace.WorkspaceConfigFile,
+) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.makeDirectory(path.dirname(filePath), { recursive: true });
+  yield* fs.writeFileString(filePath, Workspace.encode(data));
+});
 
 const failure = <A>(exit: Exit.Exit<A, string>): string =>
   Exit.isFailure(exit) ? String(Cause.squash(exit.cause)) : '';
@@ -29,14 +35,10 @@ const failure = <A>(exit: Exit.Exit<A, string>): string =>
 Vitest.describe('workspace and issue engines', () => {
   Vitest.it.effect('halts loudly when neither global nor repo config exists', () =>
     Effect.gen(function* () {
-      const root = freshDir();
-      const home = freshDir('mf-mode-home-');
+      const path = yield* Path.Path;
+      const root = yield* freshDir();
+      const home = yield* freshDir('mf-mode-home-');
       const testLayer = layer({ env: { HOME: home } });
-
-      Vitest.onTestFinished(() => {
-        Fs.rmSync(root, { recursive: true, force: true });
-        Fs.rmSync(home, { recursive: true, force: true });
-      });
 
       const wsExit = yield* Effect.exit(
         WorkspaceEngines.resolveWorkspace(root).pipe(Effect.provide(testLayer)),
@@ -54,8 +56,8 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(msg).toContain('HALT:');
         Vitest.expect(msg).toContain('herdr-app, herdr-tui');
         Vitest.expect(msg).toContain('github, linear');
-        Vitest.expect(msg).toContain(NodePath.join(home, '.config/montflow/workspace.json'));
-        Vitest.expect(msg).toContain(NodePath.join(root, '.agents/@montflow/mode/workspace.json'));
+        Vitest.expect(msg).toContain(path.join(home, '.config/montflow/workspace.json'));
+        Vitest.expect(msg).toContain(path.join(root, '.agents/@montflow/mode/workspace.json'));
       }
 
       // Aggregate `mf-mode verify` allows unconfigured repos without failing CI.
@@ -66,25 +68,22 @@ Vitest.describe('workspace and issue engines', () => {
       Vitest.expect(agg.configured).toBe(false);
       Vitest.expect(agg.errorCount).toBe(0);
       Vitest.expect(WorkspaceRenderers.verify(agg)).toContain('no-file');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect(
     'merges repo config over global config and falls back to global when repo absent',
     () =>
       Effect.gen(function* () {
-        const root = freshDir();
-        const home = freshDir('mf-mode-home-');
-        const globalPath = NodePath.join(home, '.config/montflow/workspace.json');
-        const repoPath = NodePath.join(root, '.agents/@montflow/mode/workspace.json');
-        const customSpawn = NodePath.join(root, '.agents/@montflow/mode/custom-spawn.sh');
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* freshDir();
+        const home = yield* freshDir('mf-mode-home-');
+        const globalPath = path.join(home, '.config/montflow/workspace.json');
+        const repoPath = path.join(root, '.agents/@montflow/mode/workspace.json');
+        const customSpawn = path.join(root, '.agents/@montflow/mode/custom-spawn.sh');
 
-        Vitest.onTestFinished(() => {
-          Fs.rmSync(root, { recursive: true, force: true });
-          Fs.rmSync(home, { recursive: true, force: true });
-        });
-
-        writeJson(globalPath, { version: 1, extends: ['herdr-app', 'github'] });
+        yield* writeJson(globalPath, { version: 1, extends: ['herdr-app', 'github'] });
 
         const globalLayer = layer({
           env: { HOME: home },
@@ -106,9 +105,9 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(issueGlobal.domain.name).toBe('github');
 
         // Add repo override: switches issue to linear and overrides only workspace.spawn.
-        Fs.mkdirSync(NodePath.dirname(customSpawn), { recursive: true });
-        Fs.writeFileSync(customSpawn, '#!/usr/bin/env bash\necho ok\n');
-        writeJson(repoPath, {
+        yield* fs.makeDirectory(path.dirname(customSpawn), { recursive: true });
+        yield* fs.writeFileString(customSpawn, '#!/usr/bin/env bash\necho ok\n');
+        yield* writeJson(repoPath, {
           version: 1,
           extends: 'linear',
           workspace: {
@@ -134,28 +133,25 @@ Vitest.describe('workspace and issue engines', () => {
 
         const report = yield* WorkspaceEngines.verify(root).pipe(Effect.provide(globalLayer));
         Vitest.expect(report.errorCount).toBe(0);
-      }),
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect(
     'catches broken extends chains, cycles, unknown presets, and missing binaries/scripts',
     () =>
       Effect.gen(function* () {
-        const root = freshDir();
-        const home = freshDir('mf-mode-home-');
-        const repoPath = NodePath.join(root, '.agents/@montflow/mode/workspace.json');
-
-        Vitest.onTestFinished(() => {
-          Fs.rmSync(root, { recursive: true, force: true });
-          Fs.rmSync(home, { recursive: true, force: true });
-        });
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* freshDir();
+        const home = yield* freshDir('mf-mode-home-');
+        const repoPath = path.join(root, '.agents/@montflow/mode/workspace.json');
 
         // 1. Cycle detection: A extends B, B extends A.
-        const fileA = NodePath.join(root, '.agents/@montflow/mode/a.json');
-        const fileB = NodePath.join(root, '.agents/@montflow/mode/b.json');
-        writeJson(fileA, { version: 1, extends: './b.json' });
-        writeJson(fileB, { version: 1, extends: './a.json' });
-        writeJson(repoPath, { version: 1, extends: './a.json' });
+        const fileA = path.join(root, '.agents/@montflow/mode/a.json');
+        const fileB = path.join(root, '.agents/@montflow/mode/b.json');
+        yield* writeJson(fileA, { version: 1, extends: './b.json' });
+        yield* writeJson(fileB, { version: 1, extends: './a.json' });
+        yield* writeJson(repoPath, { version: 1, extends: './a.json' });
 
         const cycleReport = yield* WorkspaceEngines.verify(root).pipe(
           Effect.provide(layer({ env: { HOME: home } })),
@@ -165,7 +161,7 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(WorkspaceRenderers.verify(cycleReport)).toContain('Cycle detected');
 
         // 2. Missing file target + unknown preset.
-        writeJson(repoPath, { version: 1, extends: ['./missing.json', 'bogus-preset'] });
+        yield* writeJson(repoPath, { version: 1, extends: ['./missing.json', 'bogus-preset'] });
 
         const brokenExtends = yield* WorkspaceEngines.verify(root).pipe(
           Effect.provide(layer({ env: { HOME: home } })),
@@ -177,9 +173,9 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(renderedBroken).toContain("Unknown preset 'bogus-preset'");
 
         // 3. Missing binary, missing script, and non-executable script.
-        const nonExecScript = NodePath.join(root, '.agents/@montflow/mode/no-exec.sh');
-        Fs.writeFileSync(nonExecScript, '#!/usr/bin/env bash\n');
-        writeJson(repoPath, {
+        const nonExecScript = path.join(root, '.agents/@montflow/mode/no-exec.sh');
+        yield* fs.writeFileString(nonExecScript, '#!/usr/bin/env bash\n');
+        yield* writeJson(repoPath, {
           version: 1,
           extends: 'github',
           workspace: {
@@ -200,16 +196,17 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(renderedAvail).toContain('chmod +x');
         Vitest.expect(renderedAvail).toContain("Script './missing.sh' not found");
         Vitest.expect(renderedAvail).toContain("Required binary 'gh'");
-      }),
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect(
     'rejects invalid workspace names at the CLI boundary before running any backend',
     () =>
       Effect.gen(function* () {
-        const root = freshDir();
-        const home = freshDir('mf-mode-home-');
-        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+        const path = yield* Path.Path;
+        const root = yield* freshDir();
+        const home = yield* freshDir('mf-mode-home-');
+        yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
           version: 1,
           extends: 'herdr-app',
         });
@@ -225,11 +222,6 @@ Vitest.describe('workspace and issue engines', () => {
           },
         });
 
-        Vitest.onTestFinished(() => {
-          Fs.rmSync(root, { recursive: true, force: true });
-          Fs.rmSync(home, { recursive: true, force: true });
-        });
-
         const badOpen = yield* Effect.exit(
           WorkspaceEngines.workspaceOpen(root, {
             cwd: '/wt/feat',
@@ -241,20 +233,22 @@ Vitest.describe('workspace and issue engines', () => {
 
         Vitest.expect(failure(badOpen)).toContain("Invalid workspace name 'feat/not-allowed'");
         Vitest.expect(execCalls).toBe(0);
-      }),
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect(
     'auto-creates canonical in-repo worktree <repo>/<type>/<issue>-<slug> when --cwd is omitted',
     () =>
       Effect.gen(function* () {
-        const repoRoot = freshDir('mf-mode-bare-repo-');
-        const mainCheckout = NodePath.join(repoRoot, 'main');
-        const bareDir = NodePath.join(repoRoot, '.bare');
-        Fs.mkdirSync(mainCheckout, { recursive: true });
-        Fs.mkdirSync(bareDir, { recursive: true });
-        const home = freshDir('mf-mode-home-');
-        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const repoRoot = yield* freshDir('mf-mode-bare-repo-');
+        const mainCheckout = path.join(repoRoot, 'main');
+        const bareDir = path.join(repoRoot, '.bare');
+        yield* fs.makeDirectory(mainCheckout, { recursive: true });
+        yield* fs.makeDirectory(bareDir, { recursive: true });
+        const home = yield* freshDir('mf-mode-home-');
+        yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
           version: 1,
           extends: 'herdr-app',
         });
@@ -279,11 +273,6 @@ Vitest.describe('workspace and issue engines', () => {
           },
         });
 
-        Vitest.onTestFinished(() => {
-          Fs.rmSync(repoRoot, { recursive: true, force: true });
-          Fs.rmSync(home, { recursive: true, force: true });
-        });
-
         const opened = yield* WorkspaceEngines.workspaceOpen(mainCheckout, {
           name: '000/test',
           type: 'feat',
@@ -291,7 +280,7 @@ Vitest.describe('workspace and issue engines', () => {
           dryRun: false,
         }).pipe(Effect.provide(testLayer));
 
-        const expectedPath = NodePath.join(repoRoot, 'feat', '000-test');
+        const expectedPath = path.join(repoRoot, 'feat', '000-test');
         Vitest.expect(opened.cwd).toBe(expectedPath);
         Vitest.expect(opened.branch).toBe('feat/000-test');
         Vitest.expect(opened.worktreeCreated).toBe(true);
@@ -308,24 +297,26 @@ Vitest.describe('workspace and issue engines', () => {
           ),
         ).toBe(true);
         Vitest.expect(opened.command).toContain(`--cwd ${expectedPath}`);
-      }),
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect(
     'runs worktree.bootstrap steps wrapped in worktree.shell after creating a worktree and halts on failure',
     () =>
       Effect.gen(function* () {
-        const repoRoot = freshDir('mf-mode-boot-repo-');
-        const mainCheckout = NodePath.join(repoRoot, 'main');
-        const bareDir = NodePath.join(repoRoot, '.bare');
-        Fs.mkdirSync(mainCheckout, { recursive: true });
-        Fs.mkdirSync(bareDir, { recursive: true });
-        const home = freshDir('mf-mode-home-');
-        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const repoRoot = yield* freshDir('mf-mode-boot-repo-');
+        const mainCheckout = path.join(repoRoot, 'main');
+        const bareDir = path.join(repoRoot, '.bare');
+        yield* fs.makeDirectory(mainCheckout, { recursive: true });
+        yield* fs.makeDirectory(bareDir, { recursive: true });
+        const home = yield* freshDir('mf-mode-home-');
+        yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
           version: 1,
           extends: 'herdr-app',
         });
-        writeJson(NodePath.join(mainCheckout, '.agents/@montflow/mode/workspace.json'), {
+        yield* writeJson(path.join(mainCheckout, '.agents/@montflow/mode/workspace.json'), {
           version: 1,
           worktree: {
             shell: ['nix', 'develop', '--command'],
@@ -351,11 +342,6 @@ Vitest.describe('workspace and issue engines', () => {
 
             return { code: 0, stdout: 'ok\n', stderr: '' };
           },
-        });
-
-        Vitest.onTestFinished(() => {
-          Fs.rmSync(repoRoot, { recursive: true, force: true });
-          Fs.rmSync(home, { recursive: true, force: true });
         });
 
         const verified = yield* WorkspaceEngines.verify(mainCheckout).pipe(Effect.provide(okLayer));
@@ -420,22 +406,24 @@ Vitest.describe('workspace and issue engines', () => {
 
         Vitest.expect(failure(failed)).toContain("Worktree bootstrap step 'bun install' failed");
         Vitest.expect(failCalls).not.toContain('hc');
-      }),
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect(
     'runs herdr-app in local topology using herdr-app do space.new when herdr-app.sock exists',
     () =>
       Effect.gen(function* () {
-        const root = freshDir();
-        const home = freshDir('mf-mode-home-');
-        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* freshDir();
+        const home = yield* freshDir('mf-mode-home-');
+        yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
           version: 1,
           extends: 'herdr-app',
         });
-        const sock = NodePath.join(home, '.config/herdr-app/herdr-app.sock');
-        Fs.mkdirSync(NodePath.dirname(sock), { recursive: true });
-        Fs.writeFileSync(sock, '');
+        const sock = path.join(home, '.config/herdr-app/herdr-app.sock');
+        yield* fs.makeDirectory(path.dirname(sock), { recursive: true });
+        yield* fs.writeFileString(sock, '');
 
         const calls: Array<{ readonly binary: string; readonly args: ReadonlyArray<string> }> = [];
 
@@ -451,11 +439,6 @@ Vitest.describe('workspace and issue engines', () => {
               stderr: '',
             };
           },
-        });
-
-        Vitest.onTestFinished(() => {
-          Fs.rmSync(root, { recursive: true, force: true });
-          Fs.rmSync(home, { recursive: true, force: true });
         });
 
         const opened = yield* WorkspaceEngines.workspaceOpen(root, {
@@ -493,16 +476,17 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(closed.command).toBe(
           'herdr-app do space.close --id sp-local-1 --confirmed true',
         );
-      }),
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect(
     'runs herdr-app in remote SSH topology with a fresh space id (never reuses caller main space)',
     () =>
       Effect.gen(function* () {
-        const root = freshDir();
-        const home = freshDir('mf-mode-home-');
-        writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+        const path = yield* Path.Path;
+        const root = yield* freshDir();
+        const home = yield* freshDir('mf-mode-home-');
+        yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
           version: 1,
           extends: 'herdr-app',
         });
@@ -529,11 +513,6 @@ Vitest.describe('workspace and issue engines', () => {
 
             return { code: 0, stdout: 't21\n', stderr: '' };
           },
-        });
-
-        Vitest.onTestFinished(() => {
-          Fs.rmSync(root, { recursive: true, force: true });
-          Fs.rmSync(home, { recursive: true, force: true });
         });
 
         const opened = yield* WorkspaceEngines.workspaceOpen(root, {
@@ -575,14 +554,15 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(
           calls.some((c) => c.binary === 'hc' && c.args[0] === 'kill' && c.args[1] === 't20'),
         ).toBe(true);
-      }),
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('runs herdr-tui open and spawn with herdr workspace create --no-focus', () =>
     Effect.gen(function* () {
-      const root = freshDir();
-      const home = freshDir('mf-mode-home-');
-      writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+      const path = yield* Path.Path;
+      const root = yield* freshDir();
+      const home = yield* freshDir('mf-mode-home-');
+      yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
         version: 1,
         extends: 'herdr-tui',
       });
@@ -604,11 +584,6 @@ Vitest.describe('workspace and issue engines', () => {
 
           return { code: 0, stdout: 'started\n', stderr: '' };
         },
-      });
-
-      Vitest.onTestFinished(() => {
-        Fs.rmSync(root, { recursive: true, force: true });
-        Fs.rmSync(home, { recursive: true, force: true });
       });
 
       const opened = yield* WorkspaceEngines.workspaceOpen(root, {
@@ -633,22 +608,19 @@ Vitest.describe('workspace and issue engines', () => {
       }).pipe(Effect.provide(testLayer));
 
       Vitest.expect(spawned.command).toContain('herdr pane run pane-3 claude');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('runs github, linear, and custom script issue providers', () =>
     Effect.gen(function* () {
-      const root = freshDir();
-      const home = freshDir('mf-mode-home-');
-      const repoPath = NodePath.join(root, '.agents/@montflow/mode/workspace.json');
-
-      Vitest.onTestFinished(() => {
-        Fs.rmSync(root, { recursive: true, force: true });
-        Fs.rmSync(home, { recursive: true, force: true });
-      });
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshDir();
+      const home = yield* freshDir('mf-mode-home-');
+      const repoPath = path.join(root, '.agents/@montflow/mode/workspace.json');
 
       // GitHub preset
-      writeJson(repoPath, { version: 1, extends: 'github' });
+      yield* writeJson(repoPath, { version: 1, extends: 'github' });
 
       const ghLayer = layer({
         env: { HOME: home },
@@ -696,7 +668,7 @@ Vitest.describe('workspace and issue engines', () => {
       Vitest.expect(ghViewed.issue?.title).toBe('Track work');
 
       // Linear preset
-      writeJson(repoPath, {
+      yield* writeJson(repoPath, {
         version: 1,
         extends: 'linear',
         issue: { env: { LINEAR_TEAM: 'CORE' } },
@@ -745,9 +717,9 @@ Vitest.describe('workspace and issue engines', () => {
       Vitest.expect(linViewed.issue?.state).toBe('Todo');
 
       // Custom script provider with custom name + label
-      const scriptPath = NodePath.join(root, '.agents/@montflow/mode/custom-issue.sh');
-      Fs.writeFileSync(scriptPath, '#!/usr/bin/env bash\n');
-      writeJson(repoPath, {
+      const scriptPath = path.join(root, '.agents/@montflow/mode/custom-issue.sh');
+      yield* fs.writeFileString(scriptPath, '#!/usr/bin/env bash\n');
+      yield* writeJson(repoPath, {
         version: 1,
         issue: {
           name: 'jira-team',
@@ -792,7 +764,7 @@ Vitest.describe('workspace and issue engines', () => {
       Vitest.expect(seenEnv['MF_MODE_PROVIDER']).toBe('jira-team');
       Vitest.expect(seenEnv['MF_MODE_PROVIDER_LABEL']).toBe('Team Jira');
       Vitest.expect(seenEnv['MF_MODE_ISSUE_TITLE']).toBe('Custom tracked');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 
@@ -808,20 +780,20 @@ interface SpawnCase {
 }
 
 /** Dry-run `workspace spawn` against a staged preset and roles file. */
-const spawnDry = (
-  spec: SpawnCase,
-): Effect.Effect<Exit.Exit<Workspace.WorkspaceActionResult, string>> => {
-  const root = freshDir();
-  const home = freshDir('mf-mode-home-');
-  writeJson(NodePath.join(home, '.config/montflow/workspace.json'), {
+const spawnDry = Effect.fnUntraced(function* (spec: SpawnCase) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* freshDir();
+  const home = yield* freshDir('mf-mode-home-');
+  yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
     version: 1,
     extends: spec.preset,
   });
 
   if (spec.local === true) {
-    const sock = NodePath.join(home, '.config/herdr-app/herdr-app.sock');
-    Fs.mkdirSync(NodePath.dirname(sock), { recursive: true });
-    Fs.writeFileSync(sock, '');
+    const sock = path.join(home, '.config/herdr-app/herdr-app.sock');
+    yield* fs.makeDirectory(path.dirname(sock), { recursive: true });
+    yield* fs.writeFileString(sock, '');
   }
 
   const testLayer = layer({
@@ -833,7 +805,7 @@ const spawnDry = (
     ],
   });
 
-  return Effect.gen(function* () {
+  return yield* Effect.gen(function* () {
     if (spec.orchestrator !== undefined) {
       yield* Engines.set(root, 'orchestrator', [spec.orchestrator]);
     }
@@ -849,17 +821,8 @@ const spawnDry = (
         ...spec.spawn,
       }),
     );
-  }).pipe(
-    Effect.provide(testLayer),
-    Effect.orDie,
-    Effect.ensuring(
-      Effect.sync(() => {
-        Fs.rmSync(root, { recursive: true, force: true });
-        Fs.rmSync(home, { recursive: true, force: true });
-      }),
-    ),
-  );
-};
+  }).pipe(Effect.provide(testLayer), Effect.orDie);
+});
 
 const commandOf = (exit: Exit.Exit<Workspace.WorkspaceActionResult, string>): string =>
   Exit.isSuccess(exit) ? exit.value.command : `failed: ${failure(exit)}`;
@@ -887,7 +850,7 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
       Vitest.expect(local).toContain('codex');
       Vitest.expect(occurrences(local, 'hello there')).toBe(1);
       Vitest.expect(local).not.toContain('--task');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('herdr-tui runs the harness argv in the new pane', () =>
@@ -897,7 +860,7 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
         'herdr pane run "<pane-id>" env MF_MODE_HARNESS=claude-code claude "hello there"',
       );
       Vitest.expect(occurrences(command, 'hello there')).toBe(1);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('a set orchestrator role picks the harness, model and effort', () =>
@@ -913,7 +876,7 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
         'env MF_MODE_HARNESS=codex codex --model gpt-5.5 --config "model_reasoning_effort=\\"high\\"" "hello there"',
       );
       Vitest.expect(Exit.isSuccess(exit) && exit.value.harness).toBe('codex');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('refuses an orchestrator role whose only harness is not installed', () =>
@@ -926,7 +889,7 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
 
       Vitest.expect(failure(exit)).toContain('pi:openai/gpt-5.5 (pi not installed)');
       Vitest.expect(failure(exit)).toContain('mf-mode roles set orchestrator');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('asks for --harness when the harness cannot be detected', () =>
@@ -937,7 +900,7 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
       Vitest.expect(commandOf(flagged)).toContain(
         'env MF_MODE_HARNESS=opencode opencode --prompt "hello there"',
       );
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('--command keeps the raw launch, and --arg needs it', () =>
@@ -957,6 +920,6 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
       });
 
       Vitest.expect(failure(stray)).toContain('--arg applies only with --command');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

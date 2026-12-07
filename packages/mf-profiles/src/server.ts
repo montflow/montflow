@@ -1,6 +1,6 @@
 import { NodeFileSystem, NodePath } from '@effect/platform-node';
 import { defineTool, entry, type ServerPorts } from '@montflow/opencode';
-import { Effect, Layer, Schema, type Scope } from 'effect';
+import { Effect, FileSystem, Layer, Path, Schema, type Scope } from 'effect';
 import * as Cli from './apps/cli/index.js';
 import * as Interactive from './apps/interactive/index.js';
 import { runProfile, syncAgents } from './apps/server/index.js';
@@ -16,11 +16,12 @@ export const COMMAND_NAME = Interactive.COMMAND_NAME;
 /** Help text shown for the slash command. */
 export const COMMAND_DESCRIPTION = Interactive.COMMAND_DESCRIPTION;
 
-/** File-backed store with its platform dependencies hidden. */
-const Live: Layer.Layer<ProfileStore.ProfileStore> = Layer.provide(
-  ProfileStore.Default,
-  Layer.merge(NodeFileSystem.layer, NodePath.layer),
-);
+/** Node platform services, provided once at this plugin entry. */
+const Platform = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+
+/** File-backed store plus the platform services the CLI and skill checks read. */
+const Live: Layer.Layer<ProfileStore.ProfileStore | FileSystem.FileSystem | Path.Path> =
+  Layer.merge(Layer.provide(ProfileStore.Default, Platform), Platform);
 
 /** Log a command result where the server host can see it. */
 const notify = (message: string): void => {

@@ -1,12 +1,16 @@
-import { Data, Effect, Option, Ref, Schema, type Scope } from 'effect';
-// eslint-disable-next-line montflow/no-node-platform-imports -- the store is read and watched by the plugin and CLI, outside an Effect platform layer.
-import { existsSync, statSync } from 'node:fs';
-// eslint-disable-next-line montflow/no-node-platform-imports -- atomic store writes: unique temp name plus rename.
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: unique temp-file names.
-import { randomUUID } from 'node:crypto';
-// eslint-disable-next-line montflow/no-node-platform-imports -- same boundary: store paths.
-import { dirname, join } from 'node:path';
+import {
+  Crypto,
+  Data,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Predicate,
+  Ref,
+  Schema,
+  type PlatformError,
+  type Scope,
+} from 'effect';
 import { FallbackConfig } from '../fallback-config/index.js';
 import { FallbackTrigger } from '../fallback-trigger/index.js';
 import { ModelChain } from '../model-chain/index.js';
@@ -69,10 +73,21 @@ const reasonOf = (cause: unknown): string =>
 export const plain = (value: string): string => value.replaceAll(/\p{Cc}/gu, ' ');
 
 /** Store directory for a workspace root. */
-export const directory = (root: string): string => join(root, ...segments);
+export const directory = (root: string): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+
+    return path.join(root, ...segments);
+  });
 
 /** Store file for a workspace root. */
-export const file = (root: string): string => join(directory(root), 'config.json');
+export const file = (root: string): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const dir = yield* directory(root);
+
+    return path.join(dir, 'config.json');
+  });
 
 const isString = Schema.is(Schema.String);
 
@@ -233,17 +248,30 @@ const WithCode = Schema.Struct({ code: Schema.String });
 const codeOf = (cause: unknown): string | undefined =>
   Schema.is(WithCode)(cause) ? cause.code : undefined;
 
-const readText = (target: string): Effect.Effect<string | undefined, StoreError> =>
-  Effect.tryPromise({
-    try: () => readFile(target, 'utf8'),
-    catch: (cause) => {
-      const code = codeOf(cause);
+/** The message of the Node error under a platform error, so messages match the old reads. */
+const messageOf = (error: PlatformError.PlatformError): string =>
+  reasonOf(Predicate.isTagged(error.reason, 'BadArgument') ? error : error.reason.cause);
 
-      return new StoreError({
-        reason: `Could not read ${target}: ${reasonOf(cause)}`,
-        absent: code === 'ENOENT' || code === 'ENOTDIR',
-      });
-    },
+/** The errno code of the Node error under a platform error, when it has one. */
+const errnoOf = (error: PlatformError.PlatformError): string | undefined =>
+  Predicate.isTagged(error.reason, 'BadArgument') ? undefined : codeOf(error.reason.cause);
+
+const readText = (
+  target: string,
+): Effect.Effect<string | undefined, StoreError, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.readFileString(target, 'utf8').pipe(
+      Effect.mapError((error) => {
+        const code = errnoOf(error);
+
+        return new StoreError({
+          reason: `Could not read ${target}: ${messageOf(error)}`,
+          absent: code === 'ENOENT' || code === 'ENOTDIR',
+        });
+      }),
+    );
   });
 
 /**
@@ -251,9 +279,11 @@ const readText = (target: string): Effect.Effect<string | undefined, StoreError>
  * shape issues rather than hard failures, so a valid legacy configuration can
  * still win and a running plugin keeps its chain.
  */
-export const read = (root: string): Effect.Effect<Document> =>
+export const read = (
+  root: string,
+): Effect.Effect<Document, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
-    const target = file(root);
+    const target = yield* file(root);
 
     const loaded = yield* readText(target).pipe(
       Effect.match({
@@ -311,7 +341,7 @@ export const resolve = (
   root: string,
   // eslint-disable-next-line anti-slop/no-unknown-parameters -- host plugin options arrive untyped; this is the boundary parse.
   options: unknown,
-): Effect.Effect<Snapshot> =>
+): Effect.Effect<Snapshot, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const legacy = yield* legacyConfig(options);
 
@@ -345,9 +375,9 @@ export const resolveWith = (
   root: string,
   legacy: Config | undefined,
   legacyIssue?: Issue | undefined,
-): Effect.Effect<Snapshot> =>
+): Effect.Effect<Snapshot, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
-    const target = file(root);
+    const target = yield* file(root);
     const store = yield* read(root);
     const valid = store.present && store.issues.length === 0;
     const issues = legacyIssue === undefined ? store.issues : [...store.issues, legacyIssue];
@@ -416,9 +446,16 @@ const serialize = (
 export const write = (
   root: string,
   config: Config,
-): Effect.Effect<{ readonly path: string; readonly changed: boolean }, StoreError> =>
+): Effect.Effect<
+  { readonly path: string; readonly changed: boolean },
+  StoreError,
+  FileSystem.FileSystem | Path.Path | Crypto.Crypto
+> =>
   Effect.gen(function* () {
-    const target = file(root);
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const crypto = yield* Crypto.Crypto;
+    const target = yield* file(root);
 
     const existing =
       (yield* readText(target).pipe(
@@ -441,26 +478,22 @@ export const write = (
     const text = serialize(base, config);
 
     if (text === existing) return { path: target, changed: false };
-    const temporary = `${target}.${randomUUID()}.tmp`;
 
-    const writeFailed = (cause: unknown) =>
-      new StoreError({ reason: `Could not write ${target}: ${reasonOf(cause)}` });
+    const writeFailed = (cause: PlatformError.PlatformError) =>
+      new StoreError({ reason: `Could not write ${target}: ${messageOf(cause)}` });
 
-    yield* Effect.tryPromise({
-      try: () => mkdir(dirname(target), { recursive: true }),
-      catch: writeFailed,
-    });
-    yield* Effect.tryPromise({
-      try: () => writeFile(temporary, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' }),
-      catch: writeFailed,
-    }).pipe(
-      Effect.andThen(
-        Effect.tryPromise({ try: () => rename(temporary, target), catch: writeFailed }),
-      ),
+    const temporary = `${target}.${yield* crypto.randomUUIDv4.pipe(Effect.mapError(writeFailed))}.tmp`;
+
+    yield* fs
+      .makeDirectory(path.dirname(target), { recursive: true })
+      .pipe(Effect.mapError(writeFailed));
+    yield* fs.writeFileString(temporary, text, { mode: 0o600, flag: 'wx' }).pipe(
+      Effect.mapError(writeFailed),
+      Effect.andThen(fs.rename(temporary, target).pipe(Effect.mapError(writeFailed))),
       Effect.onError(() =>
-        Effect.tryPromise(() => rm(temporary, { force: true })).pipe(
-          Effect.ignore({ log: 'Warn', message: `could not remove ${temporary}` }),
-        ),
+        fs
+          .remove(temporary, { force: true })
+          .pipe(Effect.ignore({ log: 'Warn', message: `could not remove ${temporary}` })),
       ),
     );
 
@@ -468,16 +501,22 @@ export const write = (
   });
 
 /** Delete the store file. Removing an absent file reports `changed: false`. */
-export const remove = (root: string): Effect.Effect<{ readonly changed: boolean }, StoreError> =>
+export const remove = (
+  root: string,
+): Effect.Effect<{ readonly changed: boolean }, StoreError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
-    const target = file(root);
+    const fs = yield* FileSystem.FileSystem;
+    const target = yield* file(root);
+    const present = yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false));
 
-    if (!existsSync(target)) return { changed: false };
-    yield* Effect.tryPromise({
-      try: () => rm(target, { recursive: true, force: true }),
-      catch: (cause) =>
-        new StoreError({ reason: `Could not remove ${target}: ${reasonOf(cause)}` }),
-    });
+    if (!present) return { changed: false };
+    yield* fs
+      .remove(target, { recursive: true, force: true })
+      .pipe(
+        Effect.mapError(
+          (cause) => new StoreError({ reason: `Could not remove ${target}: ${messageOf(cause)}` }),
+        ),
+      );
 
     return { changed: true };
   });
@@ -489,14 +528,21 @@ export const remove = (root: string): Effect.Effect<{ readonly changed: boolean 
  * dot-named entries (`.agents`), and replacing the watched directory emits no
  * move event.
  */
-export const changeToken = (root: string): string =>
-  Effect.try(() => statSync(file(root))).pipe(
-    Effect.match({
-      onFailure: () => 'absent',
-      onSuccess: (info) => `${info.size}:${info.mtimeMs}`,
-    }),
-    Effect.runSync,
-  );
+export const changeToken = (
+  root: string,
+): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const target = yield* file(root);
+
+    return yield* fs.stat(target).pipe(
+      Effect.match({
+        onFailure: () => 'absent',
+        onSuccess: (info) =>
+          `${info.size}:${Option.match(info.mtime, { onNone: () => 0, onSome: (date) => date.getTime() })}`,
+      }),
+    );
+  });
 
 /**
  * Watch for store changes and run `onChange` once per observed change. Scoped:
@@ -505,13 +551,13 @@ export const changeToken = (root: string): string =>
  */
 export const watch = (
   root: string,
-  onChange: Effect.Effect<void>,
-): Effect.Effect<void, never, Scope.Scope> =>
+  onChange: Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
   Effect.gen(function* () {
-    const token = yield* Ref.make(changeToken(root));
+    const token = yield* Ref.make(yield* changeToken(root));
     yield* Effect.gen(function* () {
       yield* Effect.sleep('1 second');
-      const next = yield* Effect.sync(() => changeToken(root));
+      const next = yield* changeToken(root);
       const previous = yield* Ref.getAndSet(token, next);
 
       if (next !== previous) yield* onChange;

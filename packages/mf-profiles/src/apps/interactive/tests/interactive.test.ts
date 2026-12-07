@@ -1,3 +1,4 @@
+import { NodeServices } from '@effect/platform-node';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Interactive from '../index.js';
@@ -278,7 +279,7 @@ Vitest.describe('Interactive.run menu status', () => {
       ]);
       Vitest.expect(titles.at(-1)).toBe('Profiles');
       Vitest.expect(options.at(-1)).toStrictEqual(['Browse profiles', 'Create profile', 'Exit']);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 
@@ -327,7 +328,7 @@ Vitest.describe('Interactive.run create completion', () => {
         "Saved profile 'code-reviewer' — .agents/@montflow/profiles/code-reviewer/PROFILE.md",
         '✓ verified',
       ]);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 

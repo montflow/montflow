@@ -1,27 +1,26 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import { FallbackTrigger } from '../../fallback-trigger/index.js';
 import { ModelChain } from '../../model-chain/index.js';
 import { FallbackStore } from '../index.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
 
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    return yield* use(root);
   });
 
-const seedStore = (root: string, text: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const target = FallbackStore.file(root);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, text, 'utf8');
+const seedStore = (root: string, text: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = yield* FallbackStore.file(root);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFileString(target, text);
   });
 
 const legacy = (): FallbackStore.Config => ({
@@ -29,8 +28,8 @@ const legacy = (): FallbackStore.Config => ({
   triggers: ['quota'],
 });
 
-Vitest.describe('FallbackStore.resolve runtime', () => {
-  Vitest.it.effect('prefers a valid store over legacy options', () =>
+Vitest.layer(NodeServices.layer)('FallbackStore.resolve runtime', (it) => {
+  it.effect('prefers a valid store over legacy options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
@@ -38,7 +37,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
         const snapshot = yield* FallbackStore.resolveWith(root, legacy());
 
         Vitest.expect(snapshot).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: true,
           source: 'store',
           config: { chain: ModelChain.parse(['a/one']), triggers: ['auth'] },
@@ -49,7 +48,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports legacy: false when a valid store stands alone', () =>
+  it.effect('reports legacy: false when a valid store stands alone', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"version":1,"chain":["a/one"],"triggers":["auth"]}\n');
@@ -62,13 +61,13 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('uses legacy options when no store exists', () =>
+  it.effect('uses legacy options when no store exists', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const snapshot = yield* FallbackStore.resolveWith(root, legacy());
 
         Vitest.expect(snapshot).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: false,
           source: 'options',
           config: legacy(),
@@ -79,13 +78,13 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports source none when neither store nor options configure a chain', () =>
+  it.effect('reports source none when neither store nor options configure a chain', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const snapshot = yield* FallbackStore.resolveWith(root, undefined);
 
         Vitest.expect(snapshot).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: false,
           source: 'none',
           config: FallbackStore.idle,
@@ -96,7 +95,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('falls back to options when the store is invalid and carries its issues', () =>
+  it.effect('falls back to options when the store is invalid and carries its issues', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"chain":[]}\n');
@@ -104,7 +103,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
         const snapshot = yield* FallbackStore.resolveWith(root, legacy());
 
         Vitest.expect(snapshot).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: true,
           source: 'options',
           config: legacy(),
@@ -121,7 +120,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports source none with the store issues when there are no options', () =>
+  it.effect('reports source none with the store issues when there are no options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"version":2,"chain":["a/one"]}\n');
@@ -129,7 +128,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
         const snapshot = yield* FallbackStore.resolveWith(root, undefined);
 
         Vitest.expect(snapshot).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: true,
           source: 'none',
           config: FallbackStore.idle,
@@ -146,7 +145,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('decodes host options through resolve', () =>
+  it.effect('decodes host options through resolve', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const snapshot = yield* FallbackStore.resolve(root, {
@@ -155,7 +154,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
         });
 
         Vitest.expect(snapshot).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: false,
           source: 'options',
           config: { chain: ModelChain.parse(['b/two']), triggers: ['auth'] },
@@ -166,7 +165,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('treats unusable options as no options', () =>
+  it.effect('treats unusable options as no options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const emptyChain = yield* FallbackStore.resolve(root, { chain: [] });
@@ -180,7 +179,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('defaults the triggers of options that omit them', () =>
+  it.effect('defaults the triggers of options that omit them', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const snapshot = yield* FallbackStore.resolve(root, { chain: ['b/two'] });
@@ -191,7 +190,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('treats malformed JSON as an issue and still uses legacy options', () =>
+  it.effect('treats malformed JSON as an issue and still uses legacy options', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{ "chain": [ }\n');
@@ -199,7 +198,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
         const snapshot = yield* FallbackStore.resolveWith(root, legacy());
 
         Vitest.expect(snapshot).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           present: true,
           source: 'options',
           config: legacy(),
@@ -216,7 +215,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports invalid legacy options as an options issue', () =>
+  it.effect('reports invalid legacy options as an options issue', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const snapshot = yield* FallbackStore.resolve(root, {
@@ -236,7 +235,7 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('adds the options issue when the store is also invalid', () =>
+  it.effect('adds the options issue when the store is also invalid', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedStore(root, '{"chain":[]}\n');
@@ -255,10 +254,11 @@ Vitest.describe('FallbackStore.resolve runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports an unreadable store path as a $ issue instead of failing', () =>
+  it.effect('reports an unreadable store path as a $ issue instead of failing', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => mkdir(FallbackStore.file(root), { recursive: true }));
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.makeDirectory(yield* FallbackStore.file(root), { recursive: true });
 
         const snapshot = yield* FallbackStore.resolveWith(root, legacy());
 

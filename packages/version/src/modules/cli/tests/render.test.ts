@@ -1,8 +1,7 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { NodeServices } from '@effect/platform-node';
 import { Effect, Schema } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
+import { Path } from 'effect/Path';
 import * as Vitest from '@effect/vitest';
 import * as BuildInfo from '../../build-info/index.js';
 import * as Store from '../../store/index.js';
@@ -34,40 +33,44 @@ const identity: BuildInfo.Identity = {
 };
 
 /** One throwaway workspace root. */
-const withWorkspace = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
-  Effect.acquireUseRelease(
-    Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-version-cli-'))),
-    use,
-    (root) => Effect.promise(() => rm(root, { recursive: true, force: true })),
-  );
+const withWorkspace = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-version-cli-' });
+
+    return yield* use(root);
+  });
 
 /** Read a workspace store with the platform layer the binary provides. */
 const readStore = (root: string): Effect.Effect<Store.StoreState> =>
   Store.read(root).pipe(Effect.provide(NodeServices.layer));
 
 /** Write a manifest into a workspace's skill store. */
-const writeManifest = async (root: string): Promise<void> => {
-  const store = join(root, '.agents', 'skills');
-  await mkdir(store, { recursive: true });
-  await writeFile(
-    join(store, '.montflow-sync.json'),
-    `${toPrettyJson({
-      schemaVersion: 1,
-      source: {
-        path: '/checkout',
-        remote: 'https://github.com/montflow/montflow',
-        commit: 'b'.repeat(40),
-        ref: 'main',
-        version: '9.8.7',
-      },
-      syncedAt: '2026-10-28T00:00:00.000Z',
-      skills: [{ name: 'alpha', version: '1.0.0', sha256: 'c'.repeat(64) }],
-    })}\n`,
-  );
-};
+const writeManifest = (root: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem;
+    const path = yield* Path;
+    const store = path.join(root, '.agents', 'skills');
+    yield* fs.makeDirectory(store, { recursive: true });
+    yield* fs.writeFileString(
+      path.join(store, '.montflow-sync.json'),
+      `${toPrettyJson({
+        schemaVersion: 1,
+        source: {
+          path: '/checkout',
+          remote: 'https://github.com/montflow/montflow',
+          commit: 'b'.repeat(40),
+          ref: 'main',
+          version: '9.8.7',
+        },
+        syncedAt: '2026-10-28T00:00:00.000Z',
+        skills: [{ name: 'alpha', version: '1.0.0', sha256: 'c'.repeat(64) }],
+      })}\n`,
+    );
+  });
 
-Vitest.describe('Cli.human runtime', () => {
-  Vitest.it.effect('prints every identity field when the workspace has no store', () =>
+Vitest.layer(NodeServices.layer)('Cli.human runtime', (it) => {
+  it.effect('prints every identity field when the workspace has no store', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
         const value = Cli.report(identity, yield* readStore(root));
@@ -86,10 +89,12 @@ Vitest.describe('Cli.human runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports a store without a manifest as unmanaged', () =>
+  it.effect('reports a store without a manifest as unmanaged', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => mkdir(join(root, '.agents', 'skills'), { recursive: true }));
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+        yield* fs.makeDirectory(path.join(root, '.agents', 'skills'), { recursive: true });
 
         const value = Cli.report(identity, yield* readStore(root));
 
@@ -98,10 +103,10 @@ Vitest.describe('Cli.human runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports the manifest source version and commit as the store', () =>
+  it.effect('reports the manifest source version and commit as the store', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeManifest(root));
+        yield* writeManifest(root);
 
         const value = Cli.report(identity, yield* readStore(root));
 
@@ -112,7 +117,7 @@ Vitest.describe('Cli.human runtime', () => {
     ),
   );
 
-  Vitest.it.effect('prints the dirty flag as yes when the tree is dirty', () =>
+  it.effect('prints the dirty flag as yes when the tree is dirty', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
         const value = Cli.report({ ...identity, dirty: true }, yield* readStore(root));
@@ -121,12 +126,14 @@ Vitest.describe('Cli.human runtime', () => {
       }),
     ),
   );
-  Vitest.it.effect('reports a corrupt manifest as corrupt, not unmanaged', () =>
+  it.effect('reports a corrupt manifest as corrupt, not unmanaged', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
-        const store = join(root, '.agents', 'skills');
-        yield* Effect.promise(() => mkdir(store, { recursive: true }));
-        yield* Effect.promise(() => writeFile(join(store, '.montflow-sync.json'), '{ not json'));
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+        const store = path.join(root, '.agents', 'skills');
+        yield* fs.makeDirectory(store, { recursive: true });
+        yield* fs.writeFileString(path.join(store, '.montflow-sync.json'), '{ not json');
 
         const value = Cli.report(identity, yield* readStore(root));
 
@@ -136,21 +143,21 @@ Vitest.describe('Cli.human runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports a newer manifest schema as unsupported', () =>
+  it.effect('reports a newer manifest schema as unsupported', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
-        const store = join(root, '.agents', 'skills');
-        yield* Effect.promise(() => mkdir(store, { recursive: true }));
-        yield* Effect.promise(() =>
-          writeFile(
-            join(store, '.montflow-sync.json'),
-            toJson({
-              schemaVersion: 2,
-              source: { path: '/checkout' },
-              syncedAt: '2026-10-28T00:00:00.000Z',
-              skills: [],
-            }),
-          ),
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+        const store = path.join(root, '.agents', 'skills');
+        yield* fs.makeDirectory(store, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(store, '.montflow-sync.json'),
+          toJson({
+            schemaVersion: 2,
+            source: { path: '/checkout' },
+            syncedAt: '2026-10-28T00:00:00.000Z',
+            skills: [],
+          }),
         );
 
         const value = Cli.report(identity, yield* readStore(root));
@@ -164,66 +171,71 @@ Vitest.describe('Cli.human runtime', () => {
 Vitest.it.effect('reports an unreadable manifest as unreadable, not unmanaged', () =>
   withWorkspace((root) =>
     Effect.gen(function* () {
-      const store = join(root, '.agents', 'skills');
-      yield* Effect.promise(() => mkdir(store, { recursive: true }));
-      const manifest = join(store, '.montflow-sync.json');
+      const fs = yield* FileSystem;
+      const path = yield* Path;
+      const store = path.join(root, '.agents', 'skills');
+      yield* fs.makeDirectory(store, { recursive: true });
+      const manifest = path.join(store, '.montflow-sync.json');
       // A directory where the manifest belongs fails with EISDIR for every
       // user, including root, so the fixture does not depend on chmod.
-      yield* Effect.promise(() => mkdir(manifest, { recursive: true }));
+      yield* fs.makeDirectory(manifest, { recursive: true });
 
       const value = Cli.report(identity, yield* readStore(root));
 
       Vitest.expect(value.store).toStrictEqual({ status: 'unreadable' });
       Vitest.expect(Cli.human(value).split('\n').at(-1)).toBe('store     unreadable manifest');
     }),
-  ),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );
 
 Vitest.it.effect('reports a shape-changed future manifest as unsupported', () =>
   withWorkspace((root) =>
     Effect.gen(function* () {
-      const store = join(root, '.agents', 'skills');
-      yield* Effect.promise(() => mkdir(store, { recursive: true }));
-      yield* Effect.promise(() =>
-        writeFile(
-          join(store, '.montflow-sync.json'),
-          toJson({
-            schemaVersion: 2,
-            origin: { path: '/checkout' },
-            syncedAt: '2026-10-28T00:00:00.000Z',
-            entries: [],
-          }),
-        ),
+      const fs = yield* FileSystem;
+      const path = yield* Path;
+      const store = path.join(root, '.agents', 'skills');
+      yield* fs.makeDirectory(store, { recursive: true });
+      yield* fs.writeFileString(
+        path.join(store, '.montflow-sync.json'),
+        toJson({
+          schemaVersion: 2,
+          origin: { path: '/checkout' },
+          syncedAt: '2026-10-28T00:00:00.000Z',
+          entries: [],
+        }),
       );
 
       const value = Cli.report(identity, yield* readStore(root));
 
       Vitest.expect(value.store).toStrictEqual({ status: 'unsupported', schemaVersion: 2 });
     }),
-  ),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );
 
 Vitest.it.effect('reports an older schema as unsupported', () =>
   withWorkspace((root) =>
     Effect.gen(function* () {
-      const store = join(root, '.agents', 'skills');
-      yield* Effect.promise(() => mkdir(store, { recursive: true }));
-      yield* Effect.promise(() =>
-        writeFile(join(store, '.montflow-sync.json'), toJson({ schemaVersion: 0 })),
+      const fs = yield* FileSystem;
+      const path = yield* Path;
+      const store = path.join(root, '.agents', 'skills');
+      yield* fs.makeDirectory(store, { recursive: true });
+      yield* fs.writeFileString(
+        path.join(store, '.montflow-sync.json'),
+        toJson({ schemaVersion: 0 }),
       );
 
       const value = Cli.report(identity, yield* readStore(root));
 
       Vitest.expect(value.store).toStrictEqual({ status: 'unsupported', schemaVersion: 0 });
     }),
-  ),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );
 
-Vitest.describe('Cli.json runtime', () => {
-  Vitest.it.effect('emits one JSON object with the identity and the store', () =>
+Vitest.layer(NodeServices.layer)('Cli.json runtime', (it) => {
+  it.effect('emits one JSON object with the identity and the store', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => writeManifest(root));
+        yield* writeManifest(root);
         const value = Cli.report(identity, yield* readStore(root));
 
         const parsed: unknown = fromJson(Cli.json(value));
@@ -247,7 +259,7 @@ Vitest.describe('Cli.json runtime', () => {
     ),
   );
 
-  Vitest.it.effect('omits git facts outside a checkout and the store when absent', () =>
+  it.effect('omits git facts outside a checkout and the store when absent', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
         const value = Cli.report(
@@ -273,22 +285,20 @@ Vitest.describe('Cli.json runtime', () => {
   );
 });
 
-Vitest.describe('Cli.versionReport runtime', () => {
-  Vitest.it.effect('reports the version the package manifest declares', () =>
+Vitest.layer(NodeServices.layer)('Cli.versionReport runtime', (it) => {
+  it.effect('reports the version the package manifest declares', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
-        const packageRoot = join(root, 'cli');
-        yield* Effect.promise(() => mkdir(packageRoot, { recursive: true }));
-        yield* Effect.promise(() =>
-          writeFile(
-            join(packageRoot, 'package.json'),
-            toJson({ name: '@montflow/skills', version: '9.9.9' }),
-          ),
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+        const packageRoot = path.join(root, 'cli');
+        yield* fs.makeDirectory(packageRoot, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(packageRoot, 'package.json'),
+          toJson({ name: '@montflow/skills', version: '9.9.9' }),
         );
 
-        const value = yield* Cli.versionReport({ packageRoot, dir: root }).pipe(
-          Effect.provide(NodeServices.layer),
-        );
+        const value = yield* Cli.versionReport({ packageRoot, dir: root });
 
         Vitest.expect(value.name).toBe('@montflow/skills');
         Vitest.expect(value.version).toBe('9.9.9');
@@ -297,13 +307,15 @@ Vitest.describe('Cli.versionReport runtime', () => {
     ),
   );
 
-  Vitest.it.effect('fails with a tagged error when no identity is available', () =>
+  it.effect('fails with a tagged error when no identity is available', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
+        const path = yield* Path;
+
         const error = yield* Cli.versionReport({
-          packageRoot: join(root, 'missing'),
+          packageRoot: path.join(root, 'missing'),
           dir: root,
-        }).pipe(Effect.provide(NodeServices.layer), Effect.flip);
+        }).pipe(Effect.flip);
 
         Vitest.expect(error.message).toContain('cannot read a package.json');
       }),
@@ -311,13 +323,15 @@ Vitest.describe('Cli.versionReport runtime', () => {
   );
 });
 
-Vitest.describe('Store.read edge cases runtime', () => {
-  Vitest.it.effect('reports an unreadable store directory as unreadable', () =>
+Vitest.layer(NodeServices.layer)('Store.read edge cases runtime', (it) => {
+  it.effect('reports an unreadable store directory as unreadable', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        const path = yield* Path;
         // A file where `.agents` belongs makes the store path ENOTDIR, which is
         // not the same as a missing store.
-        yield* Effect.promise(() => writeFile(join(root, '.agents'), 'not a directory\n'));
+        yield* fs.writeFileString(path.join(root, '.agents'), 'not a directory\n');
 
         const value = Cli.report(identity, yield* readStore(root));
 
@@ -326,16 +340,16 @@ Vitest.describe('Store.read edge cases runtime', () => {
     ),
   );
 
-  Vitest.it.effect('rejects a non-finite schema version instead of emitting null', () =>
+  it.effect('rejects a non-finite schema version instead of emitting null', () =>
     withWorkspace((root) =>
       Effect.gen(function* () {
-        const store = join(root, '.agents', 'skills');
-        yield* Effect.promise(() => mkdir(store, { recursive: true }));
-        yield* Effect.promise(() =>
-          writeFile(
-            join(store, '.montflow-sync.json'),
-            '{"schemaVersion":1e999,"source":{"path":"/x"},"syncedAt":"2026-10-28T00:00:00.000Z","skills":[]}',
-          ),
+        const fs = yield* FileSystem;
+        const path = yield* Path;
+        const store = path.join(root, '.agents', 'skills');
+        yield* fs.makeDirectory(store, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(store, '.montflow-sync.json'),
+          '{"schemaVersion":1e999,"source":{"path":"/x"},"syncedAt":"2026-10-28T00:00:00.000Z","skills":[]}',
         );
 
         const value = Cli.report(identity, yield* readStore(root));

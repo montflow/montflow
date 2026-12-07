@@ -1,8 +1,7 @@
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Path } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
 import { type DoctorResult, PROFILE_NAMES, SKILL_NAMES, runDoctor } from '../index.js';
 
 /**
@@ -11,9 +10,17 @@ import { type DoctorResult, PROFILE_NAMES, SKILL_NAMES, runDoctor } from '../ind
  * `--check` writes nothing.
  */
 
-const freshRoot = (): string => Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-doctor-'));
+const freshRoot = Effect.fnUntraced(function* (prefix = 'mf-mode-doctor-') {
+  const fs = yield* FileSystem;
 
-const cleanup = (root: string): void => Fs.rmSync(root, { recursive: true, force: true });
+  return yield* fs.makeTempDirectory({ prefix });
+});
+
+const cleanup = Effect.fnUntraced(function* (root: string) {
+  const fs = yield* FileSystem;
+
+  yield* fs.remove(root, { recursive: true, force: true });
+});
 
 Vitest.describe('mode doctor', () => {
   Vitest.it('ships the mf-mode skills and both profiles', () => {
@@ -26,11 +33,13 @@ Vitest.describe('mode doctor', () => {
 
   Vitest.it.effect('check mode on a fresh root reports unhealthy and writes nothing', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
       Vitest.expect((yield* runDoctor(root, { check: true })).healthy).toBe(false);
-      Vitest.expect(Fs.existsSync(NodePath.join(root, '.agents'))).toBe(false);
-      cleanup(root);
-    }),
+      Vitest.expect(yield* fs.exists(path.join(root, '.agents'))).toBe(false);
+      yield* cleanup(root);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.describe('after one install', () => {
@@ -38,28 +47,32 @@ Vitest.describe('mode doctor', () => {
     let first: DoctorResult | undefined;
 
     Vitest.beforeAll(async () => {
-      root = freshRoot();
+      root = await freshRoot().pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
       first = await runDoctor(root).pipe(Effect.runPromise);
     });
 
-    Vitest.afterAll(() => {
-      cleanup(root);
+    Vitest.afterAll(async () => {
+      await cleanup(root).pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
     });
 
     Vitest.it('installs and reports healthy', () => {
       Vitest.expect(first?.healthy).toBe(true);
     });
 
-    Vitest.it('installs nested skill files and profiles', () => {
-      Vitest.expect(
-        Fs.existsSync(NodePath.join(root, '.agents/skills/mf-mode/references/harnesses.md')),
-      ).toBe(true);
-      Vitest.expect(
-        Fs.existsSync(
-          NodePath.join(root, '.agents/@montflow/profiles/mf-mode-generic-worker/PROFILE.md'),
-        ),
-      ).toBe(true);
-    });
+    Vitest.it.effect('installs nested skill files and profiles', () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        Vitest.expect(
+          yield* fs.exists(path.join(root, '.agents/skills/mf-mode/references/harnesses.md')),
+        ).toBe(true);
+        Vitest.expect(
+          yield* fs.exists(
+            path.join(root, '.agents/@montflow/profiles/mf-mode-generic-worker/PROFILE.md'),
+          ),
+        ).toBe(true);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
 
     Vitest.it.effect('then reports ok in check mode', () =>
       Effect.gen(function* () {
@@ -70,23 +83,25 @@ Vitest.describe('mode doctor', () => {
 
   Vitest.it.effect('repairs a stale nested file and leaves other skills alone', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
       yield* runDoctor(root);
-      const nested = NodePath.join(root, '.agents/skills/mf-mode/references/harnesses.md');
-      const good = Fs.readFileSync(nested, 'utf8');
-      Fs.writeFileSync(nested, 'hand edited\n');
-      const mine = NodePath.join(root, '.agents/skills/my-skill/SKILL.md');
-      Fs.mkdirSync(NodePath.dirname(mine), { recursive: true });
-      Fs.writeFileSync(mine, 'mine\n');
+      const nested = path.join(root, '.agents/skills/mf-mode/references/harnesses.md');
+      const good = yield* fs.readFileString(nested);
+      yield* fs.writeFileString(nested, 'hand edited\n');
+      const mine = path.join(root, '.agents/skills/my-skill/SKILL.md');
+      yield* fs.makeDirectory(path.dirname(mine), { recursive: true });
+      yield* fs.writeFileString(mine, 'mine\n');
 
       const checked = yield* runDoctor(root, { check: true });
       Vitest.expect(checked.installs.find((entry) => entry.name === 'mf-mode')?.status).toBe(
         'stale',
       );
       Vitest.expect((yield* runDoctor(root)).healthy).toBe(true);
-      Vitest.expect(Fs.readFileSync(nested, 'utf8')).toBe(good);
-      Vitest.expect(Fs.readFileSync(mine, 'utf8')).toBe('mine\n');
-      cleanup(root);
-    }),
+      Vitest.expect(yield* fs.readFileString(nested)).toBe(good);
+      Vitest.expect(yield* fs.readFileString(mine)).toBe('mine\n');
+      yield* cleanup(root);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

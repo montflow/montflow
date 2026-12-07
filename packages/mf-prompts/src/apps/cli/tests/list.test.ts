@@ -1,3 +1,4 @@
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, Layer, Schema } from 'effect';
 import * as Cli from '../index.js';
@@ -58,7 +59,10 @@ const stubLayer: Layer.Layer<PromptStore.PromptStore> = Layer.succeed(
 );
 
 const run = (options: Engines.ListOptions) =>
-  Engines.list({ cwd: '/repo' }, options).pipe(Effect.provide(stubLayer));
+  Engines.list({ cwd: '/repo' }, options).pipe(
+    Effect.provide(stubLayer),
+    Effect.provide(NodeServices.layer),
+  );
 
 Vitest.describe('Engines.list status filter', () => {
   Vitest.it.effect('returns every prompt when no status is given', () =>

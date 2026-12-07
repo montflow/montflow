@@ -1,33 +1,35 @@
-import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import { FallbackStore, ModelCatalog, ModelChain } from '../../../modules/index.js';
 import type { Deps } from '../index.js';
 import { set } from '../index.js';
 
-/** Run one case against a throwaway workspace, always deleting it afterwards. */
-const withTempDir = <A, E>(use: (root: string) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+/** Run one case against a throwaway workspace; the directory is removed when the test's scope closes. */
+const withTempDir = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
-    const root = yield* Effect.promise(() => mkdtemp(join(tmpdir(), 'mf-fallback-')));
+    const fs = yield* FileSystem.FileSystem;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-fallback-' });
 
-    return yield* use(root).pipe(
-      Effect.ensuring(Effect.promise(() => rm(root, { recursive: true, force: true }))),
-    );
+    return yield* use(root);
   });
 
 /** Write the legacy plugin options entry the host used to read. */
-const seedOptions = (root: string, options: string): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const target = join(root, 'opencode.jsonc');
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(
-      target,
+const seedOptions = (root: string, options: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.writeFileString(
+      path.join(root, 'opencode.jsonc'),
       `{"plugins":[{"package":"@montflow/model-fallback","options":${options}}]}\n`,
-      'utf8',
     );
+  });
+
+const exists = (file: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+
+    return yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
   });
 
 const candidate = (providerID: string, modelID: string): ModelCatalog.Candidate => ({
@@ -59,10 +61,12 @@ const offline: Deps = {
 const labels = (chain: ReadonlyArray<ModelChain.Ref>): ReadonlyArray<string> =>
   chain.map((ref) => ModelChain.label(ref));
 
-Vitest.describe('Engines.set runtime', () => {
-  Vitest.it.effect('writes the store, not opencode.jsonc, with the default triggers', () =>
+Vitest.layer(NodeServices.layer)('Engines.set runtime', (it) => {
+  it.effect('writes the store, not opencode.jsonc, with the default triggers', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
+        const path = yield* Path.Path;
+
         const result = yield* set(
           { cwd: root },
           { chain: ['a/one', 'b/two'], triggers: undefined, allowUnknown: false },
@@ -70,7 +74,7 @@ Vitest.describe('Engines.set runtime', () => {
         );
 
         Vitest.expect(result).toStrictEqual({
-          path: FallbackStore.file(root),
+          path: yield* FallbackStore.file(root),
           changed: true,
           chain: ModelChain.parse(['a/one', 'b/two']),
           triggers: ['quota', 'rate-limit', 'auth'],
@@ -79,8 +83,8 @@ Vitest.describe('Engines.set runtime', () => {
           note: undefined,
           legacy: false,
         });
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(true);
-        Vitest.expect(existsSync(join(root, 'opencode.jsonc'))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(true);
+        Vitest.expect(yield* exists(path.join(root, 'opencode.jsonc'))).toBe(false);
 
         const current = yield* FallbackStore.read(root);
         Vitest.expect(current.present).toBe(true);
@@ -90,7 +94,7 @@ Vitest.describe('Engines.set runtime', () => {
     ),
   );
 
-  Vitest.it.effect('rejects an unknown model and names the escape hatch', () =>
+  it.effect('rejects an unknown model and names the escape hatch', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const error = yield* set(
@@ -102,12 +106,12 @@ Vitest.describe('Engines.set runtime', () => {
         Vitest.expect(error).toBe(
           'Unknown model(s): z/unknown. Run `mf-model-fallback models`, or pass --allow-unknown.',
         );
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('writes an unknown model when allowUnknown is set', () =>
+  it.effect('writes an unknown model when allowUnknown is set', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const result = yield* set(
@@ -127,7 +131,7 @@ Vitest.describe('Engines.set runtime', () => {
     ),
   );
 
-  Vitest.it.effect('rejects an unknown trigger without writing', () =>
+  it.effect('rejects an unknown trigger without writing', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const error = yield* set(
@@ -139,12 +143,12 @@ Vitest.describe('Engines.set runtime', () => {
         Vitest.expect(error).toBe(
           "Unknown trigger 'nope'. Known triggers: quota, rate-limit, auth, timeout, provider-internal, transport.",
         );
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('rejects an empty chain without writing', () =>
+  it.effect('rejects an empty chain without writing', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const error = yield* set(
@@ -156,12 +160,12 @@ Vitest.describe('Engines.set runtime', () => {
         Vitest.expect(error).toBe(
           'Chain is empty. Pass --chain <provider/model>[,<provider/model>...].',
         );
-        Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
+        Vitest.expect(yield* exists(yield* FallbackStore.file(root))).toBe(false);
       }),
     ),
   );
 
-  Vitest.it.effect('still writes when the catalog is unreachable, reporting checked: false', () =>
+  it.effect('still writes when the catalog is unreachable, reporting checked: false', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         const result = yield* set(
@@ -182,7 +186,7 @@ Vitest.describe('Engines.set runtime', () => {
     ),
   );
 
-  Vitest.it.effect('reports legacy: true when opencode.jsonc options still exist', () =>
+  it.effect('reports legacy: true when opencode.jsonc options still exist', () =>
     withTempDir((root) =>
       Effect.gen(function* () {
         yield* seedOptions(root, '{"chain":["b/two"]}');

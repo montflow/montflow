@@ -1,8 +1,7 @@
-import * as Fs from 'node:fs';
-import * as Os from 'node:os';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Path } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
 import { type DoctorResult, PRINCIPLE_NAMES, runDoctor } from '../index.js';
 
 /**
@@ -10,13 +9,23 @@ import { type DoctorResult, PRINCIPLE_NAMES, runDoctor } from '../index.js';
  * workspace-only principles stay user data, and `--check` writes nothing.
  */
 
-const freshRoot = (): string =>
-  Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-mode-principles-doctor-'));
+const freshRoot = Effect.fnUntraced(function* () {
+  const fs = yield* FileSystem;
 
-const principleDir = (root: string, name: string): string =>
-  NodePath.join(root, '.agents', '@montflow', 'principles', name);
+  return yield* fs.makeTempDirectory({ prefix: 'mf-mode-principles-doctor-' });
+});
 
-const cleanup = (root: string): void => Fs.rmSync(root, { recursive: true, force: true });
+const principleDir = Effect.fnUntraced(function* (root: string, name: string) {
+  const path = yield* Path.Path;
+
+  return path.join(root, '.agents', '@montflow', 'principles', name);
+});
+
+const cleanup = Effect.fnUntraced(function* (root: string) {
+  const fs = yield* FileSystem;
+
+  yield* fs.remove(root, { recursive: true, force: true });
+});
 
 Vitest.describe('principles doctor', () => {
   Vitest.it('ships at least one principle', () => {
@@ -28,12 +37,12 @@ Vitest.describe('principles doctor', () => {
     let first: DoctorResult | undefined;
 
     Vitest.beforeAll(async () => {
-      root = freshRoot();
+      root = await freshRoot().pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
       first = await runDoctor(root).pipe(Effect.runPromise);
     });
 
-    Vitest.afterAll(() => {
-      cleanup(root);
+    Vitest.afterAll(async () => {
+      await cleanup(root).pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
     });
 
     Vitest.it('installs every shipped principle and is then healthy', () => {
@@ -44,13 +53,17 @@ Vitest.describe('principles doctor', () => {
       ).toStrictEqual([...PRINCIPLE_NAMES]);
     });
 
-    Vitest.it('writes a PRINCIPLE.md for every shipped principle', () => {
-      for (const name of PRINCIPLE_NAMES) {
-        Vitest.expect(Fs.existsSync(NodePath.join(principleDir(root, name), 'PRINCIPLE.md'))).toBe(
-          true,
-        );
-      }
-    });
+    Vitest.it.effect('writes a PRINCIPLE.md for every shipped principle', () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+
+        for (const name of PRINCIPLE_NAMES) {
+          const dir = yield* principleDir(root, name);
+          Vitest.expect(yield* fs.exists(path.join(dir, 'PRINCIPLE.md'))).toBe(true);
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+    );
 
     Vitest.it.effect('then reports ok in check mode', () =>
       Effect.gen(function* () {
@@ -63,7 +76,9 @@ Vitest.describe('principles doctor', () => {
 
   Vitest.it.effect('check mode reports missing principles and writes nothing', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
       const checked = yield* runDoctor(root, { check: true });
       Vitest.expect(checked.healthy).toBe(false);
       Vitest.expect(checked.status).toBe('drifted');
@@ -72,47 +87,51 @@ Vitest.describe('principles doctor', () => {
           .filter((entry) => entry.kind === 'principle')
           .every((entry) => entry.status === 'missing'),
       ).toBe(true);
-      Vitest.expect(Fs.existsSync(NodePath.join(root, '.agents'))).toBe(false);
-      cleanup(root);
-    }),
+      Vitest.expect(yield* fs.exists(path.join(root, '.agents'))).toBe(false);
+      yield* cleanup(root);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('reports a stale principle and repairs it', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
       yield* runDoctor(root);
       const name = PRINCIPLE_NAMES[0];
 
       if (name === undefined) return Vitest.expect.fail('expected a shipped principle');
-      const file = NodePath.join(principleDir(root, name), 'PRINCIPLE.md');
-      const good = Fs.readFileSync(file, 'utf8');
-      Fs.writeFileSync(file, 'hand edited\n');
+      const file = path.join(yield* principleDir(root, name), 'PRINCIPLE.md');
+      const good = yield* fs.readFileString(file);
+      yield* fs.writeFileString(file, 'hand edited\n');
       const checked = yield* runDoctor(root, { check: true });
       Vitest.expect(
         checked.installs
           .filter((entry) => entry.kind === 'principle')
           .find((entry) => entry.name === name)?.status,
       ).toBe('stale');
-      Vitest.expect(Fs.readFileSync(file, 'utf8')).toBe('hand edited\n');
+      Vitest.expect(yield* fs.readFileString(file)).toBe('hand edited\n');
       const repaired = yield* runDoctor(root);
       Vitest.expect(repaired.healthy).toBe(true);
-      Vitest.expect(Fs.readFileSync(file, 'utf8')).toBe(good);
-      cleanup(root);
-    }),
+      Vitest.expect(yield* fs.readFileString(file)).toBe(good);
+      yield* cleanup(root);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('leaves a workspace-only principle untouched', () =>
     Effect.gen(function* () {
-      const root = freshRoot();
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshRoot();
       yield* runDoctor(root);
-      const extra = principleDir(root, 'workspace-only');
-      Fs.mkdirSync(extra, { recursive: true });
-      Fs.writeFileSync(NodePath.join(extra, 'PRINCIPLE.md'), 'mine\n');
+      const extra = yield* principleDir(root, 'workspace-only');
+      yield* fs.makeDirectory(extra, { recursive: true });
+      yield* fs.writeFileString(path.join(extra, 'PRINCIPLE.md'), 'mine\n');
       const checked = yield* runDoctor(root, { check: true });
       Vitest.expect(checked.healthy).toBe(true);
       yield* runDoctor(root);
-      Vitest.expect(Fs.readFileSync(NodePath.join(extra, 'PRINCIPLE.md'), 'utf8')).toBe('mine\n');
-      cleanup(root);
-    }),
+      Vitest.expect(yield* fs.readFileString(path.join(extra, 'PRINCIPLE.md'))).toBe('mine\n');
+      yield* cleanup(root);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

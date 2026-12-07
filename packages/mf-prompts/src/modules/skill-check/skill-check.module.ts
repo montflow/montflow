@@ -1,15 +1,5 @@
-import { Effect, Schema } from 'effect';
-// eslint-disable-next-line montflow/no-node-platform-imports -- the skills store lives under `.agents/skills`; this module is its platform boundary.
-import { readdir, stat } from 'node:fs/promises';
-// eslint-disable-next-line montflow/no-node-platform-imports -- path join for the skills store directory.
-import { join } from 'node:path';
+import { Effect, FileSystem, Path } from 'effect';
 import * as Prompts from '../prompts/index.js';
-
-/** A skill directory whose SKILL.md cannot be read; the skill is not counted as installed. */
-class SkillManifestUnreadable extends Schema.TaggedError<SkillManifestUnreadable>()(
-  'SkillCheck.SkillManifestUnreadable',
-  { cause: Schema.Unknown },
-) {}
 
 /**
  * Resolve the skills installed under `<root>/.agents/skills`, so a pure prompt
@@ -24,30 +14,49 @@ class SkillManifestUnreadable extends Schema.TaggedError<SkillManifestUnreadable
  * @param root - workspace root owning `.agents/skills`
  * @returns Effect resolving to the resolution, or undefined when there is none
  */
-export const resolveSkills = (root: string): Effect.Effect<Prompts.SkillResolution | undefined> =>
-  Effect.tryPromise({
-    try: async (): Promise<Prompts.SkillResolution> => {
-      const base = join(root, '.agents', 'skills');
-      const entries = await readdir(base, { withFileTypes: true });
+export const resolveSkills = (
+  root: string,
+): Effect.Effect<Prompts.SkillResolution | undefined, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const base = path.join(root, '.agents', 'skills');
+    const entries = yield* fs.readDirectory(base).pipe(Effect.orElseSucceed(() => undefined));
 
-      const installed = await Promise.all(
-        entries
-          .filter((entry) => entry.isDirectory())
-          .map((entry) =>
-            Effect.tryPromise({
-              try: () => stat(join(base, entry.name, 'SKILL.md')),
-              catch: (cause) => new SkillManifestUnreadable({ cause }),
-            }).pipe(
-              Effect.as(entry.name),
-              Effect.orElseSucceed(() => undefined),
-              Effect.runPromise,
-            ),
+    if (entries === undefined) return undefined;
+
+    const installed = yield* Effect.forEach(
+      entries,
+      (name) => {
+        const dir = path.join(base, name);
+
+        // `readLink` succeeds only for a symbolic link. A link is never a
+        // skill directory, matching `Dirent.isDirectory()` (which does not follow links).
+        const isLink = fs.readLink(dir).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+
+        const isDirectory = fs.stat(dir).pipe(
+          Effect.map((info) => info.type === 'Directory'),
+          Effect.orElseSucceed(() => false),
+        );
+
+        const hasManifest = fs.stat(path.join(dir, 'SKILL.md')).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+
+        return Effect.all([isLink, isDirectory, hasManifest]).pipe(
+          Effect.map(([link, directory, manifest]) =>
+            !link && directory && manifest ? name : undefined,
           ),
-      );
+        );
+      },
+      { concurrency: 'unbounded' },
+    );
 
-      const names = new Set(installed.filter((name): name is string => name !== undefined));
+    const names = new Set(installed.filter((name): name is string => name !== undefined));
 
-      return { root, names };
-    },
-    catch: () => 'no skills store',
-  }).pipe(Effect.orElseSucceed(() => undefined));
+    return { root, names };
+  });

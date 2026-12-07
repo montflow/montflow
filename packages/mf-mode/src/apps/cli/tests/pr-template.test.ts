@@ -1,13 +1,17 @@
-import * as Fs from 'node:fs';
-import * as NodePath from 'node:path';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { Effect, Path } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
 import * as Pr from '../../../modules/pr/index.js';
 
-const REPO = NodePath.resolve(import.meta.dirname, '../../../../../..');
-
 Vitest.describe('PR template', () => {
-  Vitest.it('the repository PR template is the standard mf-mode pr template prints', () => {
-    const file = Fs.readFileSync(NodePath.join(REPO, '.github/pull_request_template.md'), 'utf8');
-    Vitest.expect(file).toBe(Pr.template());
-  });
+  Vitest.it.effect('the repository PR template is the standard mf-mode pr template prints', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const repo = path.resolve(import.meta.dirname, '../../../../../..');
+      const file = yield* fs.readFileString(path.join(repo, '.github/pull_request_template.md'));
+      Vitest.expect(file).toBe(Pr.template());
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

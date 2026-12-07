@@ -1,3 +1,5 @@
+import { NodeServices } from '@effect/platform-node';
+import type { StoreServices } from '../../../modules/skill-store/index.js';
 import type { ModelPort, SessionDispatchPort } from '@montflow/opencode';
 import { Deferred, Effect, Fiber, Result, Schema, type Scope } from 'effect';
 import * as Vitest from '@effect/vitest';
@@ -167,7 +169,9 @@ const settle = (fake: Fake, id: string, reply: string | undefined): Effect.Effec
  * @param effect - the port's Effect
  * @returns Effect resolving to the failure value
  */
-const failureOf = (effect: Effect.Effect<Skill.Skill, string>): Effect.Effect<string> =>
+const failureOf = <R>(
+  effect: Effect.Effect<Skill.Skill, string, R>,
+): Effect.Effect<string, never, R> =>
   Effect.result(effect).pipe(
     Effect.map((result) =>
       Result.isFailure(result) ? result.failure : `<resolved ${result.success.id}>`,
@@ -180,6 +184,13 @@ const only = (fake: Fake): Effect.Effect<Dispatched, string> => {
 
   return session === undefined ? Effect.fail('no session dispatched') : Effect.succeed(session);
 };
+
+/** `it.effect` with the platform services the skill store reads through. */
+const itEffect = <A, E>(
+  name: string,
+  self: () => Effect.Effect<A, E, StoreServices | Scope.Scope>,
+  timeout?: number,
+) => Vitest.it.effect(name, () => self().pipe(Effect.provide(NodeServices.layer)), timeout);
 
 Vitest.describe('Sessions.pickAuthoredSkill', () => {
   Vitest.it('prefers the skill the session named in its reply', () => {
@@ -209,7 +220,7 @@ Vitest.describe('Sessions.pickAuthoredSkill', () => {
 });
 
 Vitest.describe('Sessions generator dispatch', () => {
-  Vitest.it.effect('dispatches an author session, names it, and unwinds the flow', () =>
+  itEffect('dispatches an author session, names it, and unwinds the flow', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, ports, notify } = harness([], scope);
@@ -236,7 +247,7 @@ Vitest.describe('Sessions generator dispatch', () => {
     }),
   );
 
-  Vitest.it.effect('re-encodes and reports the skill the session created', () =>
+  itEffect('re-encodes and reports the skill the session created', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, store, ports, notify } = harness([], scope);
@@ -251,7 +262,7 @@ Vitest.describe('Sessions generator dispatch', () => {
     }),
   );
 
-  Vitest.it.effect('settles after the dispatching fiber ends', () =>
+  itEffect('settles after the dispatching fiber ends', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, store, ports, notify } = harness([], scope);
@@ -279,7 +290,7 @@ Vitest.describe('Sessions generator dispatch', () => {
     }),
   );
 
-  Vitest.it.effect('reports a settle that created nothing', () =>
+  itEffect('reports a settle that created nothing', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, ports, notify } = harness([], scope);
@@ -294,7 +305,7 @@ Vitest.describe('Sessions generator dispatch', () => {
 });
 
 Vitest.describe('Sessions modifier dispatch', () => {
-  Vitest.it.effect('dispatches an editor session scoped to the skill and unwinds', () =>
+  itEffect('dispatches an editor session scoped to the skill and unwinds', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, ports, notify } = harness([entry('reviewer')], scope);
@@ -321,7 +332,7 @@ Vitest.describe('Sessions modifier dispatch', () => {
     }),
   );
 
-  Vitest.it.effect('re-encodes and reports the updated skill on settle', () =>
+  itEffect('re-encodes and reports the updated skill on settle', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, store, ports, notify } = harness([entry('reviewer')], scope);
@@ -345,7 +356,7 @@ Vitest.describe('Sessions modifier dispatch', () => {
     }),
   );
 
-  Vitest.it.effect('reports a settle that left the skill untouched', () =>
+  itEffect('reports a settle that left the skill untouched', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, ports, notify } = harness([entry('reviewer')], scope);
@@ -366,7 +377,7 @@ Vitest.describe('Sessions modifier dispatch', () => {
     }),
   );
 
-  Vitest.it.effect('reports a session that never settles and skips its completion', () =>
+  itEffect('reports a session that never settles and skips its completion', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, store, ports, notify } = harness([entry('reviewer')], scope);
@@ -391,7 +402,7 @@ Vitest.describe('Sessions modifier dispatch', () => {
     }),
   );
 
-  Vitest.it.effect('reports a settle that removed the skill file', () =>
+  itEffect('reports a settle that removed the skill file', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, messages, store, ports, notify } = harness([entry('reviewer')], scope);
@@ -415,7 +426,7 @@ Vitest.describe('Sessions modifier dispatch', () => {
 });
 
 Vitest.describe('Sessions transform dispatch', () => {
-  Vitest.it.effect('dispatches a transform session with its own prompt and title', () =>
+  itEffect('dispatches a transform session with its own prompt and title', () =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope;
       const { dispatch, ports, notify } = harness([entry('reviewer')], scope);
