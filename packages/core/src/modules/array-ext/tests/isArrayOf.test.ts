@@ -1,14 +1,14 @@
+import { isNumber, isString } from 'effect/Predicate';
 import * as Vitest from '@effect/vitest';
 
 import * as ArrayExt from '../index.js';
 
-const isNumber = (thing: unknown): thing is number => typeof thing === 'number';
-
-const isString = (thing: unknown): thing is string => typeof thing === 'string';
+// SAFETY: test helper that erases the static type so the guard receives an unknown input.
+const asUnknown = <T>(value: T) => value as unknown;
 
 Vitest.describe('ArrayExt.isArrayOf types', () => {
   Vitest.it('narrows the input to Array<T> in data-first form', () => {
-    const thing: unknown = [1, 2, 3];
+    const thing = asUnknown([1, 2, 3]);
 
     if (ArrayExt.isArrayOf(thing, isNumber)) {
       Vitest.expectTypeOf(thing).toEqualTypeOf<Array<number>>();
@@ -16,7 +16,7 @@ Vitest.describe('ArrayExt.isArrayOf types', () => {
   });
 
   Vitest.it('narrows the input to Array<T> in data-last form', () => {
-    const thing: unknown = ['a', 'b'];
+    const thing = asUnknown(['a', 'b']);
 
     if (ArrayExt.isArrayOf(isString)(thing)) {
       Vitest.expectTypeOf(thing).toEqualTypeOf<Array<string>>();
@@ -30,7 +30,7 @@ Vitest.describe('ArrayExt.isArrayOf types', () => {
 
   Vitest.it('rejects a plain boolean predicate', () => {
     // @ts-expect-error - isArrayOf requires a type-refinement guard, not a plain predicate
-    ArrayExt.isArrayOf([1, 2, 3], (thing: unknown) => typeof thing === 'number');
+    ArrayExt.isArrayOf([1, 2, 3], (thing: number) => isNumber(thing));
   });
 });
 

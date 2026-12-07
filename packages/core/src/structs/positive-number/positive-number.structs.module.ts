@@ -1,4 +1,5 @@
 import { Brand, Schema } from 'effect';
+import { isNumber } from 'effect/Predicate';
 
 import * as BrandExt from '../../modules/brand-ext/index.js';
 
@@ -9,7 +10,7 @@ export type Id = typeof Id;
 export type PositiveNumber = BrandExt.Base<Id, number>;
 
 export const check = BrandExt.check(
-  (num) => typeof num === 'number' && Number.isFinite(num) && num > 0,
+  (num) => isNumber(num) && Number.isFinite(num) && num > 0,
   'PositiveNumber must be a positive finite number',
 );
 

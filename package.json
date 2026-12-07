@@ -22,7 +22,7 @@
     "build": "turbo build",
     "test": "turbo test",
     "test:shard": "turbo test -- --typecheck.enabled=false --maxWorkers=100% --passWithNoTests",
-    "ts:check": "turbo ts:check",
+    "ts:check": "turbo ts:check && tsc --noEmit -p tsconfig.json",
     "fmt:check": "turbo format:check",
     "fmt:fix": "turbo format:fix",
     "format:check": "turbo format:check",

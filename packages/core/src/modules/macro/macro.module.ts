@@ -24,10 +24,10 @@ export const lambda = <T>(fn: Function.Nullary<T>): T => fn();
  *
  * @todo testing
  */
-export const cast = <T>(x: unknown): T =>
+export const cast = <T, X = unknown>(x: X): T =>
   // SAFETY: cast is the library's explicit escape hatch — the checked
   // invariant is established by each caller, not here.
-  x as T;
+  x as X & T;
 
 /** @internal */
 const singletons: Struct<string, Constructor.Any | Function.Maker.Any> = {};
@@ -54,7 +54,8 @@ export class OnceAlreadyExistsError extends Error {
   }
 }
 
-export const singleton: {
+/** Overloads of {@link singleton}. */
+export interface Singleton {
   /**
    * Creates a proxy constructor that allocates the a created
    * instance only once. The instance is created when and if the
@@ -92,7 +93,9 @@ export const singleton: {
     ctor: TMaker,
     ...args: Function.Maker.Args<TMaker>
   ): () => Function.Maker.Instance<TMaker>;
-} = <TConstructor extends Constructor.Any | Function.Maker.Any>(
+}
+
+export const singleton: Singleton = <TConstructor extends Constructor.Any | Function.Maker.Any>(
   id: string,
   ctor: TConstructor,
   ...args: TConstructor extends Constructor.Any
@@ -130,7 +133,8 @@ export const singleton: {
   };
 };
 
-export const once: {
+/** Overloads of {@link once}. */
+export interface Once {
   /**
    * Creates a function that executes only on its first invocation.
    * Subsequent calls return the cached result without re-executing.
@@ -157,7 +161,13 @@ export const once: {
     fn: TFunction,
     ...args: Parameters<TFunction>
   ): () => ReturnType<TFunction>;
-} = <TFunction extends Function.Callable>(id: string, fn: TFunction, ...args: any[]): any => {
+}
+
+export const once: Once = <TFunction extends Function.Callable>(
+  id: string,
+  fn: TFunction,
+  ...args: any[]
+): any => {
   if (onces[id]) {
     throw panic(new OnceAlreadyExistsError(id));
   }
@@ -212,7 +222,8 @@ const nullValue = null;
 
 export { nullValue as null };
 
-export const panic: {
+/** Overloads of {@link panic}. */
+export interface Panic {
   /**
    * Throws an error or a message.
    *
@@ -236,7 +247,9 @@ export const panic: {
    * @todo testing
    */
   (message: string): never;
-} = <E>(errorOrMessage: E | string) => {
+}
+
+export const panic: Panic = <E>(errorOrMessage: E | string) => {
   if (isString(errorOrMessage)) {
     throw new Error(errorOrMessage);
   }
@@ -285,11 +298,12 @@ export namespace Dualify {
   /**
    * Dualify options.
    *
+   * @template Self the type of the `self` argument recognised by `isSelf`
    * @see {@link dualify}
    */
-  export type Options =
+  export type Options<Self = unknown> =
     | { withTail?: false }
-    | { withTail: true; isSelf: (self: unknown) => boolean };
+    | { withTail: true; isSelf: (self: Self) => boolean };
 }
 
 /**
@@ -365,13 +379,13 @@ export const dualify = <Explicit extends Function.Callable, Curried extends Func
     return (...args) => {
       switch (args.length) {
         case arity: {
-          return (self: unknown) => body(self, ...args);
+          return <Self>(self: Self) => body(self, ...args);
         }
 
         case arity + 1: {
           const first = args[0];
 
-          return opts.isSelf(first) ? body(...args) : (self: unknown) => body(self, ...args);
+          return opts.isSelf(first) ? body(...args) : <Self>(self: Self) => body(self, ...args);
         }
 
         case arity + 2: {
@@ -390,14 +404,14 @@ export const dualify = <Explicit extends Function.Callable, Curried extends Func
       // SAFETY: the closure handles both invocation forms (self-first and
       // args-first) per the switch above, matching Explicit & Curried.
       return ((...args) =>
-        args.length !== 0 ? body(...args) : (self: unknown) => body(self)) as Explicit & Curried;
+        args.length !== 0 ? body(...args) : <Self>(self: Self) => body(self)) as Explicit & Curried;
     }
 
     default: {
       // SAFETY: the closure handles both invocation forms (self-first and
       // args-first) per the switch above, matching Explicit & Curried.
       return ((...args) => {
-        return args.length > arity ? body(...args) : (self: unknown) => body(self, ...args);
+        return args.length > arity ? body(...args) : <Self>(self: Self) => body(self, ...args);
       }) as Explicit & Curried;
     }
   }

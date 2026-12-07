@@ -34,7 +34,8 @@ Vitest.describe('ArrayExt.isLast runtime', () => {
   });
 
   Vitest.it('uses strict equality', () => {
-    Vitest.expect(ArrayExt.isLast([1, 2, 3], '3')).toBe(false);
+    const mixed: ReadonlyArray<number | string> = [1, 2, 3];
+    Vitest.expect(ArrayExt.isLast(mixed, '3')).toBe(false);
     Vitest.expect(ArrayExt.isLast([Number.NaN], Number.NaN)).toBe(false);
   });
 

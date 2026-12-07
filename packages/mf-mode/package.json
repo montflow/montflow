@@ -52,7 +52,7 @@
     "lint:check": "oxlint --deny-warnings .",
     "lint:fix": "oxlint . --fix",
     "test": "vitest run --typecheck",
-    "ts:check": "tsc --noEmit",
+    "ts:check": "tsc --noEmit && tsc --noEmit -p skills/mf-mode-statechart/scripts && tsc --noEmit -p skills/mf-mode/scripts/watch-pr",
     "generate:payload": "bun run scripts/generate-embedded-payload.ts"
   },
   "dependencies": {

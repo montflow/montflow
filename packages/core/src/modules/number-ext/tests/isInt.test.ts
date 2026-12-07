@@ -2,9 +2,12 @@ import * as Vitest from '@effect/vitest';
 
 import * as NumberExt from '../index.js';
 
+// SAFETY: test helper that erases the static type so the guard receives an unknown input.
+const asUnknown = <T>(value: T) => value as unknown;
+
 Vitest.describe('NumberExt.isInt types', () => {
   Vitest.it('narrows unknown to number', () => {
-    const thing: unknown = 1;
+    const thing = asUnknown(1);
 
     if (NumberExt.isInt(thing)) {
       Vitest.expectTypeOf(thing).toEqualTypeOf<number>();

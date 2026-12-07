@@ -1,3 +1,5 @@
+import { isFunction as isEffectFunction } from 'effect/Predicate';
+
 /**
  * Generic function signature
  */
@@ -18,7 +20,7 @@ export const Constructor = Function;
 /**
  * Utility type for any function
  */
-export type Any = Callable;
+export type { Callable as Any };
 
 /**
  * Function that operates over `TInput` to produce `TOutput`
@@ -158,8 +160,7 @@ export type Guard<TValue> = (input: unknown) => input is TValue;
  * @param input The value to check.
  * @returns {boolean} `true` if the value is a function.
  */
-export const isCallable: Guard<Callable> = (input): input is Callable =>
-  typeof input === 'function';
+export const isCallable: Guard<Callable> = (input): input is Callable => isEffectFunction(input);
 
 /**
  * @alias {@link isCallable}

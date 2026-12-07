@@ -120,18 +120,21 @@ export type Flatten<T, TPrefix extends string = ''> = T extends
 
 type Entry = readonly [string, unknown];
 
+/** Leaf values kept whole by flatten: everything that is not a nested struct. */
+type Leaf = string | number | boolean | null | undefined | symbol | bigint | Function | NativeDate;
+
 const isNumericKey = (key: string): boolean => /^\d+$/.test(key);
 
-const isPrimitive = (value: unknown): boolean =>
+const isPrimitive = (value: unknown): value is Leaf =>
   !isObjectKeyword(value) || isDate(value) || isFunction(value);
 
-const entriesOf = (self: object): Array<Entry> =>
-  toEntries(cast<object, ReadonlyRecord<string, unknown>>(self));
+const entriesOf = <T extends object>(self: T): Array<Entry> =>
+  toEntries(cast<T, ReadonlyRecord<string, unknown>>(self));
 
-const flattenToRecord = (self: object): Record<string, unknown> => {
-  const result: Record<string, unknown> = {};
+const flattenToRecord = <T extends object>(self: T) => {
+  const result: Record<string, Leaf> = {};
 
-  const recurse = (current: object, prefix: string): void => {
+  const recurse = <U extends object>(current: U, prefix: string): void => {
     const arrayLike = isArray(current);
 
     for (const [key, value] of entriesOf(current)) {
@@ -244,9 +247,11 @@ export const hasKeys: {
     self: S,
     keys: Ks,
   ): self is HasKeysRefinement<S, Ks[number]> => {
-    const record = cast<S, Record<PropertyKey, unknown>>(self);
-
-    return keys.every((key) => key in record && record[key] !== undefined);
+    return keys.every(
+      (key) =>
+        // SAFETY: `key in self` is checked first, so `key` names a property of `self`.
+        key in self && self[key as keyof S] !== undefined,
+    );
   },
 );
 
@@ -259,7 +264,7 @@ export const hasKeys: {
  * @param struct The object to flatten
  */
 export const flatten = <const T extends object>(struct: T): Flatten<T> =>
-  cast<Record<string, unknown>, Flatten<T>>(flattenToRecord(struct));
+  cast<Record<string, Leaf>, Flatten<T>>(flattenToRecord(struct));
 
 /** JSON codec for keyefy output. `Unknown` keeps leaf validation to JSON.stringify. */
 const KeyefyJson = fromJsonString(Unknown);
@@ -272,7 +277,7 @@ const KeyefyJson = fromJsonString(Unknown);
  * @param struct The struct to generate a key for
  * @throws {TypeError} When a leaf cannot be serialized
  */
-export const keyefy = (struct: object): string => {
+export const keyefy = <T extends object>(struct: T): string => {
   const flattened = flattenToRecord(struct);
   const sortedKeys = sort(StringOrder)(Object.keys(flattened));
 

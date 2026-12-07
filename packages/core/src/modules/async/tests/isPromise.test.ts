@@ -2,6 +2,8 @@ import * as Vitest from 'vitest';
 
 import * as Async from '../index.js';
 
+const arrowFunction = () => {};
+
 Vitest.describe('[runtime] Async.isPromise', () => {
   Vitest.it('should be defined', () => {
     Vitest.expect(Async.isPromise).toBeDefined();
@@ -28,9 +30,7 @@ Vitest.describe('[runtime] Async.isPromise', () => {
   });
 
   Vitest.it('should return false for a function', () => {
-    const func = () => {};
-
-    Vitest.expect(Async.isPromise(func)).toBe(false);
+    Vitest.expect(Async.isPromise(arrowFunction)).toBe(false);
   });
 
   Vitest.it('should return false for null', () => {

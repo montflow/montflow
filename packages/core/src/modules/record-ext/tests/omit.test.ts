@@ -2,6 +2,11 @@ import * as Vitest from '@effect/vitest';
 
 import * as RecordExt from '../index.js';
 
+interface OptionalB {
+  a: number;
+  b?: number;
+}
+
 Vitest.describe('RecordExt.omit types', () => {
   Vitest.it('removes the omitted keys in data-first form', () => {
     const input = { a: 1, b: 2, c: 3 };
@@ -33,7 +38,7 @@ Vitest.describe('RecordExt.omit runtime', () => {
   });
 
   Vitest.it('silently ignores keys absent from the input', () => {
-    const input: { a: number; b?: number } = { a: 1 };
+    const input: OptionalB = { a: 1 };
     Vitest.expect(RecordExt.omit(input, ['b'])).toStrictEqual({ a: 1 });
   });
 

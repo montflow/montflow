@@ -2,6 +2,28 @@ import * as Vitest from 'vitest';
 
 import * as Macro from '../index.js';
 
+const generateId = () => Math.random();
+
+const concat = (a: string, b: string, c: string) => a + b + c;
+
+const createState = () => ({ count: 0 });
+
+const returnsNumber = () => 42;
+
+const pairOf = (a: number, b: string) => ({ a, b });
+
+const returnsVoid = () => {
+  /* void */
+};
+
+const fn1 = () => 'result1';
+
+const fn2 = () => 'result2';
+
+const fn3 = () => 'result';
+
+const fn4 = () => 'result';
+
 Vitest.describe('[runtime] Macro.once', () => {
   Vitest.it('should be defined', () => {
     Vitest.expect(Macro.once).toBeDefined();
@@ -35,8 +57,6 @@ Vitest.describe('[runtime] Macro.once', () => {
     });
 
     Vitest.it('should cache and return the same result', () => {
-      const generateId = () => Math.random();
-
       const getId = Macro.once('nullary-cache', generateId);
 
       const id1 = getId();
@@ -95,8 +115,6 @@ Vitest.describe('[runtime] Macro.once', () => {
     });
 
     Vitest.it('should bind arguments at creation time', () => {
-      const concat = (a: string, b: string, c: string) => a + b + c;
-
       const operation = Macro.once('bind-args', concat, 'hello', ' ', 'world');
 
       const result = operation();
@@ -160,9 +178,6 @@ Vitest.describe('[runtime] Macro.once', () => {
 
   Vitest.describe('error handling', () => {
     Vitest.it('should throw OnceAlreadyExistsError when registering duplicate id', () => {
-      const fn1 = () => 'result1';
-      const fn2 = () => 'result2';
-
       Macro.once('duplicate-once-id', fn1);
 
       Vitest.expect(() => {
@@ -171,12 +186,9 @@ Vitest.describe('[runtime] Macro.once', () => {
     });
 
     Vitest.it('should throw with correct error message', () => {
-      const fn1 = () => 'result';
-      const fn2 = () => 'result';
+      Macro.once('duplicate-once-msg', fn3);
 
-      Macro.once('duplicate-once-msg', fn1);
-
-      const duplicate = Vitest.expect(() => Macro.once('duplicate-once-msg', fn2));
+      const duplicate = Vitest.expect(() => Macro.once('duplicate-once-msg', fn4));
       duplicate.toThrow(Macro.OnceAlreadyExistsError);
       duplicate.toThrow('duplicate-once-msg');
     });
@@ -251,8 +263,6 @@ Vitest.describe('[runtime] Macro.once', () => {
     });
 
     Vitest.it('should preserve mutations on returned objects', () => {
-      const createState = () => ({ count: 0 });
-
       const getState = Macro.once('mutable-state', createState);
 
       const state1 = getState();
@@ -273,7 +283,7 @@ Vitest.describe('[types] Macro.once', () => {
   });
 
   Vitest.it('should correctly type nullary function', () => {
-    const fn = () => 42;
+    const fn = returnsNumber;
 
     const operation = Macro.once('type-nullary', fn);
 
@@ -286,7 +296,7 @@ Vitest.describe('[types] Macro.once', () => {
   });
 
   Vitest.it('should correctly type function with arguments', () => {
-    const fn = (a: number, b: string) => ({ a, b });
+    const fn = pairOf;
 
     const operation = Macro.once('type-with-args', fn, 42, 'test');
 
@@ -299,9 +309,7 @@ Vitest.describe('[types] Macro.once', () => {
   });
 
   Vitest.it('should correctly type void return', () => {
-    const fn = () => {
-      /* void */
-    };
+    const fn = returnsVoid;
 
     const operation = Macro.once('type-void', fn);
 

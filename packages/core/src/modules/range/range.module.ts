@@ -29,7 +29,7 @@ export type Range = Object | Tuple;
  *
  * @todo testing
  */
-export const isObject = (thing: unknown): thing is Object =>
+export const isObject = <T>(thing: T): thing is T & Object =>
   isEffectObject(thing) &&
   RecordExt.hasKeys(thing, ['min', 'max']) &&
   Object.keys(thing).length === 2 &&
@@ -45,7 +45,7 @@ export const isObject = (thing: unknown): thing is Object =>
  *
  * @todo testing
  */
-export const isTuple = (thing: unknown): thing is Tuple =>
+export const isTuple = <T>(thing: T): thing is T & Tuple =>
   Array.isArray(thing) &&
   Array.length(thing) === 2 &&
   isNumber(thing[0]) &&
@@ -162,13 +162,13 @@ export const max = (self: Range): number => (isObject(self) ? self.max : self[1]
  * @todo testing
  */
 export const isValid = (self: Range): boolean => {
-  const { min, max } = toObject(self);
+  const { min: lower, max: upper } = toObject(self);
 
-  if (min > max) return false;
+  if (lower > upper) return false;
 
-  if (!isNumber(min)) return false;
+  if (!isNumber(lower)) return false;
 
-  if (!isNumber(max)) return false;
+  if (!isNumber(upper)) return false;
 
   return true;
 };
