@@ -150,6 +150,7 @@ dispatch` starts it headless in the repository and returns its report.
 | `hillclimb`             | Hillclimb playbook                                  | 1       |
 | `judgment`              | Prose and judgment calls                            | 1       |
 | `swarm-workers`         | Mechanical edits, swarm workers, every verification | 1       |
+| `orchestrator`          | The session `mf-mode workspace spawn` launches      | 1       |
 | `arena-runners`         | `mf-mode-arena` candidates                          | a panel |
 | `arena-judges`          | `mf-mode-arena`'s cross-judge                       | a panel |
 | `interrogate-reviewers` | `mf-mode-interrogate` adversaries                   | a panel |

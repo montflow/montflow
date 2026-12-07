@@ -102,6 +102,10 @@ Vitest.describe('roles engines', () => {
       const unset = yield* Engines.resolve(root, 'feature', undefined);
       Vitest.expect(Renderers.resolve(unset)).toContain('source=default');
       Vitest.expect(Renderers.resolve(unset)).toContain('model=default');
+      const orchestrator = yield* Engines.resolve(root, 'orchestrator', undefined);
+      Vitest.expect(Renderers.resolve(orchestrator)).toContain(
+        'next="mf-mode workspace spawn launches it"',
+      );
     }).pipe(Effect.provide(layer({ env: { CLAUDECODE: '1' }, installed: ['codex'] }))),
   );
 
