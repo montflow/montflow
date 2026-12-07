@@ -33,7 +33,7 @@ Confirm which skill to change; if unspecified, ask. Locate it at
 Read `SKILL.md` and every supporting file. Note the frontmatter (`name`, `id`,
 `author`, `version`, `license`, `groups`, `dependencies`) and the body's three
 sections. Also note `metadata.diverged: true`: a skill carrying it is exempt
-from the standard, so `mf-skills verify` reports `✓ diverged` rather than
+from the standard, so `mf skills verify` reports `✓ diverged` rather than
 checking the shape.
 
 ## 3. Plan and Confirm the Change
@@ -50,7 +50,7 @@ entry. Present the plan before editing.
   `metadata.diverged: true` when the skill carries it.
 - Add `metadata.diverged: true` only when the skill must intentionally keep a
   non-standard shape; the verifier will stop holding it to the standard, and
-  `mf-skills sync` will stop overwriting the skill (reported `Skipped (diverged)`)
+  `mf skills sync` will stop overwriting the skill (reported `Skipped (diverged)`)
   so it stops receiving upstream updates.
 - Keep the description saying WHEN to use the skill.
 - Reference existing skills only; do not invent dependency names.
@@ -64,7 +64,7 @@ entry. Present the plan before editing.
 - Verify mechanically, then fix every issue it reports:
 
 ```bash
-mf-skills verify <name>          # the binary, scriptable
+mf skills verify <name>          # the binary, scriptable
 /mf-skills verify <name>         # the same command in the OpenCode host
 ```
 

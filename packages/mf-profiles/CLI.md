@@ -3,7 +3,7 @@
 The profiles plugin owns agent profiles. Two ways in, over the same engines:
 
 - `/mf-profiles <subcommand> …` — the slash command in the OpenCode host (humans and agents).
-- `mf-profiles <subcommand> …` — the binary, for scripts.
+- `mf profiles <subcommand> …` — the binary, for scripts.
 - `profile_execute` — the agent tool that runs a stored profile on a native session.
 
 ## Invoking
@@ -17,7 +17,7 @@ From the OpenCode host, send the slash command as a prompt:
 From a shell, run the binary from the package:
 
 ```bash
-bun run --cwd packages/mf-profiles cli list
+bun run --cwd apps/cli cli profiles list
 ```
 
 Both forms read the same store and return the same report text.
@@ -54,7 +54,7 @@ One directory per profile, one file per profile:
   or more profiles to narrow the check; omit names for the whole store. A named
   profile with no file is reported as `Profile not found.` Fails with the issue
   list when anything is off. The binary form is
-  `mf-profiles verify [--all] [<name>...] [--dir <path>]`.
+  `mf profiles verify [--all] [<name>...] [--dir <path>]`.
 - On both, `--dir` is the **workspace root**; the store is
   `<root>/.agents/@montflow/profiles`.
 - `create` requires `--description`. Absent flags mean defaults (create), keep (modify).
@@ -108,6 +108,6 @@ skills:
 
 `.agents/skills/mf-profiles-create/SKILL.md` (repo `montflow/montflow`;
 sync it from a checkout with
-`bun run --cwd "$M/packages/mf-skills" cli sync --source "$M" --target <root>` — see
+`bun run --cwd "$M/apps/cli" cli skills sync --source "$M" --target <root>` — see
 `guides/installation.md`) holds authoring standards. Installed → follow it;
 rules above = mechanical core.

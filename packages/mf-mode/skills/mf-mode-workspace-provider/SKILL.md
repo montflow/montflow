@@ -11,7 +11,7 @@ license: MIT
 
 Use when:
 
-- `mf-mode workspace` or `mf-mode issue` halts because no `workspace.json` is configured.
+- `mf mode workspace` or `mf mode issue` halts because no `workspace.json` is configured.
 - A developer or team wants to register a custom terminal multiplexer (for example tmux, Zellij, WezTerm, Ghostty) or issue tracker (for example Jira, Shortcut, GitLab, Linear API) behind `mf-mode`.
 - You need to partially override one slot of a built-in preset (`herdr-app`, `herdr-tui`, `github`, `linear`) without replacing the rest.
 
@@ -60,11 +60,11 @@ Any slot can point to an executable script (`./relative/to/config.json`, `~/...`
 
 | Domain      | Slot              | CLI command              | Key env inputs                                                                                                    |
 | ----------- | ----------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `workspace` | `workspace.open`  | `mf-mode workspace open` | `MF_MODE_NAME` (validated), `MF_MODE_LABEL` (same as `MF_MODE_NAME`), `MF_MODE_FOLDER_SLUG` (`/` flattened to `-`), `MF_MODE_BRANCH` (when auto-created), `MF_MODE_CWD`, `MF_MODE_FOCUS` (`0`/`1`), `MF_MODE_SPACE` |
-| `workspace` | `agent.spawn`     | `mf-mode workspace spawn`| Same as `open`, plus `MF_MODE_COMMAND`, `MF_MODE_ARGS_JSON`, `MF_MODE_HARNESS` (the harness launched; unset with `--command`), `MF_MODE_PROMPT` (only with `--command`; otherwise the prompt is already the last entry of the argv) (command and args also passed after `slot.args`) |
-| `workspace` | `workspace.close` | `mf-mode workspace close`| `MF_MODE_CWD`, `MF_MODE_WORKSPACE_ID` (id also passed as first arg after `slot.args`)                             |
-| `issue`     | `issue.create`    | `mf-mode issue create`   | `MF_MODE_ISSUE_TITLE`, `MF_MODE_ISSUE_BODY`, `MF_MODE_ISSUE_LABELS`, `MF_MODE_ISSUE_ASSIGNEES`, `MF_MODE_ISSUE_REPO`, `MF_MODE_ISSUE_TEAM` |
-| `issue`     | `issue.view`      | `mf-mode issue view`     | `MF_MODE_ISSUE_ID`, `MF_MODE_ISSUE_REPO` (id also passed as first arg after `slot.args`)                          |
+| `workspace` | `workspace.open`  | `mf mode workspace open` | `MF_MODE_NAME` (validated), `MF_MODE_LABEL` (same as `MF_MODE_NAME`), `MF_MODE_FOLDER_SLUG` (`/` flattened to `-`), `MF_MODE_BRANCH` (when auto-created), `MF_MODE_CWD`, `MF_MODE_FOCUS` (`0`/`1`), `MF_MODE_SPACE` |
+| `workspace` | `agent.spawn`     | `mf mode workspace spawn`| Same as `open`, plus `MF_MODE_COMMAND`, `MF_MODE_ARGS_JSON`, `MF_MODE_HARNESS` (the harness launched; unset with `--command`), `MF_MODE_PROMPT` (only with `--command`; otherwise the prompt is already the last entry of the argv) (command and args also passed after `slot.args`) |
+| `workspace` | `workspace.close` | `mf mode workspace close`| `MF_MODE_CWD`, `MF_MODE_WORKSPACE_ID` (id also passed as first arg after `slot.args`)                             |
+| `issue`     | `issue.create`    | `mf mode issue create`   | `MF_MODE_ISSUE_TITLE`, `MF_MODE_ISSUE_BODY`, `MF_MODE_ISSUE_LABELS`, `MF_MODE_ISSUE_ASSIGNEES`, `MF_MODE_ISSUE_REPO`, `MF_MODE_ISSUE_TEAM` |
+| `issue`     | `issue.view`      | `mf mode issue view`     | `MF_MODE_ISSUE_ID`, `MF_MODE_ISSUE_REPO` (id also passed as first arg after `slot.args`)                          |
 
 `mf-mode` validates `--name` at the CLI boundary with Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`). Custom scripts and presets stay format-agnostic: receive `MF_MODE_NAME` and apply it directly as the workspace/space label without re-validating the naming grammar.
 
@@ -113,7 +113,7 @@ chmod +x ./scripts/tmux-open.sh ./scripts/custom-issue.sh
 
 ## 4. Register Custom `name` and `label`
 
-Assign a custom `name` (slug) and `label` (display name surfaced by `mf-mode workspace resolve` and `mf-mode issue resolve`):
+Assign a custom `name` (slug) and `label` (display name surfaced by `mf mode workspace resolve` and `mf mode issue resolve`):
 
 ```json
 {
@@ -140,22 +140,22 @@ Assign a custom `name` (slug) and `label` (display name surfaced by `mf-mode wor
 Validate schema, `extends` resolution, preset names, and binary/script permissions:
 
 ```bash
-mf-mode workspace verify
-mf-mode workspace resolve --verbose
-mf-mode issue resolve --verbose
+mf mode workspace verify
+mf mode workspace resolve --verbose
+mf mode issue resolve --verbose
 ```
 
 Preview resolved commands without side effects before live execution:
 
 ```bash
-mf-mode workspace open --name "52/smoke-check" --cwd "$PWD" --dry-run
-mf-mode issue create --title "Smoke check" --dry-run
+mf mode workspace open --name "52/smoke-check" --cwd "$PWD" --dry-run
+mf mode issue create --title "Smoke check" --dry-run
 ```
 
-Fix every error reported by `mf-mode workspace verify` (missing scripts, missing `+x` bit, broken `extends` paths, unknown presets) before finishing.
+Fix every error reported by `mf mode workspace verify` (missing scripts, missing `+x` bit, broken `extends` paths, unknown presets) before finishing.
 
 # Reference
 
 - Config schema and presets: `packages/mf-mode/src/modules/workspace/workspace.module.ts`
 - Verification and execution engines: `packages/mf-mode/src/apps/cli/workspace-engines.apps.module.ts`
-- Commands: `mf-mode workspace verify`, `mf-mode workspace resolve`, `mf-mode workspace open`, `mf-mode workspace spawn`, `mf-mode workspace close`, `mf-mode issue resolve`, `mf-mode issue create`, `mf-mode issue view`
+- Commands: `mf mode workspace verify`, `mf mode workspace resolve`, `mf mode workspace open`, `mf mode workspace spawn`, `mf mode workspace close`, `mf mode issue resolve`, `mf mode issue create`, `mf mode issue view`

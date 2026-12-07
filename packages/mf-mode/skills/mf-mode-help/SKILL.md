@@ -28,24 +28,24 @@ Infer the need from the message and the conversation. A named situation, such as
 
 Check the state that changes the answer, and mention it only when it does:
 
-- No roles set (`mf-mode roles` shows none) means nobody has chosen harnesses and models for the roles, so every role uses its default model on the current harness.
+- No roles set (`mf mode roles` shows none) means nobody has chosen harnesses and models for the roles, so every role uses its default model on the current harness.
 - No `verify-*` skill or other app harness in the project means agents have no scripted way to drive the app. Mention `/mf-mode-create-verification-skill` when the question is about proving a change works.
 - No formal verification skill in the project means no property is checked past what tests reach. Mention `/mf-mode-create-formal-verification-skill` when the question is about a race, an invariant, or another case tests rarely hit. When one exists and the code it covers changed after the commit it records as last in sync, mention `/mf-mode-maintain-formal-verification-skill` if the question touches that code.
 
 When the model rule is missing and it matters, ask whether the user wants to pick a model for each role and a reasoning budget now. It matters when the user is new, the question is about setup or cost, or the answer depends on which models run. Ask at most once per chat. If the need is also unclear, ask both questions together. Offer two choices:
 
-- Now: walk them through `mf-mode roles set <role> …` for the roles they care about, and answer their question too.
-- Later: answer their question, and add one line saying every role keeps its default model until they set roles with `mf-mode roles set`.
+- Now: walk them through `mf mode roles set <role> …` for the roles they care about, and answer their question too.
+- Later: answer their question, and add one line saying every role keeps its default model until they set roles with `mf mode roles set`.
 
 ## Get set up
 
 1. Install montflow in the repository: the montflow README's quick start syncs the `mf-mode` skills and installs the principles, playbooks and profiles with each CLI's `doctor`.
-2. Optionally choose, per role, an ordered list of harness and model preferences with `mf-mode roles set`. Without them every role uses the defaults in the Subagents section of the **mf-mode** skill. Then offer once each to generate a verification skill (`/mf-mode-create-verification-skill`) and a formal verification skill for the project, unless the project already has one.
+2. Optionally choose, per role, an ordered list of harness and model preferences with `mf mode roles set`. Without them every role uses the defaults in the Subagents section of the **mf-mode** skill. Then offer once each to generate a verification skill (`/mf-mode-create-verification-skill`) and a formal verification skill for the project, unless the project already has one.
 3. Start a real task with `/mf-mode`, a goal, and a check that can pass or fail.
 
 Installing changes nothing until the user invokes a skill. The montflow README and its wiki page on mf-mode have the details. Offer to word their first prompt with them, per [`references/prompting.md`](references/prompting.md).
 
-If cost is the worry, say where the tokens go and how to spend fewer. mfstack spends extra tokens on subagents and review panels. Point the roles at cheaper models with `mf-mode roles set`. A panel with fewer seats runs fewer subagents, one per seat. Save `/mf-mode` for work that needs rigor.
+If cost is the worry, say where the tokens go and how to spend fewer. mfstack spends extra tokens on subagents and review panels. Point the roles at cheaper models with `mf mode roles set`. A panel with fewer seats runs fewer subagents, one per seat. Save `/mf-mode` for work that needs rigor.
 
 mfstack is written for any harness that reads Agent Skills: Claude Code, Codex, OpenCode, Pi and Cursor among them. Its text names concepts (spawn a subagent, ask a structured question, keep a todo list), and [the harnesses reference](../mf-mode/references/harnesses.md) maps each one to your harness. A step that needs a feature your harness lacks is skipped with a one-line note.
 
@@ -87,7 +87,7 @@ The default answer is `/mf-mode`, which runs most of the others when its steps n
 | Strip AI slop from the code a diff adds, before commit, in any harness | [`/mf-mode-deslop`](../mf-mode-deslop/SKILL.md) |
 | Clean AI tells out of prose | [`/mf-mode-unslop`](../mf-mode-unslop/SKILL.md) |
 | Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`/mf-mode-technical-writing`](../mf-mode-technical-writing/SKILL.md) |
-| Write a PR body a reviewer reads at a glance, with screenshots, and check it before publishing | `mf-mode pr template`, `mf-mode pr check`, `gh pr edit --attach` |
+| Write a PR body a reviewer reads at a glance, with screenshots, and check it before publishing | `mf mode pr template`, `mf mode pr check`, `gh pr edit --attach` |
 | Hear the last reply again in plain words | [`/mf-mode-bro`](../mf-mode-bro/SKILL.md) |
 | Give agents a scripted way to drive the app and prove behavior | [`/mf-mode-create-verification-skill`](../mf-mode-create-verification-skill/SKILL.md) |
 | Bring a verification skill and its feature map back in line with the app | [`/mf-mode-maintain-verification-skill`](../mf-mode-maintain-verification-skill/SKILL.md) |
@@ -97,8 +97,8 @@ The default answer is `/mf-mode`, which runs most of the others when its steps n
 | Vet a performance number before reporting or acting on it | [`/mf-mode-benchmark-checklist`](../mf-mode-benchmark-checklist/SKILL.md) |
 | Run a large or cross-cutting change, or one to review after stepping away | [`/mf-mode-figure-it-out`](../mf-mode-figure-it-out/SKILL.md) |
 | Keep a decision log during a run, and review it afterward | [`/mf-mode-show-me-your-work`](../mf-mode-show-me-your-work/SKILL.md) |
-| Measure a run: trace what it did as it went, then see it as a report (HTML, PNG, PDF) with a timeline, paths, workers and friction | `/mf-mode --observe` or `/mf-mode --report`, which run [`mf-mode-observe`](../mf-mode-observe/SKILL.md) and [`mf-mode-report`](../mf-mode-report/SKILL.md) (`mf-mode report`) |
-| Pick a harness and model for each role | `mf-mode roles set` |
+| Measure a run: trace what it did as it went, then see it as a report (HTML, PNG, PDF) with a timeline, paths, workers and friction | `/mf-mode --observe` or `/mf-mode --report`, which run [`mf-mode-observe`](../mf-mode-observe/SKILL.md) and [`mf-mode-report`](../mf-mode-report/SKILL.md) (`mf mode report`) |
+| Pick a harness and model for each role | `mf mode roles set` |
 | Turn their own working habits into a personal mode skill | [`/mf-mode-automate-me`](../mf-mode-automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [`/mf-mode-reflect`](../mf-mode-reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`/mf-mode-correct`](../mf-mode-correct/SKILL.md) |
@@ -132,11 +132,11 @@ Playbooks are step lists inside `/mf-mode`, not skills, so they have no slash co
 - "full autopilot on this queue" runs Autopilot-full. "autopilot, don't merge" runs Autopilot-stack.
 - "run the eval playbook" runs Eval.
 
-Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf-playbooks list` lists every playbook.
+Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf playbooks list` lists every playbook.
 
-mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the Multi-phase plan playbook (`mf-playbooks multi-phase-plan`), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
+mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the Multi-phase plan playbook (`mf playbooks multi-phase-plan`), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
 
-Principles are one-rule documents in the principles store that `/mf-mode` reads and cites in its replies. The user rarely asks for one. They steer with the names instead, as in "apply prove it works. show me the real output." `mf-principles list` lists them, and `mf-principles <name>` (or `mf-principles a,b`) prints one or more.
+Principles are one-rule documents in the principles store that `/mf-mode` reads and cites in its replies. The user rarely asks for one. They steer with the names instead, as in "apply prove it works. show me the real output." `mf principles list` lists them, and `mf principles <name>` (or `mf principles a,b`) prints one or more.
 
 ## Fix a run that went wrong
 
@@ -144,7 +144,7 @@ Principles are one-rule documents in the principles store that `/mf-mode` reads 
 |---|---|
 | The mode stopped applying after a few turns | Start each task with `/mf-mode`, or keep it on every turn if your harness can. |
 | A question got treated as the next step of the last task | Say "new task", or say the turn doesn't need the mode. |
-| A new model choice had no effect | Roles resolve when a subagent is spawned. Check `mf-mode roles resolve <role>` and start a new task. |
+| A new model choice had no effect | Roles resolve when a subagent is spawned. Check `mf mode roles resolve <role>` and start a new task. |
 | Runs cost more than expected | See the cost paragraph under Get set up. |
 | A skill didn't load on its own | mfstack skills load when the user types them or when `/mf-mode` runs them, and it doesn't run every skill. |
 | Parallel agents overwrote each other | Give each agent its own worktree, or run them as cloud agents, which each get their own machine. |

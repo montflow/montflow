@@ -26,7 +26,7 @@ takes, supply what is required, run it on a model, and use the reply.
 Two ways in, over the same engines:
 
 ```bash
-mf-prompts <subcommand> …      # the binary — scriptable, real exit codes
+mf prompts <subcommand> …      # the binary — scriptable, real exit codes
 /mf-prompts <subcommand> …     # the same command in the OpenCode host
 ```
 
@@ -49,8 +49,8 @@ compiled binary with no package checkout present.
 stale — an agent must never act on guidance the verifier no longer enforces.
 
 ```bash
-mf-prompts doctor          # install or repair
-mf-prompts doctor --check  # report only, change nothing
+mf prompts doctor          # install or repair
+mf prompts doctor --check  # report only, change nothing
 ```
 
 `doctor` reports one line per skill:
@@ -74,10 +74,10 @@ failing. Run `doctor`, then retry.
 ## 2. Find the Prompt
 
 ```bash
-mf-prompts list                   # names only
-mf-prompts list --verbose         # plus description, model, and variable count
-mf-prompts list --status valid    # only files that pass verification
-mf-prompts list --status invalid  # only files that fail verification
+mf prompts list                   # names only
+mf prompts list --verbose         # plus description, model, and variable count
+mf prompts list --status valid    # only files that pass verification
+mf prompts list --status invalid  # only files that fail verification
 ```
 
 `show <name>` prints a prompt's raw template.
@@ -87,7 +87,7 @@ mf-prompts list --status invalid  # only files that fail verification
 Always inspect before executing. It tells you exactly what to supply.
 
 ```bash
-mf-prompts inspect <name> [key=value ...]
+mf prompts inspect <name> [key=value ...]
 ```
 
 Or call the `prompt_inspect` tool with `name` and optional `values`.
@@ -119,11 +119,11 @@ effective value given whatever you have supplied so far. `—` means empty.
 ## 4. Execute It
 
 ```bash
-mf-prompts execute <name> --model provider/model-id [key=value ...]
+mf prompts execute <name> --model provider/model-id [key=value ...]
 ```
 
 ```bash
-mf-prompts execute commit-message --model opencode-go/deepseek-v4.1-flash files=src/
+mf prompts execute commit-message --model opencode-go/deepseek-v4.1-flash files=src/
 ```
 
 Or call `prompt_execute` with the same name, model, and values; it runs the
@@ -157,7 +157,7 @@ Do not guess — read the message.
 `subagent` tool when it should run as its own session.
 
 To see the rendered text _without_ running an agent, use
-`mf-prompts render <name> key=value ...`.
+`mf prompts render <name> key=value ...`.
 
 It demands the same required values and runs the same verification as
 `execute`: both refuse anything `verify` would reject, undeclared variables

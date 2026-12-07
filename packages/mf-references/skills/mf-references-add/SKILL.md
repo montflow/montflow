@@ -31,7 +31,7 @@ A slug must match `^[a-z0-9]+(-[a-z0-9]+)*$`. Pass `--name <slug>` only when the
 Run the add verb. Use the binary form or the host slash form — they share one engine:
 
 ```bash
-mf-references add <url> --purpose "<one sentence>" [--name <slug>] [--ref <branch|tag|commit>] --dir "$PWD"
+mf references add <url> --purpose "<one sentence>" [--name <slug>] [--ref <branch|tag|commit>] --dir "$PWD"
 ```
 
 ```text
@@ -43,7 +43,7 @@ mf-references add <url> --purpose "<one sentence>" [--name <slug>] [--ref <branc
 - `--ref` is a branch, tag, or 7–40 character commit id. Omit it to track the default branch.
 - Every verb is agent-first: the default output is compact and parseable. Pass `--human` for a readable table when a person will read the result, and `--verbose` for additive detail; `--human --verbose` composes. A routed add refuses a `--ref` it cannot apply rather than dropping it.
 - `add` creates the entry directory, its `source/` clone, and the `.gitignore` entry itself. Never run `mkdir`, `touch`, `git clone`, or edit `.gitignore` for it.
-- When the binary is not on `PATH` but the montflow monorepo is the workspace, the equivalent local form is `bun run --cwd packages/mf-references cli add … --dir "$PWD"`.
+- When the binary is not on `PATH` but the montflow monorepo is the workspace, the equivalent local form is `bun run --cwd apps/cli cli references add … --dir "$PWD"`.
 
 ## 3. Read the result
 
@@ -68,7 +68,7 @@ Two other outcomes must be read, not assumed:
 ## 4. Verify the entry exists
 
 ```bash
-mf-references show <slug> --dir "$PWD"
+mf references show <slug> --dir "$PWD"
 ```
 
 Confirm the frontmatter holds the URL, purpose, date, and optional ref the user asked for. The entry path is `.agents/@montflow/references/<slug>/REFERENCE.md`; the clone is `.agents/@montflow/references/<slug>/source`.
@@ -94,7 +94,7 @@ A `ref:` is **pinned** when it is a commit hash or a tag (`status` prints `pinne
 
 Every verb takes `--dir <root>` (defaults to the working directory). The default output is agent-first; `--human` renders readable tables and prose, `--verbose` adds detail, and the two compose on every verb that renders rows or a result; `show` prints bytes and takes `--dir` only. `add` also takes `--name`, `--ref`, and `--purpose`; `verify` takes `--all` and `--clones`.
 
-- **Binary / slash command**: `mf-references add …` and `/mf-references add …` — the same engine, the same output.
+- **Binary / slash command**: `mf references add …` and `/mf-references add …` — the same engine, the same output.
 - **Store contract**: `.agents/@montflow/references/<slug>/REFERENCE.md` (`packages/mf-references/src/modules/reference/reference.module.ts`).
 - **Lifecycle**: `.agents/@montflow/references/<slug>/source` is a plain clone; ownership, dirty state, and ref pins are `status`/`verify` jobs, not this skill's.
 - **In-host tool**: `reference_add` performs the same registration; it returns the created/routed/refused lines plus the entry path, so read the first line and the outcome, not byte parity with the CLI.

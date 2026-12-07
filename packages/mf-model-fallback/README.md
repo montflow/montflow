@@ -65,23 +65,23 @@ config.
 
 ```sh
 # Is this workspace configured correctly? (offline, shape only)
-mf-model-fallback status
+mf model-fallback status
 
 # What is in force, and from which source
-mf-model-fallback show
+mf model-fallback show
 
 # Models this machine can run, favorites/recents first, plus a suggestion
-mf-model-fallback models
+mf model-fallback models
 
 # Write a chain (validated against the live catalog), then confirm it
-mf-model-fallback set --chain deepseek/deepseek-chat,openrouter/anthropic/claude-sonnet-4
-mf-model-fallback verify
+mf model-fallback set --chain deepseek/deepseek-chat,openrouter/anthropic/claude-sonnet-4
+mf model-fallback verify
 
 # Move legacy opencode.jsonc options into the store and clear them
-mf-model-fallback migrate
+mf model-fallback migrate
 
 # Deactivate: delete the store and clear legacy options
-mf-model-fallback remove
+mf model-fallback remove
 ```
 
 `status` is offline and exits `0` for a valid configuration _and_ for a workspace
@@ -101,7 +101,7 @@ lead the ranking, followed by the cheapest tools-capable model per provider.
 
 ## Agentic setup
 
-`mf-model-fallback doctor` installs the packaged prompt into
+`mf model-fallback doctor` installs the packaged prompt into
 `.agents/@montflow/prompts/mf-model-fallback-setup.json`. Run that prompt and the agent
 checks `status`, lists the live choices, asks which models you want and in what
 order, writes the store, verifies it, and reports the result.
@@ -148,6 +148,6 @@ edits need no restart.
 bun run --cwd packages/mf-model-fallback test
 bun run --cwd packages/mf-model-fallback ts:check
 bun run --cwd packages/mf-model-fallback lint:check
-bun run --cwd packages/mf-model-fallback cli status --dir <workspace>
-bun run --cwd packages/mf-model-fallback cli verify --dir <workspace>
+bun run --cwd apps/cli cli model-fallback status --dir <workspace>
+bun run --cwd apps/cli cli model-fallback verify --dir <workspace>
 ```

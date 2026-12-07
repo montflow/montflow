@@ -18,14 +18,14 @@ const program = Effect.gen(function* () {
 ## Surfaces
 
 - `/mf-profiles <subcommand> …` — the slash command in the OpenCode host.
-- `mf-profiles <subcommand> …` — the same command as a binary.
+- `mf profiles <subcommand> …` — the same command as a binary.
 - `profile_execute` — run a stored profile on a task in a native session.
 
 ## Payload
 
 `packages/mf-profiles/payload.json` declares the six reviewer profiles as
-`profile` payload. `mf-profiles doctor` installs or repairs them under
-`.agents/@montflow/profiles/`; `mf-profiles doctor --check` is report-only and
+`profile` payload. `mf profiles doctor` installs or repairs them under
+`.agents/@montflow/profiles/`; `mf profiles doctor --check` is report-only and
 is what `mf-profiles:check` runs. A manifest-owned profile edited locally is
 `stale` and repair overwrites it; an unlisted profile in the same store is user
 data and is never deleted.

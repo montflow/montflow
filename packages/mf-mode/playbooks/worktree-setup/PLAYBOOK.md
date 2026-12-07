@@ -1,7 +1,7 @@
 ---
 name: worktree-setup
 kind: primitive
-description: "Create a clean git worktree and branch off trunk, bootstrap dependencies, and surface it via mf-mode workspace open."
+description: "Create a clean git worktree and branch off trunk, bootstrap dependencies, and surface it via mf mode workspace open."
 ---
 
 # Worktree setup
@@ -9,9 +9,9 @@ description: "Create a clean git worktree and branch off trunk, bootstrap depend
 **You own the isolated workspace.** Symmetric pair to **Worktree cleanup**. Leave a clean, bootstrapped worktree surfaced in the configured workspace provider.
 
 1. Fetch trunk (`git fetch origin`) and choose a worktree type (`feat`, `fix`, `refactor`, etc.) and validated workspace name (`<slug>` or `<issue-number>/<slug>`).
-2. Create and surface the worktree in one step via `mf-mode workspace open --name <name> --type <type>` (or `mf-mode workspace spawn --name <name> --type <type>` to also launch the orchestrator harness). `mf-mode` creates `<repo>/<type>/<issue>-<slug>` off `origin/<trunk>`, runs configured `worktree.bootstrap` steps inside `worktree.shell` when set, and opens the workspace through the configured provider. Never invoke terminal-multiplexer CLIs directly.
+2. Create and surface the worktree in one step via `mf mode workspace open --name <name> --type <type>` (or `mf mode workspace spawn --name <name> --type <type>` to also launch the orchestrator harness). `mf-mode` creates `<repo>/<type>/<issue>-<slug>` off `origin/<trunk>`, runs configured `worktree.bootstrap` steps inside `worktree.shell` when set, and opens the workspace through the configured provider. Never invoke terminal-multiplexer CLIs directly.
    - Preview with `--dry-run` first when unsure of the target.
-   - If the worktree already exists and needs setup re-run, execute `mf-mode workspace bootstrap --cwd <path>`.
+   - If the worktree already exists and needs setup re-run, execute `mf mode workspace bootstrap --cwd <path>`.
    - If `mf-mode` halts with `HALT:` because no workspace configuration exists, stop and recommend walking through setup with **mf-mode-workspace-configuration-setup**.
 
 ## Reply

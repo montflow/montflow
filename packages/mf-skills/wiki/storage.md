@@ -38,8 +38,8 @@ File shape inside each `SKILL.md` is fixed — see [format](./format.md).
 
 1. Create `.agents/skills/<slug>/SKILL.md`.
 2. Write frontmatter (`name`, `description`, `id`, `author`, `version`) plus body instructions.
-3. Save — it appears in `mf-skills list` immediately.
-4. Check it with `mf-skills verify <slug>` (or /mf-skills browse).
+3. Save — it appears in `mf skills list` immediately.
+4. Check it with `mf skills verify <slug>` (or /mf-skills browse).
 
 ## See also
 

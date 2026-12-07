@@ -33,7 +33,7 @@ const program = Effect.gen(function* () {
    `encodeSkillFile` handle the whole `SKILL.md` file.
 3. `isValidName(name)` — slug check. `slugify(raw)` — display name → slug.
 4. `verifySkillFile(dirName, markdown)` — ownership-aware shape check
-   (`mf-skills verify`): `mf-*` skills must satisfy the full standard
+   (`mf skills verify`): `mf-*` skills must satisfy the full standard
    (`verifyStandardSkillFile`); a skill carrying `metadata.diverged: true` is
    exempt and reports `✓ diverged`; generic and vendored skills only have to
    exist. `hasMetadataFlag(markdown, flag)` reads one nested `metadata` flag

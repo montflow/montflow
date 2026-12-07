@@ -11,7 +11,7 @@ license: MIT
 
 Use when:
 
-- `mf-mode workspace` or `mf-mode issue` halts with `HALT:` because no workspace configuration exists (or a required domain is missing).
+- `mf mode workspace` or `mf mode issue` halts with `HALT:` because no workspace configuration exists (or a required domain is missing).
 - Onboarding a repository so new worktrees are automatically created at `<repo>/<type>/<issue>-<slug>` and fully bootstrapped (shell environment, dependency install, codegen, CLI sync) before any agent starts.
 - Auditing or updating an existing `.agents/@montflow/mode/workspace.json` or `~/.config/montflow/workspace.json`.
 
@@ -74,7 +74,7 @@ Present the detected repo config and personal config concisely and ask **once** 
 
 - `worktree.shell` is optional. When set, every step in `worktree.bootstrap` runs as `[...shell, ...cmd]` inside the new worktree directory.
 - Each entry in `worktree.bootstrap` is either an argv array (`["bun", "install"]`) or `{ "name": "...", "cmd": ["..."] }`.
-- Steps run sequentially in `<worktreePath>` right after `mf-mode workspace open` or `mf-mode workspace spawn` creates a new worktree, and before the workspace opens or an agent starts. Any non-zero exit halts loudly.
+- Steps run sequentially in `<worktreePath>` right after `mf mode workspace open` or `mf mode workspace spawn` creates a new worktree, and before the workspace opens or an agent starts. Any non-zero exit halts loudly.
 
 ### Global personal default (`~/.config/montflow/workspace.json`)
 
@@ -90,10 +90,10 @@ Present the detected repo config and personal config concisely and ask **once** 
 Run all four checks and fix every error they report:
 
 ```bash
-mf-mode workspace verify
-mf-mode workspace resolve --verbose
-mf-mode issue resolve --verbose
-mf-mode workspace bootstrap --dry-run
+mf mode workspace verify
+mf mode workspace resolve --verbose
+mf mode issue resolve --verbose
+mf mode workspace bootstrap --dry-run
 ```
 
 If the user wants a custom terminal multiplexer or issue-tracker script beyond the built-in presets (`herdr-app`, `herdr-tui`, `github`, `linear`), load the `mf-mode-workspace-provider` skill next.
@@ -103,4 +103,4 @@ If the user wants a custom terminal multiplexer or issue-tracker script beyond t
 - Config schema and halt contract: `packages/mf-mode/src/modules/workspace/workspace.module.ts`
 - Bootstrap and verification engine: `packages/mf-mode/src/apps/cli/workspace-engines.apps.module.ts`
 - Custom backend authoring skill: `mf-mode-workspace-provider`
-- Commands: `mf-mode workspace verify`, `mf-mode workspace resolve`, `mf-mode workspace bootstrap`, `mf-mode workspace open`, `mf-mode workspace spawn`, `mf-mode issue resolve`
+- Commands: `mf mode workspace verify`, `mf mode workspace resolve`, `mf mode workspace bootstrap`, `mf mode workspace open`, `mf mode workspace spawn`, `mf mode issue resolve`

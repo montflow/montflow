@@ -9,16 +9,16 @@ mechanical decisions and reads its principle and playbook stores:
 
 | What                                                                | Where it is installed                                                         | Installed by               |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------- |
-| The `mf-mode` skill and 36 `mf-mode-*` skills                       | `.agents/skills/`                                                             | `mf-mode doctor`           |
-| `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                                 | `mf-mode doctor`           |
-| `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                                 | `mf-mode doctor`           |
-| 24 principles                                                       | `.agents/@montflow/principles/`                                               | `mf-mode doctor`           |
-| 22 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                                | `mf-mode doctor`           |
-| Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored)                      | `mf-mode roles set`        |
-| Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `.agents/@montflow/mode/workspace.json` | `mf-mode workspace verify` |
+| The `mf-mode` skill and 36 `mf-mode-*` skills                       | `.agents/skills/`                                                             | `mf mode doctor`           |
+| `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                                 | `mf mode doctor`           |
+| `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                                 | `mf mode doctor`           |
+| 24 principles                                                       | `.agents/@montflow/principles/`                                               | `mf mode doctor`           |
+| 22 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                                | `mf mode doctor`           |
+| Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored)                      | `mf mode roles set`        |
+| Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `.agents/@montflow/mode/workspace.json` | `mf mode workspace verify` |
 
 Installing montflow with the [setup prompt](../../README.md#setup-prompt) installs
-all of it with one `mf-mode doctor`.
+all of it with one `mf mode doctor`.
 
 ## Using it
 
@@ -37,7 +37,7 @@ plain prompting is cheaper.
 ```mermaid
 flowchart TD
     start(["/mf-mode {task}"]) --> goal["States the goal and the<br/>smallest change that meets it"]
-    goal --> match{"Which playbook fits?<br/>(mf-playbooks list)"}
+    goal --> match{"Which playbook fits?<br/>(mf playbooks list)"}
     match -- "bug-fix, feature, refactoring, …" --> steps["Copies the playbook's steps<br/>into its todo list"]
     match -- "none, or a large job" --> figure["mf-mode-figure-it-out<br/>plans the work first"]
     figure --> steps
@@ -79,7 +79,7 @@ and how to cut costs.
 `--observe` keeps a trace of the run. The lead and its workers append one JSON
 line per phase, worker, CI run, check, friction and decision to a scratch
 file (the `mf-mode-observe` skill). `--report` turns on `--observe` and, at
-the end, runs `mf-mode report` on the trace: a self-contained HTML page with a
+the end, runs `mf mode report` on the trace: a self-contained HTML page with a
 timeline, a paths diagram, per-worker stats and friction, a PNG of its summary
 and a PDF of the page (the `mf-mode-report` skill). The PNG and PDF go in the
 PR body under `## Proof`.
@@ -87,7 +87,7 @@ PR body under `## Proof`.
 ### 5. Read the PR at a glance
 
 Every PR an mf-mode agent opens follows one standard, printed by
-`mf-mode pr template`:
+`mf mode pr template`:
 
 | Section        | Holds                                                         |
 | -------------- | ------------------------------------------------------------- |
@@ -99,7 +99,7 @@ Every PR an mf-mode agent opens follows one standard, printed by
 | `Verification` | The commands that ran and their results                       |
 | `Follow-ups`   | What is left, and who does it (optional)                      |
 
-`mf-mode pr check` holds a body to it before the agent publishes: errors
+`mf mode pr check` holds a body to it before the agent publishes: errors
 (a missing section, a placeholder, over 40 lines, no command in Verification)
 exit non-zero, and hints (no proof, a wall of text) say what to fix.
 Proof goes up with `gh pr create --attach` or `gh pr edit --attach`: images
@@ -121,13 +121,13 @@ sequenceDiagram
     participant CLI as mf-mode CLI
     participant Here as Subagent, same harness
     participant There as Other harness (headless)
-    Lead->>CLI: mf-mode roles resolve bug-fix
+    Lead->>CLI: mf mode roles resolve bug-fix
     CLI-->>Lead: seat=1 run=native … next="spawn with your subagent tool…"
     Lead->>Here: spawn mf-mode-generic-worker on that model
     Here-->>Lead: report
-    Lead->>CLI: mf-mode roles resolve interrogate-reviewers
-    CLI-->>Lead: seat=2 run=dispatch harness=codex … next="mf-mode dispatch …"
-    Lead->>CLI: mf-mode dispatch interrogate-reviewers --seat 2 --brief brief.md
+    Lead->>CLI: mf mode roles resolve interrogate-reviewers
+    CLI-->>Lead: seat=2 run=dispatch harness=codex … next="mf mode dispatch …"
+    Lead->>CLI: mf mode dispatch interrogate-reviewers --seat 2 --brief brief.md
     CLI->>There: codex exec --model … (brief on stdin)
     There-->>CLI: final report
     CLI-->>Lead: report on stdout
@@ -176,21 +176,21 @@ flowchart LR
 ```
 
 Set roles from the repository root (`mf-mode` is
-`bun run --cwd .agents/@montflow/references/montflow/source/packages/mf-mode cli`):
+`bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli mode`):
 
 ```bash
 # One seat: prefer Claude Code on opus, fall back to Codex
-mf-mode roles set bug-fix --seat claude-code:opus:xhigh,codex:gpt-5.5:high
+mf mode roles set bug-fix --seat claude-code:opus:xhigh,codex:gpt-5.5:high
 
 # A panel: one --seat per reviewer, each on a different vendor
-mf-mode roles set interrogate-reviewers \
+mf mode roles set interrogate-reviewers \
   --seat claude-code:fable:high \
   --seat codex:gpt-5.5:high,opencode:openai/gpt-5.5 \
   --seat opencode:google/gemini-4-neon
 
-mf-mode roles                                   # what is set
-mf-mode roles resolve interrogate-reviewers --human   # what would run from here
-mf-mode roles unset bug-fix                     # back to the default
+mf mode roles                                   # what is set
+mf mode roles resolve interrogate-reviewers --human   # what would run from here
+mf mode roles unset bug-fix                     # back to the default
 ```
 
 A choice is `harness:model[:effort]`. `set` refuses one its harness cannot
@@ -213,15 +213,15 @@ harnesses and subscriptions they have.
 
 Both are markdown stores under `.agents/@montflow/`, read and verified through
 `mf-mode` subcommands that share one shape: `list`, `show`, `verify`.
-Installing them is `mf-mode doctor`.
+Installing them is `mf mode doctor`.
 
 ```
 .agents/@montflow/principles/<name>/PRINCIPLE.md
 .agents/@montflow/playbooks/<name>/PLAYBOOK.md
 ```
 
-Agents read both only through `mf-principles <a,b>` and
-`mf-playbooks <a,b>`, never by path, so a repository can change what they
+Agents read both only through `mf principles <a,b>` and
+`mf playbooks <a,b>`, never by path, so a repository can change what they
 read without editing the shipped copies (see [Extensions](#extensions)).
 
 A **principle** is a short conditional rule ("Apply when debugging. Fix the
@@ -241,12 +241,12 @@ A **playbook** is a procedure run end to end: frontmatter `name` and
 | `playbooks`  | `.agents/@montflow/playbooks/<name>/PLAYBOOK.md`   |
 
 ```bash
-mf-principles list [--human] [--verbose] [--dir <root>]  # `<name>: <description>`
-mf-principles <a,b> [--dir <root>]                       # body-only (batch supported)
-mf-principles verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
-mf-playbooks list [--human] [--verbose] [--dir <root>]
-mf-playbooks <a,b> [--dir <root>]                        # body-only + required-context footer (batch supported)
-mf-playbooks verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
+mf principles list [--human] [--verbose] [--dir <root>]  # `<name>: <description>`
+mf principles <a,b> [--dir <root>]                       # body-only (batch supported)
+mf principles verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
+mf playbooks list [--human] [--verbose] [--dir <root>]
+mf playbooks <a,b> [--dir <root>]                        # body-only + required-context footer (batch supported)
+mf playbooks verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
 ```
 
 A locally edited shipped file is `stale` and `doctor` overwrites it; a
@@ -298,35 +298,35 @@ behavior through an extension instead.
 ### Commands
 
 ```bash
-mf-mode doctor [--check] [--dir <root>]                 # install or check the skills, profiles, principles and playbooks
-mf-mode verify [--human] [--verbose] [--dir <root>]         # roles, workspace config, principles and playbooks in one run; non-zero on any error
-mf-mode roles [--human] [--dir <root>]                  # = roles show
-mf-mode roles show [--human] [--dir <root>]             # every role: its seats, or `default`
-mf-mode roles set <role> --seat <spec> [--seat <spec>…]  # spec: harness:model[:effort],… in preference order
-mf-mode roles unset <role>                               # back to the defaults
-mf-mode roles verify [--human] [--dir <root>]            # non-zero on any error; no file is valid
-mf-mode roles resolve <role> [--harness <h>] [--human] [--verbose]
-mf-mode dispatch <role> --seat <n> --brief <file> [--profile <name>|none] [--read-only] [--harness <h>] [--dry-run]
-mf-mode report <trace> [--out <dir>] [--title <t>] [--browser <path>] [--no-images] [--dir <root>]
-mf-mode pr template                                     # the PR body skeleton
-mf-mode pr check --body-file <file> [--title <t>] [--human]   # errors exit non-zero; hints never do
-mf-mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
-mf-mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
-mf-mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
-mf-mode workspace spawn --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--prompt <p>] [--harness <h>] [--focus] [--space <s>] [--dry-run]
+mf mode doctor [--check] [--dir <root>]                 # install or check the skills, profiles, principles and playbooks
+mf mode verify [--human] [--verbose] [--dir <root>]         # roles, workspace config, principles and playbooks in one run; non-zero on any error
+mf mode roles [--human] [--dir <root>]                  # = roles show
+mf mode roles show [--human] [--dir <root>]             # every role: its seats, or `default`
+mf mode roles set <role> --seat <spec> [--seat <spec>…]  # spec: harness:model[:effort],… in preference order
+mf mode roles unset <role>                               # back to the defaults
+mf mode roles verify [--human] [--dir <root>]            # non-zero on any error; no file is valid
+mf mode roles resolve <role> [--harness <h>] [--human] [--verbose]
+mf mode dispatch <role> --seat <n> --brief <file> [--profile <name>|none] [--read-only] [--harness <h>] [--dry-run]
+mf mode report <trace> [--out <dir>] [--title <t>] [--browser <path>] [--no-images] [--dir <root>]
+mf mode pr template                                     # the PR body skeleton
+mf mode pr check --body-file <file> [--title <t>] [--human]   # errors exit non-zero; hints never do
+mf mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
+mf mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
+mf mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
+mf mode workspace spawn --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--prompt <p>] [--harness <h>] [--focus] [--space <s>] [--dry-run]
                                                                   # escape hatch: [--command <c>] [--arg <a>...] launches a raw command instead
-mf-mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
-mf-mode workspace bootstrap [--cwd <p>] [--dry-run]              # run configured worktree.bootstrap steps inside worktree.shell
-mf-mode issue [resolve] [--human] [--verbose] [--dir <root>]      # active issue-tracker provider and slot readiness
-mf-mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
-mf-mode issue view <id> [--repo <r>] [--json] [--human] [--dry-run]
+mf mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
+mf mode workspace bootstrap [--cwd <p>] [--dry-run]              # run configured worktree.bootstrap steps inside worktree.shell
+mf mode issue [resolve] [--human] [--verbose] [--dir <root>]      # active issue-tracker provider and slot readiness
+mf mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
+mf mode issue view <id> [--repo <r>] [--json] [--human] [--dry-run]
 ```
 
 `workspace spawn` launches the `orchestrator` role's harness, model and effort, or the harness you run in when that role is unset, with `--prompt` as its first message; pass `--harness` only when that harness cannot be detected.
 
 ### Workspace and issue-tracker providers
 
-Playbooks stay 100% tool-agnostic by delegating workspace management (`mf-mode workspace open|spawn|close|resolve`) and issue tracking (`mf-mode issue create|view|resolve`) to a merged config:
+Playbooks stay 100% tool-agnostic by delegating workspace management (`mf mode workspace open|spawn|close|resolve`) and issue tracking (`mf mode issue create|view|resolve`) to a merged config:
 
 - Global personal default: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`)
 - Repo config (git-tracked, project-specific): `.agents/@montflow/mode/workspace.json`
@@ -336,10 +336,10 @@ Repo fields merge over global defaults. Both files support `extends` (built-in p
 `resolve` prints one line per seat. Each ends with `next=`, the one thing to do:
 
 ```
-$ mf-mode roles resolve interrogate-reviewers
+$ mf mode roles resolve interrogate-reviewers
 role=interrogate-reviewers source=set current=claude-code seats=3
 seat=1 run=native harness=claude-code model=fable effort=high next="spawn with your subagent tool on this model and effort"
-seat=2 run=dispatch harness=codex model=gpt-5.5 effort=high next="mf-mode dispatch interrogate-reviewers --seat 2 --brief <file>"
+seat=2 run=dispatch harness=codex model=gpt-5.5 effort=high next="mf mode dispatch interrogate-reviewers --seat 2 --brief <file>"
 seat=3 run=dropped skipped="pi:google/gemini-4-neon (pi not installed)" next="skip this seat and say so"
 ```
 
@@ -396,7 +396,7 @@ harnesses, is a refusal that asks for `--harness`: the CLI never guesses.
 `bun run mf-mode:check` runs `verify` and `doctor --check` on this
 checkout. The binary test also scans every `mf-mode` skill, playbook,
 principle, profile, the harnesses reference and `PLAYBOOKS.md` for
-`` `mf-mode <command>` `` and fails on a command this binary does not have.
+`` `mf mode <command>` `` and fails on a command this binary does not have.
 
 ### Where the files come from
 

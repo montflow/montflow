@@ -28,17 +28,17 @@ User asks about capabilities, how to do something, or what skills exist.
 Try the CLI first — it prints every skill name with its description in one pass:
 
 ```
-mf-skills list
+mf skills list
 ```
 
-Read a full contract with `mf-skills show <skill>`. Where the binary is not on
+Read a full contract with `mf skills show <skill>`. Where the binary is not on
 `PATH`, use the in-repo form:
 
 ```
-bun run --cwd packages/mf-skills cli list --dir "$PWD"
+bun run --cwd apps/cli cli skills list --dir "$PWD"
 ```
 
-**Fallback**: only when `mf-skills` is unavailable, scan
+**Fallback**: only when `mf` is unavailable, scan
 `.agents/skills/*/SKILL.md` with Glob and Grep, matching keywords against each
 skill's `name` and `description`. State that the fallback was used.
 

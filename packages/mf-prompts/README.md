@@ -36,12 +36,12 @@ const program = Effect.gen(function* () {
 
 ```bash
 # The CLI, or the same command via the OpenCode slash command
-mf-prompts doctor [--check]                    # install / verify the skills
-mf-prompts list [--status valid|invalid]
-mf-prompts inspect <name> [key=value ...]     # variables table
-mf-prompts execute <name> --model p/m [key=value ...]
-mf-prompts render <name> [key=value ...]      # text only, no agent
-mf-prompts show | verify | create | modify | delete | help
+mf prompts doctor [--check]                    # install / verify the skills
+mf prompts list [--status valid|invalid]
+mf prompts inspect <name> [key=value ...]     # variables table
+mf prompts execute <name> --model p/m [key=value ...]
+mf prompts render <name> [key=value ...]      # text only, no agent
+mf prompts show | verify | create | modify | delete | help
 ```
 
 Inside OpenCode the same command is spelled `/mf-prompts …`. An agent can also

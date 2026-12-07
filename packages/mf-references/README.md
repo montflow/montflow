@@ -43,21 +43,21 @@ One directory per reference, with two paths inside it:
 ## Commands
 
 ```bash
-mf-references doctor [--check]                     # scaffolding and skills
-mf-references list [--status installed|missing]
-mf-references show <name>                          # the entry's bytes
-mf-references verify [<name>|--all] [--clones]     # CI-safe registry check
-mf-references add <url> [--name <slug>] [--ref <ref>] [--purpose <text>]
-mf-references update <name|url>|--all [--force] [--ref <commit|tag|branch>|--latest|--wizard]
-mf-references sync <name>|--all
-mf-references status [<name>] [--fetch]
-mf-references remove <name> [--keep-clone]
+mf references doctor [--check]                     # scaffolding and skills
+mf references list [--status installed|missing]
+mf references show <name>                          # the entry's bytes
+mf references verify [<name>|--all] [--clones]     # CI-safe registry check
+mf references add <url> [--name <slug>] [--ref <ref>] [--purpose <text>]
+mf references update <name|url>|--all [--force] [--ref <commit|tag|branch>|--latest|--wizard]
+mf references sync <name>|--all
+mf references status [<name>] [--fetch]
+mf references remove <name> [--keep-clone]
 ```
 
 Every verb has a single-artifact form run from the workspace root:
 
 ```bash
-bun run --cwd packages/mf-references cli verify <slug> --dir $PWD
+bun run --cwd apps/cli cli references verify <slug> --dir $PWD
 ```
 
 `--dir` is the **workspace root**, not the store. The agent default is compact
@@ -75,7 +75,7 @@ Inside OpenCode, the slash form is `/mf-references …`; from a shell it is
   URL is already registered.
 - `reference_find` — read-only lookup over the store: exact slug, exact URL,
   then substring; reports purpose, URL, ref, and where to read the code.
-- `mf-references doctor` — installs both skills and repairs the workspace
+- `mf references doctor` — installs both skills and repairs the workspace
   scaffolding (store root, the ignore rule).
 
 Both tools are deterministic git and store operations; neither dispatches a
@@ -87,12 +87,12 @@ Two skills ship with the package and `doctor` installs them into
 `.agents/skills/`, keeping them byte-identical to the package:
 
 - `mf-references-add` — the add flow: resolve the slug, register with
-  `mf-references add`, read the result, never hand-edit the registry
+  `mf references add`, read the result, never hand-edit the registry
 - `mf-references-find` — the lookup flow: list, show, offer to sync a
   missing clone, then report path, purpose, URL, and ref
 
 ```bash
-mf-references doctor
+mf references doctor
 ```
 
 ## Migrating from the workspace skills
@@ -101,8 +101,8 @@ The two generic workspace skills that used to own this surface are retired:
 
 | Retired              | Replacement                                                     |
 | -------------------- | --------------------------------------------------------------- |
-| `adding-references`  | `mf-references-add` + `mf-references add`                       |
-| `finding-references` | `mf-references-find` + `mf-references list` / `show` / `status` |
+| `adding-references`  | `mf-references-add` + `mf references add`                       |
+| `finding-references` | `mf-references-find` + `mf references list` / `show` / `status` |
 
 The 14-row registry table that lived in `finding-references/SKILL.md` is gone;
 each row is now one `REFERENCE.md` under `.agents/@montflow/references/<slug>/`.

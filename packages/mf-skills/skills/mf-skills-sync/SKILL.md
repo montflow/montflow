@@ -1,6 +1,6 @@
 ---
 name: mf-skills-sync
-description: Copies this repo's public skills into a workspace's `.agents/skills/` store with the in-repo `mf-skills sync` command. Resolves the source checkout (a local clone or a registered reference), syncs project-locally, verifies with `--check`, and reports each skill's outcome. Use when the user wants to install, sync, or update skills from this repo.
+description: Copies this repo's public skills into a workspace's `.agents/skills/` store with the in-repo `mf skills sync` command. Resolves the source checkout (a local clone or a registered reference), syncs project-locally, verifies with `--check`, and reports each skill's outcome. Use when the user wants to install, sync, or update skills from this repo.
 id: 2eb6346337a80569
 author: Daniel Montilla
 version: 4.0.0
@@ -22,7 +22,7 @@ flow:
 
 1. Resolve the source checkout — a local clone, or a reference registered by
    `mf-references-add`
-2. Sync the public skills into the target workspace with `mf-skills sync`
+2. Sync the public skills into the target workspace with `mf skills sync`
 3. Verify with `--check` (or update with `--force` when a skill diverged), then
    report each skill's outcome
 
@@ -78,10 +78,10 @@ Name the source and the target before writing anything:
 
 ```bash
 # into the current workspace, from the checkout the CLI runs from
-bun run --cwd "$S/packages/mf-skills" cli sync --target "$PWD"
+bun run --cwd "$S/apps/cli" cli skills sync --target "$PWD"
 
 # explicit source and target
-bun run --cwd "$S/packages/mf-skills" cli sync --source "$S" --target "$PWD"
+bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD"
 ```
 
 Sync is idempotent and leaves unrelated skills untouched. The report groups
@@ -92,7 +92,7 @@ count line beneath.
 ## 4. Verify
 
 ```bash
-bun run --cwd "$S/packages/mf-skills" cli sync --source "$S" --target "$PWD" --check
+bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD" --check
 ```
 
 `--check` reports the same outcomes, writes nothing, and exits `1` on drift. A
@@ -101,8 +101,7 @@ outcome is `current`, `stale`, `diverged`, or `unmanaged`; a `diverged` skill
 was edited locally, so review the named files before passing `--force`.
 
 Sync writes `.agents/skills/.montflow-sync.json` recording the source path,
-remote, commit, ref, version, and a version plus hash per skill. `mf-skills
-version --dir <workspace>` reports it. The full update path, including
+remote, commit, ref, version, and a version plus hash per skill. `mf version --dir <workspace>` reports it. The full update path, including
 re-syncing a store, is [guides/updating.md](../../../guides/updating.md).
 
 ## 5. Report
