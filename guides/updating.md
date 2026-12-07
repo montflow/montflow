@@ -171,7 +171,7 @@ that turns staleness into a non-zero exit.
 All domain commands are now subcommands of `mf` (see `## mf` above). These
 sections keep legacy anchors working.
 
-## mf-skills
+## mf skills
 
 ```bash
 mf version --check
@@ -181,7 +181,7 @@ mf skills doctor
 
 Checkout fallback: `bun run --cwd "$M/apps/cli" cli skills doctor`.
 
-## mf-prompts
+## mf prompts
 
 ```bash
 mf version --check
@@ -191,7 +191,7 @@ mf prompts doctor
 
 Checkout fallback: `bun run --cwd "$M/apps/cli" cli prompts doctor`.
 
-## mf-profiles
+## mf profiles
 
 ```bash
 mf version --check
@@ -201,7 +201,7 @@ mf profiles doctor
 
 Checkout fallback: `bun run --cwd "$M/apps/cli" cli profiles doctor`.
 
-## mf-mode
+## mf mode
 
 ```bash
 mf version --check
@@ -217,7 +217,7 @@ the old one accepted.
 
 Checkout fallback: `bun run --cwd "$M/apps/cli" cli mode doctor`.
 
-## mf-references
+## mf references
 
 ```bash
 mf version --check
@@ -227,7 +227,7 @@ mf references doctor
 
 Checkout fallback: `bun run --cwd "$M/apps/cli" cli references doctor`.
 
-## mf-principles
+## mf principles
 
 ```bash
 mf version --check
@@ -237,7 +237,7 @@ mf principles verify
 
 Checkout fallback: `bun run --cwd "$M/apps/cli" cli principles verify`.
 
-## mf-playbooks
+## mf playbooks
 
 ```bash
 mf version --check

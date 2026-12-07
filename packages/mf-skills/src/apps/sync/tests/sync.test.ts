@@ -1012,9 +1012,9 @@ Vitest.describe('Sync.runSync', () => {
         const binaryRefusal = yield* Sync.runSync({
           from: absent,
           dir: sandbox.workspace,
-          invocation: 'mf-skills sync',
+          invocation: 'mf skills sync',
         }).pipe(Effect.flip);
-        Vitest.expect(binaryRefusal).toContain('mf-skills sync --source <checkout>');
+        Vitest.expect(binaryRefusal).toContain('mf skills sync --source <checkout>');
         Vitest.expect(binaryRefusal).not.toContain('/mf-skills sync');
       }),
     ),

@@ -2,7 +2,7 @@
   "name": "@montflow/playbooks",
   "version": "0.1.0",
   "private": false,
-  "description": "Effect-first playbook primitives (PLAYBOOK.md store, extensions, DAG verification) and the mf-playbooks CLI",
+  "description": "Effect-first playbook primitives (PLAYBOOK.md store, extensions, DAG verification) and the mf playbooks command",
   "keywords": [
     "agents",
     "effect",
@@ -33,7 +33,8 @@
     }
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "directory": "package"
   },
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target=bun --packages=external",

@@ -2,7 +2,7 @@
 
 Effect-first skill primitives for OpenCode — the `Skill` Schema Class (schema
 and type in one), the skill store, slug helpers (`isValidName`, `slugify`), the
-`mf-skills` CLI, native skill registration, and the `skill_create` /
+`mf skills` command, native skill registration, and the `skill_create` /
 `skill_modify` dispatch tools.
 
 Skills live in the regular `.agents/skills/<slug>/SKILL.md` location —

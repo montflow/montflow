@@ -50,7 +50,7 @@ The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd ap
 | `mf references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
 | `mf principles` | Principle store truth: `list`, `show` (and shorthand `mf principles <a,b>`), and `verify`. |
 | `mf playbooks` | Playbook store truth: `list`, `show` (and shorthand `mf playbooks <a,b>` with required-context footer), and `verify`. |
-| `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check\|attach]` (the PR body standard). |
+| `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check]` (the PR body standard). |
 | `mf model-fallback` | Model fallback chains: `status`, `doctor`, and `list`. |
 
 ## Verification

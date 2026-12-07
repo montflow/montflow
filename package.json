@@ -16,8 +16,9 @@
   "scripts": {
     "changeset": "changeset",
     "changeset:version": "changeset version",
-    "changeset:publish": "bun run build && changeset publish",
-    "mf": "bun run --cwd apps/cli cli",
+    "changeset:stage": "bun run scripts/stage-npm-packages.ts",
+    "changeset:publish": "bun run build && bun run changeset:stage && changeset publish",
+    "mf": "bun run apps/cli/src/main.ts",
     "build": "turbo build",
     "test": "turbo test",
     "test:shard": "turbo test -- --typecheck.enabled=false --maxWorkers=100% --passWithNoTests",

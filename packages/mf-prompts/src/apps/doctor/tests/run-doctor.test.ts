@@ -175,7 +175,7 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
   Vitest.it('defaults to the slash form, since the slash command has no binary on PATH', () => {
     // The default is for the slash command, registered through
     // `pi.registerCommand`, so the leading slash is the only correct way to
-    // name it. The binary overrides this with its bare `mf-prompts doctor`.
+    // name it. The binary overrides this with its bare `mf prompts doctor`.
     const message = Doctor.doctorGateMessage({
       status: 'drifted',
       healthy: false,
@@ -183,7 +183,7 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
       skills: [{ name: 'a', status: 'missing', source: '', target: '', detail: 'not installed' }],
     });
     Vitest.expect(message).toContain('`/mf-prompts doctor`');
-    Vitest.expect(message).not.toMatch(/(^|[^/`])mf-prompts doctor/u);
+    Vitest.expect(message).not.toMatch(/(^|[^/`])mf prompts doctor/u);
   });
 
   Vitest.it('takes the invocation the caller supplies, slash or bare', () => {
@@ -193,8 +193,8 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
       message: '',
       skills: [{ name: 'a', status: 'missing', source: '', target: '', detail: 'not installed' }],
     } as const;
-    Vitest.expect(Doctor.doctorGateMessage(result, 'mf-prompts doctor')).toContain(
-      '`mf-prompts doctor`',
+    Vitest.expect(Doctor.doctorGateMessage(result, 'mf prompts doctor')).toContain(
+      '`mf prompts doctor`',
     );
     Vitest.expect(Doctor.doctorGateMessage(result, '/mf-prompts doctor')).toContain(
       '`/mf-prompts doctor`',

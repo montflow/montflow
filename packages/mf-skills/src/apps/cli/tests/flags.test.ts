@@ -1,6 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { Effect } from 'effect';
 import * as Vitest from '@effect/vitest';
 import * as Slash from '../slash.apps.module.js';
@@ -61,6 +62,19 @@ const recorder = () => {
     },
   };
   return { ui, messages };
+};
+
+/** This package's root: the working directory `bun run --cwd packages/mf-skills` uses. */
+const PACKAGE_ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
+
+/** Run `src/apps/cli/main.ts` the way a user does: the real binary, real argv. */
+const runBinary = (args: ReadonlyArray<string>) => {
+  const main = resolve(PACKAGE_ROOT, '../../apps/cli/src/main.ts');
+  const result = spawnSync('bun', ['run', main, 'skills', ...args], {
+    cwd: PACKAGE_ROOT,
+    encoding: 'utf8',
+  });
+  return { status: result.status, stdout: `${result.stdout}${result.stderr}` };
 };
 
 Vitest.describe('slash flag grammar', () => {
@@ -266,9 +280,9 @@ Vitest.describe('relative paths resolve against the session directory', () => {
   );
 });
 
-Vitest.describe('slash lexer grammar', () => {
+Vitest.describe('effect/cli lexer parity', () => {
   Vitest.it.effect(
-    'refuses a single-dash flag value and writes nothing',
+    'both front ends refuse a single-dash flag value and write nothing',
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
@@ -283,6 +297,15 @@ Vitest.describe('slash lexer grammar', () => {
             Vitest.expect(failure).toBe(Slash.USAGE);
             Vitest.expect(messages).toStrictEqual([]);
             Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(false);
+
+            const binary = yield* Effect.sync(() =>
+              runBinary(['create', 'alpha', '--description', value, '--dir', sandbox.workspace]),
+            );
+            Vitest.expect(binary.status).toBe(1);
+            if (value === '-x') {
+              Vitest.expect(binary.stdout).toContain('Missing value for flag --description');
+            }
+            Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(false);
           }
         }),
       ),
@@ -290,7 +313,7 @@ Vitest.describe('slash lexer grammar', () => {
   );
 
   Vitest.it.effect(
-    'accepts -- as the end of flags',
+    'both front ends accept -- as the end of flags',
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
@@ -303,23 +326,46 @@ Vitest.describe('slash lexer grammar', () => {
             sandbox.workspace,
           );
           Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(false);
+
+          yield* Effect.promise(() => writeSkill(sandbox.workspace, 'alpha'));
+          const binary = yield* Effect.sync(() =>
+            runBinary(['delete', '--dir', sandbox.workspace, '--', 'alpha']),
+          );
+          Vitest.expect(binary.status).toBe(0);
+          Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(false);
         }),
       ),
     30_000,
   );
 
   Vitest.it.effect(
-    'accepts an empty quoted description',
+    'both front ends accept an empty quoted description',
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
           const slashWorkspace = join(sandbox.root, 'slash-empty');
-          yield* Effect.promise(() => mkdir(slashWorkspace, { recursive: true }));
+          const binaryWorkspace = join(sandbox.root, 'binary-empty');
+          yield* Effect.promise(() =>
+            Promise.all([
+              mkdir(slashWorkspace, { recursive: true }),
+              mkdir(binaryWorkspace, { recursive: true }),
+            ]),
+          );
 
           yield* Slash.run('create alpha --description ""', recorder().ui, slashWorkspace);
           Vitest.expect(
             yield* Effect.promise(() =>
               pathExists(join(slashWorkspace, '.agents', 'skills', 'alpha', 'SKILL.md')),
+            ),
+          ).toBe(true);
+
+          const binary = yield* Effect.sync(() =>
+            runBinary(['create', 'alpha', '--description', '', '--dir', binaryWorkspace]),
+          );
+          Vitest.expect(binary.status).toBe(0);
+          Vitest.expect(
+            yield* Effect.promise(() =>
+              pathExists(join(binaryWorkspace, '.agents', 'skills', 'alpha', 'SKILL.md')),
             ),
           ).toBe(true);
         }),
@@ -328,7 +374,7 @@ Vitest.describe('slash lexer grammar', () => {
   );
 
   Vitest.it.effect(
-    'takes the first value of a duplicated --dir',
+    'both front ends take the first value of a duplicated --dir',
     () =>
       withSandbox((sandbox) =>
         Effect.gen(function* () {
@@ -351,6 +397,73 @@ Vitest.describe('slash lexer grammar', () => {
           ).toBe(false);
           Vitest.expect(
             yield* Effect.promise(() => pathExists(join(second, '.agents', 'skills', 'alpha'))),
+          ).toBe(true);
+
+          yield* Effect.promise(() => writeSkill(first, 'alpha'));
+          const binary = yield* Effect.sync(() =>
+            runBinary(['delete', 'alpha', '--dir', first, '--dir', second]),
+          );
+          Vitest.expect(binary.status).toBe(0);
+          Vitest.expect(
+            yield* Effect.promise(() => pathExists(join(first, '.agents', 'skills', 'alpha'))),
+          ).toBe(false);
+          Vitest.expect(
+            yield* Effect.promise(() => pathExists(join(second, '.agents', 'skills', 'alpha'))),
+          ).toBe(true);
+        }),
+      ),
+    30_000,
+  );
+});
+
+Vitest.describe('flag parity with the binary', () => {
+  Vitest.it.effect(
+    'both front ends refuse a bare --dir on delete',
+    () =>
+      withSandbox((sandbox) =>
+        Effect.gen(function* () {
+          yield* Effect.promise(() => writeSkill(sandbox.workspace, 'alpha'));
+          const target = join(sandbox.workspace, '.agents', 'skills', 'alpha');
+
+          const binary = yield* Effect.sync(() => runBinary(['delete', 'alpha', '--dir']));
+          Vitest.expect(binary.status).toBe(1);
+          Vitest.expect(binary.stdout).toContain('Missing value for flag --dir');
+
+          const slash = yield* Slash.run(
+            'delete alpha --dir',
+            recorder().ui,
+            sandbox.workspace,
+          ).pipe(Effect.flip);
+          Vitest.expect(slash).toBe(Slash.USAGE);
+          Vitest.expect(yield* Effect.promise(() => pathExists(target))).toBe(true);
+        }),
+      ),
+    20_000,
+  );
+
+  Vitest.it.effect(
+    'both front ends accept doctor --verbose',
+    () =>
+      withSandbox((sandbox) =>
+        Effect.gen(function* () {
+          const binaryWorkspace = join(sandbox.root, 'binary-workspace');
+          const slashWorkspace = join(sandbox.root, 'slash-workspace');
+          yield* Effect.promise(() =>
+            Promise.all([
+              mkdir(binaryWorkspace, { recursive: true }),
+              mkdir(slashWorkspace, { recursive: true }),
+            ]),
+          );
+
+          const binary = yield* Effect.sync(() =>
+            runBinary(['doctor', '--verbose', `--dir=${binaryWorkspace}`]),
+          );
+          Vitest.expect(binary.status).toBe(0);
+          Vitest.expect(binary.stdout).not.toContain('Unrecognized flag');
+
+          yield* Slash.run(`doctor --verbose --dir ${slashWorkspace}`, recorder().ui, sandbox.root);
+          Vitest.expect(
+            yield* Effect.promise(() => pathExists(join(slashWorkspace, '.agents', 'skills'))),
           ).toBe(true);
         }),
       ),

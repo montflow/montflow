@@ -12,7 +12,7 @@ description: "Inspect or create a tracking issue via mf mode issue and classify 
 2. Bind to a tracking issue through `mf mode issue`:
    - If the request names an existing issue id, inspect it with `mf mode issue view <id>` to pull its title, description, labels, and state.
    - If no issue exists yet, create one with `mf mode issue create --title "<title>" --body "<body>"` capturing the goal, scope, and acceptance criteria.
-   - If `mf-mode` halts with `HALT:` because no issue provider is configured, stop and recommend configuring `workspace.json` with **mf-mode-workspace-configuration-setup**. Never run tracker CLIs directly.
+   - If the command halts with `HALT:` because no issue provider is configured, stop and recommend configuring `workspace.json` with **mf-mode-workspace-configuration-setup**. Never run tracker CLIs directly.
 3. Classify the task type into its target execution playbook:
    - `feature` — new or changed behavior built from a named data shape
    - `bug-fix` — defect to reproduce, root-cause, and fix with runtime evidence

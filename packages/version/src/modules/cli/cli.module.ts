@@ -115,9 +115,9 @@ export const json = (value: VersionReport): string =>
     store: value.store,
   });
 
-/** `mf` for `@montflow/cli`, `mf-skills` from `@montflow/skills`; also the guide anchor. */
+/** The unified command for a CLI or domain package. */
 export const cliName = (packageName: string) =>
-  packageName === '@montflow/cli' ? 'mf' : `mf-${packageName.split('/').at(-1) ?? packageName}`;
+  packageName === '@montflow/cli' ? 'mf' : `mf ${packageName.split('/').at(-1) ?? packageName}`;
 
 /** The one-line stale notice, naming every fact the reader needs. */
 export const noticeLine = (
@@ -127,7 +127,7 @@ export const noticeLine = (
   checkout: string,
   state: 'behind' | 'diverged' = 'behind',
 ) =>
-  `${cli} ${installed} ${state === 'behind' ? 'is behind' : 'has diverged from'} ${available} in ${checkout} — update: guides/updating.md#${cli}`;
+  `${cli} ${installed} ${state === 'behind' ? 'is behind' : 'has diverged from'} ${available} in ${checkout} — update: guides/updating.md#${cli.replaceAll(' ', '-')}`;
 
 /** Plain-language result for `version --check`. */
 export const checkLine = (verdict: Verdict) =>

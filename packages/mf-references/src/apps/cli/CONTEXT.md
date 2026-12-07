@@ -1,6 +1,6 @@
 # References CLI app
 
-The `mf-references` binary and the `/mf-references` slash command: register,
+The `mf references` command and the `/mf-references` slash command: register,
 materialize, and verify third-party reference clones. A reference lives at
 `.agents/@montflow/references/<slug>/REFERENCE.md`; its plain clone lives at
 `.agents/@montflow/references/<slug>/source`.
@@ -40,7 +40,7 @@ adds detail, and the two compose on every verb that renders rows or a result.
 - `engines` — headless operations returning domain results over the lifecycle,
   never text
 - `renderers` — pure `data -> text`, token-lean, no ANSI
-- `binary` / `main` — `effect/cli` flags and exit codes only
+- `command.apps.module.ts` — `effect/cli` flags and exit codes
 - `update-wizard` — the interactive target prompt (TTY-gated, io injectable for
   headless tests)
 - `slash` — the hand-rolled `/mf-references` parser over the same engines

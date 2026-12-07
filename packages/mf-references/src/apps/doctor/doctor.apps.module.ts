@@ -16,7 +16,7 @@ import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
 /**
- * `mf-references doctor` — the binary, and the `/mf-references` slash command of
+ * `mf references doctor` — the binary, and the `/mf-references` slash command of
  * the same name: verify the workspace scaffolding, the committed registry, and
  * the packaged skills, then repair what it can.
  *

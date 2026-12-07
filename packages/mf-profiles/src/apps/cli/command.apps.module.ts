@@ -1,6 +1,8 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import type * as ProfilesPkg from '@montflow/profiles';
+import { ProfileStore } from '../../services/index.js';
+import * as Engines from './engines.apps.module.js';
+import * as Renderers from './renderers.apps.module.js';
 
 const exitFailed = Effect.sync(() => {
   process.exitCode = 1;
@@ -49,7 +51,7 @@ const fieldsOf = (config: {
   readonly skills: Option.Option<string>;
   readonly instructions: Option.Option<string>;
   readonly checklist: Option.Option<string>;
-}): ProfilesPkg.Cli.Engines.ProfileFields => ({
+}): Engines.ProfileFields => ({
   description: opt(config.description),
   model: opt(config.model),
   skills: csv(opt(config.skills)),
@@ -68,10 +70,7 @@ const report = <A, R>(
     }),
   );
 
-export const makeCommand = (pkg: typeof ProfilesPkg) => {
-  const { ProfileStore } = pkg;
-  const { Engines, Renderers } = pkg.Cli;
-
+export const makeCommand = () => {
   const listCommand = Command.make(
     'list',
     {

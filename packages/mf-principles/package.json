@@ -2,7 +2,7 @@
   "name": "@montflow/principles",
   "version": "0.1.0",
   "private": false,
-  "description": "Effect-first principle primitives (principles, PRINCIPLE.md store) and the mf-principles CLI",
+  "description": "Effect-first principle primitives (principles, PRINCIPLE.md store) and the mf principles command",
   "keywords": [
     "agents",
     "effect",
@@ -33,7 +33,8 @@
     }
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "directory": "package"
   },
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target=bun --packages=external",

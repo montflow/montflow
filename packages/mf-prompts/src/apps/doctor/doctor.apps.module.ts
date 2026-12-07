@@ -15,7 +15,7 @@ import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
 /**
- * `mf-prompts doctor` — check `<root>/.agents/skills/` against the skills this
+ * `mf prompts doctor` — check `<root>/.agents/skills/` against the skills this
  * package ships, and repair what it can. `execute` gates on this, so a drifted
  * or absent skill surfaces before an agent acts on outdated guidance.
  */

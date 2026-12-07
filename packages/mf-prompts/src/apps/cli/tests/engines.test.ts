@@ -164,7 +164,7 @@ Vitest.describe('Renderers.list', () => {
   });
 
   Vitest.it('hints at the create command when the store is empty', () => {
-    Vitest.expect(Renderers.list([])).toContain('mf-prompts create');
+    Vitest.expect(Renderers.list([])).toContain('mf prompts create');
   });
 
   Vitest.it('keeps every lean line present in a verbose run', () => {
@@ -213,7 +213,7 @@ Vitest.describe('Renderers', () => {
       skills: [{ name: 'a', status: 'missing', source: '', target: '', detail: 'not installed' }],
     };
     Vitest.expect(Renderers.gate(result)).toContain('/mf-prompts doctor');
-    Vitest.expect(Renderers.gate(result, 'mf-prompts doctor')).toContain('mf-prompts doctor');
+    Vitest.expect(Renderers.gate(result, 'mf prompts doctor')).toContain('mf prompts doctor');
   });
 });
 
@@ -460,12 +460,12 @@ Vitest.describe('Engines over the store', () => {
       const root = yield* readyRoot;
       yield* seed(root);
       const blocked = yield* Engines.plan(
-        { cwd: root, model: 'p/m', invocation: 'mf-prompts execute' },
+        { cwd: root, model: 'p/m', invocation: 'mf prompts execute' },
         'audit',
       );
       Vitest.expect(blocked.ok).toBe(false);
       if (blocked.ok) return yield* cleanup(root);
-      Vitest.expect(blocked.message).toContain("mf-prompts execute 'audit'");
+      Vitest.expect(blocked.message).toContain("mf prompts execute 'audit'");
       Vitest.expect(blocked.message).not.toContain('/mf-prompts');
       yield* cleanup(root);
     }).pipe(Effect.provide(Live)),

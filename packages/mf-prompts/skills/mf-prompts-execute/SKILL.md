@@ -3,7 +3,7 @@ name: mf-prompts-execute
 description: Inspects and executes reusable prompt templates stored by @montflow/prompts on a chosen model, then returns the agent's reply. Use when an agent must run a stored prompt — inspect its variables, supply the required ones, pick a model, and execute it.
 id: a7fa5091d2615813
 author: Daniel Montilla
-version: 3.4.3
+version: 3.4.4
 license: MIT
 dependencies:
   - executing-skills
@@ -36,12 +36,8 @@ session, returning the reply. The `/mf-prompts` slash command does the same in
 the host. The **binary** has no model runtime, so its `execute` validates,
 renders, and stops there.
 
-Build it once with `bun run --cwd packages/mf-prompts build:cli`, which emits
-`dist/mf-prompts` as a self-contained executable. Or run it from source with
-`bun packages/mf-prompts/src/apps/cli/main.ts` from the repository root, so the
-working directory is the one holding `.agents/@montflow/prompts`. The binary
-carries the prompt skills inside itself, so every subcommand below works from a
-compiled binary with no package checkout present.
+From a Montflow checkout, run `bun run mf prompts <subcommand>`. Use `--dir`
+to point at another repository's `.agents/@montflow/prompts` store.
 
 ## 1. Ensure the Skills Are Installed
 
@@ -173,8 +169,8 @@ same prompt.
 - **Renderers** and the token contract (lean by default, `--verbose` only adds,
   failures never suppressed):
   `packages/mf-prompts/src/apps/cli/renderers.apps.module.ts`
-- **Binary command tree** (`effect/cli`) and `main.ts`:
-  `packages/mf-prompts/src/apps/cli/binary.apps.module.ts`
+- **Terminal command tree** (`effect/cli`):
+  `packages/mf-prompts/src/apps/cli/command.apps.module.ts`
 - **Slash parser** (registered as `/mf-prompts`):
   `packages/mf-prompts/src/apps/cli/slash.apps.module.ts`
 - **Interactive engines** (dialogs and menus; the plugin does not register them

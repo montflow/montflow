@@ -1,6 +1,6 @@
 # Doctor apps module
 
-`mf-skills doctor` — install and keep current the skills an agent needs to
+`mf skills doctor` — install and keep current the skills an agent needs to
 author and modify skills. Inside OpenCode, the same command is `/mf-skills doctor`.
 
 ## Belongs here
@@ -25,7 +25,7 @@ author and modify skills. Inside OpenCode, the same command is `/mf-skills docto
   checkout takes effect with no regeneration step.
 - **`check` mode never writes.** `doctor --check` exposes a read-only answer.
 - **`invocation` is threaded into the report.** The binary's fix line reads
-  `Run: mf-skills doctor`; the slash command's reads
+  `Run: mf skills doctor`; the slash command's reads
   `Run: /mf-skills doctor`. One needs a leading slash and one must not have it.
 - **Statuses are per skill** — `ok`, `missing`, `stale`, `mismatched`,
   `installed`, `repaired` — and the aggregate is `ok` / `repaired` / `drifted`.
@@ -36,7 +36,7 @@ author and modify skills. Inside OpenCode, the same command is `/mf-skills docto
 
 `embedded-payload.generated.ts` holds the `skills/` files verbatim, written by
 `bun run generate:payload` (`scripts/generate-embedded-skills.ts`, which
-`build:cli` runs before compiling). Under `bun build --compile` the package
+`generate:payload` runs during the package build). Under `bun build --compile` the package
 directory does not exist at runtime, so without it the binary could neither
 install nor verify the skills.
 

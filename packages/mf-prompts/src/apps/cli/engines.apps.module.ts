@@ -10,7 +10,7 @@ import * as Doctor from '../doctor/index.js';
  * The operations the CLI offers, as plain Effect functions over the store.
  *
  * Deliberately free of argv, of a UI, and of any notion of a "front end". The
- * binary (`binary.apps.module.ts`) and the `/mf-prompts` slash command
+ * binary (`command.apps.module.ts`) and the `/mf-prompts` slash command
  * (`slash.apps.module.ts`) are both thin adapters over this module, so the two
  * surfaces cannot drift in behaviour — only in how they print a result.
  *
@@ -335,7 +335,7 @@ export interface ExecutionOptions extends StoreScope {
   readonly values?: ValuesByName | undefined;
   /**
    * How this caller spells `execute`, threaded into the refusal text so the
-   * advice is typeable. The binary passes `mf-prompts execute`; the slash
+   * advice is typeable. The binary passes `mf prompts execute`; the slash
    * command passes `/mf-prompts execute`.
    */
   readonly invocation?: string | undefined;

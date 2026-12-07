@@ -12,14 +12,6 @@ import type * as PromptsPkg from '@montflow/prompts';
 import type * as ReferencesPkg from '@montflow/references';
 import type * as SkillsPkg from '@montflow/skills';
 import manifest from '../package.json' with { type: 'json' };
-import * as ModeCommand from './commands/mode.ts';
-import * as ModelFallbackCommand from './commands/model-fallback.ts';
-import * as PlaybooksCommand from './commands/playbooks.ts';
-import * as PrinciplesCommand from './commands/principles.ts';
-import * as ProfilesCommand from './commands/profiles.ts';
-import * as PromptsCommand from './commands/prompts.ts';
-import * as ReferencesCommand from './commands/references.ts';
-import * as SkillsCommand from './commands/skills.ts';
 import {
   type DomainLoadError,
   type MissingDomainPackageError,
@@ -126,48 +118,42 @@ const runDomainCommand = (
     Match.when('skills', () =>
       resolveDomainPackage<typeof SkillsPkg>('@montflow/skills', cwd, {
         importer: narrowImporter<typeof SkillsPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(SkillsCommand.makeCommand(pkg), args))),
+      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
     ),
     Match.when('prompts', () =>
       resolveDomainPackage<typeof PromptsPkg>('@montflow/prompts', cwd, {
         importer: narrowImporter<typeof PromptsPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(PromptsCommand.makeCommand(pkg), args))),
+      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
     ),
     Match.when('profiles', () =>
       resolveDomainPackage<typeof ProfilesPkg>('@montflow/profiles', cwd, {
         importer: narrowImporter<typeof ProfilesPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(ProfilesCommand.makeCommand(pkg), args))),
+      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
     ),
     Match.when('references', () =>
       resolveDomainPackage<typeof ReferencesPkg>('@montflow/references', cwd, {
         importer: narrowImporter<typeof ReferencesPkg>(importer),
-      }).pipe(
-        Effect.flatMap((pkg) => runCommandWithArgs(ReferencesCommand.makeCommand(pkg), args)),
-      ),
+      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
     ),
     Match.when('principles', () =>
       resolveDomainPackage<typeof PrinciplesPkg>('@montflow/principles', cwd, {
         importer: narrowImporter<typeof PrinciplesPkg>(importer),
-      }).pipe(
-        Effect.flatMap((pkg) => runCommandWithArgs(PrinciplesCommand.makeCommand(pkg), args)),
-      ),
+      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
     ),
     Match.when('playbooks', () =>
       resolveDomainPackage<typeof PlaybooksPkg>('@montflow/playbooks', cwd, {
         importer: narrowImporter<typeof PlaybooksPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(PlaybooksCommand.makeCommand(pkg), args))),
+      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
     ),
     Match.when('mode', () =>
       resolveDomainPackage<typeof ModePkg>('@montflow/mode', cwd, {
         importer: narrowImporter<typeof ModePkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(ModeCommand.makeCommand(pkg), args))),
+      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
     ),
     Match.when('model-fallback', () =>
       resolveDomainPackage<typeof ModelFallbackPkg>('@montflow/model-fallback', cwd, {
         importer: narrowImporter<typeof ModelFallbackPkg>(importer),
-      }).pipe(
-        Effect.flatMap((pkg) => runCommandWithArgs(ModelFallbackCommand.makeCommand(pkg), args)),
-      ),
+      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.makeCommand(), args))),
     ),
     Match.exhaustive,
   );

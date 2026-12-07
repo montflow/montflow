@@ -31,7 +31,8 @@
     ".": "./src/index.ts"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "directory": "package"
   },
   "scripts": {
     "cli": "bun run src/main.ts",

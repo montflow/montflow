@@ -1,6 +1,8 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import type * as PromptsPkg from '@montflow/prompts';
+import { PromptStore } from '../../services/index.js';
+import * as Engines from './engines.apps.module.js';
+import * as Renderers from './renderers.apps.module.js';
 
 const opt = (value: Option.Option<string>): string | undefined => Option.getOrUndefined(value);
 
@@ -53,11 +55,8 @@ const report = <A, R>(
     }),
   );
 
-export const makeCommand = (pkg: typeof PromptsPkg) => {
-  const { PromptStore } = pkg;
-  const { Engines, Renderers } = pkg.Cli;
-
-  const scope = (dir: Option.Option<string>): PromptsPkg.Cli.Engines.StoreScope => ({
+export const makeCommand = () => {
+  const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
     cwd: opt(dir) ?? process.cwd(),
   });
 

@@ -1,7 +1,7 @@
 # @montflow/references
 
 Reference-code management for OpenCode — a committed registry of third-party
-repositories, plain git clones kept out of every commit, the `mf-references` CLI
+repositories, plain git clones kept out of every commit, the `mf references` command
 (a binary, and the same command in the host as `/mf-references`), the
 `reference_add` / `reference_find` tools, and the `mf-references-add` /
 `mf-references-find` skills, shipped as package payload and installed by
@@ -66,7 +66,7 @@ the two compose. Whole-store forms (`verify --all`, `sync --all`) belong to CI
 and explicit requests, not to a one-artifact edit.
 
 Inside OpenCode, the slash form is `/mf-references …`; from a shell it is
-`mf-references …`. They are one CLI in two runtimes over one engine set.
+`mf references …`. They are one CLI in two runtimes over one engine set.
 
 ## Plugin surfaces
 

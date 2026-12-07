@@ -2,7 +2,7 @@
 
 Effect-first prompt template primitives for OpenCode — the `Prompt` and
 `Variable` Schema Classes, a Handlebars engine restricted to a closed grammar,
-mechanical file verification, a `mf-prompts` CLI (a binary, and the same
+mechanical file verification, a `mf prompts` command (a binary, and the same
 command in the OpenCode host as `/mf-prompts`), and the agent-callable
 `prompt_inspect` / `prompt_execute` tools.
 

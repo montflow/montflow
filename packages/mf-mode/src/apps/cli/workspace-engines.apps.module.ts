@@ -7,7 +7,7 @@ import { Host, RolesStore, WorkspaceStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
 
 /**
- * Headless engines for `mf-mode workspace` and `mf-mode issue`.
+ * Headless engines for `mf mode workspace` and `mf mode issue`.
  *
  * Loads merged global + repo `workspace.json` configs with `extends` resolution,
  * validates schemas, presets, and binary/script availability, enforces the
@@ -298,7 +298,7 @@ const collectIssueSlots = (
       );
 
 export interface VerifyOptions {
-  /** When true (used by aggregate `mf-mode verify`), unconfigured repos report no-file instead of halting. */
+  /** When true (used by aggregate `mf mode verify`), unconfigured repos report no-file instead of halting. */
   readonly allowUnconfigured?: boolean | undefined;
 }
 
@@ -421,7 +421,7 @@ const loadValid = (
         )
         .join('\n');
       return yield* Effect.fail(
-        `Workspace config has ${errors} error${errors === 1 ? '' : 's'}. Run \`mf-mode workspace verify\` and fix:\n${detail}`,
+        `Workspace config has ${errors} error${errors === 1 ? '' : 's'}. Run \`mf mode workspace verify\` and fix:\n${detail}`,
       );
     }
     return loaded;

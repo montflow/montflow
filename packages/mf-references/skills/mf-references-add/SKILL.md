@@ -3,7 +3,7 @@ name: mf-references-add
 description: Registers a third-party repository as a reference — an https URL, a one-sentence purpose, an optional branch/tag/commit pin, a committed `REFERENCE.md` entry, and a clone under `.agents/@montflow/references/<slug>/source`. Use when the user asks to add, register, pin, or track reference source code, or when a task needs a dependency's source available locally. A URL that is already registered routes to `update`; that notice is not a completed add.
 id: f9ecf21554e66e1b
 author: Daniel Montilla
-version: 1.1.0
+version: 1.1.1
 license: MIT
 groups:
   - references
@@ -79,7 +79,7 @@ Do not write a markdown table of references, and do not edit `REFERENCE.md` beyo
 
 # Reference
 
-- **CLI surface** — `mf-references` and `/mf-references` are one engine with the same flags:
+- **CLI surface** — `mf references` and `/mf-references` are one engine with the same flags:
   - `doctor` — verify and repair scaffolding and installed skills; the registry is reported, never rewritten
   - `list` — every entry with clone presence and purpose (`--status installed|missing`)
   - `show` — one entry's `REFERENCE.md` bytes

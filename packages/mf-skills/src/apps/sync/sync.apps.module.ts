@@ -3,7 +3,7 @@ import { Clock, Effect, FileSystem, Layer, Path, Result, Schema } from 'effect';
 import * as Skill from '../../modules/skill/index.js';
 
 /**
- * `mf-skills sync` — copy this checkout's public skills into a workspace
+ * `mf skills sync` — copy this checkout's public skills into a workspace
  * `.agents/skills/` store.
  *
  * Structured options in, data out: the binary and the `/mf-skills sync` slash
@@ -157,7 +157,7 @@ export interface SyncOptions {
   readonly cwd?: string | undefined;
   /**
    * How the caller reaches `sync`, used in refusals so the fix is typeable.
-   * The binary passes `mf-skills sync`; the slash command keeps the default.
+   * The binary passes `mf skills sync`; the slash command keeps the default.
    */
   readonly invocation?: string | undefined;
 }
@@ -314,14 +314,22 @@ const storeRootOf = (
   target: string,
 ): Effect.Effect<StoreRoot, string> =>
   Effect.gen(function* () {
-    const resolved = yield* resolvePathIfPresent(fs, target);
-    if (resolved.kind === 'present') return { path: path.resolve(target), real: resolved.real };
-    if (resolved.kind === 'dangling') {
-      return yield* Effect.fail(
-        `sync: target store '${target}' is a symbolic link that does not resolve`,
-      );
+    const store = path.resolve(target);
+    let current = store;
+    while (true) {
+      const resolved = yield* resolvePathIfPresent(fs, current);
+      if (resolved.kind === 'present') {
+        return { path: store, real: path.join(resolved.real, path.relative(current, store)) };
+      }
+      if (resolved.kind === 'dangling') {
+        return yield* Effect.fail(
+          `sync: target store path '${current}' is a symbolic link that does not resolve`,
+        );
+      }
+      const parent = path.dirname(current);
+      if (parent === current) return { path: store, real: store };
+      current = parent;
     }
-    return { path: path.resolve(target), real: path.resolve(target) };
   });
 
 /**

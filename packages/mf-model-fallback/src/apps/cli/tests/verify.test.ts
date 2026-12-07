@@ -65,7 +65,7 @@ Vitest.describe('Engines.verify runtime', () => {
         const error = yield* verify({ cwd: root }, deps(catalog)).pipe(Effect.flip);
 
         Vitest.expect(error).toBe(
-          `No fallback chain configured (${FallbackStore.file(root)}). Run \`mf-model-fallback set --chain ...\`.`,
+          `No fallback chain configured (${FallbackStore.file(root)}). Run \`mf model-fallback set --chain ...\`.`,
         );
       }),
     ),
@@ -79,7 +79,7 @@ Vitest.describe('Engines.verify runtime', () => {
         const error = yield* verify({ cwd: root }, deps(catalog)).pipe(Effect.flip);
 
         Vitest.expect(error).toBe(
-          `${FallbackStore.file(root)} is invalid (chain: chain must not be empty; delete the file to disable). Run \`mf-model-fallback status\` for the full report.`,
+          `${FallbackStore.file(root)} is invalid (chain: chain must not be empty; delete the file to disable). Run \`mf model-fallback status\` for the full report.`,
         );
       }),
     ),
@@ -93,7 +93,7 @@ Vitest.describe('Engines.verify runtime', () => {
         const error = yield* verify({ cwd: root }, deps(catalog)).pipe(Effect.flip);
 
         Vitest.expect(error).toBe(
-          `Unknown model(s) in ${FallbackStore.file(root)}: z/unknown. Run \`mf-model-fallback models\` and update the chain.`,
+          `Unknown model(s) in ${FallbackStore.file(root)}: z/unknown. Run \`mf model-fallback models\` and update the chain.`,
         );
       }),
     ),

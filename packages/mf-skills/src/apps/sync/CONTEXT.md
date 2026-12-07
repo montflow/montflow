@@ -1,6 +1,6 @@
 # Sync apps module
 
-`mf-skills sync` — publish a montflow checkout's public skills into a
+`mf skills sync` — publish a montflow checkout's public skills into a
 workspace skill store. The binary and the `/mf-skills sync` slash command share
 this engine; neither front end owns a domain rule.
 

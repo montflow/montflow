@@ -7,7 +7,8 @@ setups.
 
 ## Recommended: Bun or npm
 
-Install `@montflow/cli` globally:
+Install `@montflow/cli` globally with either package manager. Keep Bun on your
+`PATH` to run the `mf` executable.
 
 ```bash
 # Bun
@@ -25,17 +26,18 @@ bunx @montflow/cli --help
 npx @montflow/cli --help
 ```
 
+Use the scoped package name for one-off commands. npm's unscoped `mf` belongs
+to a different package.
+
 ### Install domain packages
 
 `mf` lazy-loads domain packages (`skills`, `prompts`, `profiles`, `references`,
-`principles`, `playbooks`, `mode`, `model-fallback`). Inspect
-what is installed and add the domains you need:
+`principles`, `playbooks`, `mode`). The `model-fallback` domain is available
+in the Montflow checkout. Inspect what is installed and add the domains you need.
 
 ```bash
 mf packages list
 mf packages install skills mode
-# or install every domain package
-mf packages install all
 ```
 
 ### Initialize a repository

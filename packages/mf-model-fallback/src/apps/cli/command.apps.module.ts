@@ -1,6 +1,8 @@
 import { Console, Effect, Option } from 'effect';
 import { Command, Flag } from 'effect/cli';
-import type * as ModelFallbackPkg from '@montflow/model-fallback';
+import * as Engines from './engines.apps.module.js';
+import { ModelChain } from '../../modules/index.js';
+import * as Renderers from './renderers.apps.module.js';
 
 const opt = (value: Option.Option<string>): string | undefined => Option.getOrUndefined(value);
 
@@ -34,25 +36,18 @@ const report = <A, R>(
     }),
   );
 
-const scopeOf = (
-  dir: Option.Option<string>,
-  server: Option.Option<string>,
-): ModelFallbackPkg.Engines.Scope => {
+const scopeOf = (dir: Option.Option<string>, server: Option.Option<string>): Engines.Scope => {
   const cwd = opt(dir) ?? process.cwd();
   const url = opt(server);
   return url === undefined ? { cwd } : { cwd, server: url };
 };
 
-export const makeCommand = (pkg: typeof ModelFallbackPkg) => {
-  const { Engines, ModelChain, Renderers } = pkg;
+const withLabels = <A extends { readonly chain: ReadonlyArray<ModelChain.Ref> }>(value: A) => ({
+  ...value,
+  chain: value.chain.map(ModelChain.label),
+});
 
-  const withLabels = <A extends { readonly chain: ReadonlyArray<ModelFallbackPkg.ModelChain.Ref> }>(
-    value: A,
-  ) => ({
-    ...value,
-    chain: value.chain.map(ModelChain.label),
-  });
-
+export const makeCommand = () => {
   const showCommand = Command.make('show', { dir: dirFlag, json: jsonFlag }, (config) =>
     report(Engines.show(scopeOf(config.dir, Option.none())), Renderers.show, config.json, (value) =>
       JSON.stringify(withLabels(value), null, 2),

@@ -109,7 +109,7 @@ Vitest.describe('built bundle runtime', () => {
       const root = await mkdtemp(join(tmpdir(), 'mf-version-bundle-'));
       try {
         const manifest = await manifestOf();
-        const build = spawnSync('bun', ['run', 'build'], {
+        const build = spawnSync('bun', ['run', '--shell=bun', 'build'], {
           cwd: CLI_DIR,
           encoding: 'utf8',
         });

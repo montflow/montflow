@@ -2,7 +2,7 @@
 
 Effect-first agent profile primitives for OpenCode — profile descriptors
 (`make`, `rename`) and slug helpers (`isValidName`, `slugify`), the profile
-store, the `mf-profiles` CLI, native agent registration, and the
+store, the `mf profiles` command, native agent registration, and the
 `profile_execute` tool.
 
 ```typescript

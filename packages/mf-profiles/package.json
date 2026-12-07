@@ -2,7 +2,7 @@
   "name": "@montflow/profiles",
   "version": "0.1.0",
   "private": false,
-  "description": "Effect-first agent profile primitives (profiles, PROFILE.md store) and the mf-profiles CLI",
+  "description": "Effect-first agent profile primitives (profiles, PROFILE.md store) and the mf profiles command",
   "keywords": [
     "effect",
     "profiles"
@@ -47,7 +47,8 @@
     }
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "directory": "package"
   },
   "scripts": {
     "build": "bun run generate:payload && bun build src/index.ts src/server.ts src/tui.ts --outdir dist --target=bun --packages=external",

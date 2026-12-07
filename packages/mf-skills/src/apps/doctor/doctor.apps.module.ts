@@ -15,7 +15,7 @@ import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
 /**
- * `mf-skills doctor` — the binary, and the `/mf-skills` slash command of the
+ * `mf skills doctor` — the binary, and the `/mf-skills` slash command of the
  * same name: check `<root>/.agents/skills/` against the skills this package
  * ships, and repair what it can.
  *

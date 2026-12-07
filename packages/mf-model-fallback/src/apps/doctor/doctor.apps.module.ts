@@ -71,7 +71,7 @@ export const run = (
       check: options.check === true,
       packageRoot: `${import.meta.dirname}/../../..`,
       embedded: EMBEDDED_PAYLOAD,
-      invocation: options.invocation ?? 'mf-model-fallback doctor',
+      invocation: options.invocation ?? 'mf model-fallback doctor',
       subject: 'prompt templates',
       validate: validatePrompt,
     });

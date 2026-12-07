@@ -7,7 +7,7 @@ import * as Vitest from '@effect/vitest';
  * The two profile-authoring skills are workspace-only — no package payload
  * ships them — so nothing else would catch a regression to hand verification.
  * Guard the CLI-first contract here: both must discover skills with
- * `mf-skills list` and run `mf-profiles verify <name>` before judging what the
+ * `mf skills list` and run `mf profiles verify <name>` before judging what the
  * verifier cannot.
  */
 

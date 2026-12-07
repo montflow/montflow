@@ -1,6 +1,6 @@
 # CLI app
 
-Two front ends over one set of engines: the `mf-profiles` binary (Bun +
+Two front ends over one set of engines: the `mf profiles` command (Bun +
 `effect/cli`) and the slash command `/mf-profiles-cli`. Both
 expose the same paths — list, show, verify, create, modify, delete — in the
 same shape as [interactive](../interactive/CONTEXT.md). Neither opens a dialog
@@ -15,10 +15,9 @@ can drive them mechanically (e.g. from a script or a tool call).
   output. `verifyAll` also checks each profile's declared skills through
   [`SkillCheck`](../../modules/skill-check/CONTEXT.md)
 - `renderers.apps.module.ts` — pure `data -> text`
-- `binary.apps.module.ts` — the `Command` tree and `rootCommand`
+- `command.apps.module.ts` — the domain command tree loaded by `apps/cli`
 - `cli.apps.module.ts` — the `/mf-profiles-cli` parser, `run`, and `register`;
   a hand-rolled parser because the slash command passes one argument string, not an argv array
-- `main.ts` — the binary entry
 
 ## Rules
 

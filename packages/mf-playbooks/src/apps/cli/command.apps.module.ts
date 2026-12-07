@@ -1,6 +1,7 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import type * as PlaybooksPkg from '@montflow/playbooks';
+import * as Engines from './engines.apps.module.js';
+import * as Renderers from './renderers.apps.module.js';
 
 const INVOCATION = 'mf playbooks';
 
@@ -32,9 +33,7 @@ const namesArgument = Argument.String('names').pipe(
   Argument.withDescription('Playbook name or comma-separated names (e.g. feature,opening-a-pr).'),
 );
 
-export const makeCommand = (pkg: typeof PlaybooksPkg) => {
-  const { Engines, Renderers } = pkg.Cli;
-
+export const makeCommand = () => {
   const listCommand = Command.make(
     'list',
     { human: humanFlag, verbose: verboseFlag, dir: dirFlag },

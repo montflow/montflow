@@ -1,4 +1,4 @@
-# mf-profiles CLI — agent reference
+# mf profiles — agent reference
 
 The profiles plugin owns agent profiles. Two ways in, over the same engines:
 

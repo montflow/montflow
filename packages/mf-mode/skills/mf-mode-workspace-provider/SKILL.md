@@ -3,7 +3,7 @@ name: mf-mode-workspace-provider
 description: "Author, register, and verify custom workspace/terminal providers (`workspace.open`, `agent.spawn`, `workspace.close`) and issue-tracker providers (`issue.create`, `issue.view`) for `mf-mode`. Use when setting up `workspace.json`, overriding a built-in preset, or adding a custom backend script."
 id: 4b13dc169b13100e
 author: montflow
-version: 1.0.0
+version: 1.0.1
 license: MIT
 ---
 
@@ -19,7 +19,7 @@ Use when:
 
 ## 1. Choose Config Scope
 
-`mf-mode` merges two files (repo wins over global):
+`mf mode` merges two files (repo wins over global):
 
 - **Global personal default**: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`).
 - **Repo config (git-tracked, project-specific)**: `.agents/@montflow/mode/workspace.json`.
@@ -66,7 +66,7 @@ Any slot can point to an executable script (`./relative/to/config.json`, `~/...`
 | `issue`     | `issue.create`    | `mf mode issue create`   | `MF_MODE_ISSUE_TITLE`, `MF_MODE_ISSUE_BODY`, `MF_MODE_ISSUE_LABELS`, `MF_MODE_ISSUE_ASSIGNEES`, `MF_MODE_ISSUE_REPO`, `MF_MODE_ISSUE_TEAM` |
 | `issue`     | `issue.view`      | `mf mode issue view`     | `MF_MODE_ISSUE_ID`, `MF_MODE_ISSUE_REPO` (id also passed as first arg after `slot.args`)                          |
 
-`mf-mode` validates `--name` at the CLI boundary with Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`). Custom scripts and presets stay format-agnostic: receive `MF_MODE_NAME` and apply it directly as the workspace/space label without re-validating the naming grammar.
+`mf mode workspace` validates `--name` at the CLI boundary with Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`). Custom scripts and presets stay format-agnostic: receive `MF_MODE_NAME` and apply it directly as the workspace/space label without re-validating the naming grammar.
 
 Every slot script also receives:
 
@@ -75,7 +75,7 @@ Every slot script also receives:
 
 Output contract:
 
-- Exit `0` on success; non-zero fails the `mf-mode` command with stderr/stdout surfaced.
+- Exit `0` on success; non-zero fails the `mf mode` command with stderr/stdout surfaced.
 - Stdout may be plain text or a JSON object:
   - Workspace slots JSON: `{"id": "...", "space": "...", "message": "..."}`
   - Issue slots JSON: `{"id": "PROJ-42", "title": "...", "state": "OPEN", "url": "https://...", "body": "...", "labels": [], "assignees": []}`

@@ -99,7 +99,7 @@ Vitest.describe('Engines.set runtime', () => {
         ).pipe(Effect.flip);
 
         Vitest.expect(error).toBe(
-          'Unknown model(s): z/unknown. Run `mf-model-fallback models`, or pass --allow-unknown.',
+          'Unknown model(s): z/unknown. Run `mf model-fallback models`, or pass --allow-unknown.',
         );
         Vitest.expect(existsSync(FallbackStore.file(root))).toBe(false);
       }),

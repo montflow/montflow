@@ -5,7 +5,7 @@ dialog-driven flows (browse, create manually or with an agent, show,
 modify manually or with an agent, delete). Pure shapes, codecs, and slug helpers stay in `modules/`.
 
 The headless CLI is a separate command and app: `/mf-skills` in an OpenCode session
-and the `mf-skills` binary, both in [../cli](../cli/CONTEXT.md).
+and the `mf skills` command, both in [../cli](../cli/CONTEXT.md).
 
 ## Belongs here
 

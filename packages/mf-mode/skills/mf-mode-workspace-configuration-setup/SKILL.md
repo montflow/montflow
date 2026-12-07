@@ -3,7 +3,7 @@ name: mf-mode-workspace-configuration-setup
 description: "Analyze a repository and walk the user through setting up git-tracked `.agents/@montflow/mode/workspace.json` (worktree shell, bootstrap commands, issue tracker) and personal `~/.config/montflow/workspace.json` (workspace/terminal provider). Use when `mf-mode` halts on missing workspace config or when onboarding a repository."
 id: 9a69724b2ba4edc6
 author: montflow
-version: 1.0.0
+version: 1.0.1
 license: MIT
 ---
 
@@ -19,7 +19,7 @@ Use when:
 
 ## 1. Understand the Two Config Scopes
 
-`mf-mode` merges two files (repo config overrides global defaults):
+`mf mode` merges two files (repo config overrides global defaults):
 
 1. **Git-tracked repo config** (`.agents/@montflow/mode/workspace.json`): committed to the repository. Holds project-specific settings shared by every developer and agent — `worktree.shell`, `worktree.bootstrap`, repo `issue` tracker config, and any repo-shared custom scripts. Never git-ignore this file.
 2. **Global personal default** (`~/.config/montflow/workspace.json`, or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`): stays on the developer's machine. Holds personal terminal/workspace provider preferences (`herdr-app`, `herdr-tui`, or custom scripts) and default issue tracker.

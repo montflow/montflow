@@ -1,13 +1,13 @@
 # Model-fallback CLI app
 
-The `mf-model-fallback` binary: status, show, set, migrate, verify, remove, and
+The `mf model-fallback` command: status, show, set, migrate, verify, remove, and
 doctor the workspace configuration. Agents drive this instead of editing files.
 
 ## Belongs here
 
 - `engines` — headless operations returning domain results, never text
 - `renderers` — pure `data -> text`, token-lean, no ANSI
-- `binary` / `main` — `effect/cli` flags and exit codes only
+- `command.apps.module.ts` — `effect/cli` flags and exit codes
 
 ## Does not belong here
 

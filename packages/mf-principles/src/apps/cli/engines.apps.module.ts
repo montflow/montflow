@@ -13,7 +13,7 @@ import { PrincipleStore } from '../../services/index.js';
  */
 
 /** Default CLI invocation name for usage and fix-it messages. */
-export const INVOCATION = 'mf-principles';
+export const INVOCATION = 'mf principles';
 
 /** The store layer every engine needs; the binary provides it. */
 export const Live = PrincipleStore.Default;
@@ -56,7 +56,7 @@ export interface VerifyOptions {
   readonly name?: string | undefined;
   /** Verify the whole store. Refused together with `name`. */
   readonly all?: boolean | undefined;
-  /** Caller form named in refusals (`mf-principles`). */
+  /** Caller form named in refusals (`mf principles`). */
   readonly invocation?: string | undefined;
 }
 

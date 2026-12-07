@@ -2,6 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import { Effect, Schema, Stream } from 'effect';
 import { ChildProcess } from 'effect/process';
 import { describe, expect, it } from 'vitest';
+import manifest from '../../package.json' with { type: 'json' };
 
 const CLI_DIR = `${import.meta.dirname}/../..`;
 const REPO_ROOT = `${import.meta.dirname}/../../../..`;
@@ -34,7 +35,7 @@ describe('mf CLI end-to-end', () => {
   it('prints version with --version and version --json', async () => {
     const ver = await runCli(['--version', '--no-update-check']);
     expect(ver.exitCode).toBe(0);
-    expect(ver.stdout).toContain('0.1.0');
+    expect(ver.stdout).toContain(manifest.version);
 
     const jsonVer = await runCli(['version', '--json', '--no-update-check', '--dir', REPO_ROOT]);
     expect(jsonVer.exitCode).toBe(0);
@@ -46,7 +47,7 @@ describe('mf CLI end-to-end', () => {
     );
     const parsed = Schema.decodeUnknownSync(VersionJson)(jsonVer.stdout.trim());
     expect(parsed.name).toBe('@montflow/cli');
-    expect(parsed.version).toBe('0.1.0');
+    expect(parsed.version).toBe(manifest.version);
   });
 
   it('runs `mf packages list`', async () => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.4.4] - 2026-12-07
+
+### Changed
+
+- Run prompt commands through the unified CLI and link to the package command tree.
+
 ## [3.4.3] - 2026-11-04
 
 ### Changed

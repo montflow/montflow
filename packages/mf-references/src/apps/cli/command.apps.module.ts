@@ -2,7 +2,9 @@ import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 // oxlint-disable-next-line montflow/no-node-platform-imports -- the CLI is the update-wizard composition seam; only it touches stdin.
 import { createInterface } from 'node:readline';
-import type * as ReferencesPkg from '@montflow/references';
+import * as Engines from './engines.apps.module.js';
+import * as Renderers from './renderers.apps.module.js';
+import * as UpdateWizard from './update-wizard/index.js';
 
 const INVOCATION = 'mf references';
 
@@ -23,7 +25,7 @@ const verboseFlag = optionalBoolean('verbose', 'Add detail to the same lines.');
 const renderMode = (config: {
   readonly human: boolean;
   readonly verbose: boolean;
-}): ReferencesPkg.Cli.Renderers.RenderOptions => ({
+}): Renderers.RenderOptions => ({
   human: config.human,
   verbose: config.verbose,
 });
@@ -62,27 +64,25 @@ const reportRaw = <R>(self: Effect.Effect<string, string, R>): Effect.Effect<voi
     }),
   );
 
-export const makeCommand = (pkg: typeof ReferencesPkg) => {
-  const { Engines, Renderers, UpdateWizard } = pkg.Cli;
+const readLineReader: UpdateWizard.WizardInput['readLine'] = (prompt) =>
+  Effect.callback<string, UpdateWizard.WizardCancel>((resume) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    rl.question(prompt, (line: string) => {
+      rl.close();
+      resume(Effect.succeed(line));
+    });
+    rl.on('SIGINT', () => {
+      rl.close();
+      resume(Effect.fail(new UpdateWizard.WizardCancel('cancel')));
+    });
+    return Effect.void;
+  });
 
-  const scope = (dir: Option.Option<string>): ReferencesPkg.Cli.Engines.StoreScope => ({
+export const makeCommand = () => {
+  const scope = (dir: Option.Option<string>): Engines.StoreScope => ({
     cwd: process.cwd(),
     dir: opt(dir),
   });
-
-  const readLineReader: ReferencesPkg.Cli.UpdateWizard.WizardInput['readLine'] = (prompt) =>
-    Effect.callback<string, ReferencesPkg.Cli.UpdateWizard.WizardCancel>((resume) => {
-      const rl = createInterface({ input: process.stdin, output: process.stdout });
-      rl.question(prompt, (line: string) => {
-        rl.close();
-        resume(Effect.succeed(line));
-      });
-      rl.on('SIGINT', () => {
-        rl.close();
-        resume(Effect.fail(new UpdateWizard.WizardCancel('cancel')));
-      });
-      return Effect.void;
-    });
 
   const doctorCommand = Command.make(
     'doctor',

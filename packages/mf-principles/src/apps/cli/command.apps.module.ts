@@ -1,6 +1,7 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import type * as PrinciplesPkg from '@montflow/principles';
+import * as Engines from './engines.apps.module.js';
+import * as Renderers from './renderers.apps.module.js';
 
 const INVOCATION = 'mf principles';
 
@@ -32,9 +33,7 @@ const namesArgument = Argument.String('names').pipe(
   Argument.withDescription('One principle slug or comma-separated slugs (e.g. a,b,c).'),
 );
 
-export const makeCommand = (pkg: typeof PrinciplesPkg) => {
-  const { Engines, Renderers } = pkg.Cli;
-
+export const makeCommand = () => {
   const runShow = (root: string, names: string) =>
     Engines.show(root, names, INVOCATION).pipe(
       Effect.matchEffect({

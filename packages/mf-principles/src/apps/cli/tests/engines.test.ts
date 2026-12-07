@@ -86,17 +86,17 @@ Vitest.describe('engines and renderers', () => {
 
           const singleMissing = yield* Engines.show(root, 'nope').pipe(Effect.flip);
           Vitest.expect(singleMissing).toBe(
-            "Unknown principle 'nope'. Run `mf-principles list` to see the store.",
+            "Unknown principle 'nope'. Run `mf principles list` to see the store.",
           );
 
           const multiMissing = yield* Engines.show(root, 'alpha, ghost1, ghost2').pipe(Effect.flip);
           Vitest.expect(multiMissing).toBe(
-            "Unknown principles: 'ghost1', 'ghost2'. Run `mf-principles list` to see the store.",
+            "Unknown principles: 'ghost1', 'ghost2'. Run `mf principles list` to see the store.",
           );
 
           const emptyInput = yield* Engines.show(root, ' , ').pipe(Effect.flip);
           Vitest.expect(emptyInput).toBe(
-            'No principle names provided. Run `mf-principles list` to see the store.',
+            'No principle names provided. Run `mf principles list` to see the store.',
           );
         } finally {
           Fs.rmSync(root, { recursive: true, force: true });

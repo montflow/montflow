@@ -2,7 +2,7 @@
   "name": "@montflow/prompts",
   "version": "0.1.0",
   "private": false,
-  "description": "Effect-first prompt template primitives (prompt descriptors, variable rendering) and the mf-prompts CLI",
+  "description": "Effect-first prompt template primitives (prompt descriptors, variable rendering) and the mf prompts command",
   "keywords": [
     "effect",
     "prompts"
@@ -46,7 +46,8 @@
     }
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "directory": "package"
   },
   "scripts": {
     "build": "bun run generate:payload && bun build src/index.ts src/server.ts src/tui.ts --outdir dist --target=bun --packages=external",

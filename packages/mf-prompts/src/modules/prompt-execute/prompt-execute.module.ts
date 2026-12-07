@@ -336,7 +336,7 @@ export interface ExecuteRequest extends InspectRequest {
   readonly skills?: ReadonlyArray<string> | undefined;
   /**
    * How *this* caller invokes `execute`, used verbatim in the fix-it advice of
-   * every refusal — e.g. `mf-prompts execute` for the binary, or
+   * every refusal — e.g. `mf prompts execute` for the binary, or
    * `/mf-prompts execute` for the OpenCode slash command. Passed in rather than
    * hardcoded because the two front ends spell the same action differently, and
    * advice naming a form the reader cannot type is worse than no advice.
@@ -345,7 +345,7 @@ export interface ExecuteRequest extends InspectRequest {
 }
 
 /** The invocation string used when a caller does not supply one. */
-export const DEFAULT_INVOCATION = 'mf-prompts execute';
+export const DEFAULT_INVOCATION = 'mf prompts execute';
 
 /** Quote a name for use in a shell-ish `key=value` example. */
 const example = (name: string): string =>

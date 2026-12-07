@@ -1,7 +1,7 @@
 import { Crypto, Effect, FileSystem, Match, Option, Path, Schema } from 'effect';
 
 /**
- * The sync manifest written by `mf-skills sync` and read by every command that
+ * The sync manifest written by `mf skills sync` and read by every command that
  * reports what a workspace actually received.
  *
  * The schema is versioned because an installed workspace outlives this

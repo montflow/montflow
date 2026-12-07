@@ -1,0 +1,220 @@
+import { spawnSync } from 'node:child_process';
+import * as Fs from 'node:fs';
+import * as Os from 'node:os';
+import * as NodePath from 'node:path';
+import * as Vitest from '@effect/vitest';
+
+/**
+ * The real `mf playbooks` command, spawned: tests positional `<names>` shorthand,
+ * `show <names>` with 1 and 3 comma-separated playbooks, body-only output +
+ * required-context footer, `.agents/@montflow/playbooks/extensions/`, lazy
+ * principles verification, DAG cycle detection, `kind` validation.
+ */
+
+const MAIN = NodePath.resolve(import.meta.dirname, '../../../../../../apps/cli/src/main.ts');
+
+const run = (args: ReadonlyArray<string>) => {
+  const result = spawnSync('bun', ['run', MAIN, 'playbooks', ...args], {
+    encoding: 'utf8',
+    // oxlint-disable-next-line montflow/no-process-env -- the spawned binary needs the runner's PATH; only the update-check opt-out is added.
+    env: { ...process.env, MONTFLOW_NO_UPDATE_CHECK: '1' },
+  });
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+};
+
+const put = (root: string, parts: ReadonlyArray<string>, file: string, text: string): void => {
+  const dir = NodePath.join(root, ...parts);
+  Fs.mkdirSync(dir, { recursive: true });
+  Fs.writeFileSync(NodePath.join(dir, file), text);
+};
+
+Vitest.describe('mf playbooks through the CLI', () => {
+  Vitest.it('supports positional shorthand, 3-item batch show, extensions, and footer', () => {
+    const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-bin-'));
+    try {
+      put(
+        root,
+        ['.agents', '@montflow', 'playbooks', 'alpha'],
+        'PLAYBOOK.md',
+        [
+          '---',
+          'name: alpha',
+          'description: First playbook.',
+          'kind: entry',
+          'principles:',
+          '  - p1',
+          '  - p2',
+          'skills:',
+          '  - s1',
+          '---',
+          '',
+          '# Alpha',
+          '',
+          '1. Do alpha.',
+          '',
+        ].join('\n'),
+      );
+      put(
+        root,
+        ['.agents', '@montflow', 'playbooks', 'beta'],
+        'PLAYBOOK.md',
+        '---\nname: beta\ndescription: Second playbook.\nkind: primitive\n---\n\n# Beta\n\n1. Do beta.\n',
+      );
+      put(
+        root,
+        ['.agents', '@montflow', 'playbooks', 'gamma'],
+        'PLAYBOOK.md',
+        '---\nname: gamma\ndescription: Third playbook.\nkind: execution\nplaybooks:\n  - alpha\n  - beta\n---\n\n# Gamma\n\n1. Do gamma.\n',
+      );
+      put(
+        root,
+        ['.agents', '@montflow', 'playbooks', 'extensions', 'beta'],
+        'PLAYBOOK.md',
+        '---\nname: beta\nextends: beta\n---\n\n- Local beta rule.\n',
+      );
+
+      // list
+      const list = run(['list', '--dir', root]);
+      Vitest.expect(list.status).toBe(0);
+      Vitest.expect(list.stdout.trim()).toBe(
+        [
+          'alpha: First playbook.',
+          'beta: Second playbook. source=extension extends=beta',
+          'gamma: Third playbook.',
+        ].join('\n'),
+      );
+
+      // positional single shorthand: mf playbooks alpha --dir <root>
+      const single = run(['alpha', '--dir', root]);
+      Vitest.expect(single.status).toBe(0);
+      Vitest.expect(single.stdout).toBe(
+        [
+          '# Alpha',
+          '',
+          '1. Do alpha.',
+          '',
+          '---',
+          'Make sure you have in context:',
+          '- principles: p1, p2',
+          '  Run: mf principles p1,p2',
+          '- skills: s1',
+          '',
+        ].join('\n'),
+      );
+      // Must strip YAML frontmatter and not emit `source=`.
+      Vitest.expect(single.stdout).not.toContain('name: alpha');
+      Vitest.expect(single.stdout).not.toContain('source=');
+
+      // positional 3-playbook batch: mf playbooks alpha,beta,gamma --dir <root>
+      const expectedBatch = [
+        '# Alpha',
+        '',
+        '1. Do alpha.',
+        '',
+        '---',
+        'Make sure you have in context:',
+        '- principles: p1, p2',
+        '  Run: mf principles p1,p2',
+        '- skills: s1',
+        '',
+        '# Beta',
+        '',
+        '1. Do beta.',
+        '',
+        '## Local additions',
+        '',
+        '- Local beta rule.',
+        '',
+        '# Gamma',
+        '',
+        '1. Do gamma.',
+        '',
+        '---',
+        'Make sure you have in context:',
+        '- playbooks: alpha, beta',
+        '  Run: mf playbooks alpha,beta',
+        '',
+      ].join('\n');
+
+      const posBatch = run(['alpha,beta,gamma', '--dir', root]);
+      Vitest.expect(posBatch.status).toBe(0);
+      Vitest.expect(posBatch.stdout).toBe(expectedBatch);
+
+      // explicit `show` 3-playbook batch matches positional shorthand byte for byte
+      const showBatch = run(['show', 'alpha,beta,gamma', '--dir', root]);
+      Vitest.expect(showBatch.status).toBe(0);
+      Vitest.expect(showBatch.stdout).toBe(expectedBatch);
+
+      // unknown name fails with exit 1
+      Vitest.expect(run(['nope', '--dir', root]).status).toBe(1);
+      Vitest.expect(run(['show', 'alpha,nope', '--dir', root]).status).toBe(1);
+    } finally {
+      Fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  Vitest.it(
+    'verify handles lazy principles warning, strict principles error, kind, and cycles',
+    () => {
+      const root = Fs.mkdtempSync(NodePath.join(Os.tmpdir(), 'mf-playbooks-verify-bin-'));
+      try {
+        put(root, ['.agents', 'skills', 's1'], 'SKILL.md', 'x');
+        put(
+          root,
+          ['.agents', '@montflow', 'playbooks', 'alpha'],
+          'PLAYBOOK.md',
+          '---\nname: alpha\ndescription: Alpha.\nkind: entry\nskills:\n  - s1\nprinciples:\n  - p1\n---\n\n# Alpha\n\n1. Step.\n',
+        );
+        // Extensions dir exists inside playbooks store; must be skipped when scanning shipped playbooks.
+        put(
+          root,
+          ['.agents', '@montflow', 'playbooks', 'extensions', 'local'],
+          'PLAYBOOK.md',
+          '---\nname: local\ndescription: Local.\nkind: primitive\n---\n\n# Local\n\n1. Step.\n',
+        );
+
+        // Principles not installed -> warning only, exit code 0!
+        const lazyVerify = run(['verify', '--all', '--dir', root]);
+        Vitest.expect(lazyVerify.status).toBe(0);
+        Vitest.expect(lazyVerify.stdout).toContain('warn alpha [principles]');
+        Vitest.expect(lazyVerify.stdout).toContain('summary entries=2 issues=0 warnings=1');
+
+        // Once principles store exists, missing principle fails with exit code 1.
+        Fs.mkdirSync(NodePath.join(root, '.agents', '@montflow', 'principles'), {
+          recursive: true,
+        });
+        const strictVerify = run(['verify', '--all', '--dir', root]);
+        Vitest.expect(strictVerify.status).toBe(1);
+        Vitest.expect(strictVerify.stdout).toContain("error alpha [principles] Principle 'p1'");
+
+        // Install the principle -> passes cleanly.
+        put(root, ['.agents', '@montflow', 'principles', 'p1'], 'PRINCIPLE.md', 'x');
+        Vitest.expect(run(['verify', '--all', '--dir', root]).status).toBe(0);
+
+        // Add a cycle -> fails with exit code 1.
+        put(
+          root,
+          ['.agents', '@montflow', 'playbooks', 'cyc'],
+          'PLAYBOOK.md',
+          '---\nname: cyc\ndescription: Cyc.\nplaybooks:\n  - cyc\n---\n\n# Cyc\n\n1. Step.\n',
+        );
+        const cycVerify = run(['verify', 'cyc', '--dir', root]);
+        Vitest.expect(cycVerify.status).toBe(1);
+        Vitest.expect(cycVerify.stdout).toContain('Circular playbook reference: cyc -> cyc.');
+
+        // Invalid kind -> fails with exit code 1.
+        put(
+          root,
+          ['.agents', '@montflow', 'playbooks', 'bad-kind'],
+          'PLAYBOOK.md',
+          '---\nname: bad-kind\ndescription: Bad kind.\nkind: bogus\n---\n\n# Bad\n\n1. Step.\n',
+        );
+        const kindVerify = run(['verify', 'bad-kind', '--dir', root]);
+        Vitest.expect(kindVerify.status).toBe(1);
+        Vitest.expect(kindVerify.stdout).toContain('error bad-kind [kind]');
+      } finally {
+        Fs.rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+});

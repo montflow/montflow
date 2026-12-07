@@ -8,7 +8,7 @@ All skills live under one root in your project. Learn the [skill concept](./skil
 .agents/skills/
 ```
 
-Created on first use. /mf-skills and the `mf-skills` CLI edit here, so both surfaces stay in sync.
+Created on first use. /mf-skills and the `mf skills` command edit here, so both surfaces stay in sync.
 
 ## Layout
 

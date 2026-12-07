@@ -3,7 +3,7 @@ name: mf-references-find
 description: Finds registered third-party source code in the reference store and reports its slug, clone path, purpose, URL, and pinned ref. Use when the user asks where a library's source lives, whether a reference is cloned, or which registered reference covers a topic. Resolves through the store, offers `sync` for a missing clone, and never claims git state it did not read.
 id: 02784d07a0e2c73f
 author: Daniel Montilla
-version: 1.1.0
+version: 1.1.1
 license: MIT
 groups:
   - references
@@ -81,7 +81,7 @@ Never claim git state you did not read:
 
 # Reference
 
-- **CLI surface** — `mf-references` and `/mf-references` are one engine with the same flags:
+- **CLI surface** — `mf references` and `/mf-references` are one engine with the same flags:
   - `doctor` — verify and repair scaffolding and installed skills; the registry is reported, never rewritten
   - `list` — every entry with clone presence and purpose (`--status installed|missing`)
   - `show` — one entry's `REFERENCE.md` bytes

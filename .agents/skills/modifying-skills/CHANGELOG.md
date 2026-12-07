@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.2] - 2026-12-07
+
+### Changed
+
+- Use `mf skills verify` and `mf skills sync` in divergence guidance.
+
 ## [1.3.1] - 2026-11-24
 
 ### Changed

@@ -9,7 +9,7 @@ Three faces, one store:
 
 | Face                             | Use it for                                                             |
 | -------------------------------- | ---------------------------------------------------------------------- |
-| `mf-model-fallback` CLI          | Agents and scripts: status, show, set, migrate, verify, remove, doctor |
+| `mf model-fallback` command      | Agents and scripts: status, show, set, migrate, verify, remove, doctor |
 | `mf-model-fallback-setup` prompt | Agentic setup: the agent presents live model choices and asks          |
 | `/mf-fallback`                   | In-session dialogs: show, pick a chain, or remove it                   |
 

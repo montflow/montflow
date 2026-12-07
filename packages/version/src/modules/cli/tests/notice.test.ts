@@ -219,10 +219,10 @@ Vitest.describe('cli update notice runtime', () => {
 });
 
 Vitest.describe('Cli.cliName runtime', () => {
-  Vitest.it('maps @montflow/cli to mf and domain packages to mf-<domain>', () => {
+  Vitest.it('maps @montflow/cli to mf and domain packages to mf <domain>', () => {
     Vitest.expect(Cli.cliName('@montflow/cli')).toBe('mf');
-    Vitest.expect(Cli.cliName('@montflow/skills')).toBe('mf-skills');
-    Vitest.expect(Cli.cliName('@montflow/mode')).toBe('mf-mode');
+    Vitest.expect(Cli.cliName('@montflow/skills')).toBe('mf skills');
+    Vitest.expect(Cli.cliName('@montflow/mode')).toBe('mf mode');
   });
 });
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -214,9 +214,10 @@ test('Host.resolve never executes plugin code', async () => {
     path.join(directory, 'package.json'),
     JSON.stringify({ name: '@fixture/plugin', exports: { './server': './server.js' } }),
   );
-  await writeFile(path.join(directory, 'server.js'), 'throw new Error("must not run")');
+  const server = path.join(directory, 'server.js');
+  await writeFile(server, 'throw new Error("must not run")');
   const entries = Host.resolve({ directory, name: '@fixture/plugin' });
-  expect(entries.server).toBe(pathToFileURL(path.join(directory, 'server.js')).href);
+  expect(entries.server).toBe(pathToFileURL(await realpath(server)).href);
   await rm(root, { recursive: true, force: true });
 });
 

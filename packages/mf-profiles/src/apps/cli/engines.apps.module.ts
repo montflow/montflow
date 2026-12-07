@@ -352,4 +352,4 @@ export { renderVerifyAll } from './renderers.apps.module.js';
  * @returns the doctor outcome
  */
 export const doctor = (cwd: string, check = false): Effect.Effect<Doctor.DoctorResult> =>
-  Doctor.runDoctor(cwd, { check, invocation: 'mf-profiles doctor' });
+  Doctor.runDoctor(cwd, { check, invocation: 'mf profiles doctor' });

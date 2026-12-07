@@ -1,6 +1,6 @@
 # Doctor apps module
 
-`mf-prompts doctor` — install and keep current the skills an agent needs to
+`mf prompts doctor` — install and keep current the skills an agent needs to
 author and execute prompts. Inside OpenCode, the same command is `/mf-prompts doctor`.
 
 ## Belongs here
@@ -28,7 +28,7 @@ author and execute prompts. Inside OpenCode, the same command is `/mf-prompts do
   usable?" without mutating the repo mid-run; `doctor --check` exposes it to a
   human who wants a read-only answer.
 - **`invocation` is threaded into the report.** The binary's fix line reads
-  `Run: mf-prompts doctor`; the slash command's reads
+  `Run: mf prompts doctor`; the slash command's reads
   `Run: /mf-prompts doctor`. One needs a leading slash and one must not
   have it, so it cannot be hardcoded.
 - **Statuses are per skill** — `ok`, `missing`, `stale`, `mismatched`,
@@ -42,7 +42,7 @@ author and execute prompts. Inside OpenCode, the same command is `/mf-prompts do
 
 `embedded-payload.generated.ts` holds the `skills/` files verbatim, written by
 `bun run generate:payload` (`scripts/generate-embedded-skills.ts`, which
-`build:cli` runs before compiling).
+`generate:payload` runs during the package build).
 
 It exists for exactly one reason: under `bun build --compile` the package
 directory does not exist at runtime, so `import.meta.dirname` resolves _inside_

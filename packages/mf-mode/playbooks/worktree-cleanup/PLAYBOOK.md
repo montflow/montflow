@@ -37,7 +37,7 @@ Choose post-merge cleanup for the run's own worktree. Choose a disk-reclaim swee
 
 - After Git cleanup verifies, close the surfaced workspace through the configured provider via `mf mode workspace close --cwd <path>` (or `mf mode workspace close --id <id>` when a specific workspace or terminal id was recorded). Never invoke terminal-multiplexer CLIs directly from this playbook.
 - Preview the action with `mf mode workspace close --cwd <path> --dry-run` first when unsure which target will close.
-- If `mf-mode` halts because no workspace provider is configured, stop and ask the user to configure a global or repo `workspace.json` before closing workspaces automatically, or record the skip when the operator does not use a workspace provider.
+- If the command halts because no workspace provider is configured, stop and ask the user to configure a global or repo `workspace.json` before closing workspaces automatically, or record the skip when the operator does not use a workspace provider.
 - If the target workspace hosts the current agent session, deliver the final reply before closing it, or let the operator close the current tab after the verified summary lands.
 
 ## Reply

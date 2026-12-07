@@ -80,7 +80,7 @@ Vitest.describe('roles engines', () => {
       Vitest.expect(Renderers.verify(report)).toContain('error [roles.feature[1][1].model]');
       Vitest.expect(
         failure(yield* Effect.exit(Engines.resolve(root, 'feature', 'claude-code'))),
-      ).toContain('mf-mode roles verify');
+      ).toContain('mf mode roles verify');
     }).pipe(Effect.provide(layer({}))),
   );
 
@@ -96,7 +96,7 @@ Vitest.describe('roles engines', () => {
       Vitest.expect(Renderers.resolve(resolution).split('\n')).toEqual([
         'role=interrogate-reviewers source=set current=claude-code seats=3',
         'seat=1 run=native harness=claude-code model=fable effort=high next="spawn with your subagent tool on this model and effort"',
-        'seat=2 run=dispatch harness=codex model=gpt-5.5 effort=high next="mf-mode dispatch interrogate-reviewers --seat 2 --brief <file>"',
+        'seat=2 run=dispatch harness=codex model=gpt-5.5 effort=high next="mf mode dispatch interrogate-reviewers --seat 2 --brief <file>"',
         'seat=3 run=dropped skipped="pi:google/gemini-4-neon (pi not installed)" next="skip this seat and say so"',
       ]);
       const unset = yield* Engines.resolve(root, 'feature', undefined);
@@ -104,7 +104,7 @@ Vitest.describe('roles engines', () => {
       Vitest.expect(Renderers.resolve(unset)).toContain('model=default');
       const orchestrator = yield* Engines.resolve(root, 'orchestrator', undefined);
       Vitest.expect(Renderers.resolve(orchestrator)).toContain(
-        'next="mf-mode workspace spawn launches it"',
+        'next="mf mode workspace spawn launches it"',
       );
     }).pipe(Effect.provide(layer({ env: { CLAUDECODE: '1' }, installed: ['codex'] }))),
   );
@@ -180,7 +180,7 @@ Vitest.describe('dispatch engine', () => {
         failure(
           yield* Effect.exit(Engines.dispatch(root, { ...options(root, 2), profile: 'ghost' })),
         ),
-      ).toContain('mf-profiles doctor');
+      ).toContain('mf profiles doctor');
     }).pipe(Effect.provide(layer({ env: { CLAUDECODE: '1' }, installed: ['codex'] }))),
   );
 });

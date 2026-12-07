@@ -31,7 +31,7 @@ Vitest.describe('built mf bundle doctor', () => {
   Vitest.it(
     'every payload-bearing domain installs and re-checks its payload via apps/cli/dist/mf.js',
     () => {
-      const build = spawn('bun', ['run', '--cwd', CLI_DIR, 'build'], REPO_ROOT);
+      const build = spawn('bun', ['run', '--shell=bun', '--cwd', CLI_DIR, 'build'], REPO_ROOT);
       Vitest.expect(build.status, `apps/cli build: ${build.output}`).toBe(0);
 
       for (const domain of DOMAINS) {

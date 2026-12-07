@@ -215,7 +215,7 @@ Vitest.describe('references server plugin', () => {
           'opencode  missing',
           'url: https://github.com/sst/opencode.git',
           `purpose: ${PURPOSE}`,
-          'path: .agents/@montflow/references/opencode/source (missing — run mf-references sync opencode)',
+          'path: .agents/@montflow/references/opencode/source (missing — run mf references sync opencode)',
         ].join('\n'),
       );
 
@@ -265,7 +265,7 @@ Vitest.describe('references server plugin', () => {
 
       const none = yield* invoke(tool, { query: 'nope' });
       Vitest.expect(none.content).toBe(
-        "No reference matches 'nope'. 2 references registered; run mf-references list to see them.",
+        "No reference matches 'nope'. 2 references registered; run mf references list to see them.",
       );
       Vitest.expect(host.dispatches).toStrictEqual([]);
       yield* cleanup(root);

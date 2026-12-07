@@ -4,7 +4,7 @@
 The agent states the goal, picks a playbook, follows its steps, delegates to
 subagents, checks its own work, and replies in a fixed format.
 
-This package ships everything mf-mode needs, and the `mf-mode` CLI that makes its
+This package ships everything mf-mode needs, and the `mf mode` commands that makes its
 mechanical decisions and reads its principle and playbook stores:
 
 | What                                                                | Where it is installed                                                         | Installed by               |
@@ -118,7 +118,7 @@ The agent never decides the harness or model itself. It asks the CLI:
 ```mermaid
 sequenceDiagram
     participant Lead as Lead agent (your session)
-    participant CLI as mf-mode CLI
+    participant CLI as mf mode
     participant Here as Subagent, same harness
     participant There as Other harness (headless)
     Lead->>CLI: mf mode roles resolve bug-fix
@@ -150,7 +150,7 @@ dispatch` starts it headless in the repository and returns its report.
 | `hillclimb`             | Hillclimb playbook                                  | 1       |
 | `judgment`              | Prose and judgment calls                            | 1       |
 | `swarm-workers`         | Mechanical edits, swarm workers, every verification | 1       |
-| `orchestrator`          | The session `mf-mode workspace spawn` launches      | 1       |
+| `orchestrator`          | The session `mf mode workspace spawn` launches      | 1       |
 | `arena-runners`         | `mf-mode-arena` candidates                          | a panel |
 | `arena-judges`          | `mf-mode-arena`'s cross-judge                       | a panel |
 | `interrogate-reviewers` | `mf-mode-interrogate` adversaries                   | a panel |
@@ -175,7 +175,7 @@ flowchart LR
     c -- no --> drop["dropped"]
 ```
 
-Set roles from the repository root (`mf-mode` is
+Set roles from the repository root (the checkout command is
 `bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli mode`):
 
 ```bash
@@ -212,7 +212,7 @@ harnesses and subscriptions they have.
 ### Principles and playbooks
 
 Both are markdown stores under `.agents/@montflow/`, read and verified through
-`mf-mode` subcommands that share one shape: `list`, `show`, `verify`.
+`mf principles` and `mf playbooks`. Both support `list`, `show`, and `verify`.
 Installing them is `mf mode doctor`.
 
 ```

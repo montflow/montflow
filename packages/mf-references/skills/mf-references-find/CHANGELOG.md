@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1] - 2026-12-07
+
+### Changed
+
+- Use `mf references` for terminal commands.
+
 ## [1.1.0] - 2026-10-28
 
 ### Changed

@@ -1,6 +1,6 @@
 # CLI app
 
-Two front ends over one set of engines: the `mf-skills` binary (Bun +
+Two front ends over one set of engines: the `mf skills` command (Bun +
 `effect/cli`) and the OpenCode slash command of the same name. A hand-rolled
 parser for the slash form, a `Command` tree for the binary, and nothing shared
 below the parser.
@@ -15,9 +15,8 @@ The interactive menu is a different command: `/mf-skills`,
   `list --status valid|invalid`. Structured in, data out: no argv, no output.
 - `renderers.apps.module.ts` — pure `data -> text`, carrying the **token
   contract** (lean by default, `--verbose` only adds, failures never suppressed)
-- `binary.apps.module.ts` — the `Command` tree and `rootCommand`
+- `command.apps.module.ts` — the domain command tree loaded by `apps/cli`
 - `slash.apps.module.ts` — the `/mf-skills` parser, `run`, and `register`
-- `main.ts` — the binary entry
 
 ## Rules
 
@@ -68,16 +67,9 @@ The interactive menu is a different command: `/mf-skills`,
 
 ## Running
 
+Run the unified CLI from the repository root.
+
 ```bash
-# from source (Bun required)
-bun run --cwd packages/mf-skills cli list
-bun run --cwd packages/mf-skills cli verify <name>
-
-# standalone binary — Bun runtime embedded, no install, no node
-bun run --cwd packages/mf-skills build:cli
-./packages/mf-skills/dist/mf-skills list --verbose
+bun run mf skills list
+bun run mf skills verify <name>
 ```
-
-`build:cli` is `bun build --compile`, preceded by `generate:payload` so the
-bundle carries the skill-authoring skills (see [doctor](../doctor/CONTEXT.md)).
-`dist/` is gitignored; the binary is a build artifact.

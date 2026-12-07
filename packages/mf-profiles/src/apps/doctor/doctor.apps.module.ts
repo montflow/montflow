@@ -11,7 +11,7 @@ import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
 /**
- * `mf-profiles doctor` — the binary, and the `/mf-profiles-cli doctor` slash
+ * `mf profiles doctor` — the binary, and the `/mf-profiles-cli doctor` slash
  * command: check `<root>/.agents/@montflow/profiles/` against the profiles this
  * package ships, and repair what it can.
  *
