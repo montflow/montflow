@@ -28,7 +28,6 @@
     "@montflow/tooling-oxlint",
     "@montflow/tooling-typescript",
     "@montflow/version",
-    "@montflow/workspace",
     "@montflow/workflows"
   ],
   "privatePackages": {

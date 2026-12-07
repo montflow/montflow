@@ -20,7 +20,6 @@ bun@1.3.13 — lockfile is source of truth
 - install: `bun install`
 - test: `turbo test`
 - smoke (plugin loader): `bun run --cwd packages/opencode smoke`
-- tui suite: `bun run test:tui` (turbo `test:tui`, `apps/workspace` `.test.tsx`)
 - typecheck: `turbo ts:check`
 - lint: `turbo lint:check` / `turbo lint:fix`
 - format: `bun run fmt:check` / `bun run fmt:fix`
@@ -98,14 +97,13 @@ aliases for frozen records.
 ## Verification gate
 
 - `bun run mf:gate` is the repo-wide gate: `lint:check`, `fmt:check`,
-  `ts:check`, `turbo test`, `turbo test:tui` (the workspace TUI `.test.tsx`
-  suite), `turbo smoke` (the `@opencode/plugin` loader smoke), then every
-  `mf:check` scope. CI runs `.github/workflows/verify.yml` on pull requests,
+  `ts:check`, `turbo test`, `turbo smoke` (the `@opencode/plugin` loader
+  smoke), then every `mf:check` scope. CI runs `.github/workflows/verify.yml` on pull requests,
   merge queue entries, and manual dispatch (not on pushes to `main`). The
   workflow installs and builds once, saves the resulting workspace as an
   artifact, then fans out `Lint`, `Format`, `Typecheck`, `Montflow checks`
   (`bun run mf:check`), and the sharded `Testing` matrix (`1/3`, `2/3`, `3/3`,
-  and `tui & plugin`).
+  and `plugin`).
 - `mf:gate:fast` drops the test suite and the smoke. The Lefthook
   `pre-push` hook runs it; install once per clone with
   `bun run hooks:install`, bypass with `git push --no-verify` or `LEFTHOOK=0`.

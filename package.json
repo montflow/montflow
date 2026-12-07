@@ -6,8 +6,7 @@
   "packageManager": "bun@1.3.13",
   "workspaces": [
     "packages/*",
-    "tooling/*",
-    "apps/*"
+    "tooling/*"
   ],
   "overrides": {
     "effect": "4.0.1",
@@ -20,7 +19,6 @@
     "build": "turbo build",
     "test": "turbo test",
     "test:shard": "turbo test -- --typecheck.enabled=false --maxWorkers=100% --passWithNoTests",
-    "test:tui": "turbo test:tui",
     "smoke": "turbo smoke",
     "ts:check": "turbo ts:check",
     "fmt:check": "turbo format:check",
@@ -55,7 +53,7 @@
     "mf:check:playbooks": "bun run mf-playbooks:check",
     "mf:check:mode": "bun run mf-mode:check",
     "mf:gate:fast": "bun run lint:check && bun run fmt:check && bun run ts:check && bun run mf:check",
-    "mf:gate": "bun run lint:check && bun run fmt:check && bun run ts:check && bun run test && bun run test:tui && bun run smoke && bun run mf:check",
+    "mf:gate": "bun run lint:check && bun run fmt:check && bun run ts:check && bun run test && bun run smoke && bun run mf:check",
     "hooks:install": "lefthook install",
     "plugins:build": "bun scripts/build-opencode-plugins.ts",
     "postinstall": "lefthook install && bun run mf:doctor >/dev/null && bun run plugins:build >/dev/null",
