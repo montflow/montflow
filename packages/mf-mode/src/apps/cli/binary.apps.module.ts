@@ -8,7 +8,6 @@ import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
 import * as Pr from '../../modules/pr/index.js';
 import * as PrEngines from './pr-engines.apps.module.js';
-import * as PrRenderers from './pr-renderers.apps.module.js';
 import * as ReportEngines from './report-engines.apps.module.js';
 import * as ReportRenderers from './report-renderers.apps.module.js';
 import * as WorkspaceEngines from './workspace-engines.apps.module.js';
@@ -51,7 +50,6 @@ export const COMMANDS = [
   'pr',
   'pr template',
   'pr check',
-  'pr attach',
   'workspace',
   'workspace open',
   'workspace spawn',
@@ -378,45 +376,11 @@ const prCheckCommand = Command.make(
   ),
 );
 
-const prAttachCommand = Command.make(
-  'attach',
-  {
-    files: Argument.String('file').pipe(
-      Argument.withDescription('Files to attach: report PNG and PDF, screenshots.'),
-      Argument.variadic({ min: 1 }),
-    ),
-    branch: optionalString('branch', 'Assets branch. Defaults to assets/<current branch>.'),
-    remote: Flag.String('remote').pipe(
-      Flag.withDescription('Remote to push to.'),
-      Flag.withDefault('origin'),
-    ),
-    repo: optionalString('repo', 'owner/name, when the remote URL is not on GitHub.'),
-    dir: dirFlag,
-  },
-  (config) =>
-    PrEngines.attach({
-      root: rootOf(config.dir),
-      files: config.files,
-      branch: Option.getOrUndefined(config.branch),
-      remote: config.remote,
-      repo: Option.getOrUndefined(config.repo),
-    }).pipe(
-      Effect.matchEffect({
-        onFailure: refuse,
-        onSuccess: (result) => Console.log(PrRenderers.attached(result)),
-      }),
-    ),
-).pipe(
-  Command.withDescription(
-    'Push files to an orphan assets branch on GitHub and print markdown that shows them in a PR body. Nothing reaches the PR’s own branch.',
-  ),
-);
-
 const prCommand = Command.make('pr').pipe(
   Command.withDescription(
-    'The PR body standard: `template` prints the skeleton, `check` holds a body to it, `attach` hosts proof files.',
+    'The PR body standard: `template` prints the skeleton, and `check` holds a body to it.',
   ),
-  Command.withSubcommands([prTemplateCommand, prCheckCommand, prAttachCommand]),
+  Command.withSubcommands([prTemplateCommand, prCheckCommand]),
 );
 
 const workspaceResolveHandler = (config: {

@@ -10,7 +10,7 @@ import type * as Dispatch from '../../modules/dispatch/index.js';
 /**
  * The process the CLI runs in: its environment, which executables are on
  * `PATH`, the spawn `dispatch` makes, and the captured runs `report` (a
- * headless browser) and `pr attach` (git) make. Tests provide a fake.
+ * headless browser) and `workspace` (git) make. Tests provide a fake.
  */
 
 export interface Impl {
