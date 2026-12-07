@@ -72,7 +72,7 @@ export const makeClone = async (
   rewrite = true,
 ): Promise<string> => {
   const dir = Reference.clonePath(root, slug);
-  await mkdir(join(root, Reference.CLONE_DIR), { recursive: true });
+  await mkdir(join(root, Reference.STORE_DIR, slug), { recursive: true });
   await git(root, ['clone', '--quiet', origin, dir]);
   await git(dir, ['config', 'user.email', 'test@example.com']);
   await git(dir, ['config', 'user.name', 'Test']);

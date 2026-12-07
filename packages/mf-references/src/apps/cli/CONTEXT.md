@@ -3,7 +3,7 @@
 The `mf-references` binary and the `/mf-references` slash command: register,
 materialize, and verify third-party reference clones. A reference lives at
 `.agents/@montflow/references/<slug>/REFERENCE.md`; its plain clone lives at
-`.agents/references/<slug>`.
+`.agents/@montflow/references/<slug>/source`.
 
 ## Verbs
 

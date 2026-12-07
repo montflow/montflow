@@ -215,7 +215,7 @@ Vitest.describe('references server plugin', () => {
           'opencode  missing',
           'url: https://github.com/sst/opencode.git',
           `purpose: ${PURPOSE}`,
-          'path: .agents/references/opencode (missing — run mf-references sync opencode)',
+          'path: .agents/@montflow/references/opencode/source (missing — run mf-references sync opencode)',
         ].join('\n'),
       );
 
@@ -231,7 +231,7 @@ Vitest.describe('references server plugin', () => {
           'effect  installed',
           `url: ${cloneUrl}`,
           'purpose: Effect runtime sources.',
-          'path: .agents/references/effect',
+          'path: .agents/@montflow/references/effect/source',
         ].join('\n'),
       );
 

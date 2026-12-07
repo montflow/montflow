@@ -220,15 +220,15 @@ export interface GitLifecycleImpl {
 export const hasIgnoreRule = (content: string): boolean =>
   content.split(/\r?\n/).some((line) => {
     const normalized = line.trim().replace(/^\//, '').replace(/\/$/, '');
-    return normalized === Reference.CLONE_DIR;
+    return normalized === Reference.IGNORE_RULE;
   });
 
 /** Append the ignore rule when no equivalent line exists. */
 export const appendIgnoreRule = (content: string): string => {
   if (hasIgnoreRule(content)) return content;
-  if (content === '') return `${Reference.CLONE_DIR}\n`;
-  if (content.endsWith('\n')) return `${content}${Reference.CLONE_DIR}\n`;
-  return `${content}\n${Reference.CLONE_DIR}\n`;
+  if (content === '') return `${Reference.IGNORE_RULE}\n`;
+  if (content.endsWith('\n')) return `${content}${Reference.IGNORE_RULE}\n`;
+  return `${content}\n${Reference.IGNORE_RULE}\n`;
 };
 
 /** First seven characters of a commit id, or `(none)`. */
@@ -279,7 +279,7 @@ const failureWithSlug = (
 
 const invocationOf = (value: string | undefined): string => value ?? DEFAULT_INVOCATION;
 
-const relativeClone = (slug: string): string => `${Reference.CLONE_DIR}/${slug}`;
+const relativeClone = (slug: string): string => Reference.cloneRelativePath(slug);
 
 /** Ref names tried only to materialize a ref the clone did not fetch. */
 const repairRefspecs = (ref: string): ReadonlyArray<string> => {
@@ -532,23 +532,9 @@ const make = Effect.gen(function* () {
     return { ok: true, sha: resolution.sha, head: after } satisfies ApplyOutcome;
   });
 
-  /** Create the clone root, `.gitkeep`, and ignore rule before cloning. */
+  /** Create the store root and ignore rule before cloning. */
   const scaffold = Effect.fn('GitLifecycle.scaffold')(function* (root: string) {
-    const cloneRoot = path.join(root, Reference.CLONE_DIR);
-    yield* fs.makeDirectory(cloneRoot, { recursive: true });
-    const keep = path.join(cloneRoot, '.gitkeep');
-    const present = yield* fs.exists(keep);
-    if (!present) {
-      yield* fs.writeFileString(keep, '');
-      const staged = yield* git.addForce(root, [`${Reference.CLONE_DIR}/.gitkeep`]);
-      if (!staged.ok) {
-        return failure(
-          'failed',
-          'scaffold',
-          `failed: could not stage ${Reference.CLONE_DIR}/.gitkeep: ${staged.message}`,
-        );
-      }
-    }
+    yield* fs.makeDirectory(path.join(root, Reference.STORE_DIR), { recursive: true });
     const ignoreFile = path.join(root, '.gitignore');
     const current = yield* fs.readFileString(ignoreFile).pipe(Effect.orElseSucceed(() => ''));
     const next = appendIgnoreRule(current);
@@ -562,7 +548,7 @@ const make = Effect.gen(function* () {
     reference: ReferenceEntry,
   ) {
     const clone = Reference.clonePath(root, reference.name);
-    yield* fs.makeDirectory(path.join(root, Reference.CLONE_DIR), { recursive: true });
+    yield* fs.makeDirectory(path.dirname(clone), { recursive: true });
     const result = yield* git.clone(reference.url, clone);
     return { clone, result } as const;
   });
@@ -1316,7 +1302,7 @@ const make = Effect.gen(function* () {
       selected = entries;
     }
 
-    yield* fs.makeDirectory(path.join(root, Reference.CLONE_DIR), { recursive: true });
+    yield* fs.makeDirectory(path.join(root, Reference.STORE_DIR), { recursive: true });
     const results: Array<SyncEntry> = [];
     for (const reference of selected) {
       const clone = Reference.clonePath(root, reference.name);

@@ -46,7 +46,7 @@ Vitest.describe('CLI engines list', () => {
         installed: true,
         purpose: PURPOSE,
         url: URL,
-        path: '.agents/references/alpha',
+        path: '.agents/@montflow/references/alpha/source',
         entryPath: '.agents/@montflow/references/alpha/REFERENCE.md',
       });
       Vitest.expect(rows[1]).toMatchObject({ slug: 'beta', installed: false });
@@ -317,7 +317,7 @@ Vitest.describe('CLI engines update', () => {
       Vitest.expect(report.summary).toBe('summary total=2 present=1 failed=1');
       Vitest.expect(report.entries[0]?.result).toMatchObject({ kind: 'updated' });
       Vitest.expect(report.entries[1]?.result).toMatchObject({ kind: 'refused', code: 'dirty' });
-      Vitest.expect(alpha.endsWith('/alpha')).toBe(true);
+      Vitest.expect(alpha.endsWith('/alpha/source')).toBe(true);
 
       yield* cleanup(root, origin.dir);
     }).pipe(Effect.provide(realLive)),
@@ -561,7 +561,7 @@ Vitest.describe('CLI engines status', () => {
         Vitest.expect(report.summary).toBe(
           'summary total=2 missing=1 present=1 dirty=0 ref-mismatch=0 foreign=0 invalid=0',
         );
-        Vitest.expect(report.rows[1]?.path).toBe('.agents/references/present');
+        Vitest.expect(report.rows[1]?.path).toBe('.agents/@montflow/references/present/source');
 
         yield* Effect.promise(() => advanceOrigin(origin.dir));
         yield* Effect.promise(async () => {
@@ -637,7 +637,9 @@ Vitest.describe('CLI engines remove', () => {
         yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'beta'))),
       ).toBe(true);
       Vitest.expect(
-        yield* Effect.promise(() => pathExists(join(root, Reference.STORE_DIR, 'beta'))),
+        yield* Effect.promise(() =>
+          pathExists(join(root, Reference.STORE_DIR, 'beta', Reference.ENTRY_FILE)),
+        ),
       ).toBe(false);
 
       yield* cleanup(root, origin.dir);
@@ -979,11 +981,13 @@ Vitest.describe('CLI engines unusable entries', () => {
         message: 'removed wrongdir clone=kept (invalid entry)',
       });
       Vitest.expect(
-        yield* Effect.promise(() => pathExists(join(root, Reference.STORE_DIR, 'wrongdir'))),
-      ).toBe(false);
-      Vitest.expect(
         yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'wrongdir'))),
       ).toBe(true);
+      Vitest.expect(
+        yield* Effect.promise(() =>
+          pathExists(join(root, Reference.STORE_DIR, 'wrongdir', Reference.ENTRY_FILE)),
+        ),
+      ).toBe(false);
 
       yield* cleanup(root);
     }).pipe(Effect.provide(realLive)),
@@ -1006,11 +1010,13 @@ Vitest.describe('CLI engines unusable entries', () => {
         message: 'removed badpurpose clone=kept (invalid entry)',
       });
       Vitest.expect(
-        yield* Effect.promise(() => pathExists(join(root, Reference.STORE_DIR, 'badpurpose'))),
-      ).toBe(false);
-      Vitest.expect(
         yield* Effect.promise(() => pathExists(Reference.clonePath(root, 'badpurpose'))),
       ).toBe(true);
+      Vitest.expect(
+        yield* Effect.promise(() =>
+          pathExists(join(root, Reference.STORE_DIR, 'badpurpose', Reference.ENTRY_FILE)),
+        ),
+      ).toBe(false);
 
       yield* cleanup(root);
     }).pipe(Effect.provide(realLive)),

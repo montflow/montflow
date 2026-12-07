@@ -20,11 +20,10 @@ import manifestJson from '../../../payload.json' with { type: 'json' };
  * the same name: verify the workspace scaffolding, the committed registry, and
  * the packaged skills, then repair what it can.
  *
- * Eight checks run in a fixed order: `store-root`, `registry`, `clone-root`,
- * `gitkeep`, `gitignore`, `skills-installed`, `skills-current`,
- * `retired-skills`. The first seven can be repaired; the retired-name warning
- * never fails a run because deleting a user skill is a migration decision, not
- * a doctor one.
+ * Six checks run in a fixed order: `store-root`, `registry`, `gitignore`,
+ * `skills-installed`, `skills-current`, `retired-skills`. The first five can
+ * be repaired; the retired-name warning never fails a run because deleting a
+ * user skill is a migration decision, not a doctor one.
  *
  * `--check` is report-only: it writes nothing, asserts nothing, and treats
  * every would-be repair as drift so a CI cell can gate on it. No check reads a
@@ -42,8 +41,6 @@ export const SKILL_NAMES = [nameAt(MANIFEST, 'skill', 0), nameAt(MANIFEST, 'skil
 export const CHECK_NAMES = [
   'store-root',
   'registry',
-  'clone-root',
-  'gitkeep',
   'gitignore',
   'skills-installed',
   'skills-current',
@@ -384,7 +381,6 @@ export const runDoctor = (
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const git = yield* Git.GitPort;
     const store = yield* ReferenceStore.ReferenceStore;
     const reportOnly = options.check === true;
     const invocation = options.invocation ?? DEFAULT_DOCTOR_INVOCATION;
@@ -442,65 +438,13 @@ export const runDoctor = (
       }
     }
 
-    // 3. clone-root — the gitignored directory clones live under.
-    const cloneRoot = path.join(root, Reference.CLONE_DIR);
-    if (yield* exists(fs, cloneRoot)) {
-      checks.push(check('clone-root', 'ok', `present ${Reference.CLONE_DIR}`));
-    } else if (reportOnly) {
-      checks.push(check('clone-root', 'drifted', `missing ${Reference.CLONE_DIR}`));
-    } else {
-      yield* fs
-        .makeDirectory(cloneRoot, { recursive: true })
-        .pipe(
-          Effect.mapError(
-            (cause) =>
-              `failed: doctor could not create '${Reference.CLONE_DIR}': ${reasonOf(cause)}`,
-          ),
-        );
-      checks.push(check('clone-root', 'repaired', `created ${Reference.CLONE_DIR}`));
-    }
-
-    // 4. gitkeep — a tracked placeholder the ignore rule would otherwise hide.
-    const keepRelative = `${Reference.CLONE_DIR}/.gitkeep`;
-    const keep = path.join(root, Reference.CLONE_DIR, '.gitkeep');
-    if (yield* exists(fs, keep)) {
-      checks.push(check('gitkeep', 'ok', `present ${keepRelative}`));
-    } else if (reportOnly) {
-      checks.push(check('gitkeep', 'drifted', `missing ${keepRelative}`));
-    } else {
-      yield* fs
-        .writeFileString(keep, '')
-        .pipe(
-          Effect.mapError(
-            (cause) => `failed: doctor could not write '${keepRelative}': ${reasonOf(cause)}`,
-          ),
-        );
-      const gitDir = yield* exists(fs, path.join(root, '.git'));
-      if (!gitDir) {
-        checks.push(check('gitkeep', 'repaired', `created ${keepRelative} (not a git work tree)`));
-      } else {
-        const staged = yield* git.addForce(root, [keepRelative]);
-        if (staged.ok) {
-          checks.push(check('gitkeep', 'repaired', `created ${keepRelative}`));
-        } else {
-          checks.push(
-            check(
-              'gitkeep',
-              'drifted',
-              `created ${keepRelative} but could not stage it: ${staged.message}`,
-            ),
-          );
-        }
-      }
-    }
-
-    // 5. gitignore — one predicate, one line, never a negation or a duplicate.
+    // 3. gitignore — one predicate, one line, never a negation or a duplicate.
     const ignoreFile = path.join(root, '.gitignore');
     const ignoreText = yield* fs.readFileString(ignoreFile).pipe(Effect.orElseSucceed(() => ''));
     if (Git.hasIgnoreRule(ignoreText)) {
-      checks.push(check('gitignore', 'ok', `present ${Reference.CLONE_DIR}`));
+      checks.push(check('gitignore', 'ok', `present ${Reference.IGNORE_RULE}`));
     } else if (reportOnly) {
-      checks.push(check('gitignore', 'drifted', `missing ${Reference.CLONE_DIR}`));
+      checks.push(check('gitignore', 'drifted', `missing ${Reference.IGNORE_RULE}`));
     } else {
       yield* fs
         .writeFileString(ignoreFile, Git.appendIgnoreRule(ignoreText))
@@ -509,10 +453,10 @@ export const runDoctor = (
             (cause) => `failed: doctor could not write '.gitignore': ${reasonOf(cause)}`,
           ),
         );
-      checks.push(check('gitignore', 'repaired', `appended ${Reference.CLONE_DIR}`));
+      checks.push(check('gitignore', 'repaired', `appended ${Reference.IGNORE_RULE}`));
     }
 
-    // 6-7. skills — the shared engine installs and compares every manifest entry.
+    // 4-5. skills — the shared engine installs and compares every manifest entry.
     const payloadResult = yield* runPayloadDoctor(root, MANIFEST, {
       check: reportOnly,
       packageRoot: `${import.meta.dirname}/../../..`,

@@ -47,7 +47,7 @@ export type EngineDeps =
 export const DEFAULT_INVOCATION = Git.DEFAULT_INVOCATION;
 
 /** Workspace-relative clone path, as reports print it. */
-const relativeClone = (slug: string): string => `${Reference.CLONE_DIR}/${slug}`;
+const relativeClone = (slug: string): string => Reference.cloneRelativePath(slug);
 
 const isStoreError = (
   error: ReferenceStore.StoreError | PlatformError,
@@ -609,7 +609,6 @@ export const remove = (
     const clone = Reference.clonePath(root, name);
     const relative = relativeClone(name);
     const keepClone = options.keepClone === true;
-    let removeClone = false;
 
     if (!keepClone && reference !== undefined) {
       const observation = yield* probe.probe(root, reference);
@@ -627,28 +626,22 @@ export const remove = (
             `refused: ${name} clone is dirty (${observation.dirtyPaths} changed paths); rerun with --keep-clone to unregister and keep it`,
           );
         }
-        removeClone = true;
       }
     }
 
-    // Unregister first: the entry is the source of truth, and a clone left
-    // behind is recoverable while a deleted clone under a live entry is not.
+    // The clone now lives inside the entry, so keeping it means keeping the
+    // directory and dropping only the committed files that register it.
+    const preserveClone =
+      (keepClone || reference === undefined) &&
+      (yield* fs.exists(clone).pipe(Effect.orElseSucceed(() => false)));
+
     yield* store
-      .remove(root, name)
+      .remove(root, name, { keepClone: preserveClone })
       .pipe(
         Effect.mapError(
           (error) => `failed: could not remove ${Reference.entryPath(name)}: ${error.reason}`,
         ),
       );
-
-    if (removeClone) {
-      const removed = yield* fs.remove(clone, { recursive: true }).pipe(Effect.option);
-      if (Option.isNone(removed)) {
-        return yield* Effect.fail(
-          `failed: ${name} entry removed, clone left at ${relative}; remove it by hand`,
-        );
-      }
-    }
 
     return {
       kind: 'removed',
