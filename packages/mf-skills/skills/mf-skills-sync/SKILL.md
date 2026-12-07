@@ -42,7 +42,7 @@ Prefer a checkout already on disk:
 
 - **This repository** — when the skill runs from a montflow clone, that clone is
   the source; no reference step needed.
-- **A registered reference** — `.agents/references/montflow`, registered by the
+- **A registered reference** — `.agents/@montflow/references/montflow/source`, registered by the
   `mf-references-add` pipeline and confirmed with
   `mf-references-find`.
 - **No checkout at all** — run `mf-references-add` against
@@ -52,7 +52,7 @@ Record the path; pass it as `--source` whenever it is not the checkout the CLI
 runs from (`--from` is still accepted as an alias):
 
 ```bash
-S=.agents/references/montflow
+S=.agents/@montflow/references/montflow/source
 ```
 
 Install the checkout's dependencies once, and again after pulling:

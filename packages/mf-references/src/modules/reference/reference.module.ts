@@ -9,10 +9,11 @@ import type { FieldValue } from '../frontmatter/index.js';
  * On disk:
  *
  *   .agents/@montflow/references/<slug>/REFERENCE.md   # committed registry entry
- *   .agents/references/<slug>                         # gitignored plain git clone
+ *   .agents/@montflow/references/<slug>/source/        # gitignored plain git clone
  *
- * The slug is simultaneously the directory name, the frontmatter `name`, and
- * the clone directory name, so the clone path is derived and never stored.
+ * The slug is simultaneously the entry directory name and the frontmatter
+ * `name`; the clone always sits in `source/` inside that entry, so the clone
+ * path is derived and never stored.
  *
  * The module is pure — no filesystem, no clock, no network.
  */
@@ -20,8 +21,11 @@ import type { FieldValue } from '../frontmatter/index.js';
 /** Committed store directory, relative to the workspace root. */
 export const STORE_DIR = '.agents/@montflow/references';
 
-/** Gitignored clone root, relative to the workspace root. */
-export const CLONE_DIR = '.agents/references';
+/** Directory inside each entry that holds the gitignored clone. */
+export const SOURCE_DIR = 'source';
+
+/** Gitignore rule covering every entry's clone, relative to the workspace root. */
+export const IGNORE_RULE = `${STORE_DIR}/*/${SOURCE_DIR}`;
 
 /** The only accepted entry filename. */
 export const ENTRY_FILE = 'REFERENCE.md';
@@ -405,12 +409,15 @@ export const deriveSlug = (url: string): string | undefined => {
  * Derive the clone path for a slug. Never stored, never read from disk.
  * @param root - workspace root
  * @param slug - entry slug
- * @returns `<root>/.agents/references/<slug>`
+ * @returns `<root>/.agents/@montflow/references/<slug>/source`
  */
 export const clonePath = (root: string, slug: string): string => {
   const trimmedRoot = root.replace(/\/+$/, '');
-  return `${trimmedRoot}/${CLONE_DIR}/${slug}`;
+  return `${trimmedRoot}/${cloneRelativePath(slug)}`;
 };
+
+/** Store-relative path of one entry's clone, as messages print it. */
+export const cloneRelativePath = (slug: string): string => `${STORE_DIR}/${slug}/${SOURCE_DIR}`;
 
 /** Store-relative path of one entry, used to attribute verifier findings. */
 export const entryPath = (slug: string): string => `${STORE_DIR}/${slug}/${ENTRY_FILE}`;

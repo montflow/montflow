@@ -1,4 +1,5 @@
 import * as Doctor from '../doctor/index.js';
+import * as Reference from '../../modules/reference/index.js';
 import type * as Git from '../../modules/git/index.js';
 import * as Verifier from '../../modules/verifier/index.js';
 import type * as Engines from './engines.apps.module.js';
@@ -26,7 +27,7 @@ Usage:
   mf-references remove <name> [--keep-clone] [--human] [--verbose] [--dir <path>]
 
 A reference lives at .agents/@montflow/references/<slug>/REFERENCE.md; its clone
-lives at .agents/references/<slug>.`;
+lives at .agents/@montflow/references/<slug>/source.`;
 
 /** Output modes: two independent axes, composed by every renderer. */
 export interface RenderOptions {
@@ -265,7 +266,7 @@ export const verifyAll = (
   options: RenderOptions = AGENT,
 ): string => verify(report, options);
 
-const relativeClone = (slug: string): string => `.agents/references/${slug}`;
+const relativeClone = (slug: string): string => Reference.cloneRelativePath(slug);
 
 /**
  * One `add` result. A routed add prints its notice and then update's own line;

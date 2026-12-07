@@ -18,9 +18,10 @@ Vitest.describe('@montflow/references entry', () => {
     Vitest.expect(COMMAND_DESCRIPTION).toContain('mf-references');
   });
 
-  Vitest.it('names the committed store and the gitignored clone root', () => {
+  Vitest.it('names the committed store and the gitignored clone path', () => {
     Vitest.expect(Reference.STORE_DIR).toBe('.agents/@montflow/references');
-    Vitest.expect(Reference.CLONE_DIR).toBe('.agents/references');
+    Vitest.expect(Reference.SOURCE_DIR).toBe('source');
+    Vitest.expect(Reference.IGNORE_RULE).toBe('.agents/@montflow/references/*/source');
     Vitest.expect(Reference.ENTRY_FILE).toBe('REFERENCE.md');
   });
 });

@@ -9,7 +9,7 @@ const row = (slug: string, installed: boolean): Engines.ReferenceRow => ({
   url: `https://example.test/owner/${slug}.git`,
   installed,
   entryPath: `.agents/@montflow/references/${slug}/REFERENCE.md`,
-  path: `.agents/references/${slug}`,
+  path: `.agents/@montflow/references/${slug}/source`,
 });
 
 const statusRow = (
@@ -19,7 +19,7 @@ const statusRow = (
   state: fields.state,
   message: fields.message,
   refused: fields.refused ?? false,
-  path: fields.path ?? `.agents/references/${fields.slug}`,
+  path: fields.path ?? `.agents/@montflow/references/${fields.slug}/source`,
   origin: fields.origin,
   head: fields.head,
   upstream: fields.upstream,
@@ -245,7 +245,7 @@ Vitest.describe('renderers agent default', () => {
       kind: 'removed',
       slug: 'alpha',
       keptClone: true,
-      path: '.agents/references/alpha',
+      path: '.agents/@montflow/references/alpha/source',
       message: 'removed alpha clone=kept',
     });
     Vitest.expect(removed).toBe('removed alpha clone=kept');
@@ -317,7 +317,7 @@ Vitest.describe('renderers agent default', () => {
 
     const list = Renderers.list([row('alpha', true)], { human: false, verbose: true });
     Vitest.expect(list).toContain('url=https://example.test/owner/alpha.git');
-    Vitest.expect(list).toContain('  path: .agents/references/alpha');
+    Vitest.expect(list).toContain('  path: .agents/@montflow/references/alpha/source');
 
     const status = Renderers.status(
       statusReport([
@@ -332,20 +332,20 @@ Vitest.describe('renderers agent default', () => {
       ]),
       { human: false, verbose: true },
     );
-    Vitest.expect(status).toContain('present alpha path=.agents/references/alpha');
+    Vitest.expect(status).toContain('present alpha path=.agents/@montflow/references/alpha/source');
     Vitest.expect(status).toContain('origin=https://example.test/owner/alpha.git');
     Vitest.expect(status).toContain('head=1234567');
     Vitest.expect(status).toContain('upstream=origin/main');
 
     Vitest.expect(Renderers.updated(update('updated'), { human: false, verbose: true })).toBe(
-      'updated alpha head=1234567 path=.agents/references/alpha',
+      'updated alpha head=1234567 path=.agents/@montflow/references/alpha/source',
     );
     Vitest.expect(
       Renderers.synced(
         { entries: [{ kind: 'ok', slug: 'alpha', message: 'ok alpha' }], failed: false },
         { human: false, verbose: true },
       ),
-    ).toContain('ok alpha path=.agents/references/alpha');
+    ).toContain('ok alpha path=.agents/@montflow/references/alpha/source');
   });
 });
 
@@ -379,7 +379,7 @@ Vitest.describe('renderers human mode', () => {
     const listVerbose = Renderers.list([row('alpha', true)], { human: true, verbose: true });
     Vitest.expect(listVerbose).toContain('URL');
     Vitest.expect(listVerbose).toContain('PATH');
-    Vitest.expect(listVerbose).toContain('.agents/references/alpha');
+    Vitest.expect(listVerbose).toContain('.agents/@montflow/references/alpha/source');
 
     const verify = Renderers.verify(
       {
@@ -479,7 +479,7 @@ Vitest.describe('renderers human mode', () => {
           kind: 'removed',
           slug: 'alpha',
           keptClone: true,
-          path: '.agents/references/alpha',
+          path: '.agents/@montflow/references/alpha/source',
           message: 'removed alpha clone=kept',
         },
         { human: true, verbose: true },
@@ -557,7 +557,7 @@ Vitest.describe('renderers review regressions', () => {
       { human: false, verbose: true },
     );
     Vitest.expect(added).toBe(
-      'created alpha https://example.test/owner/alpha.git path=.agents/references/alpha head=1234567',
+      'created alpha https://example.test/owner/alpha.git path=.agents/@montflow/references/alpha/source head=1234567',
     );
 
     const updated = Renderers.updated(
@@ -571,7 +571,7 @@ Vitest.describe('renderers review regressions', () => {
       { human: false, verbose: true },
     );
     Vitest.expect(updated).toBe(
-      'updated alpha head=1234567 origin=https://example.test/owner/alpha.git upstream=origin/main path=.agents/references/alpha',
+      'updated alpha head=1234567 origin=https://example.test/owner/alpha.git upstream=origin/main path=.agents/@montflow/references/alpha/source',
     );
 
     const synced = Renderers.synced(
@@ -589,7 +589,7 @@ Vitest.describe('renderers review regressions', () => {
       { human: false, verbose: true },
     );
     Vitest.expect(synced).toContain(
-      'created alpha https://example.test/owner/alpha.git path=.agents/references/alpha head=1234567',
+      'created alpha https://example.test/owner/alpha.git path=.agents/@montflow/references/alpha/source head=1234567',
     );
   });
 });

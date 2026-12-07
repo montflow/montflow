@@ -20,7 +20,6 @@ bun@1.3.13 — lockfile is source of truth
 - install: `bun install`
 - test: `turbo test`
 - smoke (plugin loader): `bun run --cwd packages/opencode smoke`
-- tui suite: `bun run test:tui` (turbo `test:tui`, `apps/workspace` `.test.tsx`)
 - typecheck: `turbo ts:check`
 - lint: `turbo lint:check` / `turbo lint:fix`
 - format: `bun run fmt:check` / `bun run fmt:fix`
@@ -44,7 +43,6 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
 | `mf-skills` | Skill store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf-prompts` | Prompt store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf-profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
-| `mf-reviews` | Review series truth: `verify`, `doctor`, `list`, `show`, `create`, and `resume`. |
 | `mf-references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
 | `mf-principles` | Principle store truth: `list`, `show` (and shorthand `mf-principles <a,b>`), and `verify`. |
 | `mf-playbooks` | Playbook store truth: `list`, `show` (and shorthand `mf-playbooks <a,b>` with required-context footer), and `verify`. |
@@ -97,25 +95,24 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
 ## Verification gate
 
 - `bun run mf-gate` is the repo-wide gate: `lint:check`, `fmt:check`,
-  `ts:check`, `turbo test`, `turbo test:tui` (the workspace TUI `.test.tsx`
-  suite), `turbo smoke` (the `@opencode/plugin` loader smoke), then every
-  `mf-check` scope. CI runs `.github/workflows/verify.yml` on pull requests,
-  merge queue entries, and manual dispatch (not on pushes to `main`). The
+  `ts:check`, `turbo test`, `turbo smoke` (the `@opencode/plugin` loader
+  smoke), then every `mf-check` scope. CI runs `.github/workflows/verify.yml` on
+  pull requests, merge queue entries, and manual dispatch. The
   workflow installs and builds once, saves the resulting workspace as an
   artifact, then fans out `Lint`, `Format`, `Typecheck`, `Montflow checks`
   (`bun run mf-check`), and the sharded `Testing` matrix (`1/3`, `2/3`, `3/3`,
-  and `tui & plugin`).
+  and `plugin`).
 - `mf-gate:fast` drops the test suite and the smoke. The Lefthook
   `pre-push` hook runs it; install once per clone with
   `bun run hooks:install`, bypass with `git push --no-verify` or `LEFTHOOK=0`.
 - Utility verifies, each runnable alone: `mf-release:check`,
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
-  `mf-model-fallback:check`, `mf-reviews:check`, `mf-references:check`,
+  `mf-model-fallback:check`, `mf-references:check`,
   `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`.
   They verify release metadata (CLI versions, fixed group, tags, changelogs)
   and this repo's own artifacts (`.agents/skills`, `.agents/@montflow/prompts`,
-  `.agents/@montflow/profiles`, `.agents/@montflow/reviews`,
-  `.agents/@montflow/references`, `.agents/@montflow/principles`,
+  `.agents/@montflow/profiles`, `.agents/@montflow/references`,
+  `.agents/@montflow/principles`,
   `.agents/@montflow/playbooks`) plus the `payload.json` manifest of every
   package that ships one. Each artifact family runs its `doctor --check`
   (report-only) and fails on drift; `bun run mf-doctor` is the repair path for

@@ -175,7 +175,7 @@ flowchart LR
 ```
 
 Set roles from the repository root (`mf-mode` is
-`bun run --cwd .agents/references/montflow/packages/mf-mode cli`):
+`bun run --cwd .agents/@montflow/references/montflow/source/packages/mf-mode cli`):
 
 ```bash
 # One seat: prefer Claude Code on opus, fall back to Codex

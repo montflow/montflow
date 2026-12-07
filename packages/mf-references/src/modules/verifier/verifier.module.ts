@@ -249,7 +249,7 @@ export const verifyReferenceFile = (
       issues.push(
         issue(
           key,
-          `The clone path is derived as ${root}/${Reference.CLONE_DIR}/${slug}; it is never stored.`,
+          `The clone path is derived as ${root}/${Reference.cloneRelativePath(slug)}; it is never stored.`,
         ),
       );
     } else {
@@ -265,7 +265,7 @@ export const verifyReferenceFile = (
   if (levelOneHeadings(body).length > 1) {
     issues.push(issue('body', "Must contain exactly one '# Notes' heading."));
   }
-  if (body.includes(`${Reference.CLONE_DIR}/`)) {
+  if (body.includes(Reference.cloneRelativePath(slug))) {
     issues.push(
       issue('body', 'Body restates the derived clone path; clone state is derived at read time.'),
     );

@@ -36,14 +36,16 @@ Vitest.describe('Git ref helpers', () => {
   });
 
   Vitest.it('treats /, trailing /, and bare spellings as one ignore rule', () => {
-    Vitest.expect(Git.hasIgnoreRule('.agents/references\n')).toBe(true);
-    Vitest.expect(Git.hasIgnoreRule('/.agents/references\n')).toBe(true);
-    Vitest.expect(Git.hasIgnoreRule('.agents/references/\n')).toBe(true);
+    Vitest.expect(Git.hasIgnoreRule('.agents/@montflow/references/*/source\n')).toBe(true);
+    Vitest.expect(Git.hasIgnoreRule('/.agents/@montflow/references/*/source\n')).toBe(true);
+    Vitest.expect(Git.hasIgnoreRule('.agents/@montflow/references/*/source/\n')).toBe(true);
     Vitest.expect(Git.hasIgnoreRule('node_modules\n')).toBe(false);
     Vitest.expect(Git.appendIgnoreRule('node_modules\n')).toBe(
-      'node_modules\n.agents/references\n',
+      'node_modules\n.agents/@montflow/references/*/source\n',
     );
-    Vitest.expect(Git.appendIgnoreRule('node_modules')).toBe('node_modules\n.agents/references\n');
+    Vitest.expect(Git.appendIgnoreRule('node_modules')).toBe(
+      'node_modules\n.agents/@montflow/references/*/source\n',
+    );
   });
 
   Vitest.it('normalises https, ssh, and scp origins to the same comparison key', () => {

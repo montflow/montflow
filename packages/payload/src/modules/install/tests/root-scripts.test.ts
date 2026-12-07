@@ -8,7 +8,6 @@ const MANIFEST_PACKAGES = [
   'skills',
   'prompts',
   'profiles',
-  'reviews',
   'references',
   'model-fallback',
   'mode',
