@@ -8,7 +8,7 @@ import {
   resolvePayload as resolveSharedPayload,
   doctorPackageRoot,
   runPayloadDoctor,
-} from '@montflow/payload';
+} from '@montflow/cli';
 import * as Git from '../../modules/git/index.js';
 import * as Reference from '../../modules/reference/index.js';
 import * as Verifier from '../../modules/verifier/index.js';

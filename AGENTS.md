@@ -38,7 +38,7 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
 
 ## Tools
 
-The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd apps/cli cli <command>`).
+The unified CLI is `mf` (`@montflow/mf`; repo-local fallback: `bun run --cwd apps/cli cli <command>`). The shared output and payload library is `@montflow/cli` (`packages/montflow/cli`).
 
 | CLI | Description |
 | --- | --- |

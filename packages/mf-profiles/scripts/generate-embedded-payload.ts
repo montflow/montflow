@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { resolve } from 'node:path';
-import { generateEmbeddedPayload, loadManifest } from '@montflow/payload';
+import { generateEmbeddedPayload, loadManifest } from '@montflow/cli';
 import raw from '../payload.json' with { type: 'json' };
 
 const packageRoot = resolve(import.meta.dirname, '..');

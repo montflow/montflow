@@ -10,7 +10,7 @@ import * as Vitest from '@effect/vitest';
  * each domain's payload cleanly without any `not usable` diagnostics.
  */
 
-const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..', '..');
 const CLI_DIR = NodePath.join(REPO_ROOT, 'apps', 'cli');
 const BUNDLE = NodePath.join(CLI_DIR, 'dist', 'mf.js');
 

@@ -8,7 +8,7 @@ import {
   nameAt,
   doctorPackageRoot,
   runPayloadDoctor,
-} from '@montflow/payload';
+} from '@montflow/cli';
 // eslint-disable-next-line montflow/no-node-platform-imports -- doctor installs artifacts into the workspace, outside an Effect platform layer.
 import { existsSync } from 'node:fs';
 // eslint-disable-next-line montflow/no-node-platform-imports -- same boundary as above.

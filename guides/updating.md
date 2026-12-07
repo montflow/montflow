@@ -2,7 +2,7 @@
 
 This guide is the single destination every stale notice names. It covers
 reading the warning, checking on demand, updating the unified `mf` CLI
-(`@montflow/cli`) or a git checkout, re-syncing an installed store, verifying
+(`@montflow/mf`) or a git checkout, re-syncing an installed store, verifying
 the result, and every opt-out.
 
 ## Reading the warning
@@ -22,14 +22,14 @@ line appears at most once per checkout per 24 hours.
 
 ### Update via npm or Bun (recommended)
 
-Update the global `@montflow/cli` binary:
+Update the global `@montflow/mf` binary:
 
 ```bash
 # Bun
-bun update -g @montflow/cli
+bun update -g @montflow/mf
 
 # npm
-npm update -g @montflow/cli
+npm update -g @montflow/mf
 ```
 
 Refresh optional domain packages as needed:
