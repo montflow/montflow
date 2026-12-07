@@ -1,5 +1,6 @@
 ---
 name: eval
+kind: execution
 description: "Test how a skill or prompt change affects agent behavior, blinded."
 skills:
   - mf-mode

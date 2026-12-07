@@ -1,5 +1,6 @@
 ---
 name: babysit
+kind: execution
 description: "Drive a pr or a stack to merge-ready: conflicts, review threads, ci."
 ---
 

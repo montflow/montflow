@@ -4,8 +4,9 @@ import * as Roles from '../../modules/roles/index.js';
 /**
  * The per-user roles file, `<root>/.agents/@montflow/mode/roles.json`.
  *
- * The store directory carries its own `.gitignore` (`*`), written with the
- * first save, so roles never reach a commit.
+ * The store directory carries a `.gitignore` ignoring `roles.json` (written
+ * with the first save) so personal roles never reach a commit while sibling
+ * project-tracked configs such as `workspace.json` stay tracked.
  */
 
 export class StoreError extends Schema.TaggedError<StoreError>()('RolesStore.StoreError', {
@@ -58,7 +59,9 @@ const make = Effect.gen(function* () {
     const fail = (cause: { readonly message: string }) =>
       new StoreError({ message: `Cannot write '${dir}': ${cause.message}` });
     yield* fs.makeDirectory(dir, { recursive: true }).pipe(Effect.mapError(fail));
-    yield* fs.writeFileString(path.join(dir, '.gitignore'), '*\n').pipe(Effect.mapError(fail));
+    yield* fs
+      .writeFileString(path.join(dir, '.gitignore'), `${Roles.FILE}\n`)
+      .pipe(Effect.mapError(fail));
     yield* fs.writeFileString(fileOf(root), Roles.encode(file)).pipe(Effect.mapError(fail));
   });
 

@@ -10,21 +10,14 @@
 #   build    -> restore that artifact, run every package build once, repack
 #               the workspace *including* the build outputs (and Turbo's
 #               local cache) into one artifact (`workspace-built`).
-#   verify-early -> matrix of checks that do not need a build (lint,
-#                   format). Runs off `workspace-installed` right after
-#                   `install`, without waiting for `build`.
-#   verify   -> matrix of the remaining checks (typecheck, sharded tests,
-#               tui, smoke, and a single `mf-check` cell running
-#               `bun run mf:check`). Each cell restores the built
-#               workspace, so install and build happen exactly once per run
-#               instead of once per check. The matrix then runs fully in
-#               parallel.
-#   The `test` check runs on three runners (test-a/b/c). Vitest distributes
-#   each package's test files across the shards. Each shard disables
-#   vitest typechecking (`--typecheck.enabled=false`): the separate
-#   `typecheck` cell already runs `ts:check` via `turbo ts:check`, so the
-#   test cells must not typecheck a second time. Local `turbo test` keeps
-#   `--typecheck` for fast local feedback.
+#   verify-early -> matrix of checks that do not need a build (`Lint`, `Format`).
+#                   Runs off `workspace-installed` right after `install`.
+#   verify   -> matrix of built checks (`Typecheck`, `Montflow checks`).
+#   testing  -> sharded matrix of all test suites (`1/3`, `2/3`, `3/3` Vitest
+#               shards plus `tui & plugin` for Bun-native workspace TUI `.test.tsx`
+#               and `@opencode/plugin` loader tests). Vitest shards disable
+#               vitest typechecking (`--typecheck.enabled=false`) because
+#               `Typecheck` already runs `turbo ts:check`.
 #
 # The workspace travels as a single `tar` (not as loose files) because
 # `node_modules` is full of symlinks and hardlinks, and zip-based artifacts
@@ -32,18 +25,11 @@
 # `actions/checkout` so Turborepo keeps a stable git root for its hashing.
 #
 # `TURBO_CACHE_DIR` is pointed at `.turbo/cache` inside the workspace so the
-# cache built by the `build` job travels with the artifact. The verify cells
-# then satisfy their `^build` dependencies from that cache instead of
-# rebuilding their dependencies.
-#
-# Each matrix cell runs one check through a root script (`package.json`) so a
-# failure names a single target and CI, the local `mf:gate` script,
-# and the Lefthook pre-push hook all execute the same commands.
+# cache built by the `build` job travels with the artifact. Downstream jobs
+# satisfy their `^build` dependencies from that cache instead of rebuilding.
 #
 # Boundary with `release.yml`: `release.yml` runs only on pushes to `main`
 # and executes only the `release` job (changesets version PR or npm publish).
-# Version Packages PRs opened with `CHANGESET_GITHUB_TOKEN` are verified by
-# this workflow before merge.
 name: Verify
 
 on:
@@ -136,7 +122,7 @@ jobs:
           if-no-files-found: error
 
   verify-early:
-    name: ${{ matrix.target }}
+    name: ${{ matrix.label }}
     needs: [install]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -146,9 +132,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: lint
+          - label: Lint
             script: lint:check
-          - target: format
+          - label: Format
             script: fmt:check
     steps:
       - uses: actions/checkout@v4
@@ -167,11 +153,11 @@ jobs:
         with:
           bun-version: "1.3.13"
 
-      - name: Run ${{ matrix.target }}
+      - name: Run ${{ matrix.label }}
         run: bun run ${{ matrix.script }}
 
   verify:
-    name: ${{ matrix.target }}
+    name: ${{ matrix.label }}
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -181,22 +167,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: typecheck
+          - label: Typecheck
             script: ts:check
-          - target: test-a
-            script: test:shard
-            shard: 1/3
-          - target: test-b
-            script: test:shard
-            shard: 2/3
-          - target: test-c
-            script: test:shard
-            shard: 3/3
-          - target: tui
-            script: test:tui
-          - target: smoke
-            script: smoke
-          - target: mf-check
+          - label: Montflow checks
             script: mf:check
     steps:
       - uses: actions/checkout@v4
@@ -215,13 +188,44 @@ jobs:
         with:
           bun-version: "1.3.13"
 
-      - name: Run ${{ matrix.target }}
-        env:
-          VERIFY_SCRIPT: ${{ matrix.script }}
-          TEST_SHARD: ${{ matrix.shard }}
-        run: |
-          if [ -n "$TEST_SHARD" ]; then
-            bun run "$VERIFY_SCRIPT" --shard="$TEST_SHARD"
-          else
-            bun run "$VERIFY_SCRIPT"
-          fi
+      - name: Run ${{ matrix.label }}
+        run: bun run ${{ matrix.script }}
+
+  testing:
+    name: Testing (${{ matrix.label }})
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: "1/3"
+            command: bun run test:shard --shard=1/3
+          - label: "2/3"
+            command: bun run test:shard --shard=2/3
+          - label: "3/3"
+            command: bun run test:shard --shard=3/3
+          - label: "tui & plugin"
+            command: bun run test:tui && bun run smoke
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download built workspace
+        uses: actions/download-artifact@v4
+        with:
+          name: workspace-built
+          path: ${{ runner.temp }}
+
+      - name: Restore built workspace
+        run: tar -xf "$RUNNER_TEMP/workspace.tar" -C "$GITHUB_WORKSPACE"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.13"
+
+      - name: Run ${{ matrix.label }}
+        run: ${{ matrix.command }}

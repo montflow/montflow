@@ -1,5 +1,6 @@
 ---
 name: authoring-a-skill
+kind: execution
 description: "Writing or editing a SKILL.md."
 principles:
   - encode-lessons-in-structure

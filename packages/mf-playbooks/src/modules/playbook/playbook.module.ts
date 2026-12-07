@@ -1,0 +1,486 @@
+import { Effect, Schema } from 'effect';
+import * as Extension from '../extension/index.js';
+import { type FieldValue, fieldString, parseMarkdown } from '../frontmatter/index.js';
+
+/** Valid values for the optional `kind` frontmatter field. */
+export const KINDS = ['primitive', 'execution', 'entry'] as const;
+
+/** Playbook classification. */
+export type PlaybookKind = (typeof KINDS)[number];
+
+const KIND_SET: ReadonlySet<string> = new Set(KINDS);
+
+/** True when `value` is a valid playbook `kind`. */
+export const isValidKind = (value: string): value is PlaybookKind => KIND_SET.has(value);
+
+/**
+ * A playbook: a procedure an agent runs end to end. Stored as
+ * `.agents/@montflow/playbooks/<name>/PLAYBOOK.md`. A consumer repo extends or
+ * replaces one at `.agents/@montflow/playbooks/extensions/<name>/PLAYBOOK.md`
+ * (see `../extension/`).
+ *
+ * Frontmatter holds `name`, `description`, an optional `kind`
+ * (`primitive | execution | entry`), and three optional reference lists:
+ * `skills` (directories under `.agents/skills`), `principles` (entries in the
+ * principles store), and `playbooks` (other playbooks this one runs). The body
+ * is one `# Title`, a framing paragraph, the steps or rules as a list, and an
+ * optional `## Reply` section naming what the final reply must contain.
+ */
+export class Playbook extends Schema.Class<Playbook>('Playbook')({
+  /** Slug name — matches the playbook directory. */
+  name: Schema.NonEmptyString,
+  /** One-line summary of what the playbook does. */
+  description: Schema.String,
+  /** Optional classification: `primitive`, `execution`, or `entry`. */
+  kind: Schema.optional(Schema.Literals(KINDS)),
+  /** The single `# Title` heading, or '' when absent. */
+  title: Schema.String,
+  /** Skill directory names under `.agents/skills`. */
+  skills: Schema.Array(Schema.NonEmptyString),
+  /** Principle names in `.agents/@montflow/principles`. */
+  principles: Schema.Array(Schema.NonEmptyString),
+  /** Other playbooks this one runs. */
+  playbooks: Schema.Array(Schema.NonEmptyString),
+}) {}
+
+/** Decode untrusted input into a `Playbook`. */
+export const decodeUnknown = Schema.decodeUnknownEffect(Playbook);
+
+/** The file every playbook directory holds. */
+export const FILE = 'PLAYBOOK.md';
+
+/** The shipped store, relative to the workspace root. */
+export const STORE_DIR = ['.agents', '@montflow', 'playbooks'] as const;
+
+/** The repo's extension store, read before the shipped one. */
+export const EXTENSION_DIR = [
+  '.agents',
+  '@montflow',
+  'playbooks',
+  Extension.EXTENSIONS_DIR,
+] as const;
+
+/** The principles store a `principles:` entry resolves against. */
+export const PRINCIPLES_DIR = ['.agents', '@montflow', 'principles'] as const;
+
+/** The principles extension store a `principles:` entry also resolves against. */
+export const PRINCIPLE_EXTENSION_DIR = [
+  '.agents',
+  '@montflow',
+  'principles',
+  Extension.EXTENSIONS_DIR,
+] as const;
+
+/** The file a principle directory holds. */
+export const PRINCIPLE_FILE = 'PRINCIPLE.md';
+
+/** The skills store a `skills:` entry resolves against. */
+export const SKILLS_DIR = ['.agents', 'skills'] as const;
+
+/** The file a skill directory holds. */
+export const SKILL_FILE = 'SKILL.md';
+
+/** The optional section naming what the final reply must contain. */
+export const REPLY_HEADING = 'Reply';
+
+/** The frontmatter lists that reference other stores. */
+export const REFERENCE_FIELDS = ['skills', 'principles', 'playbooks'] as const;
+
+/** One reference list. */
+export type ReferenceField = (typeof REFERENCE_FIELDS)[number];
+
+/** How an `extends` extension merges: every reference list unions. */
+export const KIND: Extension.Kind = { noun: 'playbook', lists: REFERENCE_FIELDS };
+
+/** Slug pattern: lowercase alphanumeric groups joined by single hyphens. */
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * True when `name` is a valid playbook slug (lowercase, hyphen-separated).
+ * @param name - candidate slug
+ * @returns true for valid slugs
+ */
+export const isValidName = (name: string): boolean => SLUG_PATTERN.test(name);
+
+/**
+ * Severity of a mechanical issue. An `error` fails verification; a `warning`
+ * is surfaced but never fails it.
+ */
+export type IssueSeverity = 'error' | 'warning';
+
+/** One mechanical check failure: which field broke, why, and how hard. */
+export interface VerifyIssue {
+  readonly field: string;
+  readonly message: string;
+  /** Defaults to `error` when absent. */
+  readonly severity?: IssueSeverity;
+}
+
+/** Mechanical verification outcome for one `PLAYBOOK.md` file. */
+export interface VerifyResult {
+  readonly valid: boolean;
+  readonly issues: ReadonlyArray<VerifyIssue>;
+}
+
+/**
+ * The installed references, gathered by the caller from the same workspace
+ * root. When `principles` is `undefined`, the principles store is not
+ * installed on disk and `principles:` references emit a warning instead of
+ * errors.
+ */
+export interface References {
+  /** Workspace root the stores were read from, named in findings. */
+  readonly root: string;
+  /** Directories under `.agents/skills` that hold a `SKILL.md`. */
+  readonly skills?: ReadonlySet<string> | undefined;
+  /**
+   * Principle directories, shipped or extension, that hold a `PRINCIPLE.md`.
+   * `undefined` signals that neither `.agents/@montflow/principles` nor
+   * `.agents/@montflow/principles/extensions` exists on disk.
+   */
+  readonly principles?: ReadonlySet<string> | undefined;
+  /** Playbook directories, shipped or extension, that hold a `PLAYBOOK.md`. */
+  readonly playbooks?: ReadonlySet<string> | undefined;
+  /** Workspace-relative files under `.agents/skills/<skill>/scripts/`. */
+  readonly scripts: ReadonlySet<string>;
+  /** Adjacency list of `playbook -> declared playbooks:` for DAG cycle detection. */
+  readonly playbookGraph?: ReadonlyMap<string, ReadonlyArray<string>> | undefined;
+}
+
+/**
+ * True when an issue fails verification; absent severity reads as `error`.
+ * @param issue - one finding
+ * @returns true for error-severity findings
+ */
+export const isError = (issue: VerifyIssue): boolean => (issue.severity ?? 'error') === 'error';
+
+/**
+ * Number of findings that fail verification.
+ * @param issues - findings to count
+ * @returns the error count
+ */
+export const errorCount = (issues: ReadonlyArray<VerifyIssue>): number =>
+  issues.filter(isError).length;
+
+/**
+ * Number of advisory findings that never fail verification.
+ * @param issues - findings to count
+ * @returns the warning count
+ */
+export const warningCount = (issues: ReadonlyArray<VerifyIssue>): number =>
+  issues.length - errorCount(issues);
+
+const error = (field: string, message: string): VerifyIssue => ({ field, message });
+
+/**
+ * Body lines outside fenced code blocks, so a `#` comment or a numbered line
+ * in a code sample is never read as structure.
+ * @param body - markdown after the frontmatter block
+ * @returns the lines outside fences, fence markers dropped
+ */
+const proseLines = (body: string): ReadonlyArray<string> => {
+  const lines: Array<string> = [];
+  let fenced = false;
+  for (const line of body.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (!fenced) lines.push(line);
+  }
+  return lines;
+};
+
+/** Script paths in inline code spans, including commands with arguments. */
+export const scriptPathsOf = (body: string): ReadonlyArray<string> =>
+  proseLines(body).flatMap((line) =>
+    Array.from(line.matchAll(/(?<!`)(`+)([^`]+)\1(?!`)/g), ([, , code]) =>
+      (code?.match(/[^\s"'<>|;&]+/g) ?? []).filter((token) => /(?:^|\/)scripts\/.+/.test(token)),
+    ).flat(),
+  );
+
+/**
+ * The `# ` headings in a body, outside fenced code.
+ * @param body - markdown after the frontmatter block
+ * @returns heading texts, in order
+ */
+export const titlesOf = (body: string): ReadonlyArray<string> =>
+  proseLines(body)
+    .filter((line) => /^#\s+\S/.test(line))
+    .map((line) => line.replace(/^#\s+/, '').trim());
+
+/**
+ * True when the body holds at least one list item, ordered (`1.`) or not (`-`),
+ * outside fenced code.
+ * @param body - markdown after the frontmatter block
+ * @returns whether a list item exists
+ */
+export const hasListItem = (body: string): boolean =>
+  proseLines(body).some((line) => /^\s*(?:\d+[.)]|[-*+])\s+\S/.test(line));
+
+/**
+ * The `## Reply` section's text, up to the next `#`/`##` heading.
+ * @param body - markdown after the frontmatter block
+ * @returns the trimmed section text, '' when empty, or undefined when absent
+ */
+export const replyOf = (body: string): string | undefined => {
+  const lines = proseLines(body);
+  const at = lines.findIndex((line) => new RegExp(`^##\\s+${REPLY_HEADING}\\s*$`).test(line));
+  if (at === -1) return undefined;
+  const rest = lines.slice(at + 1);
+  const end = rest.findIndex((line) => /^#{1,2}\s/.test(line));
+  return (end === -1 ? rest : rest.slice(0, end)).join('\n').trim();
+};
+
+/**
+ * The body text after the first `# ` heading.
+ * @param body - markdown after the frontmatter block
+ * @returns the trimmed text after the title, or '' when there is no title
+ */
+const afterTitle = (body: string): string => {
+  const lines = body.split(/\r?\n/);
+  const at = lines.findIndex((line) => /^#\s+\S/.test(line));
+  if (at === -1) return '';
+  return lines
+    .slice(at + 1)
+    .join('\n')
+    .trim();
+};
+
+/**
+ * Read one reference list. A scalar reads as undefined so the caller can
+ * report the shape; a missing key reads as empty.
+ * @param fields - parsed frontmatter fields
+ * @param key - reference field name
+ * @returns non-blank names, or undefined for a scalar value
+ */
+export const referenceList = (
+  fields: Record<string, FieldValue>,
+  key: ReferenceField,
+): ReadonlyArray<string> | undefined => {
+  const value = fields[key];
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return undefined;
+  return value.filter((item) => item.trim() !== '');
+};
+
+/**
+ * Find a cycle returning to `start` via `directDeps` and `graph`.
+ * Returns the cycle path `[start, ..., start]`, or `undefined` when acyclic.
+ */
+export const findCycle = (
+  start: string,
+  directDeps: ReadonlyArray<string>,
+  graph?: ReadonlyMap<string, ReadonlyArray<string>>,
+): ReadonlyArray<string> | undefined => {
+  if (directDeps.includes(start)) return [start, start];
+  if (graph === undefined) return undefined;
+  const visited = new Set<string>();
+  const dfs = (node: string, path: ReadonlyArray<string>): ReadonlyArray<string> | undefined => {
+    if (node === start) return [...path, start];
+    if (visited.has(node)) return undefined;
+    visited.add(node);
+    const nextDeps = graph.get(node) ?? [];
+    for (const next of nextDeps) {
+      const found = dfs(next, [...path, node]);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  for (const dep of directDeps) {
+    const found = dfs(dep, [start]);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+};
+
+/**
+ * Extract a playbook's declared `playbooks:` dependencies from raw markdown.
+ * Returns empty when the file has no frontmatter or a non-list `playbooks:` field.
+ */
+export const playbookRefsOf = (markdown: string): ReadonlyArray<string> => {
+  const parsed = parseMarkdown(markdown);
+  if (parsed === null) return [];
+  return referenceList(parsed.fields, 'playbooks') ?? [];
+};
+
+/**
+ * Render one playbook for `show` / positional shorthand: strip YAML
+ * frontmatter, print only the body, and append the required-context footer
+ * whenever `principles`, `skills`, or `playbooks` is non-empty.
+ * @param markdown - resolved PLAYBOOK.md contents
+ * @returns body-only text with optional context footer, ending in `\n`
+ */
+export const formatForDisplay = (markdown: string): string => {
+  const parsed = parseMarkdown(markdown);
+  if (parsed === null) {
+    const trimmed = markdown.trim();
+    return trimmed === '' ? '' : `${trimmed}\n`;
+  }
+  const body = parsed.body.trim();
+  const principles = referenceList(parsed.fields, 'principles') ?? [];
+  const skills = referenceList(parsed.fields, 'skills') ?? [];
+  const playbooks = referenceList(parsed.fields, 'playbooks') ?? [];
+  const bullets: Array<string> = [];
+  if (principles.length > 0) {
+    bullets.push(
+      `- principles: ${principles.join(', ')}\n  Run: mf-principles ${principles.join(',')}`,
+    );
+  }
+  if (skills.length > 0) {
+    bullets.push(`- skills: ${skills.join(', ')}`);
+  }
+  if (playbooks.length > 0) {
+    bullets.push(
+      `- playbooks: ${playbooks.join(', ')}\n  Run: mf-playbooks ${playbooks.join(',')}`,
+    );
+  }
+  if (bullets.length === 0) return `${body}\n`;
+  return `${body}\n\n---\nMake sure you have in context:\n${bullets.join('\n')}\n`;
+};
+
+/** Where each reference list resolves, for the finding text. */
+const STORE_OF = {
+  skills: `${SKILLS_DIR.join('/')}/<name>/${SKILL_FILE}`,
+  principles: `${PRINCIPLES_DIR.join('/')}/<name>/${PRINCIPLE_FILE}`,
+  playbooks: `${STORE_DIR.join('/')}/<name>/${FILE}`,
+} satisfies Record<ReferenceField, string>;
+
+/** The singular noun for each reference list, for the finding text. */
+const NOUN_OF = {
+  skills: 'Skill',
+  principles: 'Principle',
+  playbooks: 'Playbook',
+} satisfies Record<ReferenceField, string>;
+
+/**
+ * Mechanically verify a `PLAYBOOK.md` file: frontmatter present and readable,
+ * `name` a slug equal to the directory, a non-empty `description`, optional
+ * `kind` (`primitive | execution | entry`), exactly one `# Title`, a non-empty
+ * body after it, a non-empty `## Reply` when one is present, acyclic
+ * `playbooks:` references, and every `skills`/`principles`/`playbooks` entry
+ * resolved against `references`. When `references.principles` is `undefined`,
+ * `principles:` references emit a warning noting that principles are not
+ * installed rather than failing verification.
+ * @param dirName - playbook directory slug
+ * @param markdown - raw PLAYBOOK.md contents
+ * @param references - installed names, script paths, and playbook DAG
+ * @returns the result; `valid` is true only with zero error issues
+ */
+export const verifyFile = (
+  dirName: string,
+  markdown: string,
+  references?: References,
+): VerifyResult => {
+  const parsed = parseMarkdown(markdown);
+  if (parsed === null) {
+    return {
+      valid: false,
+      issues: [error('frontmatter', 'Missing or unterminated `---` frontmatter block.')],
+    };
+  }
+  const issues: Array<VerifyIssue> = [];
+  for (const line of parsed.invalidLines) {
+    issues.push(error('frontmatter', `Line ${line} is not a \`key: value\` pair or list item.`));
+  }
+  const name = fieldString(parsed.fields, 'name') ?? '';
+  if (name.trim() === '') {
+    issues.push(error('name', 'Required frontmatter field is missing or empty.'));
+  } else {
+    if (!isValidName(name))
+      issues.push(error('name', 'Must be lowercase alphanumeric groups joined by single hyphens.'));
+    if (name !== dirName) issues.push(error('name', `Must match the directory name '${dirName}'.`));
+  }
+  const description = (fieldString(parsed.fields, 'description') ?? '').trim();
+  if (description === '')
+    issues.push(error('description', 'Required frontmatter field is missing or empty.'));
+  const rawKind = parsed.fields['kind'];
+  if (rawKind !== undefined) {
+    if (Array.isArray(rawKind) || !isValidKind(rawKind)) {
+      issues.push(error('kind', `Must be one of: ${KINDS.join(', ')}.`));
+    }
+  }
+  for (const key of REFERENCE_FIELDS) {
+    const names = referenceList(parsed.fields, key);
+    if (names === undefined) {
+      issues.push(error(key, 'Must be a YAML list of names.'));
+      continue;
+    }
+    if (key === 'playbooks' && names.length > 0) {
+      const cycle = findCycle(dirName, names, references?.playbookGraph);
+      if (cycle !== undefined) {
+        issues.push(error('playbooks', `Circular playbook reference: ${cycle.join(' -> ')}.`));
+      }
+    }
+    if (references === undefined) continue;
+    if (key === 'principles' && references.principles === undefined) {
+      if (names.length > 0) {
+        issues.push({
+          field: 'principles',
+          message: `Principles store not installed (${PRINCIPLES_DIR.join('/')}); skipping principle reference resolution.`,
+          severity: 'warning',
+        });
+      }
+      continue;
+    }
+    const known = references[key];
+    if (known === undefined) continue;
+    for (const entry of names) {
+      if (known.has(entry)) continue;
+      issues.push(
+        error(
+          key,
+          `${NOUN_OF[key]} '${entry}' does not exist at ${references.root}/${STORE_OF[key].replace('<name>', entry)}.`,
+        ),
+      );
+    }
+  }
+  for (const script of scriptPathsOf(parsed.body)) {
+    if (!/^\.agents\/skills\/[^/]+\/scripts\//.test(script)) {
+      issues.push(error('scripts', `Anchor '${script}' at .agents/skills/<skill>/scripts/.`));
+    } else if (references !== undefined && !references.scripts.has(script)) {
+      issues.push(
+        error('scripts', `Script '${script}' does not exist at ${references.root}/${script}.`),
+      );
+    }
+  }
+  const titles = titlesOf(parsed.body);
+  if (titles.length === 0) issues.push(error('body', 'Missing `# Title` heading.'));
+  if (titles.length > 1)
+    issues.push(error('body', `Expected one \`# Title\` heading, found ${titles.length}.`));
+  if (titles.length > 0 && afterTitle(parsed.body) === '')
+    issues.push(error('body', 'Empty body after the `# Title` heading.'));
+  if (replyOf(parsed.body) === '')
+    issues.push(error('body', `Empty \`## ${REPLY_HEADING}\` section.`));
+  if (titles.length > 0 && afterTitle(parsed.body) !== '' && !hasListItem(parsed.body))
+    issues.push({
+      field: 'body',
+      message: 'No list item: number the steps (`1.`) or list the rules (`-`).',
+      severity: 'warning',
+    });
+  return { valid: !issues.some(isError), issues };
+};
+
+/**
+ * Decode one `PLAYBOOK.md` file. The directory name is the id; frontmatter
+ * `name` falls back to it. A file with no frontmatter block fails.
+ * @param dirName - playbook directory slug
+ * @param markdown - raw PLAYBOOK.md contents
+ * @returns Effect resolving to the playbook, failing on malformed input
+ */
+export const decodeFile = (dirName: string, markdown: string): Effect.Effect<Playbook, string> => {
+  const parsed = parseMarkdown(markdown);
+  if (parsed === null) return Effect.fail(`Malformed ${FILE} in '${dirName}'.`);
+  const fields = parsed.fields;
+  const rawName = fieldString(fields, 'name') ?? '';
+  const rawKind = fieldString(fields, 'kind');
+  return decodeUnknown({
+    name: rawName === '' ? dirName : rawName,
+    description: fieldString(fields, 'description') ?? '',
+    kind: rawKind,
+    title: titlesOf(parsed.body)[0] ?? '',
+    skills: referenceList(fields, 'skills') ?? [],
+    principles: referenceList(fields, 'principles') ?? [],
+    playbooks: referenceList(fields, 'playbooks') ?? [],
+  }).pipe(Effect.mapError(() => `Invalid playbook '${dirName}'.`));
+};

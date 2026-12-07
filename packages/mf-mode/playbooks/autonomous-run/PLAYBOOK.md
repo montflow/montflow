@@ -1,5 +1,6 @@
 ---
 name: autonomous-run
+kind: execution
 description: "Drive a long task to completion without stopping."
 skills:
   - mf-mode

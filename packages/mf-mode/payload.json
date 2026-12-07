@@ -213,6 +213,18 @@
       "target": ".agents/skills/mf-mode-why"
     },
     {
+      "kind": "skill",
+      "name": "mf-mode-workspace-configuration-setup",
+      "source": "skills/mf-mode-workspace-configuration-setup",
+      "target": ".agents/skills/mf-mode-workspace-configuration-setup"
+    },
+    {
+      "kind": "skill",
+      "name": "mf-mode-workspace-provider",
+      "source": "skills/mf-mode-workspace-provider",
+      "target": ".agents/skills/mf-mode-workspace-provider"
+    },
+    {
       "kind": "profile",
       "name": "mf-mode-comment-sicko",
       "source": "profiles/mf-mode-comment-sicko",
@@ -262,6 +274,12 @@
     },
     {
       "kind": "playbook",
+      "name": "dispatch-work",
+      "source": "playbooks/dispatch-work",
+      "target": ".agents/@montflow/playbooks/dispatch-work"
+    },
+    {
+      "kind": "playbook",
       "name": "eval",
       "source": "playbooks/eval",
       "target": ".agents/@montflow/playbooks/eval"
@@ -271,6 +289,12 @@
       "name": "feature",
       "source": "playbooks/feature",
       "target": ".agents/@montflow/playbooks/feature"
+    },
+    {
+      "kind": "playbook",
+      "name": "handoff",
+      "source": "playbooks/handoff",
+      "target": ".agents/@montflow/playbooks/handoff"
     },
     {
       "kind": "playbook",
@@ -286,6 +310,12 @@
     },
     {
       "kind": "playbook",
+      "name": "issue-intake",
+      "source": "playbooks/issue-intake",
+      "target": ".agents/@montflow/playbooks/issue-intake"
+    },
+    {
+      "kind": "playbook",
       "name": "multi-phase-plan",
       "source": "playbooks/multi-phase-plan",
       "target": ".agents/@montflow/playbooks/multi-phase-plan"
@@ -295,12 +325,6 @@
       "name": "opening-a-pr",
       "source": "playbooks/opening-a-pr",
       "target": ".agents/@montflow/playbooks/opening-a-pr"
-    },
-    {
-      "kind": "playbook",
-      "name": "pause-safely",
-      "source": "playbooks/pause-safely",
-      "target": ".agents/@montflow/playbooks/pause-safely"
     },
     {
       "kind": "playbook",
@@ -328,12 +352,6 @@
     },
     {
       "kind": "playbook",
-      "name": "session-pickup",
-      "source": "playbooks/session-pickup",
-      "target": ".agents/@montflow/playbooks/session-pickup"
-    },
-    {
-      "kind": "playbook",
       "name": "shipping",
       "source": "playbooks/shipping",
       "target": ".agents/@montflow/playbooks/shipping"
@@ -355,6 +373,12 @@
       "name": "worktree-cleanup",
       "source": "playbooks/worktree-cleanup",
       "target": ".agents/@montflow/playbooks/worktree-cleanup"
+    },
+    {
+      "kind": "playbook",
+      "name": "worktree-setup",
+      "source": "playbooks/worktree-setup",
+      "target": ".agents/@montflow/playbooks/worktree-setup"
     },
     {
       "kind": "principle",

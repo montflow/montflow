@@ -1,5 +1,6 @@
 ---
 name: investigation
+kind: execution
 description: "A read-only question. how does x work, why was y built this way, are we sure."
 skills:
   - mf-mode-architect

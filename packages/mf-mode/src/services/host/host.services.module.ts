@@ -18,6 +18,8 @@ export interface Impl {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Whether an executable is on `PATH`. */
   readonly installed: (binary: string) => Effect.Effect<boolean>;
+  /** Whether a file at `file` exists and is executable. */
+  readonly executable: (file: string) => Effect.Effect<boolean>;
   /**
    * Run a dispatch plan with inherited stdout and stderr in `cwd`.
    * @returns the child's exit code; 127 when the binary cannot be spawned
@@ -37,6 +39,8 @@ export interface Impl {
 export interface ExecOptions {
   readonly cwd?: string | undefined;
   readonly stdin?: string | undefined;
+  /** Extra environment variables merged over the host process environment. */
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   /** Stop the child after this long. Default one minute. */
   readonly timeoutMs?: number | undefined;
 }
@@ -76,6 +80,7 @@ const make = (): Impl => {
           .filter((dir) => dir.length > 0)
           .some((dir) => executable(NodePath.join(dir, binary))),
       ),
+    executable: (file) => Effect.sync(() => executable(file)),
     run: (plan, cwd) =>
       Effect.callback<number>((resume) => {
         const child = spawn(plan.binary, [...plan.args], {
@@ -93,7 +98,7 @@ const make = (): Impl => {
         const err: Array<Buffer> = [];
         const child = spawn(binary, [...args], {
           cwd: options.cwd,
-          env,
+          env: options.env === undefined ? env : { ...env, ...options.env },
           timeout: options.timeoutMs ?? 60_000,
           stdio: [options.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         });
@@ -126,6 +131,7 @@ export const Default = Layer.sync(Host, make);
 export const fake = (options: {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly installed?: ReadonlyArray<string>;
+  readonly executables?: ReadonlyArray<string>;
   readonly exitCode?: number;
   readonly runs?: Array<Dispatch.Plan>;
   /** Answers each `exec`; without it every binary is missing (127). */
@@ -134,6 +140,7 @@ export const fake = (options: {
   Layer.succeed(Host, {
     env: options.env ?? {},
     installed: (binary) => Effect.succeed((options.installed ?? []).includes(binary)),
+    executable: (file) => Effect.succeed((options.executables ?? []).includes(file)),
     run: (plan) =>
       Effect.sync(() => {
         options.runs?.push(plan);

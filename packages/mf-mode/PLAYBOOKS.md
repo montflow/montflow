@@ -1,16 +1,25 @@
 # Playbooks
 
-A playbook is a step list for one kind of task. The agent running `/mf-mode <task>` matches the task to a playbook, copies its steps into its todo list, and works them in order. There are 22 playbooks. Each lives at `packages/mf-mode/playbooks/<name>/PLAYBOOK.md` and is installed into `.agents/@montflow/playbooks/` by `mf-mode doctor`.
+A playbook is a step list for one kind of task. The agent running `/mf-mode <task>` matches the task to a playbook, copies its steps into its todo list, and works them in order. There are 24 playbooks across three layers (`entry`, `execution`, and `primitive`). Each lives at `packages/mf-mode/playbooks/<name>/PLAYBOOK.md` and is installed into `.agents/@montflow/playbooks/` by `mf-mode doctor`.
 
 ```bash
-mf-mode playbooks list              # every playbook, one line each
-mf-mode playbooks show <name>       # the full steps
-mf-mode playbooks verify --all      # shape and references check
+mf-playbooks list              # every playbook, one line each
+mf-playbooks <name>            # the full steps (or batch: mf-playbooks a,b)
+mf-playbooks verify --all      # shape and references check
 ```
 
 ## Index
 
-### Change code
+### Layer 3: Entry (`kind: entry`)
+
+| Playbook                        | Use it when                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [dispatch-work](#dispatch-work) | Intake an issue, create and surface a clean worktree, and launch a fresh orchestrator session for any work type                  |
+| [handoff](#handoff)             | Package the current session's goal, findings, decisions, and branch context into a crisp brief and dispatch a fresh worktree run |
+
+### Layer 2: Execution (`kind: execution`)
+
+#### Change code
 
 | Playbook                                | Use it when                                                      |
 | --------------------------------------- | ---------------------------------------------------------------- |
@@ -21,7 +30,7 @@ mf-mode playbooks verify --all      # shape and references check
 | [visual-parity](#visual-parity)         | Pixel-exact ui equivalence between two implementations           |
 | [authoring-a-skill](#authoring-a-skill) | Writing or editing a SKILL.md                                    |
 
-### Understand before changing
+#### Understand before changing
 
 | Playbook                                | Use it when                                                                                                        |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -30,7 +39,7 @@ mf-mode playbooks verify --all      # shape and references check
 | [runtime-forensics](#runtime-forensics) | Diagnose a live symptom (leak, idle-cpu spin, glitch) from instrumentation                                         |
 | [trace-forensics](#trace-forensics)     | Diagnose a captured profiling artifact (cpuprofile, trace, spindump, heap snapshot)                                |
 
-### Plan, measure, experiment
+#### Plan, measure, experiment
 
 | Playbook                              | Use it when                                                                                                                                        |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -38,29 +47,29 @@ mf-mode playbooks verify --all      # shape and references check
 | [hillclimb](#hillclimb)               | Sustained, scientific improvement of one metric against a target, looping hypotheses with before/after measurement and one commit per accepted win |
 | [eval](#eval)                         | Test how a skill or prompt change affects agent behavior, blinded                                                                                  |
 
-### Run long or unattended
+#### Run long or unattended
 
-| Playbook                          | Use it when                                               |
-| --------------------------------- | --------------------------------------------------------- |
-| [autonomous-run](#autonomous-run) | Drive a long task to completion without stopping          |
-| [pause-safely](#pause-safely)     | Suspend in-flight work cleanly so it can be resumed later |
-| [session-pickup](#session-pickup) | Resume or take over a prior agent's in-flight work        |
+| Playbook                          | Use it when                                      |
+| --------------------------------- | ------------------------------------------------ |
+| [autonomous-run](#autonomous-run) | Drive a long task to completion without stopping |
 
-### Get a PR merged
+#### Get a PR merged
 
-| Playbook                            | Use it when                                                                                                                                                      |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [opening-a-pr](#opening-a-pr)       | Open a ready pr from small ordered commits with a conventional commits title and a body that passes mf-mode pr check. invoked at the end of every other playbook |
-| [babysit](#babysit)                 | Drive a pr or a stack to merge-ready: conflicts, review threads, ci                                                                                              |
-| [shipping](#shipping)               | Independently verify a green stack, then land the contiguous verified run bottom-up through github by default or origin when available                           |
-| [autopilot-full](#autopilot-full)   | Run independent prs to merged with one owner per pr. a swarm verifies each code-ready head, and every later change to the patch gets a fresh check               |
-| [autopilot-stack](#autopilot-stack) | Autopilot-full without the merge. build and verify prs for the operator to review and land, stacking a pr only on a pr it builds on                              |
+| Playbook                            | Use it when                                                                                                                                        |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [babysit](#babysit)                 | Drive a pr or a stack to merge-ready: conflicts, review threads, ci                                                                                |
+| [shipping](#shipping)               | Independently verify a green stack, then land the contiguous verified run bottom-up through github by default or origin when available             |
+| [autopilot-full](#autopilot-full)   | Run independent prs to merged with one owner per pr. a swarm verifies each code-ready head, and every later change to the patch gets a fresh check |
+| [autopilot-stack](#autopilot-stack) | Autopilot-full without the merge. build and verify prs for the operator to review and land, stacking a pr only on a pr it builds on                |
 
-### Housekeeping
+### Layer 1: Primitives (`kind: primitive`)
 
-| Playbook                              | Use it when                                                                                                     |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [worktree-cleanup](#worktree-cleanup) | Clean up a merged run and close its herdr workspace, or reclaim disk from unused worktrees and stale simulators |
+| Playbook                              | Use it when                                                                                                                                                      |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [issue-intake](#issue-intake)         | Inspect or create a tracking issue via `mf-mode issue` and classify the target execution playbook                                                                |
+| [worktree-setup](#worktree-setup)     | Create a clean git worktree and branch off trunk, bootstrap dependencies, and surface it via `mf-mode workspace open`                                            |
+| [opening-a-pr](#opening-a-pr)         | Open a ready pr from small ordered commits with a conventional commits title and a body that passes mf-mode pr check. invoked at the end of every other playbook |
+| [worktree-cleanup](#worktree-cleanup) | Clean up a merged run and close its surfaced workspace, or reclaim disk from unused worktrees and stale simulators                                               |
 
 ## Picking one
 
@@ -68,8 +77,9 @@ mf-mode playbooks verify --all      # shape and references check
 flowchart TD
     task(["A task arrives"]) --> q1{"Only a question,<br/>nothing to change?"}
     q1 -- yes --> inv["investigation"]
-    q1 -- no --> q2{"Resuming someone<br/>else's work?"}
-    q2 -- yes --> pick["session-pickup"]
+    q1 -- no --> q2{"Handing off or<br/>dispatching a fresh session?"}
+    q2 -- "handoff current context" --> hand["handoff"]
+    q2 -- "launch fresh worktree" --> disp["dispatch-work"]
     q2 -- no --> q3{"What is the work?"}
     q3 -- "a defect" --> bug["bug-fix"]
     q3 -- "new behavior" --> feat["feature"]
@@ -81,24 +91,36 @@ flowchart TD
     q3 -- "none fit, or large" --> fig["mf-mode-figure-it-out"]
 ```
 
-Almost every playbook that changes code ends with [opening-a-pr](#opening-a-pr).
+Almost every playbook that changes code starts with [issue-intake](#issue-intake) and ends with [opening-a-pr](#opening-a-pr).
 
 ## How they connect
 
-An arrow means the playbook's frontmatter lists the other under `playbooks:`. `mf-mode playbooks verify` fails if a listed name does not exist.
+An arrow means the playbook's frontmatter lists the other under `playbooks:`. `mf-playbooks verify` fails if a listed name does not exist.
 
 ```mermaid
 flowchart LR
+    handoff["handoff"] --> dispatch_work["dispatch-work"]
+    dispatch_work --> issue_intake["issue-intake"]
+    dispatch_work --> worktree_setup["worktree-setup"]
     authoring_a_skill["authoring-a-skill"] --> opening_a_pr["opening-a-pr"]
-    bug_fix["bug-fix"] --> opening_a_pr["opening-a-pr"]
-    feature["feature"] --> opening_a_pr["opening-a-pr"]
-    hillclimb["hillclimb"] --> opening_a_pr["opening-a-pr"]
-    perf_issue["perf-issue"] --> opening_a_pr["opening-a-pr"]
-    prototype["prototype"] --> feature["feature"]
-    refactoring["refactoring"] --> opening_a_pr["opening-a-pr"]
+    bug_fix["bug-fix"] --> issue_intake
+    bug_fix --> opening_a_pr
+    feature["feature"] --> issue_intake
+    feature --> opening_a_pr
+    hillclimb["hillclimb"] --> issue_intake
+    hillclimb --> opening_a_pr
+    perf_issue["perf-issue"] --> issue_intake
+    perf_issue --> opening_a_pr
+    prototype["prototype"] --> feature
+    refactoring["refactoring"] --> issue_intake
+    refactoring --> opening_a_pr
     trace_forensics["trace-forensics"] --> runtime_forensics["runtime-forensics"]
-    visual_parity["visual-parity"] --> opening_a_pr["opening-a-pr"]
-    autopilot_stack["autopilot-stack"] -. "runs, minus the merge" .-> autopilot_full["autopilot-full"]
+    visual_parity["visual-parity"] --> issue_intake
+    visual_parity --> opening_a_pr
+    autopilot_full["autopilot-full"] --> opening_a_pr
+    autopilot_full --> babysit["babysit"]
+    autopilot_full --> shipping["shipping"]
+    autopilot_stack["autopilot-stack"] -. "runs, minus the merge" .-> autopilot_full
 ```
 
 ## Getting a change merged
@@ -130,15 +152,35 @@ flowchart TD
 
 ## The playbooks
 
+### dispatch-work
+
+**Launching a fresh orchestrator session for any work type.** _You own the launch._
+
+Run [issue-intake](#issue-intake) to bind the tracking issue and classify the target execution playbook → run [worktree-setup](#worktree-setup) to create and surface a clean worktree → spawn a fresh session via `mf-mode workspace spawn` with a kickoff that loads `/mf-mode`, binds to the issue, and runs `mf-playbooks <target-playbook>`.
+
+Uses: playbook [issue-intake](#issue-intake), playbook [worktree-setup](#worktree-setup).
+
+Reply must contain: the issue id and URL, the target execution playbook, the worktree path and branch, and the spawned workspace id or command confirmation.
+
+### handoff
+
+**Passing active session context to a fresh worktree session (`/mf-mode handoff`).** _You own a clean baton pass._
+
+Distill the session's goal, verified findings, decisions, and next step into a crisp brief → commit a clean checkpoint on a named branch if uncommitted edits should travel → run [dispatch-work](#dispatch-work) with the handoff brief in the kickoff prompt.
+
+Uses: playbook [dispatch-work](#dispatch-work).
+
+Reply must contain: the handoff brief summary, any checkpoint branch and SHA, the tracking issue id, the new worktree path and branch, and the spawned session confirmation.
+
 ### feature
 
 **New or changed behavior.** _You own the design. Plan, review, verify._
 
-Trace the subsystem → `mf-mode-architect` names the data shape → write the throughput checkpoint → delegate the code to a subagent on the `feature` role → verify on the real surface → rebase into small ordered commits → `mf-mode-interrogate` if the design is contested → Opening a PR.
+Run [issue-intake](#issue-intake) (unless already handed a linked issue) → trace the subsystem → `mf-mode-architect` names the data shape → write the throughput checkpoint → delegate the code to a subagent on the `feature` role → verify on the real surface → rebase into small ordered commits → `mf-mode-interrogate` if the design is contested → Opening a PR.
 
 Nothing is built before the data shape is named. A fork you can settle by running something goes to `prototype` instead of a question.
 
-Uses: skill `mf-mode-architect`, skill `mf-mode-arena`, skill `mf-mode-interrogate`, principle `model-the-domain`, principle `sequence-verifiable-units`, principle `separate-before-serializing-shared-state`, playbook [opening-a-pr](#opening-a-pr).
+Uses: skill `mf-mode-architect`, skill `mf-mode-arena`, skill `mf-mode-interrogate`, principle `model-the-domain`, principle `sequence-verifiable-units`, principle `separate-before-serializing-shared-state`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: what you built, what you chose and why, the throughput checkpoint, open decisions. Tables for design alternatives.
 
@@ -146,11 +188,11 @@ Reply must contain: what you built, what you chose and why, the throughput check
 
 **A defect to reproduce, root-cause and fix.** _You own this task. Plan, review, verify._
 
-Reproduce it yourself on the matching surface → binary-search the cause with runtime evidence → plan the fix (`mf-mode-architect` if it crosses a function boundary) → delegate on the `bug-fix` role → verify on the same surface → stage the failing repro before the fix → Opening a PR.
+Run [issue-intake](#issue-intake) (unless already handed a linked issue) → reproduce it yourself on the matching surface → binary-search the cause with runtime evidence → plan the fix (`mf-mode-architect` if it crosses a function boundary) → delegate on the `bug-fix` role → verify on the same surface → stage the failing repro before the fix → Opening a PR.
 
 Every shipped line traces to runtime evidence. A change that "might help" is a hypothesis, not a fix.
 
-Uses: skill `mf-mode-architect`, skill `mf-mode-interrogate`, skill `mf-mode-tdd`, skill `mf-mode-why`, principle `sequence-verifiable-units`, playbook [opening-a-pr](#opening-a-pr).
+Uses: skill `mf-mode-architect`, skill `mf-mode-interrogate`, skill `mf-mode-tdd`, skill `mf-mode-why`, principle `sequence-verifiable-units`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: what was broken, root cause, fix, how you verified. Paste failing-then-passing repro output verbatim.
 
@@ -158,11 +200,11 @@ Reply must contain: what was broken, root cause, fix, how you verified. Paste fa
 
 **Behavior stays, structure changes.** _You own the contract. The structure changes. The behavior does not._
 
-Pin the behavior contract with a characterization test → name the missing structure → name the target shape → subtract before you add → move in small steps that keep the pin green → prove behavior unchanged on the real artifact → confirm reader load went down → small ordered commits.
+Run [issue-intake](#issue-intake) (unless already handed a linked issue) → pin the behavior contract with a characterization test → name the missing structure → name the target shape → subtract before you add → move in small steps that keep the pin green → prove behavior unchanged on the real artifact → confirm reader load went down → small ordered commits.
 
 If the diff does not lower reader load somewhere, it does not ship.
 
-Uses: skill `mf-mode-architect`, skill `mf-mode-figure-it-out`, principle `model-the-domain`, principle `subtract-before-you-add`, principle `foundational-thinking`, principle `sequence-verifiable-units`, principle `redesign-from-first-principles`, principle `minimize-reader-load`, principle `migrate-callers-then-delete-legacy-apis`, principle `laziness-protocol`, principle `prove-it-works`, playbook [opening-a-pr](#opening-a-pr).
+Uses: skill `mf-mode-architect`, skill `mf-mode-figure-it-out`, principle `model-the-domain`, principle `subtract-before-you-add`, principle `foundational-thinking`, principle `sequence-verifiable-units`, principle `redesign-from-first-principles`, principle `minimize-reader-load`, principle `migrate-callers-then-delete-legacy-apis`, principle `laziness-protocol`, principle `prove-it-works`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: the structure that changed, the pin you held it against, the equivalence proof, the reader-load delta, what shipped and what got reverted. No new behavior.
 
@@ -170,11 +212,11 @@ Reply must contain: the structure that changed, the pin you held it against, the
 
 **A measured slowness.** _You own the measurement story. Plan, review, verify the numbers._
 
-Capture and vet a baseline → trace the code to ground hypotheses → plan and delegate the fix on the `perf-issue` role → parse and compare the artifacts → cite the measurement in the PR → Opening a PR.
+Run [issue-intake](#issue-intake) (unless already handed a linked issue) → capture and vet a baseline → trace the code to ground hypotheses → plan and delegate the fix on the `perf-issue` role → parse and compare the artifacts → cite the measurement in the PR → Opening a PR.
 
 No perf ceiling is claimed without running it first.
 
-Uses: skill `mf-mode-architect`, skill `mf-mode-benchmark-checklist`, principle `sequence-verifiable-units`, playbook [opening-a-pr](#opening-a-pr).
+Uses: skill `mf-mode-architect`, skill `mf-mode-benchmark-checklist`, principle `sequence-verifiable-units`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: baseline number, post-fix number, delta, artifact path.
 
@@ -182,11 +224,11 @@ Reply must contain: baseline number, post-fix number, delta, artifact path.
 
 **Two implementations must look pixel-identical.** _You own pixel-exact equivalence. The baseline is the spec. You do not touch it._
 
-Establish a visual regression baseline first → hold the anti-shortcut rules (no harness edits, no baseline tampering) → migrate one component at a time, one owner per worktree → image-diff each one → Opening a PR per component or safe batch.
+Run [issue-intake](#issue-intake) (unless already handed a linked issue) → establish a visual regression baseline first → hold the anti-shortcut rules (no harness edits, no baseline tampering) → migrate one component at a time, one owner per worktree → image-diff each one → Opening a PR per component or safe batch.
 
 The baseline is the spec and is never edited to make a diff pass.
 
-Uses: principle `separate-before-serializing-shared-state`, playbook [opening-a-pr](#opening-a-pr).
+Uses: principle `separate-before-serializing-shared-state`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: components migrated, the diff result for each, the baseline harness location, what's left.
 
@@ -266,11 +308,11 @@ Reply must contain: the plan path, the PR ids with their dependencies and the re
 
 **Sustained improvement of one metric against a target.** _You own the metric and the experiment's integrity. Supervise and review. Delegate the attempts._
 
-Ground the workload and architecture → build and freeze the measurement harness → open a `decision.tsv` log → one hypothesis per iteration with before/after measurement → push past plateaus → stop when the target is met → Opening a PR with accepted wins stacked in order.
+Run [issue-intake](#issue-intake) (unless already handed a linked issue) → ground the workload and architecture → build and freeze the measurement harness → open a `decision.tsv` log → one hypothesis per iteration with before/after measurement → push past plateaus → stop when the target is met → Opening a PR with accepted wins stacked in order.
 
 One commit per accepted win. Rejected attempts are reverted, never left to ride.
 
-Uses: skill `mf-mode-benchmark-checklist`, skill `mf-mode-show-me-your-work`, principle `guard-the-context-window`, principle `build-the-lever`, principle `sequence-verifiable-units`, principle `laziness-protocol`, principle `prove-it-works`, principle `separate-before-serializing-shared-state`, playbook [opening-a-pr](#opening-a-pr).
+Uses: skill `mf-mode-benchmark-checklist`, skill `mf-mode-show-me-your-work`, principle `guard-the-context-window`, principle `build-the-lever`, principle `sequence-verifiable-units`, principle `laziness-protocol`, principle `prove-it-works`, principle `separate-before-serializing-shared-state`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: the metric and target, baseline to final with the percent delta, iterations run (kept vs reverted), each accepted fix on one line, the `decision.tsv` path, and .
 
@@ -298,27 +340,21 @@ Uses: skill `mf-mode`, skill `mf-mode-show-me-your-work`, principle `sequence-ve
 
 Reply must contain: the exit condition, iterations run, what landed, what was discarded, final predicate state.
 
-### pause-safely
+### issue-intake
 
-**Suspending in-flight work so it can be resumed later.** _You own a clean stop. Leave a checkpoint a cold-start agent can resume from._
+**Inspecting or creating a tracking issue and classifying the task.** _You own the tracking record and task classification._
 
-Stop at a safe boundary → take no irreversible action → commit uncommitted edits as one `wip:` commit → write a resume note off-context.
+Fetch trunk → inspect an existing issue with `mf-mode issue view <id>` or create one with `mf-mode issue create` (halt and ask the user if no issue provider is configured; never run tracker CLIs directly) → classify the task into its target execution playbook (`feature`, `bug-fix`, `refactoring`, `perf-issue`, `visual-parity`, `hillclimb`).
 
-The checkpoint must let a cold-start agent resume.
+Reply must contain: the issue id and URL, the classified execution playbook, and any missing context or halt reason.
 
-Reply must contain: where you are in the loop, what's on disk versus still in your head (paths, no diff dumps), the commits you made and whether the tree is clean, and the first ac.
+### worktree-setup
 
-### session-pickup
+**Creating and surfacing an isolated git worktree off trunk.** _You own the isolated workspace._
 
-**Taking over or resuming a prior agent's work.** _You own the resume point. Read the prior trail, don't redo it._
+Symmetric pair to [worktree-cleanup](#worktree-cleanup). Fetch trunk → create a clean branch (`feat/<slug>`, `fix/<slug>`, `refactor/<slug>`) and worktree off `origin/<trunk>` → bootstrap dependencies if needed → surface it via `mf-mode workspace open --cwd <path> --label <branch>`. Never invoke terminal-multiplexer CLIs directly.
 
-Read the prior trail → diff done versus pending → name the resume point → route the remaining work to the matching playbook → verify inherited claims against the original goal.
-
-Do not redo completed work; a "verify from scratch" pass means you distrust the trail.
-
-Uses: skill `mf-mode`, principle `guard-the-context-window`, principle `prove-it-works`.
-
-Reply must contain: where the prior agent stopped, what you inherited vs redid (ideally nothing redone), the resume point, and the outcome.
+Reply must contain: the worktree path, branch name, base commit, bootstrap status, and the surfaced workspace id or provider message.
 
 ### opening-a-pr
 
@@ -354,7 +390,7 @@ Honor the operator's gates → spawn one isolated owner per PR → run owners in
 
 You own the verdicts, never the PRs.
 
-Uses: skill `mf-mode-ketchup`, skill `mf-mode-no-comments`, skill `mf-mode-show-me-your-work`, skill `mf-mode-swarm`.
+Uses: skill `mf-mode-ketchup`, skill `mf-mode-no-comments`, skill `mf-mode-show-me-your-work`, skill `mf-mode-swarm`, playbook [opening-a-pr](#opening-a-pr), playbook [babysit](#babysit), playbook [shipping](#shipping).
 
 Reply must contain: catch the operator up per the mf-mode-ketchup skill, covering each PR's state and verdict, what merged, countersigns and why, open operator gates, and parke.
 
@@ -372,9 +408,9 @@ Reply must contain: list each PR with its verdict, in place of what merged.
 
 **Cleaning up a merged run or reclaiming disk from unused worktrees and stale simulators.**
 
-Run `bash .agents/skills/mf-mode/scripts/worktree-audit.sh` and cross-check pinned and active chats before deleting anything. For post-merge cleanup, verify the PR and branch tips, then remove the worktree and its branches. Keep assets branches referenced by merged PR bodies. For a sweep, keep branch refs and reclaim only the confirmed worktrees, simulators, and caches in scope. Verify the cleanup before closing any matching herdr workspace.
+Run `bash .agents/skills/mf-mode/scripts/worktree-audit.sh` and cross-check pinned and active chats before deleting anything. For post-merge cleanup, verify the PR and branch tips, then remove the worktree and its branches. Keep assets branches referenced by merged PR bodies. For a sweep, keep branch refs and reclaim only the confirmed worktrees, simulators, and caches in scope. Verify the cleanup before closing any matching workspace via `mf-mode workspace close`.
 
-Reply must contain the scope, gates checked, verified removals, and the reason for every skipped step. For a sweep, include disk space before and after. For a scheduled self-close, include the log path.
+Reply must contain the scope, gates checked, verified removals, and the reason for every skipped step. For a sweep, include disk space before and after.
 
 ## Where playbooks come from
 

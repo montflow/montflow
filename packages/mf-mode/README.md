@@ -7,14 +7,15 @@ subagents, checks its own work, and replies in a fixed format.
 This package ships everything mf-mode needs, and the `mf-mode` CLI that makes its
 mechanical decisions and reads its principle and playbook stores:
 
-| What                                                                | Where it is installed                                    | Installed by        |
-| ------------------------------------------------------------------- | -------------------------------------------------------- | ------------------- |
-| The `mf-mode` skill and 34 `mf-mode-*` skills                       | `.agents/skills/`                                        | `mf-mode doctor`    |
-| `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                            | `mf-mode doctor`    |
-| `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                            | `mf-mode doctor`    |
-| 24 principles                                                       | `.agents/@montflow/principles/`                          | `mf-mode doctor`    |
-| 22 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                           | `mf-mode doctor`    |
-| Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored) | `mf-mode roles set` |
+| What                                                                | Where it is installed                                                         | Installed by               |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------- |
+| The `mf-mode` skill and 36 `mf-mode-*` skills                       | `.agents/skills/`                                                             | `mf-mode doctor`           |
+| `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                                 | `mf-mode doctor`           |
+| `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                                 | `mf-mode doctor`           |
+| 24 principles                                                       | `.agents/@montflow/principles/`                                               | `mf-mode doctor`           |
+| 22 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                                | `mf-mode doctor`           |
+| Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored)                      | `mf-mode roles set`        |
+| Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `.agents/@montflow/mode/workspace.json` | `mf-mode workspace verify` |
 
 Installing montflow with the [setup prompt](../../README.md#setup-prompt) installs
 all of it with one `mf-mode doctor`.
@@ -36,7 +37,7 @@ plain prompting is cheaper.
 ```mermaid
 flowchart TD
     start(["/mf-mode {task}"]) --> goal["States the goal and the<br/>smallest change that meets it"]
-    goal --> match{"Which playbook fits?<br/>(mf-mode playbooks list)"}
+    goal --> match{"Which playbook fits?<br/>(mf-playbooks list)"}
     match -- "bug-fix, feature, refactoring, …" --> steps["Copies the playbook's steps<br/>into its todo list"]
     match -- "none, or a large job" --> figure["mf-mode-figure-it-out<br/>plans the work first"]
     figure --> steps
@@ -218,8 +219,8 @@ Installing them is `mf-mode doctor`.
 .agents/@montflow/playbooks/<name>/PLAYBOOK.md
 ```
 
-Agents read both only through `mf-mode principles show` and
-`mf-mode playbooks show`, never by path, so a repository can change what they
+Agents read both only through `mf-principles <a,b>` and
+`mf-playbooks <a,b>`, never by path, so a repository can change what they
 read without editing the shipped copies (see [Extensions](#extensions)).
 
 A **principle** is a short conditional rule ("Apply when debugging. Fix the
@@ -239,12 +240,12 @@ A **playbook** is a procedure run end to end: frontmatter `name` and
 | `playbooks`  | `.agents/@montflow/playbooks/<name>/PLAYBOOK.md`   |
 
 ```bash
-mf-mode principles list [--human] [--verbose] [--dir <root>]  # `<name>: <description>`
-mf-mode principles show <name> [--dir <root>]                 # a source= line, then the resolved PRINCIPLE.md
-mf-mode principles verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
-mf-mode playbooks list [--human] [--verbose] [--dir <root>]
-mf-mode playbooks show <name> [--dir <root>]                  # a source= line, then the resolved PLAYBOOK.md
-mf-mode playbooks verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
+mf-principles list [--human] [--verbose] [--dir <root>]  # `<name>: <description>`
+mf-principles <a,b> [--dir <root>]                       # body-only (batch supported)
+mf-principles verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
+mf-playbooks list [--human] [--verbose] [--dir <root>]
+mf-playbooks <a,b> [--dir <root>]                        # body-only + required-context footer (batch supported)
+mf-playbooks verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
 ```
 
 A locally edited shipped file is `stale` and `doctor` overwrites it; a
@@ -257,8 +258,8 @@ A repository that uses mf-mode changes a shipped playbook or principle, or adds
 its own, in an extension store it owns and commits:
 
 ```
-.agents/@montflow/mf-mode/extensions/playbooks/<name>/PLAYBOOK.md
-.agents/@montflow/mf-mode/extensions/principles/<name>/PRINCIPLE.md
+.agents/@montflow/playbooks/extensions/<name>/PLAYBOOK.md
+.agents/@montflow/principles/extensions/<name>/PRINCIPLE.md
 ```
 
 `doctor` never writes, repairs or deletes anything there, and the generated
@@ -297,7 +298,7 @@ behavior through an extension instead.
 
 ```bash
 mf-mode doctor [--check] [--dir <root>]                 # install or check the skills, profiles, principles and playbooks
-mf-mode verify [--human] [--verbose] [--dir <root>]         # roles, principles and playbooks in one run; non-zero on any error
+mf-mode verify [--human] [--verbose] [--dir <root>]         # roles, workspace config, principles and playbooks in one run; non-zero on any error
 mf-mode roles [--human] [--dir <root>]                  # = roles show
 mf-mode roles show [--human] [--dir <root>]             # every role: its seats, or `default`
 mf-mode roles set <role> --seat <spec> [--seat <spec>…]  # spec: harness:model[:effort],… in preference order
@@ -309,7 +310,25 @@ mf-mode report <trace> [--out <dir>] [--title <t>] [--browser <path>] [--no-imag
 mf-mode pr template                                     # the PR body skeleton
 mf-mode pr check --body-file <file> [--title <t>] [--human]   # errors exit non-zero; hints never do
 mf-mode pr attach <file>... [--branch <b>] [--remote <r>] [--repo owner/name]
+mf-mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
+mf-mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
+mf-mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
+mf-mode workspace spawn --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--command <c>] [--arg <a>...] [--prompt <p>] [--focus] [--space <s>] [--dry-run]
+mf-mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
+mf-mode workspace bootstrap [--cwd <p>] [--dry-run]              # run configured worktree.bootstrap steps inside worktree.shell
+mf-mode issue [resolve] [--human] [--verbose] [--dir <root>]      # active issue-tracker provider and slot readiness
+mf-mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
+mf-mode issue view <id> [--repo <r>] [--json] [--human] [--dry-run]
 ```
+
+### Workspace and issue-tracker providers
+
+Playbooks stay 100% tool-agnostic by delegating workspace management (`mf-mode workspace open|spawn|close|resolve`) and issue tracking (`mf-mode issue create|view|resolve`) to a merged config:
+
+- Global personal default: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`)
+- Repo config (git-tracked, project-specific): `.agents/@montflow/mode/workspace.json`
+
+Repo fields merge over global defaults. Both files support `extends` (built-in presets `herdr-app`, `herdr-tui`, `github`, `linear`, or another JSON file path), per-slot custom script overrides, and `worktree` (`shell` + `bootstrap` commands that run automatically inside newly created worktrees before any workspace opens or agent starts). `workspace open` and `workspace spawn` validate `--name` at the CLI boundary with Effect Schema (`<slug>` or `<issue-number>/<slug>`); adapters stay format-agnostic. The `herdr-app` preset creates a dedicated new space in both topologies: `herdr-app do space.new --name <name> --folder <cwd>` when local `herdr-app.sock` exists, or `hc run --label herdr.space=<fresh-id>` over SSH (never reusing the caller's `main` space; in remote SSH mode, Herdr App derives the adopted space's display name from the terminal folder because `herdr-core 0.1.23` has no remote space-name label). When neither file exists (or a required domain is missing), `mf-mode` exits non-zero with a `HALT:` instruction pointing to the `mf-mode-workspace-configuration-setup` skill. See `mf-mode-workspace-provider` to author custom provider scripts.
 
 `resolve` prints one line per seat. Each ends with `next=`, the one thing to do:
 

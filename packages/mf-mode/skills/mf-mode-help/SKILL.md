@@ -112,7 +112,7 @@ Close calls:
 - `/mf-mode-how` explains what the code does. `/mf-mode-why` explains the reasons. `/mf-mode-teach` runs one or both and explains the result plainly.
 - `/mf-mode-arena` gives every worker the same brief and merges the best parts. `/mf-mode-swarm` splits work into slices or a race and returns one report.
 - `/mf-mode-interrogate` reviews the diff. `/mf-mode-blast-radius` looks for breakage outside the diff and proves the one fact that makes the change safe.
-- `/mf-mode-recall` rebuilds context across recent chats. `/mf-mode-ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
+- `/mf-mode-recall` rebuilds context across recent chats. `/mf-mode-ketchup` covers only this chat since the user's last message. Passing active context to a fresh worktree session is `/mf-mode handoff`.
 - `/mf-mode-figure-it-out` designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
 
 Not in mfstack:
@@ -127,16 +127,16 @@ Playbooks are step lists inside `/mf-mode`, not skills, so they have no slash co
 
 - "babysit this pr" or "check on pr 123" runs Babysit. It drives the PR to merge-ready and stops there. It doesn't merge unless the user asks to merge, land, or ship.
 - "land the stack" runs Shipping.
-- "take over this branch" runs Session pickup.
-- "pause safely" runs Pause safely.
+- `/mf-mode handoff` runs Handoff to package this session and dispatch a fresh worktree session.
+- "dispatch this issue" runs Dispatch work.
 - "full autopilot on this queue" runs Autopilot-full. "autopilot, don't merge" runs Autopilot-stack.
 - "run the eval playbook" runs Eval.
 
-Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf-mode playbooks list` lists every playbook.
+Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf-playbooks list` lists every playbook.
 
-mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the Multi-phase plan playbook (`mf-mode playbooks show multi-phase-plan`), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
+mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the Multi-phase plan playbook (`mf-playbooks multi-phase-plan`), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
 
-Principles are one-rule documents in the principles store that `/mf-mode` reads and cites in its replies. The user rarely asks for one. They steer with the names instead, as in "apply prove it works. show me the real output." `mf-mode principles list` lists them, and `mf-mode principles show <name>` prints one.
+Principles are one-rule documents in the principles store that `/mf-mode` reads and cites in its replies. The user rarely asks for one. They steer with the names instead, as in "apply prove it works. show me the real output." `mf-principles list` lists them, and `mf-principles <name>` (or `mf-principles a,b`) prints one or more.
 
 ## Fix a run that went wrong
 

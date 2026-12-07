@@ -117,11 +117,11 @@ reports drift without writing. `verify` checks the shape of every file.
 mf-mode is a loop an agent runs over those stores:
 
 1. Restate the goal and the smallest change that meets it.
-2. Match a playbook (`mf-mode playbooks list`, `mf-mode playbooks show <name>`) and copy
+2. Match a playbook (`mf-playbooks list`, `mf-playbooks <name>`) and copy
    its steps into the todo list.
 3. Route work to `mf-mode-*` skills by trigger: architect, swarm, arena,
    interrogate, unslop, no-comments and others.
-4. Read each principle it applies (`mf-mode principles show <name>`) and cite it in
+4. Read each principle it applies (`mf-principles <a,b>`) and cite it in
    the reply.
 5. Delegate to subagents. `mf-mode roles resolve <role>` says which harness
    and model run each one, and `mf-mode dispatch` runs a seat on another
@@ -141,7 +141,9 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | `mf-profiles` | `.agents/@montflow/profiles` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete`, `version` |
 | `mf-reviews` | `.agents/@montflow/reviews` | `doctor`, `list`, `show`, `verify`, `create` (`new`), `resume`, `version` |
 | `mf-references` | `.agents/@montflow/references` | `doctor`, `list`, `show`, `verify`, `add`, `update`, `sync`, `status`, `remove`, `version` |
-| `mf-mode` | `.agents/@montflow/principles`, `.agents/@montflow/playbooks`, `.agents/@montflow/mf-mode/extensions` (repo-owned, committed), `.agents/@montflow/mode/roles.json` (per user, git-ignored) | `doctor`, `verify`, `principles` (`list`, `show`, `verify`), `playbooks` (`list`, `show`, `verify`), `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `dispatch`, `version` |
+| `mf-principles` | `.agents/@montflow/principles`, `.agents/@montflow/principles/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify`, `version` |
+| `mf-playbooks` | `.agents/@montflow/playbooks`, `.agents/@montflow/playbooks/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify`, `version` |
+| `mf-mode` | `.agents/@montflow/mode/roles.json` (per user, git-ignored), `.agents/@montflow/mode/workspace.json` | `doctor`, `verify`, `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `workspace` (`open`, `spawn`, `close`, `resolve`, `verify`), `issue` (`create`, `view`, `resolve`), `dispatch`, `report`, `pr` (`template`, `check`, `attach`), `version` |
 | `mf-model-fallback` | model fallback chains | `status`, `show`, `models`, `set`, `migrate`, `verify`, `doctor`, `remove` |
 
 Each CLI prints its own usage: `bun run --cwd packages/<pkg> cli --help`.

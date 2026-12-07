@@ -301,22 +301,24 @@ feat/
 /.agents/@montflow/playbooks/autopilot-stack/
 /.agents/@montflow/playbooks/babysit/
 /.agents/@montflow/playbooks/bug-fix/
+/.agents/@montflow/playbooks/dispatch-work/
 /.agents/@montflow/playbooks/eval/
 /.agents/@montflow/playbooks/feature/
+/.agents/@montflow/playbooks/handoff/
 /.agents/@montflow/playbooks/hillclimb/
 /.agents/@montflow/playbooks/investigation/
+/.agents/@montflow/playbooks/issue-intake/
 /.agents/@montflow/playbooks/multi-phase-plan/
 /.agents/@montflow/playbooks/opening-a-pr/
-/.agents/@montflow/playbooks/pause-safely/
 /.agents/@montflow/playbooks/perf-issue/
 /.agents/@montflow/playbooks/prototype/
 /.agents/@montflow/playbooks/refactoring/
 /.agents/@montflow/playbooks/runtime-forensics/
-/.agents/@montflow/playbooks/session-pickup/
 /.agents/@montflow/playbooks/shipping/
 /.agents/@montflow/playbooks/trace-forensics/
 /.agents/@montflow/playbooks/visual-parity/
 /.agents/@montflow/playbooks/worktree-cleanup/
+/.agents/@montflow/playbooks/worktree-setup/
 /.agents/@montflow/principles/attack-the-premise/
 /.agents/@montflow/principles/boundary-discipline/
 /.agents/@montflow/principles/build-the-lever/
@@ -378,6 +380,8 @@ feat/
 /.agents/skills/mf-mode-typescript-best-practices/
 /.agents/skills/mf-mode-unslop/
 /.agents/skills/mf-mode-why/
+/.agents/skills/mf-mode-workspace-configuration-setup/
+/.agents/skills/mf-mode-workspace-provider/
 # mf-model-fallback
 /.agents/@montflow/prompts/mf-model-fallback-setup.json
 # mf-profiles

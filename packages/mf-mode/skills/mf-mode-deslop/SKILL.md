@@ -53,6 +53,6 @@ Report the count per category, each item you kept on purpose with its reason, an
 
 - [mf-mode-no-comments](../mf-mode-no-comments/SKILL.md) judges comments before review.
 - [mf-mode-unslop](../mf-mode-unslop/SKILL.md) covers prose.
-- `mf-mode principles show boundary-discipline` says where guards belong.
-- `mf-mode principles show type-system-discipline` covers type escapes.
-- `mf-mode principles show minimize-reader-load` covers one-caller wrappers.
+- `mf-principles boundary-discipline` says where guards belong.
+- `mf-principles type-system-discipline` covers type escapes.
+- `mf-principles minimize-reader-load` covers one-caller wrappers.

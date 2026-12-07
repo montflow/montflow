@@ -6,15 +6,13 @@ import packageJson from '../../../package.json' with { type: 'json' };
 import * as Roles from '../../modules/roles/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Renderers from './renderers.apps.module.js';
-import * as PlaybookEngines from './playbook-engines.apps.module.js';
-import * as PlaybookRenderers from './playbook-renderers.apps.module.js';
-import * as PrincipleEngines from './principle-engines.apps.module.js';
-import * as PrincipleRenderers from './principle-renderers.apps.module.js';
 import * as Pr from '../../modules/pr/index.js';
 import * as PrEngines from './pr-engines.apps.module.js';
 import * as PrRenderers from './pr-renderers.apps.module.js';
 import * as ReportEngines from './report-engines.apps.module.js';
 import * as ReportRenderers from './report-renderers.apps.module.js';
+import * as WorkspaceEngines from './workspace-engines.apps.module.js';
+import * as WorkspaceRenderers from './workspace-renderers.apps.module.js';
 
 /**
  * The `mf-mode` binary's command tree, built with `effect/cli`.
@@ -49,19 +47,22 @@ export const COMMANDS = [
   'roles resolve',
   'dispatch',
   'verify',
-  'principles',
-  'principles list',
-  'principles show',
-  'principles verify',
-  'playbooks',
-  'playbooks list',
-  'playbooks show',
-  'playbooks verify',
   'report',
   'pr',
   'pr template',
   'pr check',
   'pr attach',
+  'workspace',
+  'workspace open',
+  'workspace spawn',
+  'workspace close',
+  'workspace bootstrap',
+  'workspace resolve',
+  'workspace verify',
+  'issue',
+  'issue create',
+  'issue view',
+  'issue resolve',
   'version',
 ] as const;
 
@@ -194,123 +195,6 @@ export const writeRaw = (text: string): Effect.Effect<void> =>
     process.stdout.write(text);
   });
 
-interface StoreCommandSpec<Row, Report, Services> {
-  /** Singular noun, for descriptions: `principle`, `playbook`. */
-  readonly noun: string;
-  /** The store's name, which is also the subcommand: `principles`, `playbooks`. */
-  readonly name: string;
-  /** Caller form named in fix-it text. */
-  readonly invocation: string;
-  readonly engines: {
-    readonly list: (root: string) => Effect.Effect<ReadonlyArray<Row>, string, Services>;
-    readonly show: (
-      root: string,
-      name: string,
-      invocation: string,
-    ) => Effect.Effect<string, string, Services>;
-    readonly verify: (
-      root: string,
-      options: { name?: string | undefined; all?: boolean | undefined; invocation: string },
-    ) => Effect.Effect<Report & { readonly issueCount: number }, string, Services>;
-  };
-  readonly renderers: {
-    readonly list: (
-      rows: ReadonlyArray<Row>,
-      options: { human: boolean; verbose: boolean },
-    ) => string;
-    readonly verify: (report: Report, options: { human: boolean; verbose: boolean }) => string;
-  };
-}
-
-/**
- * The `list`, `show`, and `verify` subcommands of one markdown store. The
- * principle and playbook stores differ only in their engines and renderers.
- * Each reads the repo's extension store first, then the shipped store.
- */
-const storeCommand = <Row, Report, Services>(spec: StoreCommandSpec<Row, Report, Services>) => {
-  const nameArgument = Argument.String('name').pipe(
-    Argument.withDescription(
-      `${spec.noun[0]?.toUpperCase()}${spec.noun.slice(1)} name (the directory slug).`,
-    ),
-  );
-  const listSub = Command.make(
-    'list',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    (config) =>
-      spec.engines.list(rootOf(config.dir)).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (rows) => Console.log(spec.renderers.list(rows, config)),
-        }),
-      ),
-  ).pipe(
-    Command.withDescription(
-      `Print the index: one \`<name>: <description>\` line per ${spec.noun}. A row from the extension store ends in its \`source=\`.`,
-    ),
-  );
-  const showSub = Command.make('show', { name: nameArgument, dir: dirFlag }, (config) =>
-    spec.engines
-      .show(rootOf(config.dir), config.name, spec.invocation)
-      .pipe(Effect.matchEffect({ onFailure: refuse, onSuccess: writeRaw })),
-  ).pipe(
-    Command.withDescription(
-      `Print one ${spec.noun}: a \`source=\` line naming where it came from, then the document. The repo's extension in .agents/@montflow/mf-mode/extensions/${spec.name} wins over the shipped copy.`,
-    ),
-  );
-  const verifySub = Command.make(
-    'verify',
-    {
-      name: Argument.String('name').pipe(
-        Argument.withDescription(
-          `${spec.noun[0]?.toUpperCase()}${spec.noun.slice(1)} name. Omit to verify the whole store.`,
-        ),
-        Argument.optional,
-      ),
-      all: optionalBoolean('all', `Verify every ${spec.noun}, shipped and extension.`),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
-    },
-    (config) =>
-      Effect.gen(function* () {
-        const report = yield* spec.engines.verify(rootOf(config.dir), {
-          name: Option.getOrUndefined(config.name),
-          all: config.all,
-          invocation: spec.invocation,
-        });
-        yield* Console.log(spec.renderers.verify(report, config));
-        // Warnings do not fail: only an error-severity finding does.
-        if (report.issueCount > 0) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      `Mechanically verify ${spec.noun} files, shipped and extension. Non-zero on any error.`,
-    ),
-  );
-  return Command.make(spec.name).pipe(
-    Command.withDescription(
-      `Inspect and verify the ${spec.name}: the repo's extensions in .agents/@montflow/mf-mode/extensions/${spec.name} first, then the shipped copies in .agents/@montflow/${spec.name}. \`list\`, \`show\`, \`verify\`.`,
-    ),
-    Command.withSubcommands([listSub, showSub, verifySub]),
-  );
-};
-
-const principlesCommand = storeCommand({
-  noun: 'principle',
-  name: 'principles',
-  invocation: `${INVOCATION} principles`,
-  engines: PrincipleEngines,
-  renderers: PrincipleRenderers,
-});
-
-const playbooksCommand = storeCommand({
-  noun: 'playbook',
-  name: 'playbooks',
-  invocation: `${INVOCATION} playbooks`,
-  engines: PlaybookEngines,
-  renderers: PlaybookRenderers,
-});
-
 const doctorCommand = Command.make(
   'doctor',
   {
@@ -330,10 +214,10 @@ const doctorCommand = Command.make(
 );
 
 /**
- * `verify`: every store the binary owns, in one run: the roles file, then the
- * principles, then the playbooks (which resolve against the other two). Each
- * section prints under a `section=<name>` line; the exit code is non-zero when
- * any section has an error or cannot be read.
+ * `verify`: every config store this binary owns, in one run: the roles file
+ * and workspace config. Principles and playbooks verify through `mf-principles`
+ * and `mf-playbooks`. Each section prints under a `section=<name>` line; the
+ * exit code is non-zero when any section has an error or cannot be read.
  */
 const verifyAllCommand = Command.make(
   'verify',
@@ -360,27 +244,11 @@ const verifyAllCommand = Command.make(
           ),
         },
         {
-          name: 'principles',
-          run: PrincipleEngines.verify(root, {
-            all: true,
-            invocation: `${INVOCATION} principles`,
-          }).pipe(
+          name: 'workspace',
+          run: WorkspaceEngines.verify(root, { allowUnconfigured: true }).pipe(
             Effect.map((report) => ({
-              text: PrincipleRenderers.verify(report, config),
-              errors: report.issueCount,
-            })),
-            Effect.provide(Engines.Live),
-          ),
-        },
-        {
-          name: 'playbooks',
-          run: PlaybookEngines.verify(root, {
-            all: true,
-            invocation: `${INVOCATION} playbooks`,
-          }).pipe(
-            Effect.map((report) => ({
-              text: PlaybookRenderers.verify(report, config),
-              errors: report.issueCount,
+              text: WorkspaceRenderers.verify(report, config),
+              errors: report.errorCount,
             })),
             Effect.provide(Engines.Live),
           ),
@@ -399,7 +267,7 @@ const verifyAllCommand = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    'Verify everything mf-mode owns: roles, principles, and playbooks. Non-zero on any error.',
+    'Verify everything mf-mode owns: roles and workspace config. Non-zero on any error.',
   ),
 );
 
@@ -551,20 +419,346 @@ const prCommand = Command.make('pr').pipe(
   Command.withSubcommands([prTemplateCommand, prCheckCommand, prAttachCommand]),
 );
 
+const workspaceResolveHandler = (config: {
+  readonly dir: Option.Option<string>;
+  readonly human: boolean;
+  readonly verbose: boolean;
+}) =>
+  WorkspaceEngines.resolveWorkspace(rootOf(config.dir)).pipe(
+    Effect.matchEffect({
+      onFailure: refuse,
+      onSuccess: (resolution) =>
+        Console.log(WorkspaceRenderers.resolveWorkspace(resolution, config)),
+    }),
+  );
+
+const workspaceResolveCommand = Command.make(
+  'resolve',
+  { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
+  workspaceResolveHandler,
+).pipe(
+  Command.withDescription(
+    'Show the active workspace provider, label, source scope, and slot readiness. Halts loudly when unconfigured.',
+  ),
+);
+
+const workspaceVerifyCommand = Command.make(
+  'verify',
+  { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
+  (config) =>
+    Effect.gen(function* () {
+      const report = yield* WorkspaceEngines.verify(rootOf(config.dir));
+      yield* Console.log(WorkspaceRenderers.verify(report, config));
+      if (report.errorCount > 0) yield* exitFailed;
+    }).pipe(Effect.catch(refuse)),
+).pipe(
+  Command.withDescription(
+    'Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. Halts when unconfigured.',
+  ),
+);
+
+const workspaceNameFlag = Flag.String('name').pipe(
+  Flag.withDescription(
+    'Workspace/space name: kebab-case slug (my-worktree) or issue-prefixed (52/my-worktree).',
+  ),
+);
+
+const worktreeTypeFlag = optionalString(
+  'type',
+  'Worktree type prefix (feat, fix, hotfix, refactor, chore, docs, test, perf). Defaults to feat when --cwd is omitted.',
+);
+
+const worktreeBaseFlag = optionalString(
+  'base',
+  'Base git ref when auto-creating the canonical worktree. Defaults to origin/main.',
+);
+
+const workspaceOpenCommand = Command.make(
+  'open',
+  {
+    name: workspaceNameFlag,
+    type: worktreeTypeFlag,
+    base: worktreeBaseFlag,
+    cwd: optionalString(
+      'cwd',
+      'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
+    ),
+    focus: optionalBoolean('focus', 'Focus the opened workspace (default: keep current focus).'),
+    space: optionalString(
+      'space',
+      'Optional existing space id to join (default: create a new space).',
+    ),
+    noBootstrap: optionalBoolean(
+      'no-bootstrap',
+      'Skip configured worktree.bootstrap steps after creating a new worktree.',
+    ),
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.workspaceOpen(rootOf(config.dir), {
+      cwd: Option.getOrUndefined(config.cwd),
+      name: config.name,
+      type: Option.getOrUndefined(config.type),
+      base: Option.getOrUndefined(config.base),
+      focus: config.focus,
+      space: Option.getOrUndefined(config.space),
+      noBootstrap: config.noBootstrap,
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
+  ),
+);
+
+const workspaceSpawnCommand = Command.make(
+  'spawn',
+  {
+    name: workspaceNameFlag,
+    type: worktreeTypeFlag,
+    base: worktreeBaseFlag,
+    cwd: optionalString(
+      'cwd',
+      'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
+    ),
+    command: optionalString('command', 'Interactive agent or command to launch.'),
+    arg: Flag.String('arg').pipe(
+      Flag.withDescription('Argument forwarded to the launched command. Repeatable.'),
+      Flag.between(0, 64),
+    ),
+    prompt: optionalString('prompt', 'Optional initial prompt passed to the launched agent.'),
+    focus: optionalBoolean('focus', 'Focus the spawned terminal/workspace.'),
+    space: optionalString(
+      'space',
+      'Optional existing space id to join (default: create a new space).',
+    ),
+    noBootstrap: optionalBoolean(
+      'no-bootstrap',
+      'Skip configured worktree.bootstrap steps after creating a new worktree.',
+    ),
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.workspaceSpawn(rootOf(config.dir), {
+      cwd: Option.getOrUndefined(config.cwd),
+      name: config.name,
+      type: Option.getOrUndefined(config.type),
+      base: Option.getOrUndefined(config.base),
+      command: Option.getOrUndefined(config.command),
+      args: config.arg,
+      prompt: Option.getOrUndefined(config.prompt),
+      focus: config.focus,
+      space: Option.getOrUndefined(config.space),
+      noBootstrap: config.noBootstrap,
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
+  ),
+);
+
+const workspaceCloseCommand = Command.make(
+  'close',
+  {
+    cwd: optionalString('cwd', 'Target worktree or directory path to match and close.'),
+    id: optionalString('id', 'Explicit workspace or terminal id to close.'),
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.workspaceClose(rootOf(config.dir), {
+      cwd: Option.getOrUndefined(config.cwd),
+      id: Option.getOrUndefined(config.id),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceAction(result)),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).',
+  ),
+);
+
+const workspaceBootstrapCommand = Command.make(
+  'bootstrap',
+  {
+    cwd: optionalString('cwd', 'Target worktree directory. Defaults to workspace root.'),
+    dryRun: optionalBoolean('dry-run', 'Print planned bootstrap commands without running them.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.workspaceBootstrap(rootOf(config.dir), {
+      cwd: Option.getOrUndefined(config.cwd),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) => Console.log(WorkspaceRenderers.workspaceBootstrap(result)),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree.',
+  ),
+);
+
+const workspaceCommand = Command.make('workspace', showConfig, workspaceResolveHandler).pipe(
+  Command.withDescription(
+    'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json.',
+  ),
+  Command.withSubcommands([
+    workspaceOpenCommand,
+    workspaceSpawnCommand,
+    workspaceCloseCommand,
+    workspaceBootstrapCommand,
+    workspaceResolveCommand,
+    workspaceVerifyCommand,
+  ]),
+);
+
+const issueResolveHandler = (config: {
+  readonly dir: Option.Option<string>;
+  readonly human: boolean;
+  readonly verbose: boolean;
+}) =>
+  WorkspaceEngines.resolveIssue(rootOf(config.dir)).pipe(
+    Effect.matchEffect({
+      onFailure: refuse,
+      onSuccess: (resolution) => Console.log(WorkspaceRenderers.resolveIssue(resolution, config)),
+    }),
+  );
+
+const issueResolveCommand = Command.make(
+  'resolve',
+  { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
+  issueResolveHandler,
+).pipe(
+  Command.withDescription(
+    'Show the active issue-tracker provider, label, source scope, and slot readiness. Halts loudly when unconfigured.',
+  ),
+);
+
+const issueCreateCommand = Command.make(
+  'create',
+  {
+    title: Flag.String('title').pipe(Flag.withDescription('Issue title.')),
+    body: optionalString('body', 'Issue description/body text.'),
+    bodyFile: optionalString('body-file', 'Read issue body text from a file.'),
+    label: Flag.String('label').pipe(
+      Flag.withDescription('Issue label. Repeatable.'),
+      Flag.between(0, 32),
+    ),
+    assignee: Flag.String('assignee').pipe(
+      Flag.withDescription('Issue assignee. Repeatable.'),
+      Flag.between(0, 32),
+    ),
+    repo: optionalString('repo', 'Optional repository slug (for example owner/name).'),
+    team: optionalString('team', 'Optional issue-tracker team key (for example ENG).'),
+    json: optionalBoolean('json', 'Print the created issue as JSON.'),
+    human: humanFlag,
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.issueCreate(rootOf(config.dir), {
+      title: config.title,
+      body: Option.getOrUndefined(config.body),
+      bodyFile: Option.getOrUndefined(config.bodyFile),
+      labels: config.label,
+      assignees: config.assignee,
+      repo: Option.getOrUndefined(config.repo),
+      team: Option.getOrUndefined(config.team),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) =>
+          Console.log(
+            WorkspaceRenderers.issueResult(result, {
+              human: config.human,
+              verbose: false,
+              json: config.json,
+            }),
+          ),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Create a tracking issue through the configured issue-tracker provider (`issue.create`). Halts loudly when unconfigured.',
+  ),
+);
+
+const issueViewCommand = Command.make(
+  'view',
+  {
+    id: Argument.String('id').pipe(Argument.withDescription('Issue id, number, or URL.')),
+    repo: optionalString('repo', 'Optional repository slug (for example owner/name).'),
+    json: optionalBoolean('json', 'Print the issue record as JSON.'),
+    human: humanFlag,
+    dryRun: optionalBoolean('dry-run', 'Print the resolved provider command without running it.'),
+    dir: dirFlag,
+  },
+  (config) =>
+    WorkspaceEngines.issueView(rootOf(config.dir), {
+      id: config.id,
+      repo: Option.getOrUndefined(config.repo),
+      dryRun: config.dryRun,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: refuse,
+        onSuccess: (result) =>
+          Console.log(
+            WorkspaceRenderers.issueResult(result, {
+              human: config.human,
+              verbose: false,
+              json: config.json,
+            }),
+          ),
+      }),
+    ),
+).pipe(
+  Command.withDescription(
+    'Read or resolve an existing issue through the configured issue-tracker provider (`issue.view`).',
+  ),
+);
+
+const issueCommand = Command.make('issue', showConfig, issueResolveHandler).pipe(
+  Command.withDescription(
+    'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json.',
+  ),
+  Command.withSubcommands([issueCreateCommand, issueViewCommand, issueResolveCommand]),
+);
+
 /** The root command the binary runs. */
 export const rootCommand = Command.make(INVOCATION).pipe(
   Command.withDescription(
-    'mf-mode: roles and dispatch (which harness and model run delegated work), the principle and playbook stores, run reports, and the PR body standard.',
+    'mf-mode: roles and dispatch, backend-agnostic workspace and issue providers, run reports, and the PR body standard.',
   ),
   Command.withSubcommands([
     doctorCommand,
     rolesCommand,
     dispatchCommand,
     verifyAllCommand,
-    principlesCommand,
-    playbooksCommand,
     reportCommand,
     prCommand,
+    workspaceCommand,
+    issueCommand,
     Cli.versionCommand({ packageRoot: PACKAGE_ROOT, generated: PACKAGE_IDENTITY }),
   ]),
   Command.provide(Engines.Live),
