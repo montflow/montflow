@@ -16,4 +16,3 @@ or the named constructors for known-valid literals.
 
 - Text styling or ANSI escape wrapping — that is `modules/format`, which
   consumes colors through `code`
-- Class-merging or CSS concerns — that is `@montflow/stlx`
