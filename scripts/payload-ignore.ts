@@ -12,6 +12,9 @@
  * tracked. What stays tracked under `.agents/` is what no CLI ships: the
  * standalone skills and montflow's own stores.
  *
+ * It refuses, writing nothing, any line that would ignore the committed
+ * `.claude/skills` link (Claude Code reads `.agents/skills` through it).
+ *
  * `--check` writes nothing and exits 1 when the block is out of date.
  */
 import * as Fs from 'node:fs';
@@ -40,6 +43,15 @@ for (const pkg of packages) {
     // A tree target is a directory; a file target (a prompt) is one file.
     lines.push(entry.kind === 'prompt' ? `/${entry.target}` : `/${entry.target}/`);
   }
+}
+const LINK = '.claude/skills';
+const hides = lines.filter((line) => {
+  const target = line.replace(/^\/+|\/+$/g, '');
+  return !line.startsWith('#') && (target === LINK || LINK.startsWith(`${target}/`));
+});
+if (hides.length > 0) {
+  console.log(`refused .gitignore: ${hides.join(', ')} would ignore ${LINK}`);
+  process.exit(1);
 }
 const block = [BEGIN, ...lines, END].join('\n');
 
