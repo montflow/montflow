@@ -40,6 +40,24 @@ git -C "$M" pull
 `bun install` is required after a pull: workspace dependencies are linked from
 the lockfile. The guide never asks for a global install or an npm package.
 
+## Remove retired review skills
+
+Older checkouts may still have untracked copies of the `mf-reviews-address`
+and `mf-reviews-adversarial` skills. After you update, preview the cleanup.
+
+```bash
+git -C "$M" clean -nd -- \
+  .agents/skills/mf-reviews-address .agents/skills/mf-reviews-adversarial
+```
+
+Back up any local edits you want to keep. If the preview lists only the copies
+you want to delete, remove them.
+
+```bash
+git -C "$M" clean -fd -- \
+  .agents/skills/mf-reviews-address .agents/skills/mf-reviews-adversarial
+```
+
 ## mf-skills
 
 Check on demand:
