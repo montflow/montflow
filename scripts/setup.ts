@@ -13,7 +13,9 @@
  *      its HEAD, and `mf-references doctor` git-ignores the clone
  *   2. install each selected utility (`mf-skills sync` for skills, `doctor`
  *      for the rest), skills first so playbook references resolve
- *   3. verify each selected utility
+ *   3. link `.claude/skills` to `../.agents/skills`, so Claude Code reads
+ *      every skill; this step runs whatever `--only` picks
+ *   4. verify each selected utility
  *
  * `--only` picks utilities (default: all of them). `--check` installs nothing
  * and reports what is missing or stale; it exits 1 when anything is.
@@ -164,12 +166,47 @@ if (Fs.existsSync(entry)) {
 }
 run('register', 'references', 'mf-references', doctor(dir, check));
 
-// 2. Install, then 3. verify, each utility.
+// 2. Install each utility.
 for (const name of utilities) {
   const utility = UTILITIES[name];
   if (utility === undefined) continue;
   run(check ? 'check' : 'install', name, utility.pkg, utility.install(dir, check));
 }
+
+// 3. Link .claude/skills to .agents/skills.
+/** What `<repo>/.claude/skills` is now. */
+type LinkState = 'linked' | 'absent' | 'wrong' | 'blocked';
+const LINK = Path.join(dir, '.claude', 'skills');
+const LINK_TARGET = '../.agents/skills';
+const stat = Fs.lstatSync(LINK, { throwIfNoEntry: false });
+const old = stat?.isSymbolicLink() === true ? Fs.readlinkSync(LINK) : undefined;
+const state: LinkState =
+  stat === undefined ? 'absent' : old === undefined ? 'blocked' : old === LINK_TARGET ? 'linked' : 'wrong';
+const BLOCKED =
+  '.claude/skills is not a symlink: move its skills into .agents/skills, delete it, and re-run (on Windows, a text file here means core.symlinks is off)';
+const LINK_STEP: Record<LinkState, { readonly status: string; readonly note: string; readonly write: boolean; readonly ok: boolean }> = check
+  ? {
+      linked: { status: 'ok', note: '.claude/skills already linked', write: false, ok: true },
+      absent: { status: 'missing', note: `.claude/skills -> ${LINK_TARGET} does not exist`, write: false, ok: false },
+      wrong: { status: 'wrong', note: `-> ${old}`, write: false, ok: false },
+      blocked: { status: 'blocked', note: BLOCKED, write: false, ok: false },
+    }
+  : {
+      linked: { status: 'ok', note: '.claude/skills already linked', write: false, ok: true },
+      absent: { status: 'created', note: `.claude/skills -> ${LINK_TARGET}`, write: true, ok: true },
+      wrong: { status: 'relinked', note: `was -> ${old}`, write: true, ok: true },
+      blocked: { status: 'blocked', note: BLOCKED, write: false, ok: false },
+    };
+const link = LINK_STEP[state];
+if (link.write) {
+  Fs.mkdirSync(Path.dirname(LINK), { recursive: true });
+  if (state === 'wrong') Fs.unlinkSync(LINK);
+  Fs.symlinkSync(LINK_TARGET, LINK, 'dir');
+}
+if (!link.ok) failures += 1;
+console.log(`step=link utility=skills status=${link.status} note="${link.note}"`);
+
+// 4. Verify each utility.
 for (const name of utilities) {
   const utility = UTILITIES[name];
   if (utility === undefined) continue;
@@ -182,7 +219,7 @@ console.log(
 );
 if (failures === 0 && !check) {
   console.log(
-    'next: commit .gitignore and the .agents/ files this run wrote (never the gitignored source clones); run `mf-mode roles set` to choose harnesses and models per role',
+    'next: commit .gitignore, .claude/skills and the .agents/ files this run wrote (never the gitignored source clones); run `mf-mode roles set` to choose harnesses and models per role',
   );
 }
 process.exitCode = failures === 0 ? 0 : 1;

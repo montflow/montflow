@@ -43,9 +43,9 @@ root. Stop at the first failure and show me its output; never work around it.
    - Start rigorous work with `/mf-mode <task>`. Before spawning any subagent, run `mf-mode roles resolve <role>` and follow each seat's `next=`.
    - Re-run or repair the install with the `mf-setup` skill.
 
-7. Show me `git status`, then commit `.gitignore`, `AGENTS.md` and the new
-   `.agents/` files in one commit: "chore: set up montflow". Never commit
-   the gitignored source clone.
+7. Show me `git status`, then commit `.gitignore`, `AGENTS.md`,
+   `.claude/skills` and the new `.agents/` files in one commit:
+   "chore: set up montflow". Never commit the gitignored source clone.
 8. Tell me I can choose a harness and model per role with
    `mf-mode roles set` (see .agents/@montflow/references/montflow/source/packages/mf-mode/README.md),
    or leave every role on its default.
@@ -63,7 +63,8 @@ flowchart TD
     setup --> reg["mf-references add montflow<br/>adopts the clone, pinned at HEAD<br/>mf-references doctor: .gitignore"]
     reg --> sync["mf-skills sync<br/>standalone skills → .agents/skills"]
     sync --> doctors["each utility's doctor<br/>mode, profiles, prompts,<br/>references, model-fallback"]
-    doctors --> verify["each utility's verify"]
+    doctors --> link[".claude/skills → ../.agents/skills<br/>(one symlink, whatever --only picks)"]
+    link --> verify["each utility's verify"]
     verify --> summary(["summary … failed=0"])
 ```
 
@@ -75,6 +76,15 @@ flowchart TD
 | `prompts` | `mf-prompts-create`, `mf-prompts-execute` | `.agents/skills/` |
 | `references` | `mf-references-add`, `mf-references-find` (montflow itself is always registered) | `.agents/skills/` |
 | `model-fallback` | the `mf-model-fallback-setup` prompt (the plugin itself is OpenCode-only) | `.agents/@montflow/prompts/` |
+
+The `.claude/skills` symlink lets Claude Code read every skill in
+`.agents/skills`. Commit it: it is one link, not a copy, so new skills need no
+upkeep.
+
+**Windows:** Git checks the committed link out as a text file unless
+`core.symlinks` is true, which needs Developer Mode or an admin shell. Enable
+it with `git config core.symlinks true`, then replace the text file with the
+link: `rm .claude/skills && git checkout -- .claude/skills`.
 
 The `mf-*` names are not on your `PATH`. Run each CLI as
 `bun run --cwd .agents/@montflow/references/montflow/source/packages/<pkg> cli <verb> --dir "$PWD"`,
