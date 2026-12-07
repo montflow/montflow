@@ -84,12 +84,6 @@ const UTILITIES: Readonly<Record<string, Utility>> = {
     install: doctor,
     verify: (dir) => [['verify', '--all', '--dir', dir]],
   },
-  reviews: {
-    pkg: 'mf-reviews',
-    cli: 'mf-reviews',
-    install: doctor,
-    verify: (dir) => [['verify', '--all', '--dir', dir]],
-  },
   references: {
     pkg: 'mf-references',
     cli: 'mf-references',
