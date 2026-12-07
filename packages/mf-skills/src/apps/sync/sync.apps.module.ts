@@ -232,7 +232,7 @@ const PayloadSkills = Schema.fromJsonString(
 /**
  * Every skill some CLI ships through its `doctor`: the `skill` entries of
  * each `<checkout>/packages/*\/payload.json`. A manifest that cannot be read
- * or decoded contributes nothing; `mf:check` validates the manifests.
+ * or decoded contributes nothing; `mf-check` validates the manifests.
  * @param checkout - the montflow checkout sync copies from
  * @returns the skill names sync must leave to their CLI
  */

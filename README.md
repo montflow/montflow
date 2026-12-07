@@ -154,10 +154,10 @@ Read [AGENTS.md](AGENTS.md) first. The main commands:
 
 ```bash
 bun install
-bun run mf:gate:fast   # lint, format, typecheck, every mf check
-bun run mf:gate        # the above plus tests, the TUI suite and the smoke
-bun run mf:check       # every store
-bun run mf:doctor      # repair every payload package
+bun run mf-gate:fast   # lint, format, typecheck, every mf check
+bun run mf-gate        # the above plus tests, the TUI suite and the smoke
+bun run mf-check       # every store
+bun run mf-doctor      # repair every payload package
 ```
 
 Scope checks to what you touched. `AGENTS.md` lists the per-package forms.

@@ -414,4 +414,4 @@ Reply must contain the scope, gates checked, verified removals, and the reason f
 
 ## Where playbooks come from
 
-The playbooks are montflow's own and are edited in place. After changing one, run `bun run generate:payload` in `packages/mf-mode` and `bun run mf:doctor` at the root, then `mf-mode verify`.
+The playbooks are montflow's own and are edited in place. After changing one, run `bun run generate:payload` in `packages/mf-mode` and `bun run mf-doctor` at the root, then `mf-mode verify`.

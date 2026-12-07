@@ -141,7 +141,7 @@ Vitest.describe('workspace module', () => {
       version: 1,
       worktree: {
         shell: ['nix', 'develop', '--command'],
-        bootstrap: [['bun', 'install'], { name: 'sync payload', cmd: ['bun', 'run', 'mf:doctor'] }],
+        bootstrap: [['bun', 'install'], { name: 'sync payload', cmd: ['bun', 'run', 'mf-doctor'] }],
       },
     });
     const decoded = Workspace.decode(raw, 'repo');
@@ -152,7 +152,7 @@ Vitest.describe('workspace module', () => {
     const resolved = Workspace.resolveOwnConfig(decoded.file, 'repo', () => undefined);
     Vitest.expect(resolved.worktree?.bootstrap).toEqual([
       { name: 'bun install', cmd: ['bun', 'install'] },
-      { name: 'sync payload', cmd: ['bun', 'run', 'mf:doctor'] },
+      { name: 'sync payload', cmd: ['bun', 'run', 'mf-doctor'] },
     ]);
 
     const step0 = resolved.worktree?.bootstrap[0];

@@ -35,12 +35,12 @@ Analyze the checkout before asking the user any questions:
    - `.envrc` → check if `direnv exec .` is required.
    - `mise.toml` / `.tool-versions` / `devbox.json` → note required wrapper or install step.
 2. **Dependencies and build / bootstrap steps:**
-   - `bun.lock` / `package.json` → `["bun", "install"]` (plus any workspace build, `mf:doctor`, or codegen script listed in `package.json` / `AGENTS.md`).
+   - `bun.lock` / `package.json` → `["bun", "install"]` (plus any workspace build, `mf-doctor`, or codegen script listed in `package.json` / `AGENTS.md`).
    - `pnpm-lock.yaml` → `["pnpm", "install"]`; `package-lock.json` → `["npm", "ci"]`; `yarn.lock` → `["yarn", "install"]`.
    - `Cargo.toml` → `["cargo", "fetch"]` or `["cargo", "build"]`.
    - `pyproject.toml` / `uv.lock` → `["uv", "sync"]` or `["poetry", "install"]`.
    - `go.mod` → `["go", "mod", "download"]`.
-   - Read `AGENTS.md`, `README.md`, `Makefile`, and `package.json` scripts for mandatory post-checkout steps (for example `mf:doctor`, schema codegen, `lefthook install`, or env setup).
+   - Read `AGENTS.md`, `README.md`, `Makefile`, and `package.json` scripts for mandatory post-checkout steps (for example `mf-doctor`, schema codegen, `lefthook install`, or env setup).
 3. **Issue tracker:**
    - Check `git remote -v` (`github.com` → `github` preset via `gh`) and existing issue links in `AGENTS.md` / `README.md` (`linear` preset via `linear`, or custom script).
 4. **Developer's local terminal tools (when `~/.config/montflow/workspace.json` is absent):**
@@ -66,7 +66,7 @@ Present the detected repo config and personal config concisely and ask **once** 
     "shell": ["nix", "develop", "--command"],
     "bootstrap": [
       ["bun", "install"],
-      { "name": "sync mf artifacts", "cmd": ["bun", "run", "mf:doctor"] }
+      { "name": "sync mf artifacts", "cmd": ["bun", "run", "mf-doctor"] }
     ]
   }
 }

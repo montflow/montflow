@@ -53,7 +53,7 @@ const next =
 
 if (process.argv.includes('--check')) {
   if (next !== current) {
-    console.log('drift .gitignore: the payload-copies block is out of date; run `bun run mf:ignore`');
+    console.log('drift .gitignore: the payload-copies block is out of date; run `bun run mf-ignore`');
     process.exitCode = 1;
   } else {
     console.log(`ok .gitignore: ${lines.filter((line) => !line.startsWith('#')).length} payload copies ignored`);

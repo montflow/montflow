@@ -305,7 +305,7 @@ Vitest.describe('workspace and issue engines', () => {
           version: 1,
           worktree: {
             shell: ['nix', 'develop', '--command'],
-            bootstrap: [['bun', 'install'], { name: 'doctor', cmd: ['bun', 'run', 'mf:doctor'] }],
+            bootstrap: [['bun', 'install'], { name: 'doctor', cmd: ['bun', 'run', 'mf-doctor'] }],
           },
         });
 
@@ -341,7 +341,7 @@ Vitest.describe('workspace and issue engines', () => {
           const nixCalls = calls.filter((c) => c.binary === 'nix');
           Vitest.expect(nixCalls).toEqual([
             { binary: 'nix', args: ['develop', '--command', 'bun', 'install'] },
-            { binary: 'nix', args: ['develop', '--command', 'bun', 'run', 'mf:doctor'] },
+            { binary: 'nix', args: ['develop', '--command', 'bun', 'run', 'mf-doctor'] },
           ]);
 
           const standalone = yield* WorkspaceEngines.workspaceBootstrap(mainCheckout, {
