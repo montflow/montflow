@@ -1,0 +1,32 @@
+{
+  "agent": {
+    "args": [],
+    "exitCode": 0,
+    "stdout": "name=alpha count=3 stale=false\nname=\"beta gamma\" count=1 stale=true\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": ["--verbose"],
+    "exitCode": 0,
+    "stdout": "name=alpha count=3 stale=false source=shipped\nname=\"beta gamma\" count=1 stale=true source=extension\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": ["--json"],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"alpha\",\"count\":3,\"stale\":false},{\"name\":\"beta gamma\",\"count\":1,\"stale\":true}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": ["--human"],
+    "exitCode": 0,
+    "stdout": "NAME        COUNT  STALE\n----------  -----  -----\nalpha       3      false\nbeta gamma  1      true\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": ["--count"],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}
