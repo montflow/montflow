@@ -2,7 +2,7 @@
 import { NodeServices } from '@effect/platform-node';
 import { Effect } from 'effect';
 import { Path } from 'effect/Path';
-import { generateEmbeddedPayload, loadManifest } from '@montflow/payload';
+import { generateEmbeddedPayload, loadManifest } from '@montflow/cli';
 import raw from '../payload.json' with { type: 'json' };
 
 const loaded = loadManifest(raw, '@montflow/model-fallback');

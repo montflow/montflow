@@ -121,7 +121,7 @@ export const json = (value: VersionReport): string =>
 
 /** The unified command for a CLI or domain package. */
 export const cliName = (packageName: string) =>
-  packageName === '@montflow/cli' ? 'mf' : `mf ${packageName.split('/').at(-1) ?? packageName}`;
+  packageName === '@montflow/mf' ? 'mf' : `mf ${packageName.split('/').at(-1) ?? packageName}`;
 
 /** The one-line stale notice, naming every fact the reader needs. */
 export const noticeLine = (

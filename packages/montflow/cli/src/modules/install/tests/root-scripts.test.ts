@@ -12,7 +12,7 @@ interface RootManifest {
 const scripts = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const root = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+  const root = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..', '..');
   const text = yield* fs.readFileString(path.join(root, 'package.json'));
 
   // SAFETY: the root package.json is this repository's own file; a malformed
@@ -29,8 +29,8 @@ const MANIFEST_PACKAGES = [
   'mode',
 ] as const;
 
-Vitest.layer(NodeServices.layer)('root scripts', (it) => {
-  it.effect('every check cell that runs doctor is report-only', () =>
+Vitest.describe('root scripts', () => {
+  Vitest.it.effect('every check cell that runs doctor is report-only', () =>
     Effect.gen(function* () {
       const violations: Array<string> = [];
 
@@ -47,10 +47,10 @@ Vitest.layer(NodeServices.layer)('root scripts', (it) => {
       }
 
       Vitest.expect(violations).toStrictEqual([]);
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect('every package with a manifest has a check cell that mf-check runs', () =>
+  Vitest.it.effect('every package with a manifest has a check cell that mf-check runs', () =>
     Effect.gen(function* () {
       const all = yield* scripts;
       const check = all['mf-check'] ?? '';
@@ -60,10 +60,10 @@ Vitest.layer(NodeServices.layer)('root scripts', (it) => {
         Vitest.expect(all[cell], `${cell} exists`).toBeDefined();
         Vitest.expect(check, `${cell} is in mf-check`).toContain(cell);
       }
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect('mf-doctor repairs every package with a manifest and never checks', () =>
+  Vitest.it.effect('mf-doctor repairs every package with a manifest and never checks', () =>
     Effect.gen(function* () {
       const command = (yield* scripts)['mf-doctor'];
       Vitest.expect(command).toBeDefined();
@@ -73,6 +73,6 @@ Vitest.layer(NodeServices.layer)('root scripts', (it) => {
       }
 
       Vitest.expect(command).not.toContain('--check');
-    }),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

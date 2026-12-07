@@ -7,11 +7,11 @@ const TestLive = NodeServices.layer;
 
 const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
-/** A path under the repo root, six levels up from src/modules/embed/tests. */
+/** A path under the repo root, seven levels up from src/modules/embed/tests. */
 const repoPath = (...parts: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const root = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+    const root = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..', '..');
 
     return path.join(root, ...parts);
   });

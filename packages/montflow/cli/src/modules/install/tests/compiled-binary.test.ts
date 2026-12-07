@@ -7,9 +7,6 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process';
  * The built `mf` bundle must keep a working doctor for every payload-bearing
  * domain: running `apps/cli/dist/mf.js <domain> doctor` installs and re-checks
  * each domain's payload cleanly without any `not usable` diagnostics.
- *
- * The build is setup, so it runs once in `beforeAll`; each domain is its own
- * test, so no single chain of spawns has to fit one time budget.
  */
 
 const DOMAINS = ['skills', 'prompts', 'profiles', 'references', 'model-fallback', 'mode'] as const;
@@ -39,32 +36,37 @@ const spawn = (command: string, args: ReadonlyArray<string>, cwd: string) =>
     return { status, output: `${stdout}${stderr}` };
   }).pipe(Effect.scoped);
 
-/** Build apps/cli and report the bundle path it produces. */
-const buildCli = Effect.gen(function* () {
-  const path = yield* Path.Path;
-  const repoRoot = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
-  const cliDir = path.join(repoRoot, 'apps', 'cli');
-  const build = yield* spawn('bun', ['run', '--shell=bun', '--cwd', cliDir, 'build'], repoRoot);
-
-  return { build, bundle: path.join(cliDir, 'dist', 'mf.js') };
-}).pipe(Effect.provide(NodeServices.layer));
-
 Vitest.describe('built mf bundle doctor', () => {
-  let bundle = '';
+  Vitest.it.effect(
+    'every payload-bearing domain installs and re-checks its payload via apps/cli/dist/mf.js',
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
 
-  Vitest.beforeAll(async () => {
-    const built = await buildCli.pipe(Effect.runPromise);
+        const repoRoot = path.resolve(
+          import.meta.dirname,
+          '..',
+          '..',
+          '..',
+          '..',
+          '..',
+          '..',
+          '..',
+        );
 
-    Vitest.expect(built.build.status, `apps/cli build: ${built.build.output}`).toBe(0);
-    bundle = built.bundle;
-  });
+        const cliDir = path.join(repoRoot, 'apps', 'cli');
+        const bundle = path.join(cliDir, 'dist', 'mf.js');
 
-  Vitest.layer(NodeServices.layer)('per-domain doctor', (it) => {
-    it.effect.each(DOMAINS)(
-      '%s installs and re-checks its payload via apps/cli/dist/mf.js',
-      (domain) =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
+        const build = yield* spawn(
+          'bun',
+          ['run', '--shell=bun', '--cwd', cliDir, 'build'],
+          repoRoot,
+        );
+
+        Vitest.expect(build.status, `apps/cli build: ${build.output}`).toBe(0);
+
+        for (const domain of DOMAINS) {
           const root = yield* fs.makeTempDirectoryScoped({ prefix: `mf-${domain}-doctor-` });
 
           const repair = yield* spawn('bun', [bundle, domain, 'doctor', '--dir', root], root);
@@ -79,7 +81,8 @@ Vitest.describe('built mf bundle doctor', () => {
 
           Vitest.expect(check.status, `${domain} check: ${check.output}`).toBe(0);
           Vitest.expect(check.output).not.toContain('not usable');
-        }).pipe(Effect.scoped),
-    );
-  });
+        }
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    180_000,
+  );
 });

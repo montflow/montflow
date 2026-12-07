@@ -1,5 +1,5 @@
 {
-  "name": "@montflow/cli",
+  "name": "@montflow/mf",
   "version": "0.1.0",
   "private": false,
   "description": "Unified Montflow CLI (`mf`) with runtime lazy-loaded domain packages",

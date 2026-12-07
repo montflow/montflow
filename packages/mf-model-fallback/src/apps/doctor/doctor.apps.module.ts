@@ -8,7 +8,7 @@ import {
   nameAt,
   doctorPackageRoot,
   runPayloadDoctor,
-} from '@montflow/payload';
+} from '@montflow/cli';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
