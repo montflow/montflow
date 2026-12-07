@@ -2,7 +2,6 @@ export type DomainId =
   | 'skills'
   | 'prompts'
   | 'profiles'
-  | 'reviews'
   | 'references'
   | 'principles'
   | 'playbooks'
@@ -30,11 +29,6 @@ export const DOMAINS: ReadonlyArray<DomainSpec> = [
     id: 'profiles',
     packageName: '@montflow/profiles',
     description: 'Inspect, verify, and manage agent profiles in .agents/@montflow/profiles.',
-  },
-  {
-    id: 'reviews',
-    packageName: '@montflow/reviews',
-    description: 'Inspect, verify, and scaffold review series in .agents/@montflow/reviews.',
   },
   {
     id: 'references',

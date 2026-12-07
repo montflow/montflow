@@ -35,8 +35,8 @@
   },
   "scripts": {
     "cli": "bun run src/main.ts",
-    "build": "bun build src/main.ts --target=bun --outfile dist/mf.js --external @montflow/skills --external @montflow/prompts --external @montflow/profiles --external @montflow/reviews --external @montflow/references --external @montflow/principles --external @montflow/playbooks --external @montflow/mode --external @montflow/model-fallback",
-    "build:cli": "bun build src/main.ts --compile --outfile dist/mf --external @montflow/skills --external @montflow/prompts --external @montflow/profiles --external @montflow/reviews --external @montflow/references --external @montflow/principles --external @montflow/playbooks --external @montflow/mode --external @montflow/model-fallback",
+    "build": "bun build src/main.ts --target=bun --outfile dist/mf.js --external @montflow/skills --external @montflow/prompts --external @montflow/profiles --external @montflow/references --external @montflow/principles --external @montflow/playbooks --external @montflow/mode --external @montflow/model-fallback",
+    "build:cli": "bun build src/main.ts --compile --outfile dist/mf --external @montflow/skills --external @montflow/prompts --external @montflow/profiles --external @montflow/references --external @montflow/principles --external @montflow/playbooks --external @montflow/mode --external @montflow/model-fallback",
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt .",
     "lint:check": "oxlint --deny-warnings .",
@@ -58,7 +58,6 @@
     "@montflow/profiles": "workspace:*",
     "@montflow/prompts": "workspace:*",
     "@montflow/references": "workspace:*",
-    "@montflow/reviews": "workspace:*",
     "@montflow/skills": "workspace:*",
     "@types/node": "^26.1.2",
     "oxfmt": "0.63.0",

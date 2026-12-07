@@ -6,4 +6,4 @@ Releases: published to npm via changesets in the fixed @montflow/cli release gro
 
 ### Minor Changes
 
-- Initial release of `@montflow/cli` (`mf`), consolidating all 9 Montflow domain CLIs (`skills`, `prompts`, `profiles`, `reviews`, `references`, `principles`, `playbooks`, `mode`, `model-fallback`) behind a single binary with runtime lazy-loaded domain packages and `mf packages` management.
+- Initial release of `@montflow/cli` (`mf`), consolidating all 8 Montflow domain CLIs (`skills`, `prompts`, `profiles`, `references`, `principles`, `playbooks`, `mode`, `model-fallback`) behind a single binary with runtime lazy-loaded domain packages and `mf packages` management.

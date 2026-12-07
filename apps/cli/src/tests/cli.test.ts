@@ -74,11 +74,6 @@ describe('mf CLI end-to-end', () => {
     expect(result.stdout.length).toBeGreaterThan(0);
   });
 
-  it('runs `mf reviews list` against the repo', async () => {
-    const result = await runCli(['reviews', 'list', '--dir', REPO_ROOT]);
-    expect(result.exitCode).toBe(0);
-  });
-
   it('runs `mf mode verify` and `mf mode pr template` against the repo', async () => {
     const verify = await runCli(['mode', 'verify', '--dir', REPO_ROOT]);
     expect(verify.exitCode).toBe(0);

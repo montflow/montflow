@@ -10,7 +10,6 @@ import type * as PrinciplesPkg from '@montflow/principles';
 import type * as ProfilesPkg from '@montflow/profiles';
 import type * as PromptsPkg from '@montflow/prompts';
 import type * as ReferencesPkg from '@montflow/references';
-import type * as ReviewsPkg from '@montflow/reviews';
 import type * as SkillsPkg from '@montflow/skills';
 import manifest from '../package.json' with { type: 'json' };
 import * as ModeCommand from './commands/mode.ts';
@@ -20,7 +19,6 @@ import * as PrinciplesCommand from './commands/principles.ts';
 import * as ProfilesCommand from './commands/profiles.ts';
 import * as PromptsCommand from './commands/prompts.ts';
 import * as ReferencesCommand from './commands/references.ts';
-import * as ReviewsCommand from './commands/reviews.ts';
 import * as SkillsCommand from './commands/skills.ts';
 import {
   type DomainLoadError,
@@ -41,7 +39,6 @@ export type AnyDomainPackage =
   | typeof SkillsPkg
   | typeof PromptsPkg
   | typeof ProfilesPkg
-  | typeof ReviewsPkg
   | typeof ReferencesPkg
   | typeof PrinciplesPkg
   | typeof PlaybooksPkg
@@ -140,11 +137,6 @@ const runDomainCommand = (
       resolveDomainPackage<typeof ProfilesPkg>('@montflow/profiles', cwd, {
         importer: narrowImporter<typeof ProfilesPkg>(importer),
       }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(ProfilesCommand.makeCommand(pkg), args))),
-    ),
-    Match.when('reviews', () =>
-      resolveDomainPackage<typeof ReviewsPkg>('@montflow/reviews', cwd, {
-        importer: narrowImporter<typeof ReviewsPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(ReviewsCommand.makeCommand(pkg), args))),
     ),
     Match.when('references', () =>
       resolveDomainPackage<typeof ReferencesPkg>('@montflow/references', cwd, {

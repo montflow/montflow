@@ -27,8 +27,8 @@ npx @montflow/cli --help
 
 ### Install domain packages
 
-`mf` lazy-loads domain packages (`skills`, `prompts`, `profiles`, `reviews`,
-`references`, `principles`, `playbooks`, `mode`, `model-fallback`). Inspect
+`mf` lazy-loads domain packages (`skills`, `prompts`, `profiles`, `references`,
+`principles`, `playbooks`, `mode`, `model-fallback`). Inspect
 what is installed and add the domains you need:
 
 ```bash

@@ -14,14 +14,7 @@ const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', 
 const CLI_DIR = NodePath.join(REPO_ROOT, 'apps', 'cli');
 const BUNDLE = NodePath.join(CLI_DIR, 'dist', 'mf.js');
 
-const DOMAINS = [
-  'skills',
-  'prompts',
-  'profiles',
-  'references',
-  'model-fallback',
-  'mode',
-] as const;
+const DOMAINS = ['skills', 'prompts', 'profiles', 'references', 'model-fallback', 'mode'] as const;
 
 /** Run a command and return its status and combined output. */
 const spawn = (command: string, args: ReadonlyArray<string>, cwd: string) => {
