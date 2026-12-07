@@ -44,7 +44,6 @@ const targetOf = (name: string) => ({
 
 const promptsTarget = targetOf('prompts');
 const profilesTarget = targetOf('profiles');
-const reviewsTarget = targetOf('reviews');
 const skillsTarget = targetOf('skills');
 
 /** The command editor the port drives through `ctx.command.transform`. */
@@ -231,11 +230,10 @@ test('Host.load yields { id, effect } for ./server and { id, setup } for ./tui',
   expect(tui.default.setup).toBeTypeOf('function');
 });
 
-test('prompts, profiles, reviews, and skills expose native server and TUI faces', async () => {
+test('prompts, profiles, and skills expose native server and TUI faces', async () => {
   const targets = [
     ['prompts', promptsTarget],
     ['profiles', profilesTarget],
-    ['reviews', reviewsTarget],
     ['skills', skillsTarget],
   ] as const;
   await Promise.all(
@@ -301,16 +299,6 @@ test('profiles registers stored profiles as agents plus /mf-profiles and its too
   expect(host.agents).toEqual(['mf-reviewer']);
   expect(host.commands).toEqual(['mf-profiles']);
   expect(host.tools).toEqual(['profile_execute']);
-});
-
-test('reviews registers /mf-reviews and review_create without an OpenCode runtime', async () => {
-  const entries = Host.resolve(reviewsTarget);
-  const server = await load<ServerModule>(entries.server, 'server');
-  const host = makeHost(process.cwd());
-  await run(server, host.context);
-  expect(host.commands).toEqual(['mf-reviews']);
-  expect(host.tools).toEqual(['review_create']);
-  expect(host.agents).toEqual([]);
 });
 
 test('skills publishes the stored skills, /mf-skills, and the dispatch tools', async () => {
