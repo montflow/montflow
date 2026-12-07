@@ -5,6 +5,6 @@
   "license": "MIT",
   "description": "Shared oxlint configuration and vendored anti-slop plugin",
   "dependencies": {
-    "@oxlint/plugins": "1.78.0"
+    "@oxlint/plugins": "1.91.0"
   }
 }
