@@ -59,4 +59,4 @@ rules: {
 ```
 
 See the vendored anti-slop plugin at `tooling/oxlint/anti-slop/` for
-authoring patterns. Reference clone (read-only): `.agents/references/anti-slop`.
+authoring patterns. Reference clone (read-only): `.agents/@montflow/references/anti-slop/source`.

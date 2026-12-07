@@ -291,13 +291,13 @@ Vitest.describe('/mf-references run', () => {
       Vitest.expect(failure).toContain('Reference workspace is not ready');
       const output = messages.join('\n');
       Vitest.expect(output).toContain('failed store-root: missing .agents/@montflow/references');
-      Vitest.expect(output).toContain('summary checks=8 failed=');
+      Vitest.expect(output).toContain('summary checks=6 failed=');
 
       const repaired = yield* Slash.run(`doctor --dir ${root}`, recordingUi(messages), root).pipe(
         Effect.provide(realLive),
       );
       Vitest.expect(repaired).toBeUndefined();
-      Vitest.expect(messages.join('\n')).toContain('summary checks=8 failed=0');
+      Vitest.expect(messages.join('\n')).toContain('summary checks=6 failed=0');
 
       yield* cleanup(root);
     }),

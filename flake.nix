@@ -77,6 +77,9 @@
 
           shellHook = ''
             export TMPDIR="''${TMPDIR:-/tmp}"
+            if repo_root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
+              export PATH="$repo_root/node_modules/.bin:$PATH"
+            fi
 
             # Only re-enter the user's shell for interactive sessions; leave
             # `nix develop --command` / CI usage alone.

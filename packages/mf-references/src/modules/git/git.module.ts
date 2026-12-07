@@ -349,7 +349,7 @@ export interface GitPortImpl {
   readonly resetHard: (path: string, target: string) => Effect.Effect<GitCommandResult>;
   /** `clean -fd`; never `-x`, so ignored dependency dirs survive. */
   readonly clean: (path: string) => Effect.Effect<GitCommandResult>;
-  /** `add -f -- <paths>`, the `.gitkeep` staging call. */
+  /** `add -f -- <paths>`, the force-add call. */
   readonly addForce: (
     path: string,
     paths: ReadonlyArray<string>,
@@ -663,7 +663,7 @@ export const Default = Layer.effect(GitPort, make);
  * the filesystem or a `git` query; nothing is written.
  */
 export interface CloneObservation {
-  /** Derived clone path, `<root>/.agents/references/<slug>`. */
+  /** Derived clone path, `<root>/.agents/@montflow/references/<slug>/source`. */
   readonly path: string;
   /** Coarse state: absent, present, dirty, or pinned ref mismatch. */
   readonly state: CloneState;

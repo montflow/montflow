@@ -19,11 +19,11 @@ Use when montflow must be installed in a repository, a utility added to one that
 
 ## 1. Find the checkout
 
-The checkout lives at `.agents/references/montflow` under the repository root, git-ignored. If it is missing, clone it there and install its dependencies, then continue:
+The checkout lives at `.agents/@montflow/references/montflow/source` under the repository root, git-ignored. If it is missing, clone it there and install its dependencies, then continue:
 
 ```bash
-git clone https://github.com/montflow/montflow.git .agents/references/montflow
-bun install --cwd .agents/references/montflow --ignore-scripts
+git clone https://github.com/montflow/montflow.git .agents/@montflow/references/montflow/source
+bun install --cwd .agents/@montflow/references/montflow/source --ignore-scripts
 ```
 
 ## 2. Run the script
@@ -31,12 +31,12 @@ bun install --cwd .agents/references/montflow --ignore-scripts
 From the repository root:
 
 ```bash
-bun run .agents/references/montflow/scripts/setup.ts            # every utility
-bun run .agents/references/montflow/scripts/setup.ts --only mode
-bun run .agents/references/montflow/scripts/setup.ts --check    # write nothing; exit 1 when anything is missing or stale
+bun run .agents/@montflow/references/montflow/source/scripts/setup.ts            # every utility
+bun run .agents/@montflow/references/montflow/source/scripts/setup.ts --only mode
+bun run .agents/@montflow/references/montflow/source/scripts/setup.ts --check    # write nothing; exit 1 when anything is missing or stale
 ```
 
-Utilities: `skills`, `mode`, `profiles`, `prompts`, `reviews`, `references`, `model-fallback`. Without `--only`, all of them. Re-running is safe: every step is idempotent.
+Utilities: `skills`, `mode`, `profiles`, `prompts`, `references`, `model-fallback`. Without `--only`, all of them. Re-running is safe: every step is idempotent.
 
 ## 3. Read the report
 
@@ -44,11 +44,11 @@ One `step=… utility=… status=…` line per command, then `summary … failed
 
 ## 4. Finish
 
-- Commit `.gitignore` and the `.agents/` files the run wrote. Never commit `.agents/references/`.
+- Commit `.gitignore` and the `.agents/` files the run wrote. Never commit the gitignored `source/` clones.
 - Tell the user they can choose a harness and model per role with `mf-mode roles set` (see the `mf-mode` package README), or leave every role on its default.
 
 # Reference
 
 - Skill execution: [executing-skills](../executing-skills/SKILL.md)
-- The script: `.agents/references/montflow/scripts/setup.ts` (its header lists every step)
+- The script: `.agents/@montflow/references/montflow/source/scripts/setup.ts` (its header lists every step)
 - The setup prompt for a repository with no montflow yet: the montflow README, "Setup prompt"

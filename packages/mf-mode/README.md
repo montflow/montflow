@@ -176,7 +176,7 @@ flowchart LR
 ```
 
 Set roles from the repository root (`mf-mode` is
-`bun run --cwd .agents/references/montflow/packages/mf-mode cli`):
+`bun run --cwd .agents/@montflow/references/montflow/source/packages/mf-mode cli`):
 
 ```bash
 # One seat: prefer Claude Code on opus, fall back to Codex
@@ -403,7 +403,7 @@ principle, profile, the harnesses reference and `PLAYBOOKS.md` for
 
 `skills/`, `profiles/`, `principles/` and `playbooks/` are montflow's own and are
 edited directly. After changing one, run `bun run generate:payload` here and
-`bun run mf:doctor` at the root. See [PLAYBOOKS.md](PLAYBOOKS.md) for every playbook.
+`bun run mf-doctor` at the root. See [PLAYBOOKS.md](PLAYBOOKS.md) for every playbook.
 
 ## Acknowledgements
 

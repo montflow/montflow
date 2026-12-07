@@ -88,7 +88,7 @@ const makeClone = async (
   rewrite = true,
 ): Promise<string> => {
   const dir = Reference.clonePath(root, slug);
-  await mkdir(join(root, Reference.CLONE_DIR), { recursive: true });
+  await mkdir(join(root, Reference.STORE_DIR, slug), { recursive: true });
   await git(root, ['clone', '--quiet', origin, dir]);
   await git(dir, ['config', 'user.email', 'test@example.com']);
   await git(dir, ['config', 'user.name', 'Test']);
@@ -282,11 +282,8 @@ Vitest.describe('GitLifecycle add', () => {
       Vitest.expect(
         yield* Effect.promise(() => fileExists(Reference.clonePath(root, 'fixture'))),
       ).toBe(true);
-      Vitest.expect(
-        yield* Effect.promise(() => fileExists(join(root, '.agents/references/.gitkeep'))),
-      ).toBe(true);
       Vitest.expect(yield* Effect.promise(() => readOrEmpty(join(root, '.gitignore')))).toContain(
-        '.agents/references',
+        '.agents/@montflow/references/*/source',
       );
 
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
@@ -312,7 +309,7 @@ Vitest.describe('GitLifecycle add', () => {
       Vitest.expect(outcome.raw).toContain(`ref: ${head}`);
       Vitest.expect(calls.clone).toEqual([]);
       Vitest.expect(yield* Effect.promise(() => readOrEmpty(join(root, '.gitignore')))).toContain(
-        '.agents/references',
+        '.agents/@montflow/references/*/source',
       );
 
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));

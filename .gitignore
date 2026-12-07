@@ -252,11 +252,8 @@ $RECYCLE.BIN/
 
 # End of https://www.toptal.com/developers/gitignore/api/node,macos,svelte,windows,obsidian,visualstudiocode,turbo
 # --- montflow skills workspace ---
-.agents/@montflow/reviews/*
-!.agents/@montflow/reviews/montflow-spec-standard/
-!.agents/@montflow/reviews/references-update-wizard/
 .agents/@montflow/workspace.json
-.agents/references
+.agents/@montflow/references/*/source
 
 
 # --- scratch / test ---
@@ -288,7 +285,7 @@ scratchpad/*
 
 # --- direnv / nix-direnv (machine-local) ---
 .direnv/
-.envrc
+.envrc.local
 
 # --- git worktrees (project-local, isolated feature branches) ---
 .worktrees/
@@ -402,9 +399,6 @@ feat/
 # mf-references
 /.agents/skills/mf-references-add/
 /.agents/skills/mf-references-find/
-# mf-reviews
-/.agents/skills/mf-reviews-address/
-/.agents/skills/mf-reviews-adversarial/
 # mf-skills
 /.agents/skills/mf-skills-create/
 /.agents/skills/mf-skills-modify/

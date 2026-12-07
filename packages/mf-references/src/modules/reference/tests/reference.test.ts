@@ -80,12 +80,14 @@ Vitest.describe('Reference schema and codec', () => {
 
   Vitest.it('derives the clone path and the store-relative entry path', () => {
     Vitest.expect(Reference.clonePath('/tmp/workspace', 'effect')).toBe(
-      '/tmp/workspace/.agents/references/effect',
+      '/tmp/workspace/.agents/@montflow/references/effect/source',
     );
     Vitest.expect(Reference.clonePath('/tmp/workspace/', 'effect')).toBe(
-      '/tmp/workspace/.agents/references/effect',
+      '/tmp/workspace/.agents/@montflow/references/effect/source',
     );
-    Vitest.expect(Reference.clonePath('/', 'effect')).toBe('/.agents/references/effect');
+    Vitest.expect(Reference.clonePath('/', 'effect')).toBe(
+      '/.agents/@montflow/references/effect/source',
+    );
     Vitest.expect(Reference.entryPath('effect')).toBe(
       '.agents/@montflow/references/effect/REFERENCE.md',
     );

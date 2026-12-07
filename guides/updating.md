@@ -79,18 +79,6 @@ Prove the update took effect:
 bun run --cwd "$M/packages/mf-profiles" cli version --json
 ```
 
-## mf-reviews
-
-```bash
-bun run --cwd "$M/packages/mf-reviews" cli version --check
-```
-
-Prove the update took effect:
-
-```bash
-bun run --cwd "$M/packages/mf-reviews" cli version --json
-```
-
 ## mf-mode
 
 ```bash

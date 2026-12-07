@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "extends": "github",
+  "worktree": {
+    "bootstrap": [
+      ["direnv", "allow"],
+      ["direnv", "exec", ".", "bun", "install", "--frozen-lockfile"]
+    ]
+  }
+}
