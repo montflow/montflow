@@ -310,7 +310,6 @@ mf-mode dispatch <role> --seat <n> --brief <file> [--profile <name>|none] [--rea
 mf-mode report <trace> [--out <dir>] [--title <t>] [--browser <path>] [--no-images] [--dir <root>]
 mf-mode pr template                                     # the PR body skeleton
 mf-mode pr check --body-file <file> [--title <t>] [--human]   # errors exit non-zero; hints never do
-mf-mode pr attach <file>... [--branch <b>] [--remote <r>] [--repo owner/name]
 mf-mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
 mf-mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
 mf-mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
