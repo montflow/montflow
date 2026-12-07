@@ -96,7 +96,7 @@ Vitest.describe('release guard runtime', () => {
   Vitest.it('fails when publishConfig.access is not public', async () => {
     const root = await fixture();
     try {
-      await editManifest(root, '@montflow/cli', (manifest) => {
+      await editManifest(root, '@montflow/mf', (manifest) => {
         manifest.publishConfig = { access: 'restricted' };
       });
       const result = runGuard(root);
@@ -129,10 +129,10 @@ Vitest.describe('release guard runtime', () => {
     }
   });
 
-  Vitest.it('fails when @montflow/cli loses bin.mf', async () => {
+  Vitest.it('fails when @montflow/mf loses bin.mf', async () => {
     const root = await fixture();
     try {
-      await editManifest(root, '@montflow/cli', (manifest) => {
+      await editManifest(root, '@montflow/mf', (manifest) => {
         manifest.bin = { mf: './dist/other.js' };
       });
       const result = runGuard(root);
@@ -174,7 +174,7 @@ Vitest.describe('release guard drift branches runtime', () => {
     const root = await fixture();
     try {
       await editConfig(root, (config) => {
-        config.fixed = [['@montflow/cli', '@montflow/skills']];
+        config.fixed = [['@montflow/mf', '@montflow/skills']];
       });
       Vitest.expect(runGuard(root).status).toBe(1);
     } finally {

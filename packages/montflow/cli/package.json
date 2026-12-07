@@ -1,8 +1,8 @@
 {
-  "name": "@montflow/payload",
+  "name": "@montflow/cli",
   "version": "0.0.0",
   "private": true,
-  "description": "Manifest-driven embedded payloads and the one doctor install/compare engine shared by every mf-* CLI",
+  "description": "Shared Montflow CLI library: output contract, global flags, renderers, conformance harness, and the shipped-artifact payload engine",
   "keywords": [
     "doctor",
     "effect",
@@ -16,7 +16,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/montflow/montflow.git",
-    "directory": "packages/payload"
+    "directory": "packages/montflow/cli"
   },
   "files": [
     "src"

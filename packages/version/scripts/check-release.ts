@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 /**
- * Release guard: `@montflow/cli` and the seven domain packages must share one
+ * Release guard: `@montflow/mf` and the seven domain packages must share one
  * version, stay in one changesets fixed group, be publishable to npm, and keep
  * their release-model note.
  *
@@ -73,7 +73,7 @@ for (const name of CLIS) {
   if (!Array.isArray(manifest.files) || !manifest.files.includes('dist')) {
     failures.push(`${name}: package.json "files" must include "dist"`);
   }
-  if (name === '@montflow/cli') {
+  if (name === '@montflow/mf') {
     const bin = isRecord(manifest.bin) ? manifest.bin : undefined;
     if (bin?.mf !== './dist/mf.js') {
       failures.push(`${name}: package.json must set "bin": { "mf": "./dist/mf.js" }`);

@@ -11,7 +11,7 @@ import {
 } from '../index.js';
 
 /** Repo root, six levels up from src/modules/manifest/tests. */
-const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..', '..');
 
 const PACKAGES = [
   'mf-skills',

@@ -2,7 +2,7 @@ import * as Fs from 'node:fs';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
 
-const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..', '..');
 
 const MANIFEST_PACKAGES = [
   'skills',

@@ -5,7 +5,7 @@ import * as Vitest from '@effect/vitest';
 import { type PayloadManifest, generateEmbeddedPayload, loadManifest } from '../../index.js';
 
 /** Repo root, six levels up from src/modules/embed/tests. */
-const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
+const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..', '..');
 
 const PACKAGES = [
   'mf-skills',
