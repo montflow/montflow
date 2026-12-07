@@ -23,19 +23,18 @@ bun@1.3.13 — lockfile is source of truth
 - typecheck: `turbo ts:check`
 - lint: `turbo lint:check` / `turbo lint:fix`
 - format: `bun run fmt:check` / `bun run fmt:fix`
-- verify all mf artifacts/invariants: `bun run mf:check`
-- verify release metadata (fixed version, tags, changelogs): `bun run mf:check:release`
+- verify all mf artifacts/invariants: `bun run mf-check`
+- verify release metadata (fixed version, tags, changelogs): `bun run mf-release:check`
 - pack plugins for Git install: `bun run pack:plugins`
 - set montflow up in another repo: `bun run <montflow>/scripts/setup.ts --dir <repo> [--only a,b] [--check]` (README "Setup prompt")
-- gate (full): `bun run mf:gate`
-- gate (fast, no test suite): `bun run mf:gate:fast`
+- gate (full): `bun run mf-gate`
+- gate (fast, no test suite): `bun run mf-gate:fast`
 - install pre-push hook: `bun run hooks:install`
 
 Script names follow `[tool]:[action]`: `mf-<tool>:check` runs one tool
 (`mf-prompts:check`, `mf-skills:check`), the generic gates are `fmt:check`,
-`lint:check`, and `ts:check`, `mf:check` runs every mf scope, and
-`mf:gate[:fast]` is the gate. The old `mf:check:<scope>` names remain as
-aliases for frozen records.
+`lint:check`, and `ts:check`, `mf-check` runs every mf scope, and
+the full and fast gates are `mf-gate` and `mf-gate:fast`.
 
 ## Tools
 
@@ -57,7 +56,7 @@ aliases for frozen records.
   `oxfmt`, or `tsc` by hand.
 - Always scope verification to the working area. Never run repo-wide checks when
   you touched one package. This rule is unconditional: whole-store forms
-  (`mf-<domain>:check`, `mf:check`, `mf:gate`) run only when the change spans
+  (`mf-<domain>:check`, `mf-check`, `mf-gate`) run only when the change spans
   scopes, at the final gate, or when the user asks for them.
   - package scope: `turbo <task> --filter=<package>` from the root, or
     `bun run --cwd <pkg-path> <script>` (e.g. `bun run --cwd packages/core test`).
@@ -75,7 +74,7 @@ aliases for frozen records.
 
 - Shipped artifacts are package payload declared in each package's
   `payload.json` (`skill`, `profile`, `prompt`, `principle`, `playbook`). `mf-<cli> doctor
-  --check` reports without writing; `mf-<cli> doctor` repairs; `bun run mf:doctor`
+  --check` reports without writing; `mf-<cli> doctor` repairs; `bun run mf-doctor`
   repairs every payload package. A manifest-owned file edited locally is
   `stale` and repair overwrites it; an unlisted file in the same store is user
   data and is never deleted.
@@ -87,23 +86,23 @@ aliases for frozen records.
   `mf-principles <a,b>`, which resolve the extension first.
 - Source of truth is `packages/mf-<cli>/`. The installed copies under
   `.agents/` are git-ignored (generated block in `.gitignore`: `bun run
-  mf:ignore`, checked by `mf-ignore:check`) and filled by `postinstall`
-  (`mf:doctor`). Edit the package source, never the copy.
+  mf-ignore`, checked by `mf-ignore:check`) and filled by `postinstall`
+  (`mf-doctor`). Edit the package source, never the copy.
 - Name every CLI-owned artifact after its CLI: `mf-<cli>-<name>`
   (`mf-skills-create`, `mf-profiles-bookkeeper`). Standalone skills in
   `.agents/skills/` must work without any CLI.
 
 ## Verification gate
 
-- `bun run mf:gate` is the repo-wide gate: `lint:check`, `fmt:check`,
+- `bun run mf-gate` is the repo-wide gate: `lint:check`, `fmt:check`,
   `ts:check`, `turbo test`, `turbo smoke` (the `@opencode/plugin` loader
-  smoke), then every `mf:check` scope. CI runs `.github/workflows/verify.yml` on pull requests,
-  merge queue entries, and manual dispatch (not on pushes to `main`). The
+  smoke), then every `mf-check` scope. CI runs `.github/workflows/verify.yml` on
+  pull requests, merge queue entries, and manual dispatch. The
   workflow installs and builds once, saves the resulting workspace as an
   artifact, then fans out `Lint`, `Format`, `Typecheck`, `Montflow checks`
-  (`bun run mf:check`), and the sharded `Testing` matrix (`1/3`, `2/3`, `3/3`,
+  (`bun run mf-check`), and the sharded `Testing` matrix (`1/3`, `2/3`, `3/3`,
   and `plugin`).
-- `mf:gate:fast` drops the test suite and the smoke. The Lefthook
+- `mf-gate:fast` drops the test suite and the smoke. The Lefthook
   `pre-push` hook runs it; install once per clone with
   `bun run hooks:install`, bypass with `git push --no-verify` or `LEFTHOOK=0`.
 - Utility verifies, each runnable alone: `mf-release:check`,
@@ -116,7 +115,7 @@ aliases for frozen records.
   `.agents/@montflow/principles`,
   `.agents/@montflow/playbooks`) plus the `payload.json` manifest of every
   package that ships one. Each artifact family runs its `doctor --check`
-  (report-only) and fails on drift; `bun run mf:doctor` is the repair path for
+  (report-only) and fails on drift; `bun run mf-doctor` is the repair path for
   every payload package.
 - `release.yml` runs only on pushes to `main` and runs only the `release` job
   (changesets Version Packages PR creation or npm publish); verification runs on

@@ -1,10 +1,5 @@
 # Lefthook configuration.
 #
-# `pre-push` runs the fast verification subset — lint, format, typecheck, and
-# every extension verify (skills, prompts, profiles, references). It is the
-# same shared entry point (`mf:gate:fast`) that the `Verify` GitHub
-# Actions workflow calls, so the two cannot drift.
-#
 # Install once per clone:
 #
 #   bun run hooks:install
@@ -20,8 +15,8 @@ pre-push:
   commands:
     verify:
       run: |
-        if [ -f package.json ] && grep -q '"mf:gate:fast"' package.json && [ -x node_modules/.bin/turbo ]; then
-          bun run mf:gate:fast
+        if [ -f package.json ] && grep -q '"mf-gate:fast"' package.json && [ -x node_modules/.bin/turbo ]; then
+          bun run mf-gate:fast
         else
-          echo "mf:gate:fast or node_modules not present in this worktree; skipping pre-push verification"
+          echo "mf-gate:fast or node_modules not present in this worktree; skipping pre-push verification"
         fi

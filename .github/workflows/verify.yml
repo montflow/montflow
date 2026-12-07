@@ -169,7 +169,7 @@ jobs:
           - label: Typecheck
             script: ts:check
           - label: Montflow checks
-            script: mf:check
+            script: mf-check
     steps:
       - uses: actions/checkout@v4
 

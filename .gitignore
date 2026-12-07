@@ -285,7 +285,7 @@ scratchpad/*
 
 # --- direnv / nix-direnv (machine-local) ---
 .direnv/
-.envrc
+.envrc.local
 
 # --- git worktrees (project-local, isolated feature branches) ---
 .worktrees/

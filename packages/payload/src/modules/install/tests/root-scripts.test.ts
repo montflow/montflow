@@ -2,11 +2,6 @@ import * as Fs from 'node:fs';
 import * as NodePath from 'node:path';
 import * as Vitest from '@effect/vitest';
 
-/**
- * The CI contract: every verify cell is report-only, and every package that
- * ships a payload is covered by `mf:check` and by the one repair command.
- */
-
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..');
 
 const MANIFEST_PACKAGES = [
@@ -44,18 +39,18 @@ Vitest.describe('root scripts', () => {
     Vitest.expect(violations).toStrictEqual([]);
   });
 
-  Vitest.it('every package with a manifest has a check cell that mf:check runs', () => {
+  Vitest.it('every package with a manifest has a check cell that mf-check runs', () => {
     const all = scripts();
-    const check = all['mf:check'] ?? '';
+    const check = all['mf-check'] ?? '';
     for (const pkg of MANIFEST_PACKAGES) {
       const cell = `mf-${pkg}:check`;
       Vitest.expect(all[cell], `${cell} exists`).toBeDefined();
-      Vitest.expect(check, `${cell} is in mf:check`).toContain(cell);
+      Vitest.expect(check, `${cell} is in mf-check`).toContain(cell);
     }
   });
 
-  Vitest.it('mf:doctor repairs every package with a manifest and never checks', () => {
-    const command = scripts()['mf:doctor'];
+  Vitest.it('mf-doctor repairs every package with a manifest and never checks', () => {
+    const command = scripts()['mf-doctor'];
     Vitest.expect(command).toBeDefined();
     for (const pkg of MANIFEST_PACKAGES) {
       Vitest.expect(command).toContain(`packages/mf-${pkg}`);
