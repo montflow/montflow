@@ -1,3 +1,4 @@
+import { linesOf } from '@montflow/cli';
 import { Effect, Schema } from 'effect';
 import * as Extension from '../extension/index.js';
 import { type FieldValue, fieldString, parseMarkdown } from '../frontmatter/index.js';
@@ -132,21 +133,10 @@ export const warningCount = (issues: ReadonlyArray<VerifyIssue>): number =>
 
 const error = (field: string, message: string): VerifyIssue => ({ field, message });
 
-const proseLines = (body: string): ReadonlyArray<string> => {
-  const lines: Array<string> = [];
-  let fenced = false;
-
-  for (const line of body.split(/\r?\n/)) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      fenced = !fenced;
-      continue;
-    }
-
-    if (!fenced) lines.push(line);
-  }
-
-  return lines;
-};
+const proseLines = (body: string): ReadonlyArray<string> =>
+  linesOf(body)
+    .filter((line) => !line.fenced)
+    .map((line) => line.text);
 
 /**
  * The `# ` headings in a body, outside fenced code.
