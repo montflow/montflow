@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "show",
+      "alpha",
+      "--section",
+      "Absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/show-section-missing"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Absent\" in alpha\nfix: mf references show alpha --dir node_modules/.cache/mf-references-conformance/show-section-missing\n"
+  },
+  "verbose": {
+    "args": [
+      "show",
+      "alpha",
+      "--section",
+      "Absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/show-section-missing",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Absent\" in alpha\nfix: mf references show alpha --dir node_modules/.cache/mf-references-conformance/show-section-missing\n"
+  },
+  "json": {
+    "args": [
+      "show",
+      "alpha",
+      "--section",
+      "Absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/show-section-missing",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Absent\" in alpha\nfix: mf references show alpha --dir node_modules/.cache/mf-references-conformance/show-section-missing\n"
+  },
+  "human": {
+    "args": [
+      "show",
+      "alpha",
+      "--section",
+      "Absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/show-section-missing",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Absent\" in alpha\nfix: mf references show alpha --dir node_modules/.cache/mf-references-conformance/show-section-missing\n"
+  },
+  "count": {
+    "args": [
+      "show",
+      "alpha",
+      "--section",
+      "Absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/show-section-missing",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Absent\" in alpha\nfix: mf references show alpha --dir node_modules/.cache/mf-references-conformance/show-section-missing\n"
+  }
+}

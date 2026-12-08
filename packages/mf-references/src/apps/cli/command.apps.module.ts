@@ -4,12 +4,14 @@ import {
   defineOutput,
   matchesGlob,
   respond,
+  sectionOf,
   usage,
 } from '@montflow/cli';
 import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import { Stdio } from 'effect/Stdio';
+import * as Frontmatter from '../../modules/frontmatter/index.js';
 import type * as Git from '../../modules/git/index.js';
 import * as Doctor from '../doctor/index.js';
 import * as Engines from './engines.apps.module.js';
@@ -89,6 +91,38 @@ const engineFailure =
   <A, R>(self: Effect.Effect<A, string, R>) =>
     self.pipe(Effect.mapError((message) => checkFailed(message, fixFor(message, dir, fallback))));
 
+/** Writes raw text to stdout, byte for byte. */
+const writeRaw = (text: string): Effect.Effect<void> =>
+  Effect.sync(() => {
+    process.stdout.write(text);
+  });
+
+/**
+ * One heading section of an entry's REFERENCE.md, frontmatter excluded, so a
+ * `#` inside the YAML block never matches. A missing heading is a check failure.
+ * @param dir - the `--dir` the caller passed, if any
+ * @param name - entry slug
+ * @param heading - heading text to print
+ * @returns the section followed by a newline
+ */
+const runSection = (dir: Option.Option<string>, name: string, heading: string) =>
+  Effect.gen(function* () {
+    const text = yield* Engines.show(scope(dir), name, INVOCATION).pipe(
+      engineFailure(dir, ['list']),
+    );
+
+    const body = Frontmatter.parseMarkdown(text)?.body ?? text;
+    const section = sectionOf(body, heading);
+
+    if (section === undefined) {
+      return yield* Effect.fail(
+        checkFailed(`no section "${heading}" in ${name}`, commandLine(dir, 'show', name)),
+      );
+    }
+
+    yield* writeRaw(`${section}\n`);
+  });
+
 export const makeCommand = () => {
   const doctorCommand = defineCommand(
     'doctor',
@@ -158,24 +192,26 @@ export const makeCommand = () => {
   const showCommand = defineCommand(
     'show',
     {
-      description: 'Print one entry’s REFERENCE.md bytes.',
+      description:
+        'Print one entry’s REFERENCE.md bytes. With --section, print one heading section of it. Raw Markdown, not records: no output fields; ignores --json, --fields, and --count.',
       output: RAW_OUTPUT,
       config: {
         name: Argument.String('name').pipe(
           Argument.withDescription('Reference slug (the entry directory name).'),
         ),
+        section: optionalString('section', 'Print only the section under this heading text.'),
         dir: dirFlag,
       },
     },
     (input) =>
-      Engines.show(scope(input.dir), input.name, INVOCATION).pipe(
-        engineFailure(input.dir, ['list']),
-        Effect.flatMap((text) =>
-          Effect.sync(() => {
-            process.stdout.write(text);
-          }),
-        ),
-      ),
+      Option.match(input.section, {
+        onNone: () =>
+          Engines.show(scope(input.dir), input.name, INVOCATION).pipe(
+            engineFailure(input.dir, ['list']),
+            Effect.flatMap((text) => writeRaw(text)),
+          ),
+        onSome: (heading) => runSection(input.dir, input.name, heading),
+      }),
   );
 
   const verifyCommand = defineCommand(

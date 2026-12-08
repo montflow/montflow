@@ -115,6 +115,11 @@ Vitest.describe('mf references output contract', () => {
     await run('status-name-both', ['status', 'alpha', '--name', 'a*']);
   });
 
+  Vitest.it('show --section fails on a missing heading', async () => {
+    await prepare('show-section-missing', seedPair);
+    await run('show-section-missing', ['show', 'alpha', '--section', 'Absent']);
+  });
+
   Vitest.it('verify conforms', async () => {
     await prepare('verify', (root) =>
       Effect.gen(function* () {
