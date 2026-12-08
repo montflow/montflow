@@ -10,6 +10,13 @@ const INVOCATION = 'mf principles';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
+const sourceFlag = optionalString('source', 'Keep one store only: shipped or extension.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
+
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
 const writeRaw = (text: string): Effect.Effect<void> =>
@@ -88,13 +95,25 @@ export const makeCommand = () => {
       description:
         'Print the index: one record per principle. A row from the extension store names its source, mode and target.',
       output: LIST_OUTPUT,
-      config: { dir: dirFlag },
+      config: { source: sourceFlag, name: nameFlag, dir: dirFlag },
     },
     (input) =>
-      Engines.list(rootOf(input.dir)).pipe(
-        Effect.mapError((message) => checkFailed(message, `${INVOCATION} verify`)),
-        Effect.flatMap((rows) => respond(LIST_OUTPUT, rows.map(listRow), input.output)),
-      ),
+      Effect.gen(function* () {
+        const source = Option.getOrUndefined(input.source);
+
+        if (source !== undefined && source !== 'shipped' && source !== 'extension') {
+          return yield* Effect.fail(
+            usage(`unknown source: ${source}`, '--source shipped|extension'),
+          );
+        }
+
+        const rows = yield* Engines.list(rootOf(input.dir), {
+          source,
+          name: Option.getOrUndefined(input.name),
+        }).pipe(Effect.mapError((message) => checkFailed(message, `${INVOCATION} verify`)));
+
+        yield* respond(LIST_OUTPUT, rows.map(listRow), input.output);
+      }),
   );
 
   const showCommand = defineCommand(

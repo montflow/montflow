@@ -87,6 +87,47 @@ Vitest.describe('mf principles through the CLI', () => {
     ),
   );
 
+  Vitest.it.effect(
+    'list filters by --source and --name, and --count counts the filtered rows',
+    () =>
+      withRoot('mf-principles-filter-', (root) =>
+        Effect.gen(function* () {
+          yield* seed(root);
+
+          const extension = yield* run(['list', '--source', 'extension', '--dir', root]);
+          Vitest.expect(extension.status).toBe(0);
+          Vitest.expect(
+            extension.stdout
+              .trim()
+              .split('\n')
+              .map((line) => line.split(' ')[0]),
+          ).toStrictEqual(['name=alpha', 'name=beta', 'name=gamma']);
+
+          const glob = yield* run(['list', '--name', '?eta', '--dir', root]);
+          Vitest.expect(glob.stdout.trim().split('\n')).toStrictEqual([
+            'name=beta source=extension mode=replaces extends="" description="Apply when beta. Do it."',
+          ]);
+
+          const count = yield* run([
+            'list',
+            '--source',
+            'extension',
+            '--name',
+            'a*',
+            '--count',
+            '--dir',
+            root,
+          ]);
+
+          Vitest.expect(count.stdout).toBe('1\n');
+
+          const bad = yield* run(['list', '--source', 'nope', '--dir', root]);
+          Vitest.expect(bad.status).toBe(2);
+          Vitest.expect(bad.stderr).toContain('fix: --source shipped|extension');
+        }),
+      ),
+  );
+
   Vitest.it.effect('show and positional shorthand strip frontmatter for a single principle', () =>
     withRoot('mf-principles-single-', (root) =>
       Effect.gen(function* () {
