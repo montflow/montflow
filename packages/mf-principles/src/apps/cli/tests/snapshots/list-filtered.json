@@ -1,0 +1,81 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--name",
+      "a*",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/list-filtered"
+    ],
+    "exitCode": 0,
+    "stdout": "name=alpha\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--name",
+      "a*",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/list-filtered",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=alpha\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--name",
+      "a*",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/list-filtered",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"alpha\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--name",
+      "a*",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/list-filtered",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME\n-----\nalpha\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--name",
+      "a*",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/list-filtered",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

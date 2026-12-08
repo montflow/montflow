@@ -60,6 +60,17 @@ Vitest.describe('mf principles conformance', () => {
     ),
   );
 
+  Vitest.it.effect('filtered list conforms', () =>
+    withRoot('list-filtered', false, (root) =>
+      conform({
+        command: makeCommand(),
+        args: ['list', '--source', 'extension', '--name', 'a*', '--names-only', '--dir', root],
+        snapshot: `${SNAPSHOTS}list-filtered.json`,
+        program: 'mf principles',
+      }),
+    ),
+  );
+
   Vitest.it.effect('verify conforms', () =>
     withRoot('verify', true, (root) =>
       conform({
