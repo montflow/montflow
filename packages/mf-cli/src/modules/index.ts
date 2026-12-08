@@ -1,3 +1,5 @@
+export * from './markdown/index.js';
+
 export * from './manifest/index.js';
 
 export * from './embed/index.js';
