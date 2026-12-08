@@ -21,13 +21,13 @@ const fakeProbe =
     });
 
 describe('packages/engines', () => {
-  it('lists all 7 published domains with install status', async () => {
+  it('lists all 8 published domains with install status', async () => {
     const rows = await Packages.listDomains(REPO_ROOT, fakeProbe(new Set(['skills', 'mode']))).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
 
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(8);
     expect(rows.find((row) => row.id === 'skills')?.installed).toBe(true);
     expect(rows.find((row) => row.id === 'mode')?.installed).toBe(true);
     expect(rows.find((row) => row.id === 'prompts')?.installed).toBe(false);
@@ -45,10 +45,10 @@ describe('packages/engines', () => {
     expect(report.packageManager).toBe('bun');
     expect(report.scope).toBe('local');
     expect(report.installedCount).toBe(3);
-    expect(report.totalCount).toBe(7);
+    expect(report.totalCount).toBe(8);
     const rendered = Renderers.status(report);
     expect(rendered).toContain('package-manager  bun');
-    expect(rendered).toContain('installed        3/7');
+    expect(rendered).toContain('installed        3/8');
   });
 
   it('installs local and global packages with bun and npm without hitting the network', async () => {
@@ -105,6 +105,7 @@ describe('packages/engines', () => {
           '@montflow/principles',
           '@montflow/playbooks',
           '@montflow/mode',
+          '@montflow/worktree',
         ],
         cwd: REPO_ROOT,
       },
