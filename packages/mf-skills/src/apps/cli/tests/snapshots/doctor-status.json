@@ -1,0 +1,57 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "stale",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-status"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-skills-create status=stale detail=\"'SKILL.md' differs from the package\" target=node_modules/.cache/mf-skills-conformance/doctor-status/.agents/skills/mf-skills-create\n",
+    "stderr": "error: skills are not usable: mf-skills-create stale\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor-status\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "stale",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-status",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"mf-skills-create\",\"status\":\"stale\",\"detail\":\"'SKILL.md' differs from the package\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status/.agents/skills/mf-skills-create\"}]\n",
+    "stderr": "error: skills are not usable: mf-skills-create stale\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor-status\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "stale",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-status",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME              STATUS  DETAIL                      TARGET\n----------------  ------  --------------------------  --------------------------\nmf-skills-create  stale   'SKILL.md' differs from t…  node_modules/.cache/mf-sk…\n1 row\n",
+    "stderr": "error: skills are not usable: mf-skills-create stale\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor-status\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "stale",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-status",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: skills are not usable: mf-skills-create stale\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor-status\n"
+  }
+}

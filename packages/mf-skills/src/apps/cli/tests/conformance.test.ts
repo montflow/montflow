@@ -2,6 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import { conform, MODES, type Mode } from '@montflow/cli/testing';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path } from 'effect';
+import * as Doctor from '../../doctor/index.js';
 import * as Engines from '../engines.apps.module.js';
 import { makeCommand } from '../index.js';
 
@@ -131,6 +132,57 @@ Vitest.describe('mf skills conformance', () => {
           'doctor-names-only',
           ['doctor', '--check', '--name', 'mf-skills-s*', '--names-only', '--dir', root],
           ['agent', 'json', 'human', 'count'],
+        ),
+      ),
+    30_000,
+  );
+
+  Vitest.it.effect(
+    'doctor --check --status stale conforms',
+    () =>
+      withRoot('doctor-status', (root) =>
+        // Install every shipped skill, then edit one: that one reads as stale.
+        Doctor.runDoctor(root, { invocation: 'mf skills doctor' }).pipe(
+          Effect.andThen(
+            put(root, '.agents/skills/mf-skills-create/SKILL.md', 'an outdated copy\n'),
+          ),
+          Effect.andThen(
+            run(
+              'doctor-status',
+              ['doctor', '--check', '--status', 'stale', '--dir', root],
+              ['agent', 'json', 'human', 'count'],
+            ),
+          ),
+        ),
+      ),
+    30_000,
+  );
+
+  Vitest.it.effect(
+    'doctor --check --status ok conforms',
+    () =>
+      withRoot('doctor-status-ok', (root) =>
+        Doctor.runDoctor(root, { invocation: 'mf skills doctor' }).pipe(
+          Effect.andThen(
+            run(
+              'doctor-status-ok',
+              ['doctor', '--check', '--status', 'ok', '--dir', root],
+              ['agent', 'json', 'count'],
+            ),
+          ),
+        ),
+      ),
+    30_000,
+  );
+
+  Vitest.it.effect(
+    'doctor --status with an unknown value is a usage error',
+    () =>
+      withRoot('doctor-status-bogus', (root) =>
+        run(
+          'doctor-status-bogus',
+          ['doctor', '--check', '--status', 'bogus', '--dir', root],
+          ['agent'],
         ),
       ),
     30_000,

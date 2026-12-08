@@ -50,6 +50,12 @@ const nameFlag = optionalString(
 
 const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
 
+/** Doctor states `--status` keeps: the drift a check reports, as the store sees it. */
+const DOCTOR_STATUSES = ['ok', 'stale', 'missing'] as const;
+
+/** A repair run reports an up-to-date skill as `present`; it is `ok` for `--status`. */
+const doctorStateOf = (status: string): string => (status === 'present' ? 'ok' : status);
+
 /** The `--names-only` conflict, shared by every list-style command. */
 const namesOnlyClash = usage(
   '--names-only and --fields cannot be combined',
@@ -103,6 +109,10 @@ export const makeCommand = () => {
       output: Rows.DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; never write.'),
+        status: optionalString(
+          'status',
+          'Keep only shipped skills in this state: ok, stale, or missing.',
+        ),
         name: nameFlag,
         namesOnly: namesOnlyFlag,
         dir: dirFlag,
@@ -111,9 +121,19 @@ export const makeCommand = () => {
     (input) =>
       Effect.gen(function* () {
         const root = Option.getOrUndefined(input.dir) ?? process.cwd();
+        const wanted = Option.getOrUndefined(input.status);
 
         if (input.namesOnly && input.output.fields !== undefined) {
           return yield* Effect.fail(namesOnlyClash);
+        }
+
+        if (wanted !== undefined && !DOCTOR_STATUSES.some((status) => status === wanted)) {
+          return yield* Effect.fail(
+            usage(
+              `unknown status: ${wanted}`,
+              `${PROGRAM} doctor --status ${DOCTOR_STATUSES.join('|')}`,
+            ),
+          );
         }
 
         const result = yield* Doctor.runDoctor(root, {
@@ -126,7 +146,9 @@ export const makeCommand = () => {
         const kept = {
           ...result,
           skills: result.skills.filter(
-            (skill) => pattern === undefined || matchesGlob(pattern, skill.name),
+            (skill) =>
+              (pattern === undefined || matchesGlob(pattern, skill.name)) &&
+              (wanted === undefined || doctorStateOf(skill.status) === wanted),
           ),
         };
 
