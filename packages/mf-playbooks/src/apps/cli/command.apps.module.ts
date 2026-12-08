@@ -7,6 +7,7 @@ import {
   respond,
   usage,
   type CommandFailure,
+  type OutputFlags,
   type Row,
 } from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
@@ -22,6 +23,17 @@ const writeRaw = (text: string): Effect.Effect<void> =>
   });
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+const sourceFlag = optionalString('source', 'Keep one store only: shipped or extension.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
+
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
+const sectionFlag = optionalString('section', 'Print only the section under this heading text.');
 
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
@@ -77,35 +89,124 @@ const namesArgument = Argument.String('names').pipe(
   Argument.withDescription('Playbook name or comma-separated names (e.g. feature,opening-a-pr).'),
 );
 
+/** The list-only flags: they filter the index, so a show never takes them. */
+interface ListFlags {
+  readonly source: Option.Option<string>;
+  readonly name: Option.Option<string>;
+  readonly namesOnly: boolean;
+}
+
+const SOURCE_FIX = '--source shipped|extension';
+
+const isSource = (value: string): value is Extension.Source['kind'] =>
+  value === 'shipped' || value === 'extension';
+
+/** Print the index, filtered by the list flags. Validation runs before any store read. */
+const runList = (root: string, flags: ListFlags, output: OutputFlags) =>
+  Effect.gen(function* () {
+    const source = Option.getOrUndefined(flags.source);
+
+    if (source !== undefined && !isSource(source)) {
+      return yield* Effect.fail(usage(`unknown source: ${source}`, SOURCE_FIX));
+    }
+
+    if (flags.namesOnly && output.fields !== undefined) {
+      return yield* Effect.fail(
+        usage(
+          '--names-only and --fields cannot be combined',
+          'drop one of --names-only or --fields',
+        ),
+      );
+    }
+
+    const rows = yield* Engines.list(root, {
+      source,
+      name: Option.getOrUndefined(flags.name),
+    }).pipe(Effect.mapError(failure('mf playbooks list')));
+
+    const shown = flags.namesOnly ? { ...output, fields: ['name'] } : output;
+
+    yield* respond(LIST_OUTPUT, listRows(rows), shown);
+  });
+
+/** Refuse the list-only flags on a show, naming the list form they belong to. */
+const refuseListFlags = (flags: ListFlags) =>
+  Effect.gen(function* () {
+    if (Option.isSome(flags.source) || Option.isSome(flags.name) || flags.namesOnly) {
+      return yield* Effect.fail(
+        usage(
+          `--source, --name, and --names-only filter the list, not a show (${INVOCATION} list)`,
+          `${INVOCATION} list --help`,
+        ),
+      );
+    }
+  });
+
+/** Print the playbook body, or one heading section of a single playbook. */
+const runShow = (root: string, names: string, section: Option.Option<string>) =>
+  Option.match(section, {
+    onNone: () =>
+      Engines.show(root, names, INVOCATION).pipe(
+        Effect.mapError(failure('mf playbooks list')),
+        Effect.flatMap(writeRaw),
+      ),
+    onSome: (heading) => runSection(root, names, heading),
+  });
+
+/** One heading section of one playbook, raw Markdown with a trailing newline. */
+const runSection = (root: string, names: string, heading: string) =>
+  Effect.gen(function* () {
+    const picked = Engines.parseNames(names);
+    const name = picked[0];
+
+    if (picked.length !== 1 || name === undefined) {
+      return yield* Effect.fail(
+        usage(
+          `--section takes exactly one playbook (${INVOCATION} show <name> --section "<heading>")`,
+          `${INVOCATION} show <name> --section "${heading}"`,
+        ),
+      );
+    }
+
+    const text = yield* Engines.section(root, name, heading).pipe(
+      Effect.mapError(failure('mf playbooks list')),
+    );
+
+    if (text === undefined) {
+      return yield* Effect.fail(
+        checkFailed(`no section "${heading}" in ${name}`, `${INVOCATION} show ${name}`),
+      );
+    }
+
+    yield* writeRaw(`${text}\n`);
+  });
+
 export const makeCommand = () => {
   const listCommand = defineCommand(
     'list',
     {
       description:
-        'Print the index: one record per playbook. A row from the extension store names its source.',
+        'Print the index: one record per playbook. A row from the extension store names its source. Filter with --source, --name, --names-only.',
       output: LIST_OUTPUT,
-      config: { dir: dirFlag },
+      config: {
+        source: sourceFlag,
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
+        dir: dirFlag,
+      },
     },
-    (input) =>
-      Engines.list(rootOf(input.dir)).pipe(
-        Effect.mapError(failure('mf playbooks list')),
-        Effect.flatMap((rows) => respond(LIST_OUTPUT, listRows(rows), input.output)),
-      ),
+    (input) => runList(rootOf(input.dir), input, input.output),
   );
 
   const showCommand = defineCommand(
     'show',
     {
       description:
-        'Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist. Raw Markdown: ignores --json, --fields, and --count.',
+        'Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist. With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count.',
       output: SHOW_OUTPUT,
-      config: { names: namesArgument, dir: dirFlag },
+      config: { names: namesArgument, section: sectionFlag, dir: dirFlag },
     },
-    (input) =>
-      Engines.show(rootOf(input.dir), input.names, INVOCATION).pipe(
-        Effect.mapError(failure('mf playbooks list')),
-        Effect.flatMap(writeRaw),
-      ),
+    (input) => runShow(rootOf(input.dir), input.names, input.section),
   );
 
   const verifyCommand = defineCommand(
@@ -150,24 +251,31 @@ export const makeCommand = () => {
       config: {
         names: Argument.String('names').pipe(
           Argument.withDescription(
-            'Shorthand for `show <names>`: playbook name or comma-separated names.',
+            'Shorthand for `show <names>`: playbook name or comma-separated names. Without it, the same as `list`.',
           ),
           Argument.optional,
         ),
+        source: sourceFlag,
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
+        section: sectionFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Option.match(input.names, {
         onNone: () =>
-          Engines.list(rootOf(input.dir)).pipe(
-            Effect.mapError(failure('mf playbooks list')),
-            Effect.flatMap((rows) => respond(LIST_OUTPUT, listRows(rows), input.output)),
-          ),
+          Option.isSome(input.section)
+            ? Effect.fail(
+                usage(
+                  `--section needs one playbook name (${INVOCATION} <name> --section "<heading>")`,
+                  `${INVOCATION} show --help`,
+                ),
+              )
+            : runList(rootOf(input.dir), input, input.output),
         onSome: (names) =>
-          Engines.show(rootOf(input.dir), names, INVOCATION).pipe(
-            Effect.mapError(failure('mf playbooks list')),
-            Effect.flatMap(writeRaw),
+          refuseListFlags(input).pipe(
+            Effect.flatMap(() => runShow(rootOf(input.dir), names, input.section)),
           ),
       }),
   ).pipe(

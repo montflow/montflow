@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--source",
+      "bogus",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source-invalid"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown source: bogus\nfix: --source shipped|extension\n"
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--source",
+      "bogus",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source-invalid",
+      "--verbose"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown source: bogus\nfix: --source shipped|extension\n"
+  },
+  "json": {
+    "args": [
+      "list",
+      "--source",
+      "bogus",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source-invalid",
+      "--json"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown source: bogus\nfix: --source shipped|extension\n"
+  },
+  "human": {
+    "args": [
+      "list",
+      "--source",
+      "bogus",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source-invalid",
+      "--human"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown source: bogus\nfix: --source shipped|extension\n"
+  },
+  "count": {
+    "args": [
+      "list",
+      "--source",
+      "bogus",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source-invalid",
+      "--count"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown source: bogus\nfix: --source shipped|extension\n"
+  }
+}

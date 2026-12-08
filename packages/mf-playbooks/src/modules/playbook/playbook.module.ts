@@ -1,4 +1,4 @@
-import { linesOf } from '@montflow/cli';
+import { linesOf, sectionOf } from '@montflow/cli';
 import { Effect, Schema } from 'effect';
 import * as Extension from '../extension/index.js';
 import { type FieldValue, fieldString, parseMarkdown } from '../frontmatter/index.js';
@@ -313,6 +313,20 @@ export const playbookRefsOf = (markdown: string): ReadonlyArray<string> => {
   if (parsed === null) return [];
 
   return referenceList(parsed.fields, 'playbooks') ?? [];
+};
+
+/**
+ * One heading section of a PLAYBOOK.md body, frontmatter excluded.
+ * @param markdown - raw PLAYBOOK.md contents
+ * @param heading - heading text to find, without `#` marks
+ * @returns the section's Markdown, or undefined when absent or the file has no frontmatter
+ */
+export const sectionOfFile = (markdown: string, heading: string): string | undefined => {
+  const parsed = parseMarkdown(markdown);
+
+  if (parsed === null) return undefined;
+
+  return sectionOf(parsed.body.trim(), heading);
 };
 
 /**
