@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "status",
+      "alpha",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name-both"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: pass either <name> or --name, not both\nfix: mf references status alpha --dir node_modules/.cache/mf-references-conformance/status-name-both\n"
+  },
+  "verbose": {
+    "args": [
+      "status",
+      "alpha",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name-both",
+      "--verbose"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: pass either <name> or --name, not both\nfix: mf references status alpha --dir node_modules/.cache/mf-references-conformance/status-name-both\n"
+  },
+  "json": {
+    "args": [
+      "status",
+      "alpha",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name-both",
+      "--json"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: pass either <name> or --name, not both\nfix: mf references status alpha --dir node_modules/.cache/mf-references-conformance/status-name-both\n"
+  },
+  "human": {
+    "args": [
+      "status",
+      "alpha",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name-both",
+      "--human"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: pass either <name> or --name, not both\nfix: mf references status alpha --dir node_modules/.cache/mf-references-conformance/status-name-both\n"
+  },
+  "count": {
+    "args": [
+      "status",
+      "alpha",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name-both",
+      "--count"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: pass either <name> or --name, not both\nfix: mf references status alpha --dir node_modules/.cache/mf-references-conformance/status-name-both\n"
+  }
+}

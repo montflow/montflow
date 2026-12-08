@@ -1,8 +1,16 @@
-import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  matchesGlob,
+  respond,
+  usage,
+} from '@montflow/cli';
 import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import { Stdio } from 'effect/Stdio';
+import type * as Git from '../../modules/git/index.js';
 import * as Doctor from '../doctor/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Outputs from './outputs.apps.module.js';
@@ -13,6 +21,20 @@ const INVOCATION = 'mf references';
 const isInteractiveCli = (): boolean => process.stdin.isTTY ?? false;
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep slugs matching a glob: * any run of characters, ? one character.',
+);
+
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each slug. Same as --fields slug.');
+
+/** Keeps the status rows whose slug matches the glob, with the refusal recomputed. */
+const withGlob = (report: Git.StatusReport, glob: string): Git.StatusReport => {
+  const rows = report.rows.filter((row) => matchesGlob(glob, row.slug));
+
+  return { ...report, rows, refused: rows.some((row) => row.refused) };
+};
 
 /** `show` prints file bytes, not records: it declares no output fields. */
 const RAW_OUTPUT = defineOutput({});
@@ -105,17 +127,31 @@ export const makeCommand = () => {
       output: Outputs.LIST_OUTPUT,
       config: {
         status: optionalString('status', 'Only installed or missing clones: installed|missing.'),
+        glob: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(
+            usage(
+              '--names-only and --fields cannot be combined',
+              commandLine(input.dir, 'list', '--names-only'),
+            ),
+          );
+        }
+
         const rows = yield* Engines.list(scope(input.dir), {
           status: Option.getOrUndefined(input.status),
+          name: Option.getOrUndefined(input.glob),
           invocation: INVOCATION,
         }).pipe(engineFailure(input.dir, ['list']));
 
-        yield* respond(Outputs.LIST_OUTPUT, Outputs.listRows(rows), input.output);
+        const output = input.namesOnly ? { ...input.output, fields: ['slug'] } : input.output;
+
+        yield* respond(Outputs.LIST_OUTPUT, Outputs.listRows(rows), output);
       }),
   );
 
@@ -402,24 +438,47 @@ export const makeCommand = () => {
           'fetch',
           'Fetch origin first to report behind/ahead and moved tags.',
         ),
+        glob: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.status(scope(input.dir), {
-          name: Option.getOrUndefined(input.name),
+        const name = Option.getOrUndefined(input.name);
+        const glob = Option.getOrUndefined(input.glob);
+
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(
+            usage(
+              '--names-only and --fields cannot be combined',
+              commandLine(input.dir, 'status', '--names-only'),
+            ),
+          );
+        }
+
+        if (name !== undefined && glob !== undefined) {
+          return yield* Effect.fail(
+            usage('pass either <name> or --name, not both', commandLine(input.dir, 'status', name)),
+          );
+        }
+
+        const fetched = yield* Engines.status(scope(input.dir), {
+          name,
           fetch: input.fetch,
           invocation: INVOCATION,
         }).pipe(engineFailure(input.dir, ['list']));
 
-        if ('kind' in result) {
+        if ('kind' in fetched) {
           return yield* Effect.fail(
-            checkFailed(result.message, fixFor(result.message, input.dir, ['list'])),
+            checkFailed(fetched.message, fixFor(fetched.message, input.dir, ['list'])),
           );
         }
 
-        yield* respond(Outputs.STATUS_OUTPUT, Outputs.statusRows(result), input.output);
+        const result = glob === undefined ? fetched : withGlob(fetched, glob);
+        const output = input.namesOnly ? { ...input.output, fields: ['slug'] } : input.output;
+
+        yield* respond(Outputs.STATUS_OUTPUT, Outputs.statusRows(result), output);
 
         if (result.refused) {
           const refused = result.rows.filter((row) => row.refused);

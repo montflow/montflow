@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--name",
+      "b*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-name"
+    ],
+    "exitCode": 0,
+    "stdout": "state=installed slug=beta purpose=\"Fixture repo for the CLI engine.\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--name",
+      "b*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "state=installed slug=beta purpose=\"Fixture repo for the CLI engine.\" url=https://example.test/montflow/fixture.git ref=v1 ref-kind=tag path=.agents/@montflow/references/beta/source\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--name",
+      "b*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"state\":\"installed\",\"slug\":\"beta\",\"purpose\":\"Fixture repo for the CLI engine.\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--name",
+      "b*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "STATE      SLUG  PURPOSE\n---------  ----  --------------------------------\ninstalled  beta  Fixture repo for the CLI engine.\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--name",
+      "b*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}
