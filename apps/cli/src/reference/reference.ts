@@ -45,16 +45,36 @@ const textOf = (value: Option.Option<string>): string => Option.getOrElse(value,
 const yesNo = (value: boolean): string => (value ? 'yes' : 'no');
 
 /** One table cell: one line, with `|` escaped so it cannot split the row. */
-const cell = (text: string): string => text.replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim();
+const cell = (text: string): string =>
+  text
+    .replace(/\s+/g, ' ')
+    .replace(/\s*\|\s*/g, '\\|')
+    .trim();
 
+/**
+ * A Markdown table with every column padded to its widest cell, so the
+ * committed file is already formatted (the repo formatter aligns tables).
+ */
 const table = (
   headers: ReadonlyArray<string>,
   rows: ReadonlyArray<ReadonlyArray<string>>,
-): ReadonlyArray<string> => [
-  `| ${headers.join(' | ')} |`,
-  `| ${headers.map(() => '---').join(' | ')} |`,
-  ...rows.map((row) => `| ${row.map(cell).join(' | ')} |`),
-];
+): ReadonlyArray<string> => {
+  const body = rows.map((row) => row.map(cell));
+  const all = [headers, ...body];
+
+  const widths = headers.map((_, index) =>
+    Math.max(3, ...all.map((line) => (line[index] ?? '').length)),
+  );
+
+  const line = (values: ReadonlyArray<string>): string =>
+    `| ${values.map((value, index) => value.padEnd(widths[index] ?? 0)).join(' | ')} |`;
+
+  return [
+    line(headers),
+    `| ${widths.map((width) => '-'.repeat(width)).join(' | ')} |`,
+    ...body.map(line),
+  ];
+};
 
 const fieldRows = (
   fields: Readonly<Record<string, FieldSpec>>,

@@ -91,7 +91,8 @@ const writeFile = (root: string, file: string, text: string) =>
 
 describe('cli-reference/renderDomainReference', () => {
   it('lists each flag with its type, and each output field with its verbose marker', () => {
-    const text = renderDomainReference('profiles', fixtureTree);
+    // Table columns are padded; collapse runs of spaces so the cell text is compared, not the padding.
+    const text = renderDomainReference('profiles', fixtureTree).replace(/ {2,}/g, ' ');
 
     expect(text).toContain('| `--dir` | string | no | Workspace root. |');
     expect(text).toContain('| `--force` | boolean | no | Overwrite. |');

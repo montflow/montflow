@@ -6,17 +6,17 @@ Register, materialize, and verify third-party reference clones stored in .agents
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `doctor` | Verify the workspace scaffolding, registry, and packaged skills; repair what it can. |
-| `list` | List every reference with its clone presence and purpose. |
-| `show` | Print one entry’s REFERENCE.md bytes. With --section, print one heading section of it. Raw Markdown, not records: no output fields; ignores --json, --fields, and --count. |
-| `verify` | Verify committed store bytes, optionally with local clone state. Non-zero on any issue. |
-| `add` | Register and clone one https URL. A registered URL routes to update. |
-| `update` | Refresh one entry, or --all, by name or URL; pin a ref with --ref, follow latest with --latest, or prompt with --wizard. |
-| `sync` | Materialize missing clones or repair local checkouts. Never writes the store. |
-| `status` | Report local clone state for one entry or every entry. Reports never gate. |
-| `remove` | Unregister one entry and, unless --keep-clone, its clean clone. |
+| Command  | Description                                                                                                                                                                |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doctor` | Verify the workspace scaffolding, registry, and packaged skills; repair what it can.                                                                                       |
+| `list`   | List every reference with its clone presence and purpose.                                                                                                                  |
+| `show`   | Print one entry’s REFERENCE.md bytes. With --section, print one heading section of it. Raw Markdown, not records: no output fields; ignores --json, --fields, and --count. |
+| `verify` | Verify committed store bytes, optionally with local clone state. Non-zero on any issue.                                                                                    |
+| `add`    | Register and clone one https URL. A registered URL routes to update.                                                                                                       |
+| `update` | Refresh one entry, or --all, by name or URL; pin a ref with --ref, follow latest with --latest, or prompt with --wizard.                                                   |
+| `sync`   | Materialize missing clones or repair local checkouts. Never writes the store.                                                                                              |
+| `status` | Report local clone state for one entry or every entry. Reports never gate.                                                                                                 |
+| `remove` | Unregister one entry and, unless --keep-clone, its clean clone.                                                                                                            |
 
 ## `mf references doctor`
 
@@ -24,23 +24,23 @@ Verify the workspace scaffolding, registry, and packaged skills; repair what it 
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--check` | boolean | no | Report only; write nothing. Non-zero when unhealthy. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--check`   | boolean | no       | Report only; write nothing. Non-zero when unhealthy.           |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `check` | string | no | Check id |
-| `status` | string | no | ok, repaired, failed, or warn |
-| `detail` | string | no | What was found, repaired, or is still wrong |
+| Field    | Type   | Verbose only | Description                                 |
+| -------- | ------ | ------------ | ------------------------------------------- |
+| `check`  | string | no           | Check id                                    |
+| `status` | string | no           | ok, repaired, failed, or warn               |
+| `detail` | string | no           | What was found, repaired, or is still wrong |
 
 ## `mf references list`
 
@@ -48,29 +48,29 @@ List every reference with its clone presence and purpose.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--status` | string | no | Only installed or missing clones: installed\|missing. |
-| `--name` | string | no | Keep slugs matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each slug. Same as --fields slug. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                           |
+| -------------- | ------- | -------- | --------------------------------------------------------------------- |
+| `--status`     | string  | no       | Only installed or missing clones: installed\|missing.                 |
+| `--name`       | string  | no       | Keep slugs matching a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each slug. Same as --fields slug.                          |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                    |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                    |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.        |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                              |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.           |
+| `--count`      | boolean | no       | Print only the number of records.                                     |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `state` | string | no | installed or missing (clone path presence) |
-| `slug` | string | no | Entry slug |
-| `purpose` | string | no | Why the reference exists |
-| `url` | string | yes | Registered https URL |
-| `ref` | string | yes | Recorded ref pin, empty when unpinned |
-| `ref-kind` | string | yes | commit, tag, or branch |
-| `path` | string | yes | Workspace-relative clone path |
+| Field      | Type   | Verbose only | Description                                |
+| ---------- | ------ | ------------ | ------------------------------------------ |
+| `state`    | string | no           | installed or missing (clone path presence) |
+| `slug`     | string | no           | Entry slug                                 |
+| `purpose`  | string | no           | Why the reference exists                   |
+| `url`      | string | yes          | Registered https URL                       |
+| `ref`      | string | yes          | Recorded ref pin, empty when unpinned      |
+| `ref-kind` | string | yes          | commit, tag, or branch                     |
+| `path`     | string | yes          | Workspace-relative clone path              |
 
 ## `mf references show`
 
@@ -78,21 +78,21 @@ Print one entry’s REFERENCE.md bytes. With --section, print one heading sectio
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Reference slug (the entry directory name). |
+| Argument | Type   | Required | Description                                |
+| -------- | ------ | -------- | ------------------------------------------ |
+| `name`   | string | yes      | Reference slug (the entry directory name). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--section` | string | no | Print only the section under this heading text. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--section` | string  | no       | Print only the section under this heading text.                |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ## `mf references verify`
 
@@ -100,32 +100,32 @@ Verify committed store bytes, optionally with local clone state. Non-zero on any
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Reference slug. Omit to verify the whole store. |
+| Argument | Type   | Required | Description                                     |
+| -------- | ------ | -------- | ----------------------------------------------- |
+| `name`   | string | no       | Reference slug. Omit to verify the whole store. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--all` | boolean | no | Verify every entry in the store. |
-| `--clones` | boolean | no | Also check local clones (CI-safe; never the network). |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--all`     | boolean | no       | Verify every entry in the store.                               |
+| `--clones`  | boolean | no       | Also check local clones (CI-safe; never the network).          |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `path` | string | no | Verified file |
-| `status` | string | no | ok, error, or warning |
-| `field` | string | no | Field or token the finding is about |
-| `message` | string | no | The finding |
-| `fix` | string | no | How to fix the finding |
+| Field     | Type   | Verbose only | Description                         |
+| --------- | ------ | ------------ | ----------------------------------- |
+| `path`    | string | no           | Verified file                       |
+| `status`  | string | no           | ok, error, or warning               |
+| `field`   | string | no           | Field or token the finding is about |
+| `message` | string | no           | The finding                         |
+| `fix`     | string | no           | How to fix the finding              |
 
 ## `mf references add`
 
@@ -133,38 +133,38 @@ Register and clone one https URL. A registered URL routes to update.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `url` | string | yes | https repository URL to clone. |
+| Argument | Type   | Required | Description                    |
+| -------- | ------ | -------- | ------------------------------ |
+| `url`    | string | yes      | https repository URL to clone. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | no | Slug to register as. Defaults to the URL’s final segment. |
-| `--ref` | string | no | Branch, tag, or commit pin. |
-| `--purpose` | string | no | One sentence explaining why the reference exists. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--name`    | string  | no       | Slug to register as. Defaults to the URL’s final segment.      |
+| `--ref`     | string  | no       | Branch, tag, or commit pin.                                    |
+| `--purpose` | string  | no       | One sentence explaining why the reference exists.              |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `result` | string | no | created, present, updated, refused, or failed |
-| `slug` | string | no | Entry slug |
-| `detail` | string | no | What happened |
-| `ref-old` | string | no | REFERENCE.md ref before a --ref/--latest run |
-| `ref-new` | string | no | REFERENCE.md ref after a --ref/--latest run |
-| `origin` | string | yes | Configured origin |
-| `upstream` | string | yes | Upstream branch or recorded ref |
-| `path` | string | yes | Workspace-relative clone path |
-| `head` | string | yes | HEAD after the step (7 chars) |
-| `routed` | boolean | no | True when a registered URL routed to update |
+| Field      | Type    | Verbose only | Description                                   |
+| ---------- | ------- | ------------ | --------------------------------------------- |
+| `result`   | string  | no           | created, present, updated, refused, or failed |
+| `slug`     | string  | no           | Entry slug                                    |
+| `detail`   | string  | no           | What happened                                 |
+| `ref-old`  | string  | no           | REFERENCE.md ref before a --ref/--latest run  |
+| `ref-new`  | string  | no           | REFERENCE.md ref after a --ref/--latest run   |
+| `origin`   | string  | yes          | Configured origin                             |
+| `upstream` | string  | yes          | Upstream branch or recorded ref               |
+| `path`     | string  | yes          | Workspace-relative clone path                 |
+| `head`     | string  | yes          | HEAD after the step (7 chars)                 |
+| `routed`   | boolean | no           | True when a registered URL routed to update   |
 
 ## `mf references update`
 
@@ -172,39 +172,39 @@ Refresh one entry, or --all, by name or URL; pin a ref with --ref, follow latest
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `target` | string | no | Reference slug or https URL. Omit when using --all. |
+| Argument | Type   | Required | Description                                         |
+| -------- | ------ | -------- | --------------------------------------------------- |
+| `target` | string | no       | Reference slug or https URL. Omit when using --all. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--all` | boolean | no | Update every entry, sequentially in slug order. |
-| `--force` | boolean | no | Discard local changes in a proven clone. |
-| `--ref` | string | no | Pin <commit\|tag\|branch>, write it, then refresh. |
-| `--latest` | boolean | no | Remove the ref pin and follow the tracked branch. |
-| `--wizard` | boolean | no | Prompt interactively for the update target. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--all`     | boolean | no       | Update every entry, sequentially in slug order.                |
+| `--force`   | boolean | no       | Discard local changes in a proven clone.                       |
+| `--ref`     | string  | no       | Pin <commit\|tag\|branch>, write it, then refresh.             |
+| `--latest`  | boolean | no       | Remove the ref pin and follow the tracked branch.              |
+| `--wizard`  | boolean | no       | Prompt interactively for the update target.                    |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `result` | string | no | created, present, updated, refused, or failed |
-| `slug` | string | no | Entry slug |
-| `detail` | string | no | What happened |
-| `ref-old` | string | no | REFERENCE.md ref before a --ref/--latest run |
-| `ref-new` | string | no | REFERENCE.md ref after a --ref/--latest run |
-| `origin` | string | yes | Configured origin |
-| `upstream` | string | yes | Upstream branch or recorded ref |
-| `path` | string | yes | Workspace-relative clone path |
-| `head` | string | yes | HEAD after the step (7 chars) |
+| Field      | Type   | Verbose only | Description                                   |
+| ---------- | ------ | ------------ | --------------------------------------------- |
+| `result`   | string | no           | created, present, updated, refused, or failed |
+| `slug`     | string | no           | Entry slug                                    |
+| `detail`   | string | no           | What happened                                 |
+| `ref-old`  | string | no           | REFERENCE.md ref before a --ref/--latest run  |
+| `ref-new`  | string | no           | REFERENCE.md ref after a --ref/--latest run   |
+| `origin`   | string | yes          | Configured origin                             |
+| `upstream` | string | yes          | Upstream branch or recorded ref               |
+| `path`     | string | yes          | Workspace-relative clone path                 |
+| `head`     | string | yes          | HEAD after the step (7 chars)                 |
 
 ## `mf references sync`
 
@@ -212,31 +212,31 @@ Materialize missing clones or repair local checkouts. Never writes the store.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Reference slug. Omit when using --all. |
+| Argument | Type   | Required | Description                            |
+| -------- | ------ | -------- | -------------------------------------- |
+| `name`   | string | no       | Reference slug. Omit when using --all. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--all` | boolean | no | Materialize or repair every entry. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--all`     | boolean | no       | Materialize or repair every entry.                             |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `result` | string | no | created, updated, ok, skipped, or failed |
-| `slug` | string | no | Entry slug |
-| `detail` | string | no | What happened |
-| `path` | string | yes | Workspace-relative clone path |
-| `head` | string | yes | HEAD after the step (7 chars) |
+| Field    | Type   | Verbose only | Description                              |
+| -------- | ------ | ------------ | ---------------------------------------- |
+| `result` | string | no           | created, updated, ok, skipped, or failed |
+| `slug`   | string | no           | Entry slug                               |
+| `detail` | string | no           | What happened                            |
+| `path`   | string | yes          | Workspace-relative clone path            |
+| `head`   | string | yes          | HEAD after the step (7 chars)            |
 
 ## `mf references status`
 
@@ -244,39 +244,39 @@ Report local clone state for one entry or every entry. Reports never gate.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Reference slug. Omit to report every entry. |
+| Argument | Type   | Required | Description                                 |
+| -------- | ------ | -------- | ------------------------------------------- |
+| `name`   | string | no       | Reference slug. Omit to report every entry. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--fetch` | boolean | no | Fetch origin first to report behind/ahead and moved tags. |
-| `--name` | string | no | Keep slugs matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each slug. Same as --fields slug. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                           |
+| -------------- | ------- | -------- | --------------------------------------------------------------------- |
+| `--fetch`      | boolean | no       | Fetch origin first to report behind/ahead and moved tags.             |
+| `--name`       | string  | no       | Keep slugs matching a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each slug. Same as --fields slug.                          |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                    |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                    |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.        |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                              |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.           |
+| `--count`      | boolean | no       | Print only the number of records.                                     |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `state` | string | no | missing, present, dirty, ref-mismatch, foreign, or invalid |
-| `slug` | string | no | Entry slug |
-| `detail` | string | no | State detail (behind/ahead, expected head) |
-| `tracking` | string | no | Tracked branch when the ref is a branch |
-| `pin` | string | no | Pinned commit (7 chars) when the ref is a commit or tag |
-| `failure` | string | no | Why the entry could not be read or fetched |
-| `pin-sha` | string | yes | Full pinned commit id |
-| `path` | string | yes | Workspace-relative clone path |
-| `origin` | string | yes | Configured origin |
-| `head` | string | yes | Observed HEAD (7 chars) |
-| `upstream` | string | yes | Upstream branch |
+| Field      | Type   | Verbose only | Description                                                |
+| ---------- | ------ | ------------ | ---------------------------------------------------------- |
+| `state`    | string | no           | missing, present, dirty, ref-mismatch, foreign, or invalid |
+| `slug`     | string | no           | Entry slug                                                 |
+| `detail`   | string | no           | State detail (behind/ahead, expected head)                 |
+| `tracking` | string | no           | Tracked branch when the ref is a branch                    |
+| `pin`      | string | no           | Pinned commit (7 chars) when the ref is a commit or tag    |
+| `failure`  | string | no           | Why the entry could not be read or fetched                 |
+| `pin-sha`  | string | yes          | Full pinned commit id                                      |
+| `path`     | string | yes          | Workspace-relative clone path                              |
+| `origin`   | string | yes          | Configured origin                                          |
+| `head`     | string | yes          | Observed HEAD (7 chars)                                    |
+| `upstream` | string | yes          | Upstream branch                                            |
 
 ## `mf references remove`
 
@@ -284,28 +284,28 @@ Unregister one entry and, unless --keep-clone, its clean clone.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Reference slug to unregister. |
+| Argument | Type   | Required | Description                   |
+| -------- | ------ | -------- | ----------------------------- |
+| `name`   | string | yes      | Reference slug to unregister. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--keep-clone` | boolean | no | Unregister the entry but keep its clone directory. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                    |
+| -------------- | ------- | -------- | -------------------------------------------------------------- |
+| `--keep-clone` | boolean | no       | Unregister the entry but keep its clone directory.             |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`      | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `result` | string | no | removed |
-| `slug` | string | no | Entry slug |
-| `kept-clone` | boolean | no | True when the clone directory was kept |
-| `detail` | string | no | Why the clone was kept, when it was |
-| `path` | string | yes | Workspace-relative clone path |
+| Field        | Type    | Verbose only | Description                            |
+| ------------ | ------- | ------------ | -------------------------------------- |
+| `result`     | string  | no           | removed                                |
+| `slug`       | string  | no           | Entry slug                             |
+| `kept-clone` | boolean | no           | True when the clone directory was kept |
+| `detail`     | string  | no           | Why the clone was kept, when it was    |
+| `path`       | string  | yes          | Workspace-relative clone path          |

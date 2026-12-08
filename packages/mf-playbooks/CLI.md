@@ -6,41 +6,41 @@ Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .ag
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `list` | Print the index: one record per playbook. A row from the extension store names its source. Filter with --source, --name, --names-only. |
-| `show` | Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist. With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count. |
-| `verify` | Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycles, and references. Non-zero on any error. |
+| Command  | Description                                                                                                                                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`   | Print the index: one record per playbook. A row from the extension store names its source. Filter with --source, --name, --names-only.                                                                                                                     |
+| `show`   | Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist. With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count. |
+| `verify` | Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycles, and references. Non-zero on any error.                                                                                                                                 |
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `names` | string | no | Shorthand for `show <names>`: playbook name or comma-separated names. Without it, the same as `list`. |
+| Argument | Type   | Required | Description                                                                                           |
+| -------- | ------ | -------- | ----------------------------------------------------------------------------------------------------- |
+| `names`  | string | no       | Shorthand for `show <names>`: playbook name or comma-separated names. Without it, the same as `list`. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--source` | string | no | Keep one store only: shipped or extension. |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--section` | string | no | Print only the section under this heading text. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                           |
+| -------------- | ------- | -------- | --------------------------------------------------------------------- |
+| `--source`     | string  | no       | Keep one store only: shipped or extension.                            |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                          |
+| `--section`    | string  | no       | Print only the section under this heading text.                       |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                    |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                    |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.        |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                              |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.           |
+| `--count`      | boolean | no       | Print only the number of records.                                     |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Playbook name. |
-| `description` | string | no | What the playbook is for. |
-| `source` | string | no | shipped, extension, or extension with replaces=/extends=. |
-| `path` | string | yes | Workspace-relative PLAYBOOK.md path. |
+| Field         | Type   | Verbose only | Description                                               |
+| ------------- | ------ | ------------ | --------------------------------------------------------- |
+| `name`        | string | no           | Playbook name.                                            |
+| `description` | string | no           | What the playbook is for.                                 |
+| `source`      | string | no           | shipped, extension, or extension with replaces=/extends=. |
+| `path`        | string | yes          | Workspace-relative PLAYBOOK.md path.                      |
 
 ## `mf playbooks list`
 
@@ -48,26 +48,26 @@ Print the index: one record per playbook. A row from the extension store names i
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--source` | string | no | Keep one store only: shipped or extension. |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                           |
+| -------------- | ------- | -------- | --------------------------------------------------------------------- |
+| `--source`     | string  | no       | Keep one store only: shipped or extension.                            |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                          |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                    |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                    |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.        |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                              |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.           |
+| `--count`      | boolean | no       | Print only the number of records.                                     |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Playbook name. |
-| `description` | string | no | What the playbook is for. |
-| `source` | string | no | shipped, extension, or extension with replaces=/extends=. |
-| `path` | string | yes | Workspace-relative PLAYBOOK.md path. |
+| Field         | Type   | Verbose only | Description                                               |
+| ------------- | ------ | ------------ | --------------------------------------------------------- |
+| `name`        | string | no           | Playbook name.                                            |
+| `description` | string | no           | What the playbook is for.                                 |
+| `source`      | string | no           | shipped, extension, or extension with replaces=/extends=. |
+| `path`        | string | yes          | Workspace-relative PLAYBOOK.md path.                      |
 
 ## `mf playbooks show`
 
@@ -75,21 +75,21 @@ Print one or more playbooks (comma-separated) without YAML frontmatter, followed
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `names` | string | yes | Playbook name or comma-separated names (e.g. feature,opening-a-pr). |
+| Argument | Type   | Required | Description                                                         |
+| -------- | ------ | -------- | ------------------------------------------------------------------- |
+| `names`  | string | yes      | Playbook name or comma-separated names (e.g. feature,opening-a-pr). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--section` | string | no | Print only the section under this heading text. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--section` | string  | no       | Print only the section under this heading text.                |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ## `mf playbooks verify`
 
@@ -97,27 +97,27 @@ Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycl
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Playbook name. Omit to verify the whole store. |
+| Argument | Type   | Required | Description                                    |
+| -------- | ------ | -------- | ---------------------------------------------- |
+| `name`   | string | no       | Playbook name. Omit to verify the whole store. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--all` | boolean | no | Verify every playbook, shipped and extension. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--all`     | boolean | no       | Verify every playbook, shipped and extension.                  |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `level` | string | no | error or warn. |
-| `name` | string | no | Playbook name. |
-| `field` | string | no | The frontmatter field the finding is about. |
-| `message` | string | no | What is wrong. |
+| Field     | Type   | Verbose only | Description                                 |
+| --------- | ------ | ------------ | ------------------------------------------- |
+| `level`   | string | no           | error or warn.                              |
+| `name`    | string | no           | Playbook name.                              |
+| `field`   | string | no           | The frontmatter field the finding is about. |
+| `message` | string | no           | What is wrong.                              |

@@ -6,28 +6,28 @@ Inspect, batch-read, and verify principles in .agents/@montflow/principles and e
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `list` | Print the index: one record per principle. A row from the extension store names its source, mode and target. |
-| `show` | Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. With --section, prints one heading section of a single principle. Raw Markdown: ignores --json, --fields, and --count. |
-| `verify` | Mechanically verify principle files, shipped and extension. One row per error or warning; passing entries print nothing. Non-zero on any error. |
+| Command  | Description                                                                                                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`   | Print the index: one record per principle. A row from the extension store names its source, mode and target.                                                                                                                                |
+| `show`   | Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. With --section, prints one heading section of a single principle. Raw Markdown: ignores --json, --fields, and --count. |
+| `verify` | Mechanically verify principle files, shipped and extension. One row per error or warning; passing entries print nothing. Non-zero on any error.                                                                                             |
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `names` | string | no | One principle slug or comma-separated slugs (e.g. a,b,c). |
+| Argument | Type   | Required | Description                                               |
+| -------- | ------ | -------- | --------------------------------------------------------- |
+| `names`  | string | no       | One principle slug or comma-separated slugs (e.g. a,b,c). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ## `mf principles list`
 
@@ -35,28 +35,28 @@ Print the index: one record per principle. A row from the extension store names 
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--source` | string | no | Keep one store only: shipped or extension. |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                           |
+| -------------- | ------- | -------- | --------------------------------------------------------------------- |
+| `--source`     | string  | no       | Keep one store only: shipped or extension.                            |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                          |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                    |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                    |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.        |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                              |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.           |
+| `--count`      | boolean | no       | Print only the number of records.                                     |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Principle name. |
-| `source` | string | no | shipped or extension. |
-| `mode` | string | no | How an extension applies: adds, replaces, or extends. Empty when shipped. |
-| `extends` | string | no | The principle an extending extension targets. |
-| `description` | string | no | The principle trigger line. |
-| `path` | string | yes | Workspace-relative principle file. |
+| Field         | Type   | Verbose only | Description                                                               |
+| ------------- | ------ | ------------ | ------------------------------------------------------------------------- |
+| `name`        | string | no           | Principle name.                                                           |
+| `source`      | string | no           | shipped or extension.                                                     |
+| `mode`        | string | no           | How an extension applies: adds, replaces, or extends. Empty when shipped. |
+| `extends`     | string | no           | The principle an extending extension targets.                             |
+| `description` | string | no           | The principle trigger line.                                               |
+| `path`        | string | yes          | Workspace-relative principle file.                                        |
 
 ## `mf principles show`
 
@@ -64,21 +64,21 @@ Print one or more principles (body only, YAML frontmatter stripped). Accepts a s
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `names` | string | yes | One principle slug or comma-separated slugs (e.g. a,b,c). |
+| Argument | Type   | Required | Description                                               |
+| -------- | ------ | -------- | --------------------------------------------------------- |
+| `names`  | string | yes      | One principle slug or comma-separated slugs (e.g. a,b,c). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--section` | string | no | Print only the section under this heading text. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--section` | string  | no       | Print only the section under this heading text.                |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ## `mf principles verify`
 
@@ -86,27 +86,27 @@ Mechanically verify principle files, shipped and extension. One row per error or
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Principle name. Omit to verify the whole store. |
+| Argument | Type   | Required | Description                                     |
+| -------- | ------ | -------- | ----------------------------------------------- |
+| `name`   | string | no       | Principle name. Omit to verify the whole store. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--all` | boolean | no | Verify every principle, shipped and extension. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--all`     | boolean | no       | Verify every principle, shipped and extension.                 |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `level` | string | no | error or warn. |
-| `name` | string | no | Principle name, or extension/<name>. |
-| `field` | string | no | The field the finding is about. |
-| `message` | string | no | What is wrong. |
+| Field     | Type   | Verbose only | Description                          |
+| --------- | ------ | ------------ | ------------------------------------ |
+| `level`   | string | no           | error or warn.                       |
+| `name`    | string | no           | Principle name, or extension/<name>. |
+| `field`   | string | no           | The field the finding is about.      |
+| `message` | string | no           | What is wrong.                       |

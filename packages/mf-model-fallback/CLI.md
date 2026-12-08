@@ -6,16 +6,16 @@ Show, set, and verify model fallback chains for this workspace, and install the 
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `status` | Validate the store offline. Exits 1 on a bad store, or with --check when no chain is configured. |
-| `show` | Show the fallback configuration in force and where it came from. |
-| `models` | List the models the running host can use, ranked, with a suggested chain. |
-| `set` | Write the fallback chain to the store, checked against the live catalog. |
-| `migrate` | Move legacy opencode.jsonc options into the store and clear them. |
-| `verify` | Check the configured chain against the live catalog. Needs a running host. |
-| `doctor` | Install or check the packaged prompt template. Exits 1 when the install is unhealthy. |
-| `remove` | Remove the store file and clear legacy options, so no chain is in force. |
+| Command   | Description                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| `status`  | Validate the store offline. Exits 1 on a bad store, or with --check when no chain is configured. |
+| `show`    | Show the fallback configuration in force and where it came from.                                 |
+| `models`  | List the models the running host can use, ranked, with a suggested chain.                        |
+| `set`     | Write the fallback chain to the store, checked against the live catalog.                         |
+| `migrate` | Move legacy opencode.jsonc options into the store and clear them.                                |
+| `verify`  | Check the configured chain against the live catalog. Needs a running host.                       |
+| `doctor`  | Install or check the packaged prompt template. Exits 1 when the install is unhealthy.            |
+| `remove`  | Remove the store file and clear legacy options, so no chain is in force.                         |
 
 ## `mf model-fallback status`
 
@@ -23,26 +23,26 @@ Validate the store offline. Exits 1 on a bad store, or with --check when no chai
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--check` | boolean | no | Fail when no chain is configured. |
-| `--name` | string | no | Keep records whose name matches a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                       |
+| -------------- | ------- | -------- | --------------------------------------------------------------------------------- |
+| `--check`      | boolean | no       | Fail when no chain is configured.                                                 |
+| `--name`       | string  | no       | Keep records whose name matches a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                      |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                    |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                          |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                       |
+| `--count`      | boolean | no       | Print only the number of records.                                                 |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `kind` | string | no | Entry kind: store, model, trigger, issue, or legacy |
-| `name` | string | no | Store path, provider/model, trigger, or issue field |
-| `detail` | string | no | Source, chain position, or issue message |
-| `fix` | string | no | Command or step that repairs the entry; empty when none |
+| Field    | Type   | Verbose only | Description                                             |
+| -------- | ------ | ------------ | ------------------------------------------------------- |
+| `kind`   | string | no           | Entry kind: store, model, trigger, issue, or legacy     |
+| `name`   | string | no           | Store path, provider/model, trigger, or issue field     |
+| `detail` | string | no           | Source, chain position, or issue message                |
+| `fix`    | string | no           | Command or step that repairs the entry; empty when none |
 
 ## `mf model-fallback show`
 
@@ -50,25 +50,25 @@ Show the fallback configuration in force and where it came from.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | no | Keep records whose name matches a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                       |
+| -------------- | ------- | -------- | --------------------------------------------------------------------------------- |
+| `--name`       | string  | no       | Keep records whose name matches a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                      |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                    |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                          |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                       |
+| `--count`      | boolean | no       | Print only the number of records.                                                 |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `kind` | string | no | Entry kind: store, model, trigger, issue, or legacy |
-| `name` | string | no | Store path, provider/model, trigger, or issue field |
-| `detail` | string | no | Source, chain position, or issue message |
-| `fix` | string | no | Command or step that repairs the entry; empty when none |
+| Field    | Type   | Verbose only | Description                                             |
+| -------- | ------ | ------------ | ------------------------------------------------------- |
+| `kind`   | string | no           | Entry kind: store, model, trigger, issue, or legacy     |
+| `name`   | string | no           | Store path, provider/model, trigger, or issue field     |
+| `detail` | string | no           | Source, chain position, or issue message                |
+| `fix`    | string | no           | Command or step that repairs the entry; empty when none |
 
 ## `mf model-fallback models`
 
@@ -76,32 +76,32 @@ List the models the running host can use, ranked, with a suggested chain.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--server` | string | no | OpenCode server URL. Defaults to the discovered local service. |
-| `--limit` | integer | no | Maximum models to list. Defaults to 20. |
-| `--name` | string | no | Keep records whose name matches a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                       |
+| -------------- | ------- | -------- | --------------------------------------------------------------------------------- |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                |
+| `--server`     | string  | no       | OpenCode server URL. Defaults to the discovered local service.                    |
+| `--limit`      | integer | no       | Maximum models to list. Defaults to 20.                                           |
+| `--name`       | string  | no       | Keep records whose name matches a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                      |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                    |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                          |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                       |
+| `--count`      | boolean | no       | Print only the number of records.                                                 |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `rank` | number | no | Position in the ranked list, from 1 |
-| `label` | string | no | provider/model reference |
-| `name` | string | no | Model display name |
-| `status` | string | no | Catalog status, e.g. active or deprecated |
-| `context` | number | no | Context window in tokens |
-| `cost` | number | no | USD per million output tokens |
-| `favorite` | boolean | no | Listed in the host favorites |
-| `recent` | boolean | no | Listed in the host recents |
-| `suggested` | boolean | no | In the suggested chain |
+| Field       | Type    | Verbose only | Description                               |
+| ----------- | ------- | ------------ | ----------------------------------------- |
+| `rank`      | number  | no           | Position in the ranked list, from 1       |
+| `label`     | string  | no           | provider/model reference                  |
+| `name`      | string  | no           | Model display name                        |
+| `status`    | string  | no           | Catalog status, e.g. active or deprecated |
+| `context`   | number  | no           | Context window in tokens                  |
+| `cost`      | number  | no           | USD per million output tokens             |
+| `favorite`  | boolean | no           | Listed in the host favorites              |
+| `recent`    | boolean | no           | Listed in the host recents                |
+| `suggested` | boolean | no           | In the suggested chain                    |
 
 ## `mf model-fallback set`
 
@@ -109,31 +109,31 @@ Write the fallback chain to the store, checked against the live catalog.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--chain` | string | yes | Comma-separated chain: <provider/model>[,<provider/model>...]. |
-| `--trigger` | string | no | Comma-separated triggers. Defaults to quota,rate-limit,auth. |
-| `--allow-unknown` | boolean | no | Write models the live catalog does not list. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--server` | string | no | OpenCode server URL. Defaults to the discovered local service. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag              | Type    | Required | Description                                                    |
+| ----------------- | ------- | -------- | -------------------------------------------------------------- |
+| `--chain`         | string  | yes      | Comma-separated chain: <provider/model>[,<provider/model>...]. |
+| `--trigger`       | string  | no       | Comma-separated triggers. Defaults to quota,rate-limit,auth.   |
+| `--allow-unknown` | boolean | no       | Write models the live catalog does not list.                   |
+| `--dir`           | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--server`        | string  | no       | OpenCode server URL. Defaults to the discovered local service. |
+| `--human`         | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose`       | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`          | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`        | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`         | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `path` | string | no | Store file path |
-| `changed` | boolean | no | The store file changed |
-| `chain` | string | no | Comma-separated provider/model chain |
-| `triggers` | string | no | Comma-separated triggers |
-| `unknown` | string | no | Comma-separated models the catalog does not list |
-| `checked` | boolean | no | The live catalog confirmed the chain |
-| `legacy` | boolean | no | Legacy opencode.jsonc options are still present |
-| `note` | string | no | Why the catalog could not check; empty when checked |
+| Field      | Type    | Verbose only | Description                                         |
+| ---------- | ------- | ------------ | --------------------------------------------------- |
+| `path`     | string  | no           | Store file path                                     |
+| `changed`  | boolean | no           | The store file changed                              |
+| `chain`    | string  | no           | Comma-separated provider/model chain                |
+| `triggers` | string  | no           | Comma-separated triggers                            |
+| `unknown`  | string  | no           | Comma-separated models the catalog does not list    |
+| `checked`  | boolean | no           | The live catalog confirmed the chain                |
+| `legacy`   | boolean | no           | Legacy opencode.jsonc options are still present     |
+| `note`     | string  | no           | Why the catalog could not check; empty when checked |
 
 ## `mf model-fallback migrate`
 
@@ -141,24 +141,24 @@ Move legacy opencode.jsonc options into the store and clear them.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `path` | string | no | Store file path |
-| `changed` | boolean | no | The store file changed |
-| `chain` | string | no | Comma-separated provider/model chain |
-| `triggers` | string | no | Comma-separated triggers |
-| `cleared` | boolean | no | Legacy opencode.jsonc options were cleared |
+| Field      | Type    | Verbose only | Description                                |
+| ---------- | ------- | ------------ | ------------------------------------------ |
+| `path`     | string  | no           | Store file path                            |
+| `changed`  | boolean | no           | The store file changed                     |
+| `chain`    | string  | no           | Comma-separated provider/model chain       |
+| `triggers` | string  | no           | Comma-separated triggers                   |
+| `cleared`  | boolean | no           | Legacy opencode.jsonc options were cleared |
 
 ## `mf model-fallback verify`
 
@@ -166,25 +166,25 @@ Check the configured chain against the live catalog. Needs a running host.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--server` | string | no | OpenCode server URL. Defaults to the discovered local service. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--server`  | string  | no       | OpenCode server URL. Defaults to the discovered local service. |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `path` | string | no | Store file path |
-| `chain` | string | no | Comma-separated provider/model chain |
-| `triggers` | string | no | Comma-separated triggers |
-| `models` | number | no | Models in the chain, all resolved |
-| `catalog` | number | no | Models available in the live catalog |
+| Field      | Type   | Verbose only | Description                          |
+| ---------- | ------ | ------------ | ------------------------------------ |
+| `path`     | string | no           | Store file path                      |
+| `chain`    | string | no           | Comma-separated provider/model chain |
+| `triggers` | string | no           | Comma-separated triggers             |
+| `models`   | number | no           | Models in the chain, all resolved    |
+| `catalog`  | number | no           | Models available in the live catalog |
 
 ## `mf model-fallback doctor`
 
@@ -192,26 +192,26 @@ Install or check the packaged prompt template. Exits 1 when the install is unhea
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--check` | boolean | no | Report only; never write. |
-| `--status` | string | no | Keep rows with this status: ok, stale, missing. ok means healthy. |
-| `--name` | string | no | Keep records whose name matches a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                       |
+| -------------- | ------- | -------- | --------------------------------------------------------------------------------- |
+| `--check`      | boolean | no       | Report only; never write.                                                         |
+| `--status`     | string  | no       | Keep rows with this status: ok, stale, missing. ok means healthy.                 |
+| `--name`       | string  | no       | Keep records whose name matches a glob: * any run of characters, ? one character. |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                      |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                    |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                          |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                       |
+| `--count`      | boolean | no       | Print only the number of records.                                                 |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Packaged prompt template name |
-| `status` | string | no | Install status of the template |
-| `detail` | string | no | What the status means for this template |
+| Field    | Type   | Verbose only | Description                             |
+| -------- | ------ | ------------ | --------------------------------------- |
+| `name`   | string | no           | Packaged prompt template name           |
+| `status` | string | no           | Install status of the template          |
+| `detail` | string | no           | What the status means for this template |
 
 ## `mf model-fallback remove`
 
@@ -219,20 +219,20 @@ Remove the store file and clear legacy options, so no chain is in force.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `path` | string | no | Store file path |
-| `changed` | boolean | no | The store file was removed |
-| `cleared` | boolean | no | Legacy opencode.jsonc options were cleared |
-| `warning` | string | no | Why legacy options could not be cleared; empty when none |
+| Field     | Type    | Verbose only | Description                                              |
+| --------- | ------- | ------------ | -------------------------------------------------------- |
+| `path`    | string  | no           | Store file path                                          |
+| `changed` | boolean | no           | The store file was removed                               |
+| `cleared` | boolean | no           | Legacy opencode.jsonc options were cleared               |
+| `warning` | string  | no           | Why legacy options could not be cleared; empty when none |

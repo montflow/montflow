@@ -6,16 +6,16 @@ mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `doctor` | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact. |
-| `roles` | Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`. |
-| `dispatch` | Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat. |
-| `verify` | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error. |
-| `report` | Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0. |
-| `pr` | The PR body standard: `template` prints the skeleton, `check` holds a body to it. |
-| `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json. Bare `workspace` is `workspace resolve`. |
-| `issue` | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json. Bare `issue` is `issue resolve`. |
+| Command     | Description                                                                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `doctor`    | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact.                                        |
+| `roles`     | Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`.                                                                                                                               |
+| `dispatch`  | Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat. |
+| `verify`    | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.                                                                                                                         |
+| `report`    | Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0.                        |
+| `pr`        | The PR body standard: `template` prints the skeleton, `check` holds a body to it.                                                                                                                                                                                  |
+| `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json. Bare `workspace` is `workspace resolve`.                                                                               |
+| `issue`     | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json. Bare `issue` is `issue resolve`.                                                                                                                            |
 
 ## `mf mode doctor`
 
@@ -23,28 +23,28 @@ Install or verify everything mf mode ships: skills (.agents/skills), profiles (.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--check` | boolean | no | Report only; write nothing. Non-zero when unhealthy. |
-| `--status` | string | no | Keep only artifacts with this status: ok, stale, or missing. Use with --check, which reports these statuses. |
-| `--name` | string | no | Keep only names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only the name field. Same as --fields with that field; not combined with --fields. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                                                  |
+| -------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `--check`      | boolean | no       | Report only; write nothing. Non-zero when unhealthy.                                                         |
+| `--status`     | string  | no       | Keep only artifacts with this status: ok, stale, or missing. Use with --check, which reports these statuses. |
+| `--name`       | string  | no       | Keep only names matching a glob: * any run of characters, ? one character.                                   |
+| `--names-only` | boolean | no       | Print only the name field. Same as --fields with that field; not combined with --fields.                     |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                                           |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                           |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                               |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                                     |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                                                  |
+| `--count`      | boolean | no       | Print only the number of records.                                                                            |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `kind` | string | no | Artifact kind: skill, profile, principle, or playbook. |
-| `name` | string | no | Artifact name. |
-| `status` | string | no | What doctor found or did for this artifact. |
-| `target` | string | no | Where the artifact lives in the workspace. |
-| `detail` | string | no | What differed or what doctor did. |
+| Field    | Type   | Verbose only | Description                                            |
+| -------- | ------ | ------------ | ------------------------------------------------------ |
+| `kind`   | string | no           | Artifact kind: skill, profile, principle, or playbook. |
+| `name`   | string | no           | Artifact name.                                         |
+| `status` | string | no           | What doctor found or did for this artifact.            |
+| `target` | string | no           | Where the artifact lives in the workspace.             |
+| `detail` | string | no           | What differed or what doctor did.                      |
 
 ## `mf mode roles`
 
@@ -52,33 +52,33 @@ Which harness and model run each role, from .agents/@montflow/mode/roles.json (g
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `show` | Print every role: its seats as specs, or `default`. |
-| `set` | Set one role’s seats. Refuses a combination its harness rejects. |
-| `unset` | Remove one role, so it resolves to the mf mode defaults. |
-| `verify` | Check every candidate against what its harness accepts: one record per finding, or one `ok` record. Non-zero on any error. |
+| Command   | Description                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `show`    | Print every role: its seats as specs, or `default`.                                                                            |
+| `set`     | Set one role’s seats. Refuses a combination its harness rejects.                                                               |
+| `unset`   | Remove one role, so it resolves to the mf mode defaults.                                                                       |
+| `verify`  | Check every candidate against what its harness accepts: one record per finding, or one `ok` record. Non-zero on any error.     |
 | `resolve` | Resolve a role’s seats from this harness: each is `native` (spawn it here), `dispatch` (run `mf mode dispatch`), or `dropped`. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | no | Keep only names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only the name field. Same as --fields with that field; not combined with --fields. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                              |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------- |
+| `--name`       | string  | no       | Keep only names matching a glob: * any run of characters, ? one character.               |
+| `--names-only` | boolean | no       | Print only the name field. Same as --fields with that field; not combined with --fields. |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                       |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                       |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                           |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                 |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                              |
+| `--count`      | boolean | no       | Print only the number of records.                                                        |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `role` | string | no | Role name. |
-| `seats` | string | no | Seats as `roles set --seat` specs, split by ` \| `; `default` when the role is unset. |
+| Field   | Type   | Verbose only | Description                                                                         |
+| ------- | ------ | ------------ | ----------------------------------------------------------------------------------- |
+| `role`  | string | no           | Role name.                                                                          |
+| `seats` | string | no           | Seats as `roles set --seat` specs, split by `\|`; `default` when the role is unset. |
 
 ## `mf mode roles show`
 
@@ -86,23 +86,23 @@ Print every role: its seats as specs, or `default`.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | no | Keep only names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only the name field. Same as --fields with that field; not combined with --fields. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                              |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------- |
+| `--name`       | string  | no       | Keep only names matching a glob: * any run of characters, ? one character.               |
+| `--names-only` | boolean | no       | Print only the name field. Same as --fields with that field; not combined with --fields. |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                       |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                       |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                           |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                 |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                              |
+| `--count`      | boolean | no       | Print only the number of records.                                                        |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `role` | string | no | Role name. |
-| `seats` | string | no | Seats as `roles set --seat` specs, split by ` \| `; `default` when the role is unset. |
+| Field   | Type   | Verbose only | Description                                                                         |
+| ------- | ------ | ------------ | ----------------------------------------------------------------------------------- |
+| `role`  | string | no           | Role name.                                                                          |
+| `seats` | string | no           | Seats as `roles set --seat` specs, split by `\|`; `default` when the role is unset. |
 
 ## `mf mode roles set`
 
@@ -110,29 +110,29 @@ Set one role’s seats. Refuses a combination its harness rejects.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `role` | string | yes | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
+| Argument | Type   | Required | Description                                                                                                                                    |
+| -------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--seat` | string | yes | One seat: candidates in preference order, `harness:model[:effort]`, comma-separated. Repeat for each seat of a panel. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                                                                           |
+| ----------- | ------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `--seat`    | string  | yes      | One seat: candidates in preference order, `harness:model[:effort]`, comma-separated. Repeat for each seat of a panel. |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.                                                                    |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                    |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                        |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                                                                              |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.                                                           |
+| `--count`   | boolean | no       | Print only the number of records.                                                                                     |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `action` | string | no | set or unset. |
-| `role` | string | no | Role name. |
-| `seats` | string | no | The role’s seats now; `default` when it resolves to the mf-mode defaults. |
+| Field    | Type   | Verbose only | Description                                                               |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------- |
+| `action` | string | no           | set or unset.                                                             |
+| `role`   | string | no           | Role name.                                                                |
+| `seats`  | string | no           | The role’s seats now; `default` when it resolves to the mf-mode defaults. |
 
 ## `mf mode roles unset`
 
@@ -140,28 +140,28 @@ Remove one role, so it resolves to the mf mode defaults.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `role` | string | yes | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
+| Argument | Type   | Required | Description                                                                                                                                    |
+| -------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `action` | string | no | set or unset. |
-| `role` | string | no | Role name. |
-| `seats` | string | no | The role’s seats now; `default` when it resolves to the mf-mode defaults. |
+| Field    | Type   | Verbose only | Description                                                               |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------- |
+| `action` | string | no           | set or unset.                                                             |
+| `role`   | string | no           | Role name.                                                                |
+| `seats`  | string | no           | The role’s seats now; `default` when it resolves to the mf-mode defaults. |
 
 ## `mf mode roles verify`
 
@@ -169,23 +169,23 @@ Check every candidate against what its harness accepts: one record per finding, 
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `level` | string | no | error, warn, info (no file), or ok (no findings). |
-| `path` | string | no | Where the finding is: a file, or a path inside one. |
-| `message` | string | no | What is wrong, or what was checked. |
-| `fix` | string | no | How to repair it, when known. |
+| Field     | Type   | Verbose only | Description                                         |
+| --------- | ------ | ------------ | --------------------------------------------------- |
+| `level`   | string | no           | error, warn, info (no file), or ok (no findings).   |
+| `path`    | string | no           | Where the finding is: a file, or a path inside one. |
+| `message` | string | no           | What is wrong, or what was checked.                 |
+| `fix`     | string | no           | How to repair it, when known.                       |
 
 ## `mf mode roles resolve`
 
@@ -193,36 +193,36 @@ Resolve a role’s seats from this harness: each is `native` (spawn it here), `d
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `role` | string | yes | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
+| Argument | Type   | Required | Description                                                                                                                                    |
+| -------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--harness` | string | no | The harness you are running in (claude-code, codex, opencode, pi, antigravity). Detected when omitted. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                                                            |
+| ----------- | ------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `--harness` | string  | no       | The harness you are running in (claude-code, codex, opencode, pi, antigravity). Detected when omitted. |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.                                                     |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                     |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                         |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                                                               |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.                                            |
+| `--count`   | boolean | no       | Print only the number of records.                                                                      |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `role` | string | no | Role name. |
-| `source` | string | no | set (roles file) or default (mf-mode defaults). |
-| `current` | string | no | The harness this resolution runs from. |
-| `seat` | number | no | Seat number, from 1. |
-| `run` | string | no | native, dispatch, or dropped. |
-| `harness` | string | no | Harness the seat runs on; empty when dropped. |
-| `model` | string | no | Model; `default` for an unset role; empty when dropped. |
-| `effort` | string | no | Reasoning effort, when set. |
-| `skipped` | string | no | Candidates passed over, with why. |
-| `next` | string | no | The one thing to do with this seat. |
+| Field     | Type   | Verbose only | Description                                             |
+| --------- | ------ | ------------ | ------------------------------------------------------- |
+| `role`    | string | no           | Role name.                                              |
+| `source`  | string | no           | set (roles file) or default (mf-mode defaults).         |
+| `current` | string | no           | The harness this resolution runs from.                  |
+| `seat`    | number | no           | Seat number, from 1.                                    |
+| `run`     | string | no           | native, dispatch, or dropped.                           |
+| `harness` | string | no           | Harness the seat runs on; empty when dropped.           |
+| `model`   | string | no           | Model; `default` for an unset role; empty when dropped. |
+| `effort`  | string | no           | Reasoning effort, when set.                             |
+| `skipped` | string | no           | Candidates passed over, with why.                       |
+| `next`    | string | no           | The one thing to do with this seat.                     |
 
 ## `mf mode dispatch`
 
@@ -230,35 +230,35 @@ Run one dispatch seat headless on the harness it resolves to, as a profile (defa
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `role` | string | yes | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
+| Argument | Type   | Required | Description                                                                                                                                    |
+| -------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--seat` | integer | no | The seat number from `mf mode roles resolve`. |
-| `--brief` | string | yes | File holding the kickoff brief. |
-| `--profile` | string | no | Profile the worker runs as, or `none`. |
-| `--read-only` | boolean | no | The worker may read and run read-only tools only. |
-| `--harness` | string | no | The harness you are running in (claude-code, codex, opencode, pi, antigravity). Detected when omitted. |
-| `--dry-run` | boolean | no | Print the seat and the exact command; run nothing. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag          | Type    | Required | Description                                                                                            |
+| ------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `--seat`      | integer | no       | The seat number from `mf mode roles resolve`.                                                          |
+| `--brief`     | string  | yes      | File holding the kickoff brief.                                                                        |
+| `--profile`   | string  | no       | Profile the worker runs as, or `none`.                                                                 |
+| `--read-only` | boolean | no       | The worker may read and run read-only tools only.                                                      |
+| `--harness`   | string  | no       | The harness you are running in (claude-code, codex, opencode, pi, antigravity). Detected when omitted. |
+| `--dry-run`   | boolean | no       | Print the seat and the exact command; run nothing.                                                     |
+| `--dir`       | string  | no       | Workspace root. Defaults to the working directory.                                                     |
+| `--human`     | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                     |
+| `--verbose`   | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                         |
+| `--json`      | boolean | no       | Print the same fields as one JSON array.                                                               |
+| `--fields`    | string  | no       | Comma-separated output fields to print, in the order given.                                            |
+| `--count`     | boolean | no       | Print only the number of records.                                                                      |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `seat` | number | no | Seat number, from 1. |
-| `harness` | string | no | Harness the seat runs on. |
-| `model` | string | no | Model the seat runs. |
-| `command` | string | no | The exact headless command (dry run only). |
+| Field     | Type   | Verbose only | Description                                |
+| --------- | ------ | ------------ | ------------------------------------------ |
+| `seat`    | number | no           | Seat number, from 1.                       |
+| `harness` | string | no           | Harness the seat runs on.                  |
+| `model`   | string | no           | Model the seat runs.                       |
+| `command` | string | no           | The exact headless command (dry run only). |
 
 ## `mf mode verify`
 
@@ -266,24 +266,24 @@ Verify everything mf mode owns: roles and workspace config. One record per findi
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `section` | string | no | What was verified: roles or workspace. |
-| `level` | string | no | error, warn, info (no file), or ok (no findings). |
-| `path` | string | no | Where the finding is: a file, or a path inside one. |
-| `message` | string | no | What is wrong, or what was checked. |
-| `fix` | string | no | How to repair it, when known. |
+| Field     | Type   | Verbose only | Description                                         |
+| --------- | ------ | ------------ | --------------------------------------------------- |
+| `section` | string | no           | What was verified: roles or workspace.              |
+| `level`   | string | no           | error, warn, info (no file), or ok (no findings).   |
+| `path`    | string | no           | Where the finding is: a file, or a path inside one. |
+| `message` | string | no           | What is wrong, or what was checked.                 |
+| `fix`     | string | no           | How to repair it, when known.                       |
 
 ## `mf mode report`
 
@@ -291,37 +291,37 @@ Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summa
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `trace` | string | yes | The mf-mode-observe trace: one JSON event per line. |
+| Argument | Type   | Required | Description                                         |
+| -------- | ------ | -------- | --------------------------------------------------- |
+| `trace`  | string | yes      | The mf-mode-observe trace: one JSON event per line. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--out` | string | no | Directory for the files. Defaults to the trace’s directory. |
-| `--title` | string | no | Report title. Defaults to the run.start summary. |
-| `--browser` | string | no | Chromium-family browser for the PNG and PDF. Found when omitted: MF_MODE_BROWSER, PATH, a Playwright headless shell, then /Applications. |
-| `--no-images` | boolean | no | Write the HTML only. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag          | Type    | Required | Description                                                                                                                              |
+| ------------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `--out`       | string  | no       | Directory for the files. Defaults to the trace’s directory.                                                                              |
+| `--title`     | string  | no       | Report title. Defaults to the run.start summary.                                                                                         |
+| `--browser`   | string  | no       | Chromium-family browser for the PNG and PDF. Found when omitted: MF_MODE_BROWSER, PATH, a Playwright headless shell, then /Applications. |
+| `--no-images` | boolean | no       | Write the HTML only.                                                                                                                     |
+| `--dir`       | string  | no       | Workspace root. Defaults to the working directory.                                                                                       |
+| `--human`     | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                                       |
+| `--verbose`   | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                                           |
+| `--json`      | boolean | no       | Print the same fields as one JSON array.                                                                                                 |
+| `--fields`    | string  | no       | Comma-separated output fields to print, in the order given.                                                                              |
+| `--count`     | boolean | no       | Print only the number of records.                                                                                                        |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `html` | string | no | The HTML report. |
-| `png` | string | no | The summary-card PNG; empty when images were skipped. |
-| `pdf` | string | no | The full-page PDF; empty when images were skipped. |
-| `images` | string | no | written or skipped. |
-| `reason` | string | no | Why the images were skipped. |
-| `events` | number | no | Trace events read. |
-| `problems` | number | no | Unreadable or inconsistent trace lines. |
-| `next` | string | no | The one thing to do with the files. |
+| Field      | Type   | Verbose only | Description                                           |
+| ---------- | ------ | ------------ | ----------------------------------------------------- |
+| `html`     | string | no           | The HTML report.                                      |
+| `png`      | string | no           | The summary-card PNG; empty when images were skipped. |
+| `pdf`      | string | no           | The full-page PDF; empty when images were skipped.    |
+| `images`   | string | no           | written or skipped.                                   |
+| `reason`   | string | no           | Why the images were skipped.                          |
+| `events`   | number | no           | Trace events read.                                    |
+| `problems` | number | no           | Unreadable or inconsistent trace lines.               |
+| `next`     | string | no           | The one thing to do with the files.                   |
 
 ## `mf mode pr`
 
@@ -329,10 +329,10 @@ The PR body standard: `template` prints the skeleton, `check` holds a body to it
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
+| Command    | Description                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `template` | Print the PR body skeleton: every section of the standard, in order. Raw Markdown: ignores --json, --fields, and --count. |
-| `check` | Hold a PR body to the standard before publishing: one record per error (non-zero exit) or hint, each with its fix. |
+| `check`    | Hold a PR body to the standard before publishing: one record per error (non-zero exit) or hint, each with its fix.        |
 
 ## `mf mode pr template`
 
@@ -340,13 +340,13 @@ Print the PR body skeleton: every section of the standard, in order. Raw Markdow
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ## `mf mode pr check`
 
@@ -354,26 +354,26 @@ Hold a PR body to the standard before publishing: one record per error (non-zero
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--body-file` | string | yes | File holding the PR body. |
-| `--title` | string | no | The PR title, checked as Conventional Commits. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag          | Type    | Required | Description                                                    |
+| ------------- | ------- | -------- | -------------------------------------------------------------- |
+| `--body-file` | string  | yes      | File holding the PR body.                                      |
+| `--title`     | string  | no       | The PR title, checked as Conventional Commits.                 |
+| `--dir`       | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`     | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose`   | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`      | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`    | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`     | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `severity` | string | no | error (blocks publishing) or hint. |
-| `rule` | string | no | The rule the body breaks. |
-| `section` | string | no | The section it is about; empty for title or body. |
-| `message` | string | no | What is wrong. |
-| `fix` | string | no | One imperative sentence to act on. |
+| Field      | Type   | Verbose only | Description                                       |
+| ---------- | ------ | ------------ | ------------------------------------------------- |
+| `severity` | string | no           | error (blocks publishing) or hint.                |
+| `rule`     | string | no           | The rule the body breaks.                         |
+| `section`  | string | no           | The section it is about; empty for title or body. |
+| `message`  | string | no           | What is wrong.                                    |
+| `fix`      | string | no           | One imperative sentence to act on.                |
 
 ## `mf mode workspace`
 
@@ -381,44 +381,44 @@ Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `r
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `open` | Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted. |
-| `spawn` | Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted. |
-| `close` | Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`). |
-| `bootstrap` | Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree: one record per step; no steps prints nothing. |
-| `resolve` | Show the active workspace provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured. |
-| `verify` | Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured. |
+| Command     | Description                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`      | Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.     |
+| `spawn`     | Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.     |
+| `close`     | Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).                                                                                        |
+| `bootstrap` | Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree: one record per step; no steps prints nothing.                                     |
+| `resolve`   | Show the active workspace provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.                                                        |
+| `verify`    | Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | no | Keep only names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only the name field. Same as --fields with that field; not combined with --fields. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                              |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------- |
+| `--name`       | string  | no       | Keep only names matching a glob: * any run of characters, ? one character.               |
+| `--names-only` | boolean | no       | Print only the name field. Same as --fields with that field; not combined with --fields. |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                       |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                       |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                           |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                 |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                              |
+| `--count`      | boolean | no       | Print only the number of records.                                                        |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `domain` | string | no | workspace or issue. |
-| `provider` | string | no | Provider name. |
-| `label` | string | no | Provider label. |
-| `scope` | string | no | Where the config came from: global, repo, or merged. |
-| `slot` | string | no | Provider slot, e.g. workspace.open. |
-| `kind` | string | no | builtin or script. |
-| `preset` | string | no | Built-in preset; empty for a script slot. |
-| `script` | string | no | Script as configured; empty for a built-in slot. |
-| `target` | string | no | The binary or script the slot runs. |
-| `status` | string | no | ready, missing-binary, missing-script, or not-executable. |
-| `detail` | string | no | Why the slot is not ready. |
-| `source` | string | yes | Config file the slot came from. |
+| Field      | Type   | Verbose only | Description                                               |
+| ---------- | ------ | ------------ | --------------------------------------------------------- |
+| `domain`   | string | no           | workspace or issue.                                       |
+| `provider` | string | no           | Provider name.                                            |
+| `label`    | string | no           | Provider label.                                           |
+| `scope`    | string | no           | Where the config came from: global, repo, or merged.      |
+| `slot`     | string | no           | Provider slot, e.g. workspace.open.                       |
+| `kind`     | string | no           | builtin or script.                                        |
+| `preset`   | string | no           | Built-in preset; empty for a script slot.                 |
+| `script`   | string | no           | Script as configured; empty for a built-in slot.          |
+| `target`   | string | no           | The binary or script the slot runs.                       |
+| `status`   | string | no           | ready, missing-binary, missing-script, or not-executable. |
+| `detail`   | string | no           | Why the slot is not ready.                                |
+| `source`   | string | yes          | Config file the slot came from.                           |
 
 ## `mf mode workspace open`
 
@@ -426,41 +426,41 @@ Create/surface a dedicated workspace for a worktree using the configured workspa
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | yes | Workspace/space name: kebab-case slug (my-worktree) or issue-prefixed (52/my-worktree). |
-| `--type` | string | no | Worktree type prefix (feat, fix, hotfix, refactor, chore, docs, test, perf). Defaults to feat when --cwd is omitted. |
-| `--base` | string | no | Base git ref when auto-creating the canonical worktree. Defaults to origin/main. |
-| `--cwd` | string | no | Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically. |
-| `--focus` | boolean | no | Focus the opened workspace (default: keep current focus). |
-| `--space` | string | no | Optional existing space id to join (default: create a new space). |
-| `--no-bootstrap` | boolean | no | Skip configured worktree.bootstrap steps after creating a new worktree. |
-| `--dry-run` | boolean | no | Print the resolved provider command without running it. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag             | Type    | Required | Description                                                                                                          |
+| ---------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `--name`         | string  | yes      | Workspace/space name: kebab-case slug (my-worktree) or issue-prefixed (52/my-worktree).                              |
+| `--type`         | string  | no       | Worktree type prefix (feat, fix, hotfix, refactor, chore, docs, test, perf). Defaults to feat when --cwd is omitted. |
+| `--base`         | string  | no       | Base git ref when auto-creating the canonical worktree. Defaults to origin/main.                                     |
+| `--cwd`          | string  | no       | Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.                      |
+| `--focus`        | boolean | no       | Focus the opened workspace (default: keep current focus).                                                            |
+| `--space`        | string  | no       | Optional existing space id to join (default: create a new space).                                                    |
+| `--no-bootstrap` | boolean | no       | Skip configured worktree.bootstrap steps after creating a new worktree.                                              |
+| `--dry-run`      | boolean | no       | Print the resolved provider command without running it.                                                              |
+| `--dir`          | string  | no       | Workspace root. Defaults to the working directory.                                                                   |
+| `--human`        | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                   |
+| `--verbose`      | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                       |
+| `--json`         | boolean | no       | Print the same fields as one JSON array.                                                                             |
+| `--fields`       | string  | no       | Comma-separated output fields to print, in the order given.                                                          |
+| `--count`        | boolean | no       | Print only the number of records.                                                                                    |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `slot` | string | no | Provider slot that ran. |
-| `provider` | string | no | Provider name. |
-| `label` | string | no | Provider label. |
-| `harness` | string | no | Harness `agent.spawn` launched; empty otherwise. |
-| `name` | string | no | Workspace name. |
-| `cwd` | string | no | Worktree directory. |
-| `branch` | string | no | Worktree branch. |
-| `worktree-created` | boolean | no | True when this run created the worktree. |
-| `topology` | string | no | herdr-app topology: local or remote. |
-| `dry-run` | boolean | no | True when nothing ran. |
-| `id` | string | no | Workspace or terminal id the provider returned. |
-| `space` | string | no | Space id. |
-| `command` | string | no | The provider command. |
-| `output` | string | no | What the provider printed; empty on a dry run. |
+| Field              | Type    | Verbose only | Description                                      |
+| ------------------ | ------- | ------------ | ------------------------------------------------ |
+| `slot`             | string  | no           | Provider slot that ran.                          |
+| `provider`         | string  | no           | Provider name.                                   |
+| `label`            | string  | no           | Provider label.                                  |
+| `harness`          | string  | no           | Harness `agent.spawn` launched; empty otherwise. |
+| `name`             | string  | no           | Workspace name.                                  |
+| `cwd`              | string  | no           | Worktree directory.                              |
+| `branch`           | string  | no           | Worktree branch.                                 |
+| `worktree-created` | boolean | no           | True when this run created the worktree.         |
+| `topology`         | string  | no           | herdr-app topology: local or remote.             |
+| `dry-run`          | boolean | no           | True when nothing ran.                           |
+| `id`               | string  | no           | Workspace or terminal id the provider returned.  |
+| `space`            | string  | no           | Space id.                                        |
+| `command`          | string  | no           | The provider command.                            |
+| `output`           | string  | no           | What the provider printed; empty on a dry run.   |
 
 ## `mf mode workspace spawn`
 
@@ -468,45 +468,45 @@ Launch an interactive agent in a new dedicated workspace via the configured work
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | yes | Workspace/space name: kebab-case slug (my-worktree) or issue-prefixed (52/my-worktree). |
-| `--type` | string | no | Worktree type prefix (feat, fix, hotfix, refactor, chore, docs, test, perf). Defaults to feat when --cwd is omitted. |
-| `--base` | string | no | Base git ref when auto-creating the canonical worktree. Defaults to origin/main. |
-| `--cwd` | string | no | Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically. |
-| `--harness` | string | no | The harness you run in, when it cannot be detected (claude-code, codex, opencode, pi, antigravity). |
-| `--command` | string | no | Raw command to launch instead of the orchestrator harness (escape hatch). |
-| `--arg` | string | yes | Argument forwarded to --command. Repeatable; needs --command. |
-| `--prompt` | string | no | Optional initial prompt passed to the launched agent. |
-| `--focus` | boolean | no | Focus the spawned terminal/workspace. |
-| `--space` | string | no | Optional existing space id to join (default: create a new space). |
-| `--no-bootstrap` | boolean | no | Skip configured worktree.bootstrap steps after creating a new worktree. |
-| `--dry-run` | boolean | no | Print the resolved provider command without running it. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag             | Type    | Required | Description                                                                                                          |
+| ---------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `--name`         | string  | yes      | Workspace/space name: kebab-case slug (my-worktree) or issue-prefixed (52/my-worktree).                              |
+| `--type`         | string  | no       | Worktree type prefix (feat, fix, hotfix, refactor, chore, docs, test, perf). Defaults to feat when --cwd is omitted. |
+| `--base`         | string  | no       | Base git ref when auto-creating the canonical worktree. Defaults to origin/main.                                     |
+| `--cwd`          | string  | no       | Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.                      |
+| `--harness`      | string  | no       | The harness you run in, when it cannot be detected (claude-code, codex, opencode, pi, antigravity).                  |
+| `--command`      | string  | no       | Raw command to launch instead of the orchestrator harness (escape hatch).                                            |
+| `--arg`          | string  | yes      | Argument forwarded to --command. Repeatable; needs --command.                                                        |
+| `--prompt`       | string  | no       | Optional initial prompt passed to the launched agent.                                                                |
+| `--focus`        | boolean | no       | Focus the spawned terminal/workspace.                                                                                |
+| `--space`        | string  | no       | Optional existing space id to join (default: create a new space).                                                    |
+| `--no-bootstrap` | boolean | no       | Skip configured worktree.bootstrap steps after creating a new worktree.                                              |
+| `--dry-run`      | boolean | no       | Print the resolved provider command without running it.                                                              |
+| `--dir`          | string  | no       | Workspace root. Defaults to the working directory.                                                                   |
+| `--human`        | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                   |
+| `--verbose`      | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                       |
+| `--json`         | boolean | no       | Print the same fields as one JSON array.                                                                             |
+| `--fields`       | string  | no       | Comma-separated output fields to print, in the order given.                                                          |
+| `--count`        | boolean | no       | Print only the number of records.                                                                                    |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `slot` | string | no | Provider slot that ran. |
-| `provider` | string | no | Provider name. |
-| `label` | string | no | Provider label. |
-| `harness` | string | no | Harness `agent.spawn` launched; empty otherwise. |
-| `name` | string | no | Workspace name. |
-| `cwd` | string | no | Worktree directory. |
-| `branch` | string | no | Worktree branch. |
-| `worktree-created` | boolean | no | True when this run created the worktree. |
-| `topology` | string | no | herdr-app topology: local or remote. |
-| `dry-run` | boolean | no | True when nothing ran. |
-| `id` | string | no | Workspace or terminal id the provider returned. |
-| `space` | string | no | Space id. |
-| `command` | string | no | The provider command. |
-| `output` | string | no | What the provider printed; empty on a dry run. |
+| Field              | Type    | Verbose only | Description                                      |
+| ------------------ | ------- | ------------ | ------------------------------------------------ |
+| `slot`             | string  | no           | Provider slot that ran.                          |
+| `provider`         | string  | no           | Provider name.                                   |
+| `label`            | string  | no           | Provider label.                                  |
+| `harness`          | string  | no           | Harness `agent.spawn` launched; empty otherwise. |
+| `name`             | string  | no           | Workspace name.                                  |
+| `cwd`              | string  | no           | Worktree directory.                              |
+| `branch`           | string  | no           | Worktree branch.                                 |
+| `worktree-created` | boolean | no           | True when this run created the worktree.         |
+| `topology`         | string  | no           | herdr-app topology: local or remote.             |
+| `dry-run`          | boolean | no           | True when nothing ran.                           |
+| `id`               | string  | no           | Workspace or terminal id the provider returned.  |
+| `space`            | string  | no           | Space id.                                        |
+| `command`          | string  | no           | The provider command.                            |
+| `output`           | string  | no           | What the provider printed; empty on a dry run.   |
 
 ## `mf mode workspace close`
 
@@ -514,36 +514,36 @@ Close a surfaced workspace or terminal via the configured workspace provider (`w
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--cwd` | string | no | Target worktree or directory path to match and close. |
-| `--id` | string | no | Explicit workspace or terminal id to close. |
-| `--dry-run` | boolean | no | Print the resolved provider command without running it. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--cwd`     | string  | no       | Target worktree or directory path to match and close.          |
+| `--id`      | string  | no       | Explicit workspace or terminal id to close.                    |
+| `--dry-run` | boolean | no       | Print the resolved provider command without running it.        |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `slot` | string | no | Provider slot that ran. |
-| `provider` | string | no | Provider name. |
-| `label` | string | no | Provider label. |
-| `harness` | string | no | Harness `agent.spawn` launched; empty otherwise. |
-| `name` | string | no | Workspace name. |
-| `cwd` | string | no | Worktree directory. |
-| `branch` | string | no | Worktree branch. |
-| `worktree-created` | boolean | no | True when this run created the worktree. |
-| `topology` | string | no | herdr-app topology: local or remote. |
-| `dry-run` | boolean | no | True when nothing ran. |
-| `id` | string | no | Workspace or terminal id the provider returned. |
-| `space` | string | no | Space id. |
-| `command` | string | no | The provider command. |
-| `output` | string | no | What the provider printed; empty on a dry run. |
+| Field              | Type    | Verbose only | Description                                      |
+| ------------------ | ------- | ------------ | ------------------------------------------------ |
+| `slot`             | string  | no           | Provider slot that ran.                          |
+| `provider`         | string  | no           | Provider name.                                   |
+| `label`            | string  | no           | Provider label.                                  |
+| `harness`          | string  | no           | Harness `agent.spawn` launched; empty otherwise. |
+| `name`             | string  | no           | Workspace name.                                  |
+| `cwd`              | string  | no           | Worktree directory.                              |
+| `branch`           | string  | no           | Worktree branch.                                 |
+| `worktree-created` | boolean | no           | True when this run created the worktree.         |
+| `topology`         | string  | no           | herdr-app topology: local or remote.             |
+| `dry-run`          | boolean | no           | True when nothing ran.                           |
+| `id`               | string  | no           | Workspace or terminal id the provider returned.  |
+| `space`            | string  | no           | Space id.                                        |
+| `command`          | string  | no           | The provider command.                            |
+| `output`           | string  | no           | What the provider printed; empty on a dry run.   |
 
 ## `mf mode workspace bootstrap`
 
@@ -551,26 +551,26 @@ Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when s
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--cwd` | string | no | Target worktree directory. Defaults to workspace root. |
-| `--dry-run` | boolean | no | Print planned bootstrap commands without running them. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--cwd`     | string  | no       | Target worktree directory. Defaults to workspace root.         |
+| `--dry-run` | boolean | no       | Print planned bootstrap commands without running them.         |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `cwd` | string | no | Worktree the steps ran in. |
-| `step` | number | no | Step number, from 1. |
-| `name` | string | no | Step name. |
-| `command` | string | no | The step command. |
-| `dry-run` | boolean | no | True when the step was planned, not run. |
+| Field     | Type    | Verbose only | Description                              |
+| --------- | ------- | ------------ | ---------------------------------------- |
+| `cwd`     | string  | no           | Worktree the steps ran in.               |
+| `step`    | number  | no           | Step number, from 1.                     |
+| `name`    | string  | no           | Step name.                               |
+| `command` | string  | no           | The step command.                        |
+| `dry-run` | boolean | no           | True when the step was planned, not run. |
 
 ## `mf mode workspace resolve`
 
@@ -578,33 +578,33 @@ Show the active workspace provider, label, source scope, and slot readiness: one
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | no | Keep only names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only the name field. Same as --fields with that field; not combined with --fields. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                              |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------- |
+| `--name`       | string  | no       | Keep only names matching a glob: * any run of characters, ? one character.               |
+| `--names-only` | boolean | no       | Print only the name field. Same as --fields with that field; not combined with --fields. |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                       |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                       |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                           |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                 |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                              |
+| `--count`      | boolean | no       | Print only the number of records.                                                        |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `domain` | string | no | workspace or issue. |
-| `provider` | string | no | Provider name. |
-| `label` | string | no | Provider label. |
-| `scope` | string | no | Where the config came from: global, repo, or merged. |
-| `slot` | string | no | Provider slot, e.g. workspace.open. |
-| `kind` | string | no | builtin or script. |
-| `preset` | string | no | Built-in preset; empty for a script slot. |
-| `script` | string | no | Script as configured; empty for a built-in slot. |
-| `target` | string | no | The binary or script the slot runs. |
-| `status` | string | no | ready, missing-binary, missing-script, or not-executable. |
-| `detail` | string | no | Why the slot is not ready. |
-| `source` | string | yes | Config file the slot came from. |
+| Field      | Type   | Verbose only | Description                                               |
+| ---------- | ------ | ------------ | --------------------------------------------------------- |
+| `domain`   | string | no           | workspace or issue.                                       |
+| `provider` | string | no           | Provider name.                                            |
+| `label`    | string | no           | Provider label.                                           |
+| `scope`    | string | no           | Where the config came from: global, repo, or merged.      |
+| `slot`     | string | no           | Provider slot, e.g. workspace.open.                       |
+| `kind`     | string | no           | builtin or script.                                        |
+| `preset`   | string | no           | Built-in preset; empty for a script slot.                 |
+| `script`   | string | no           | Script as configured; empty for a built-in slot.          |
+| `target`   | string | no           | The binary or script the slot runs.                       |
+| `status`   | string | no           | ready, missing-binary, missing-script, or not-executable. |
+| `detail`   | string | no           | Why the slot is not ready.                                |
+| `source`   | string | yes          | Config file the slot came from.                           |
 
 ## `mf mode workspace verify`
 
@@ -612,23 +612,23 @@ Verify merged global + repo workspace.json config: schema, extends chains, prese
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `level` | string | no | error, warn, info (no file), or ok (no findings). |
-| `path` | string | no | Where the finding is: a file, or a path inside one. |
-| `message` | string | no | What is wrong, or what was checked. |
-| `fix` | string | no | How to repair it, when known. |
+| Field     | Type   | Verbose only | Description                                         |
+| --------- | ------ | ------------ | --------------------------------------------------- |
+| `level`   | string | no           | error, warn, info (no file), or ok (no findings).   |
+| `path`    | string | no           | Where the finding is: a file, or a path inside one. |
+| `message` | string | no           | What is wrong, or what was checked.                 |
+| `fix`     | string | no           | How to repair it, when known.                       |
 
 ## `mf mode issue`
 
@@ -636,41 +636,41 @@ Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global 
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `create` | Create a tracking issue through the configured issue-tracker provider (`issue.create`). Halts loudly when unconfigured. |
-| `view` | Read or resolve an existing issue through the configured issue-tracker provider (`issue.view`). |
+| Command   | Description                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `create`  | Create a tracking issue through the configured issue-tracker provider (`issue.create`). Halts loudly when unconfigured.               |
+| `view`    | Read or resolve an existing issue through the configured issue-tracker provider (`issue.view`).                                       |
 | `resolve` | Show the active issue-tracker provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | no | Keep only names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only the name field. Same as --fields with that field; not combined with --fields. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                              |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------- |
+| `--name`       | string  | no       | Keep only names matching a glob: * any run of characters, ? one character.               |
+| `--names-only` | boolean | no       | Print only the name field. Same as --fields with that field; not combined with --fields. |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                       |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                       |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                           |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                 |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                              |
+| `--count`      | boolean | no       | Print only the number of records.                                                        |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `domain` | string | no | workspace or issue. |
-| `provider` | string | no | Provider name. |
-| `label` | string | no | Provider label. |
-| `scope` | string | no | Where the config came from: global, repo, or merged. |
-| `slot` | string | no | Provider slot, e.g. workspace.open. |
-| `kind` | string | no | builtin or script. |
-| `preset` | string | no | Built-in preset; empty for a script slot. |
-| `script` | string | no | Script as configured; empty for a built-in slot. |
-| `target` | string | no | The binary or script the slot runs. |
-| `status` | string | no | ready, missing-binary, missing-script, or not-executable. |
-| `detail` | string | no | Why the slot is not ready. |
-| `source` | string | yes | Config file the slot came from. |
+| Field      | Type   | Verbose only | Description                                               |
+| ---------- | ------ | ------------ | --------------------------------------------------------- |
+| `domain`   | string | no           | workspace or issue.                                       |
+| `provider` | string | no           | Provider name.                                            |
+| `label`    | string | no           | Provider label.                                           |
+| `scope`    | string | no           | Where the config came from: global, repo, or merged.      |
+| `slot`     | string | no           | Provider slot, e.g. workspace.open.                       |
+| `kind`     | string | no           | builtin or script.                                        |
+| `preset`   | string | no           | Built-in preset; empty for a script slot.                 |
+| `script`   | string | no           | Script as configured; empty for a built-in slot.          |
+| `target`   | string | no           | The binary or script the slot runs.                       |
+| `status`   | string | no           | ready, missing-binary, missing-script, or not-executable. |
+| `detail`   | string | no           | Why the slot is not ready.                                |
+| `source`   | string | yes          | Config file the slot came from.                           |
 
 ## `mf mode issue create`
 
@@ -678,39 +678,39 @@ Create a tracking issue through the configured issue-tracker provider (`issue.cr
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--title` | string | yes | Issue title. |
-| `--body` | string | no | Issue description/body text. |
-| `--body-file` | string | no | Read issue body text from a file. |
-| `--label` | string | yes | Issue label. Repeatable. |
-| `--assignee` | string | yes | Issue assignee. Repeatable. |
-| `--repo` | string | no | Optional repository slug (for example owner/name). |
-| `--team` | string | no | Optional issue-tracker team key (for example ENG). |
-| `--dry-run` | boolean | no | Print the resolved provider command without running it. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag          | Type    | Required | Description                                                    |
+| ------------- | ------- | -------- | -------------------------------------------------------------- |
+| `--title`     | string  | yes      | Issue title.                                                   |
+| `--body`      | string  | no       | Issue description/body text.                                   |
+| `--body-file` | string  | no       | Read issue body text from a file.                              |
+| `--label`     | string  | yes      | Issue label. Repeatable.                                       |
+| `--assignee`  | string  | yes      | Issue assignee. Repeatable.                                    |
+| `--repo`      | string  | no       | Optional repository slug (for example owner/name).             |
+| `--team`      | string  | no       | Optional issue-tracker team key (for example ENG).             |
+| `--dry-run`   | boolean | no       | Print the resolved provider command without running it.        |
+| `--dir`       | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`     | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose`   | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`      | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`    | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`     | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `provider` | string | no | Issue-tracker provider name. |
-| `label` | string | no | Provider label. |
-| `id` | string | no | Issue id; empty on a dry run. |
-| `state` | string | no | Issue state. |
-| `url` | string | no | Issue URL. |
-| `title` | string | no | Issue title. |
-| `labels` | string | no | Labels, comma-separated. |
-| `assignees` | string | no | Assignees, comma-separated. |
-| `dry-run` | boolean | no | True when nothing ran. |
-| `command` | string | no | The provider command. |
-| `body` | string | no | Issue body. |
-| `raw` | string | yes | What the provider printed. |
+| Field       | Type    | Verbose only | Description                   |
+| ----------- | ------- | ------------ | ----------------------------- |
+| `provider`  | string  | no           | Issue-tracker provider name.  |
+| `label`     | string  | no           | Provider label.               |
+| `id`        | string  | no           | Issue id; empty on a dry run. |
+| `state`     | string  | no           | Issue state.                  |
+| `url`       | string  | no           | Issue URL.                    |
+| `title`     | string  | no           | Issue title.                  |
+| `labels`    | string  | no           | Labels, comma-separated.      |
+| `assignees` | string  | no           | Assignees, comma-separated.   |
+| `dry-run`   | boolean | no           | True when nothing ran.        |
+| `command`   | string  | no           | The provider command.         |
+| `body`      | string  | no           | Issue body.                   |
+| `raw`       | string  | yes          | What the provider printed.    |
 
 ## `mf mode issue view`
 
@@ -718,39 +718,39 @@ Read or resolve an existing issue through the configured issue-tracker provider 
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `id` | string | yes | Issue id, number, or URL. |
+| Argument | Type   | Required | Description               |
+| -------- | ------ | -------- | ------------------------- |
+| `id`     | string | yes      | Issue id, number, or URL. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--repo` | string | no | Optional repository slug (for example owner/name). |
-| `--dry-run` | boolean | no | Print the resolved provider command without running it. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--repo`    | string  | no       | Optional repository slug (for example owner/name).             |
+| `--dry-run` | boolean | no       | Print the resolved provider command without running it.        |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `provider` | string | no | Issue-tracker provider name. |
-| `label` | string | no | Provider label. |
-| `id` | string | no | Issue id; empty on a dry run. |
-| `state` | string | no | Issue state. |
-| `url` | string | no | Issue URL. |
-| `title` | string | no | Issue title. |
-| `labels` | string | no | Labels, comma-separated. |
-| `assignees` | string | no | Assignees, comma-separated. |
-| `dry-run` | boolean | no | True when nothing ran. |
-| `command` | string | no | The provider command. |
-| `body` | string | no | Issue body. |
-| `raw` | string | yes | What the provider printed. |
+| Field       | Type    | Verbose only | Description                   |
+| ----------- | ------- | ------------ | ----------------------------- |
+| `provider`  | string  | no           | Issue-tracker provider name.  |
+| `label`     | string  | no           | Provider label.               |
+| `id`        | string  | no           | Issue id; empty on a dry run. |
+| `state`     | string  | no           | Issue state.                  |
+| `url`       | string  | no           | Issue URL.                    |
+| `title`     | string  | no           | Issue title.                  |
+| `labels`    | string  | no           | Labels, comma-separated.      |
+| `assignees` | string  | no           | Assignees, comma-separated.   |
+| `dry-run`   | boolean | no           | True when nothing ran.        |
+| `command`   | string  | no           | The provider command.         |
+| `body`      | string  | no           | Issue body.                   |
+| `raw`       | string  | yes          | What the provider printed.    |
 
 ## `mf mode issue resolve`
 
@@ -758,30 +758,30 @@ Show the active issue-tracker provider, label, source scope, and slot readiness:
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--name` | string | no | Keep only names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only the name field. Same as --fields with that field; not combined with --fields. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                              |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------- |
+| `--name`       | string  | no       | Keep only names matching a glob: * any run of characters, ? one character.               |
+| `--names-only` | boolean | no       | Print only the name field. Same as --fields with that field; not combined with --fields. |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                       |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                       |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                           |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                 |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                              |
+| `--count`      | boolean | no       | Print only the number of records.                                                        |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `domain` | string | no | workspace or issue. |
-| `provider` | string | no | Provider name. |
-| `label` | string | no | Provider label. |
-| `scope` | string | no | Where the config came from: global, repo, or merged. |
-| `slot` | string | no | Provider slot, e.g. workspace.open. |
-| `kind` | string | no | builtin or script. |
-| `preset` | string | no | Built-in preset; empty for a script slot. |
-| `script` | string | no | Script as configured; empty for a built-in slot. |
-| `target` | string | no | The binary or script the slot runs. |
-| `status` | string | no | ready, missing-binary, missing-script, or not-executable. |
-| `detail` | string | no | Why the slot is not ready. |
-| `source` | string | yes | Config file the slot came from. |
+| Field      | Type   | Verbose only | Description                                               |
+| ---------- | ------ | ------------ | --------------------------------------------------------- |
+| `domain`   | string | no           | workspace or issue.                                       |
+| `provider` | string | no           | Provider name.                                            |
+| `label`    | string | no           | Provider label.                                           |
+| `scope`    | string | no           | Where the config came from: global, repo, or merged.      |
+| `slot`     | string | no           | Provider slot, e.g. workspace.open.                       |
+| `kind`     | string | no           | builtin or script.                                        |
+| `preset`   | string | no           | Built-in preset; empty for a script slot.                 |
+| `script`   | string | no           | Script as configured; empty for a built-in slot.          |
+| `target`   | string | no           | The binary or script the slot runs.                       |
+| `status`   | string | no           | ready, missing-binary, missing-script, or not-executable. |
+| `detail`   | string | no           | Why the slot is not ready.                                |
+| `source`   | string | yes          | Config file the slot came from.                           |

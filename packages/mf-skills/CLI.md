@@ -6,16 +6,16 @@ Inspect, verify, and manage workspace skills in .agents/skills.
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `doctor` | Install or verify the packaged skill-authoring skills. One record per shipped skill; exits 1 when any is not usable. |
-| `list` | List stored skills: one record per skill. |
-| `show` | Print a skill raw SKILL.md, or with --section only that heading section. Output: raw Markdown, no record fields; ignores --json, --fields, and --count. |
-| `verify` | Mechanically verify skill files: one record per finding. Exits 1 when any skill fails. |
-| `create` | Create a skill file from flags. |
-| `modify` | Update a skill file in place. |
-| `delete` | Delete a skill directory. |
-| `sync` | Copy a checkout public skills into a workspace .agents/skills store: one record per skill. With --check, exits 1 when the target is behind. |
+| Command  | Description                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doctor` | Install or verify the packaged skill-authoring skills. One record per shipped skill; exits 1 when any is not usable.                                    |
+| `list`   | List stored skills: one record per skill.                                                                                                               |
+| `show`   | Print a skill raw SKILL.md, or with --section only that heading section. Output: raw Markdown, no record fields; ignores --json, --fields, and --count. |
+| `verify` | Mechanically verify skill files: one record per finding. Exits 1 when any skill fails.                                                                  |
+| `create` | Create a skill file from flags.                                                                                                                         |
+| `modify` | Update a skill file in place.                                                                                                                           |
+| `delete` | Delete a skill directory.                                                                                                                               |
+| `sync`   | Copy a checkout public skills into a workspace .agents/skills store: one record per skill. With --check, exits 1 when the target is behind.             |
 
 ## `mf skills doctor`
 
@@ -23,28 +23,28 @@ Install or verify the packaged skill-authoring skills. One record per shipped sk
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--check` | boolean | no | Report only; never write. |
-| `--status` | string | no | Keep only shipped skills in this state: ok, stale, or missing. |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--dir` | string | no | Workspace root containing .agents/skills. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                  |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------- |
+| `--check`      | boolean | no       | Report only; never write.                                                    |
+| `--status`     | string  | no       | Keep only shipped skills in this state: ok, stale, or missing.               |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character.        |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                 |
+| `--dir`        | string  | no       | Workspace root containing .agents/skills. Defaults to the working directory. |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                           |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.               |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                     |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                  |
+| `--count`      | boolean | no       | Print only the number of records.                                            |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Shipped skill name. |
-| `status` | string | no | ok, missing, stale, mismatched, blocked, present, installed, or repaired. |
-| `detail` | string | no | What differed or what doctor did. |
-| `target` | string | no | Where the skill lives in the workspace. |
-| `source` | string | yes | Where the payload came from. |
+| Field    | Type   | Verbose only | Description                                                               |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------- |
+| `name`   | string | no           | Shipped skill name.                                                       |
+| `status` | string | no           | ok, missing, stale, mismatched, blocked, present, installed, or repaired. |
+| `detail` | string | no           | What differed or what doctor did.                                         |
+| `target` | string | no           | Where the skill lives in the workspace.                                   |
+| `source` | string | yes          | Where the payload came from.                                              |
 
 ## `mf skills list`
 
@@ -52,26 +52,26 @@ List stored skills: one record per skill.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root containing .agents/skills. Defaults to the working directory. |
-| `--status` | string | no | Keep only skills whose file verifies (valid) or fails verification (invalid). |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                   |
+| -------------- | ------- | -------- | ----------------------------------------------------------------------------- |
+| `--dir`        | string  | no       | Workspace root containing .agents/skills. Defaults to the working directory.  |
+| `--status`     | string  | no       | Keep only skills whose file verifies (valid) or fails verification (invalid). |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character.         |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                  |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                            |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                      |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                   |
+| `--count`      | boolean | no       | Print only the number of records.                                             |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Skill directory name. |
-| `description` | string | no | When to use the skill. |
-| `groups` | string | yes | Comma-separated group tags. |
-| `dependencies` | string | yes | Comma-separated skills to load first. |
+| Field          | Type   | Verbose only | Description                           |
+| -------------- | ------ | ------------ | ------------------------------------- |
+| `name`         | string | no           | Skill directory name.                 |
+| `description`  | string | no           | When to use the skill.                |
+| `groups`       | string | yes          | Comma-separated group tags.           |
+| `dependencies` | string | yes          | Comma-separated skills to load first. |
 
 ## `mf skills show`
 
@@ -79,21 +79,21 @@ Print a skill raw SKILL.md, or with --section only that heading section. Output:
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Skill name (the directory slug). |
+| Argument | Type   | Required | Description                      |
+| -------- | ------ | -------- | -------------------------------- |
+| `name`   | string | yes      | Skill name (the directory slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root containing .agents/skills. Defaults to the working directory. |
-| `--section` | string | no | Print only the section under this heading text. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                                  |
+| ----------- | ------- | -------- | ---------------------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root containing .agents/skills. Defaults to the working directory. |
+| `--section` | string  | no       | Print only the section under this heading text.                              |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                           |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.               |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                                     |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.                  |
+| `--count`   | boolean | no       | Print only the number of records.                                            |
 
 ## `mf skills verify`
 
@@ -101,28 +101,28 @@ Mechanically verify skill files: one record per finding. Exits 1 when any skill 
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Skill name; omit to verify every skill. |
+| Argument | Type   | Required | Description                             |
+| -------- | ------ | -------- | --------------------------------------- |
+| `name`   | string | no       | Skill name; omit to verify every skill. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root containing .agents/skills. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                                  |
+| ----------- | ------- | -------- | ---------------------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root containing .agents/skills. Defaults to the working directory. |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                           |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.               |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                                     |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.                  |
+| `--count`   | boolean | no       | Print only the number of records.                                            |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Skill directory name. |
-| `field` | string | no | The part of SKILL.md the finding is about. |
-| `message` | string | no | What is wrong. |
+| Field     | Type   | Verbose only | Description                                |
+| --------- | ------ | ------------ | ------------------------------------------ |
+| `name`    | string | no           | Skill directory name.                      |
+| `field`   | string | no           | The part of SKILL.md the finding is about. |
+| `message` | string | no           | What is wrong.                             |
 
 ## `mf skills create`
 
@@ -130,35 +130,35 @@ Create a skill file from flags.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Skill name (the directory slug). |
+| Argument | Type   | Required | Description                      |
+| -------- | ------ | -------- | -------------------------------- |
+| `name`   | string | yes      | Skill name (the directory slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root containing .agents/skills. Defaults to the working directory. |
-| `--description` | string | yes | One or two sentences saying when to use the skill. |
-| `--body` | string | no | Markdown body. |
-| `--author` | string | no | Maintainer name. Defaults to montflow. |
-| `--version` | string | no | SemVer version. Defaults to 1.0.0. |
-| `--license` | string | no | License name. Defaults to MIT. |
-| `--groups` | string | no | Comma-separated group tags. |
-| `--dependencies` | string | no | Comma-separated skill names to load first. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag             | Type    | Required | Description                                                                  |
+| ---------------- | ------- | -------- | ---------------------------------------------------------------------------- |
+| `--dir`          | string  | no       | Workspace root containing .agents/skills. Defaults to the working directory. |
+| `--description`  | string  | yes      | One or two sentences saying when to use the skill.                           |
+| `--body`         | string  | no       | Markdown body.                                                               |
+| `--author`       | string  | no       | Maintainer name. Defaults to montflow.                                       |
+| `--version`      | string  | no       | SemVer version. Defaults to 1.0.0.                                           |
+| `--license`      | string  | no       | License name. Defaults to MIT.                                               |
+| `--groups`       | string  | no       | Comma-separated group tags.                                                  |
+| `--dependencies` | string  | no       | Comma-separated skill names to load first.                                   |
+| `--human`        | boolean | no       | Render aligned tables, glyphs, and a summary line.                           |
+| `--verbose`      | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.               |
+| `--json`         | boolean | no       | Print the same fields as one JSON array.                                     |
+| `--fields`       | string  | no       | Comma-separated output fields to print, in the order given.                  |
+| `--count`        | boolean | no       | Print only the number of records.                                            |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `action` | string | no | created, saved, or deleted. |
-| `name` | string | no | Skill directory name. |
-| `path` | string | no | Workspace-relative path that changed. |
+| Field    | Type   | Verbose only | Description                           |
+| -------- | ------ | ------------ | ------------------------------------- |
+| `action` | string | no           | created, saved, or deleted.           |
+| `name`   | string | no           | Skill directory name.                 |
+| `path`   | string | no           | Workspace-relative path that changed. |
 
 ## `mf skills modify`
 
@@ -166,35 +166,35 @@ Update a skill file in place.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Skill name (the directory slug). |
+| Argument | Type   | Required | Description                      |
+| -------- | ------ | -------- | -------------------------------- |
+| `name`   | string | yes      | Skill name (the directory slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root containing .agents/skills. Defaults to the working directory. |
-| `--description` | string | no | One or two sentences saying when to use the skill. |
-| `--body` | string | no | Markdown body. |
-| `--author` | string | no | Maintainer name. Defaults to montflow. |
-| `--version` | string | no | SemVer version. Defaults to 1.0.0. |
-| `--license` | string | no | License name. Defaults to MIT. |
-| `--groups` | string | no | Comma-separated group tags. |
-| `--dependencies` | string | no | Comma-separated skill names to load first. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag             | Type    | Required | Description                                                                  |
+| ---------------- | ------- | -------- | ---------------------------------------------------------------------------- |
+| `--dir`          | string  | no       | Workspace root containing .agents/skills. Defaults to the working directory. |
+| `--description`  | string  | no       | One or two sentences saying when to use the skill.                           |
+| `--body`         | string  | no       | Markdown body.                                                               |
+| `--author`       | string  | no       | Maintainer name. Defaults to montflow.                                       |
+| `--version`      | string  | no       | SemVer version. Defaults to 1.0.0.                                           |
+| `--license`      | string  | no       | License name. Defaults to MIT.                                               |
+| `--groups`       | string  | no       | Comma-separated group tags.                                                  |
+| `--dependencies` | string  | no       | Comma-separated skill names to load first.                                   |
+| `--human`        | boolean | no       | Render aligned tables, glyphs, and a summary line.                           |
+| `--verbose`      | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.               |
+| `--json`         | boolean | no       | Print the same fields as one JSON array.                                     |
+| `--fields`       | string  | no       | Comma-separated output fields to print, in the order given.                  |
+| `--count`        | boolean | no       | Print only the number of records.                                            |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `action` | string | no | created, saved, or deleted. |
-| `name` | string | no | Skill directory name. |
-| `path` | string | no | Workspace-relative path that changed. |
+| Field    | Type   | Verbose only | Description                           |
+| -------- | ------ | ------------ | ------------------------------------- |
+| `action` | string | no           | created, saved, or deleted.           |
+| `name`   | string | no           | Skill directory name.                 |
+| `path`   | string | no           | Workspace-relative path that changed. |
 
 ## `mf skills delete`
 
@@ -202,28 +202,28 @@ Delete a skill directory.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Skill name (the directory slug). |
+| Argument | Type   | Required | Description                      |
+| -------- | ------ | -------- | -------------------------------- |
+| `name`   | string | yes      | Skill name (the directory slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root containing .agents/skills. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                                  |
+| ----------- | ------- | -------- | ---------------------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root containing .agents/skills. Defaults to the working directory. |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                           |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.               |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                                     |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.                  |
+| `--count`   | boolean | no       | Print only the number of records.                                            |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `action` | string | no | created, saved, or deleted. |
-| `name` | string | no | Skill directory name. |
-| `path` | string | no | Workspace-relative path that changed. |
+| Field    | Type   | Verbose only | Description                           |
+| -------- | ------ | ------------ | ------------------------------------- |
+| `action` | string | no           | created, saved, or deleted.           |
+| `name`   | string | no           | Skill directory name.                 |
+| `path`   | string | no           | Workspace-relative path that changed. |
 
 ## `mf skills sync`
 
@@ -231,26 +231,26 @@ Copy a checkout public skills into a workspace .agents/skills store: one record 
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--source` | string | no | Checkout to copy skills from. Defaults to the checkout this package runs from. |
-| `--target` | string | no | Workspace root to write .agents/skills into. Defaults to the working directory. |
-| `--check` | boolean | no | Report only; never write. Non-zero when the target is behind. |
-| `--from` | string | no | Alias for --source. |
-| `--dir` | string | no | Alias for --target. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                                     |
+| ----------- | ------- | -------- | ------------------------------------------------------------------------------- |
+| `--source`  | string  | no       | Checkout to copy skills from. Defaults to the checkout this package runs from.  |
+| `--target`  | string  | no       | Workspace root to write .agents/skills into. Defaults to the working directory. |
+| `--check`   | boolean | no       | Report only; never write. Non-zero when the target is behind.                   |
+| `--from`    | string  | no       | Alias for --source.                                                             |
+| `--dir`     | string  | no       | Alias for --target.                                                             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                              |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                  |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                                        |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.                     |
+| `--count`   | boolean | no       | Print only the number of records.                                               |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Skill directory name. |
-| `outcome` | string | no | added, updated, unchanged, or skipped. |
-| `reason` | string | no | Why a skill was skipped; empty otherwise. |
-| `files` | string | yes | Comma-separated file:outcome pairs. |
-| `source` | string | yes | Skill directory in the source checkout. |
-| `target` | string | yes | Skill directory in the workspace store. |
+| Field     | Type   | Verbose only | Description                               |
+| --------- | ------ | ------------ | ----------------------------------------- |
+| `name`    | string | no           | Skill directory name.                     |
+| `outcome` | string | no           | added, updated, unchanged, or skipped.    |
+| `reason`  | string | no           | Why a skill was skipped; empty otherwise. |
+| `files`   | string | yes          | Comma-separated file:outcome pairs.       |
+| `source`  | string | yes          | Skill directory in the source checkout.   |
+| `target`  | string | yes          | Skill directory in the workspace store.   |

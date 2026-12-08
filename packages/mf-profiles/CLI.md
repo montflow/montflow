@@ -6,15 +6,15 @@ Inspect, verify, and manage agent profiles in .agents/@montflow/profiles.
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `list` | List stored profile names. |
-| `show` | Print a profile: description, model, skills, instructions, checklist. With --section, prints one Markdown heading section of the profile file. Raw text: ignores --json, --fields, and --count. |
-| `verify` | Mechanically verify profile files and declared skills. Non-zero on failure. |
-| `doctor` | Install or verify the packaged profiles in .agents/@montflow/profiles. |
-| `create` | Create a profile file. |
-| `modify` | Update a profile file in place. |
-| `delete` | Delete a profile directory. |
+| Command  | Description                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`   | List stored profile names.                                                                                                                                                                      |
+| `show`   | Print a profile: description, model, skills, instructions, checklist. With --section, prints one Markdown heading section of the profile file. Raw text: ignores --json, --fields, and --count. |
+| `verify` | Mechanically verify profile files and declared skills. Non-zero on failure.                                                                                                                     |
+| `doctor` | Install or verify the packaged profiles in .agents/@montflow/profiles.                                                                                                                          |
+| `create` | Create a profile file.                                                                                                                                                                          |
+| `modify` | Update a profile file in place.                                                                                                                                                                 |
+| `delete` | Delete a profile directory.                                                                                                                                                                     |
 
 ## `mf profiles list`
 
@@ -22,25 +22,25 @@ List stored profile names.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--status` | string | no | Keep only profiles whose file verifies (valid) or fails verification (invalid). |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                     |
+| -------------- | ------- | -------- | ------------------------------------------------------------------------------- |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                              |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character.           |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                    |
+| `--status`     | string  | no       | Keep only profiles whose file verifies (valid) or fails verification (invalid). |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                              |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                  |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                        |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                     |
+| `--count`      | boolean | no       | Print only the number of records.                                               |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Profile name |
-| `description` | string | no | One-line role and job |
-| `warnings` | number | no | Warning-severity findings for this profile |
+| Field         | Type   | Verbose only | Description                                |
+| ------------- | ------ | ------------ | ------------------------------------------ |
+| `name`        | string | no           | Profile name                               |
+| `description` | string | no           | One-line role and job                      |
+| `warnings`    | number | no           | Warning-severity findings for this profile |
 
 ## `mf profiles show`
 
@@ -48,21 +48,21 @@ Print a profile: description, model, skills, instructions, checklist. With --sec
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Profile name (the directory slug). |
+| Argument | Type   | Required | Description                        |
+| -------- | ------ | -------- | ---------------------------------- |
+| `name`   | string | yes      | Profile name (the directory slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--section` | string | no | Print only the section under this Markdown heading, e.g. Instructions. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                            |
+| ----------- | ------- | -------- | ---------------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.                     |
+| `--section` | string  | no       | Print only the section under this Markdown heading, e.g. Instructions. |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                     |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.         |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                               |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.            |
+| `--count`   | boolean | no       | Print only the number of records.                                      |
 
 ## `mf profiles verify`
 
@@ -70,32 +70,32 @@ Mechanically verify profile files and declared skills. Non-zero on failure.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name...` | string | no | Profile names; omit to verify the whole store. |
+| Argument  | Type   | Required | Description                                    |
+| --------- | ------ | -------- | ---------------------------------------------- |
+| `name...` | string | no       | Profile names; omit to verify the whole store. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--all` | boolean | no | Verify every profile in the store. |
-| `--strict` | boolean | no | Treat unresolved skill references as errors instead of warnings. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                           |
+| ----------- | ------- | -------- | --------------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.                    |
+| `--name`    | string  | no       | Keep names matching a glob: * any run of characters, ? one character. |
+| `--all`     | boolean | no       | Verify every profile in the store.                                    |
+| `--strict`  | boolean | no       | Treat unresolved skill references as errors instead of warnings.      |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                    |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.        |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                              |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.           |
+| `--count`   | boolean | no       | Print only the number of records.                                     |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `profile` | string | no | Profile name, or empty for a store-level warning |
-| `severity` | string | no | error or warning |
-| `field` | string | no | Field the finding is about |
-| `message` | string | no | What is wrong |
+| Field      | Type   | Verbose only | Description                                      |
+| ---------- | ------ | ------------ | ------------------------------------------------ |
+| `profile`  | string | no           | Profile name, or empty for a store-level warning |
+| `severity` | string | no           | error or warning                                 |
+| `field`    | string | no           | Field the finding is about                       |
+| `message`  | string | no           | What is wrong                                    |
 
 ## `mf profiles doctor`
 
@@ -103,28 +103,28 @@ Install or verify the packaged profiles in .agents/@montflow/profiles.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--status` | string | no | Keep profiles in one state: ok (present, installed, or repaired), stale (stale or mismatched), or missing. |
-| `--check` | boolean | no | Report only; never write. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                                                |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                                         |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character.                                      |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                                               |
+| `--status`     | string  | no       | Keep profiles in one state: ok (present, installed, or repaired), stale (stale or mismatched), or missing. |
+| `--check`      | boolean | no       | Report only; never write.                                                                                  |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                         |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                             |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                                   |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                                                |
+| `--count`      | boolean | no       | Print only the number of records.                                                                          |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Packaged profile name |
-| `status` | string | no | present, installed, repaired, missing, stale, mismatched, or blocked |
-| `detail` | string | no | What differed or what doctor did |
-| `source` | string | yes | Where the payload came from |
-| `target` | string | yes | Where the payload lives in the workspace |
+| Field    | Type   | Verbose only | Description                                                          |
+| -------- | ------ | ------------ | -------------------------------------------------------------------- |
+| `name`   | string | no           | Packaged profile name                                                |
+| `status` | string | no           | present, installed, repaired, missing, stale, mismatched, or blocked |
+| `detail` | string | no           | What differed or what doctor did                                     |
+| `source` | string | yes          | Where the payload came from                                          |
+| `target` | string | yes          | Where the payload lives in the workspace                             |
 
 ## `mf profiles create`
 
@@ -132,32 +132,32 @@ Create a profile file.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Profile name (the directory slug). |
+| Argument | Type   | Required | Description                        |
+| -------- | ------ | -------- | ---------------------------------- |
+| `name`   | string | yes      | Profile name (the directory slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--description` | string | no | One-line role and job. Required. |
-| `--model` | string | no | Preferred model as provider/model-id. |
-| `--skills` | string | no | Comma-separated skill names the run loads. |
-| `--instructions` | string | no | System-prompt instructions. |
-| `--checklist` | string | no | Semicolon-separated review checklist items. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag             | Type    | Required | Description                                                    |
+| ---------------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`          | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--description`  | string  | no       | One-line role and job. Required.                               |
+| `--model`        | string  | no       | Preferred model as provider/model-id.                          |
+| `--skills`       | string  | no       | Comma-separated skill names the run loads.                     |
+| `--instructions` | string  | no       | System-prompt instructions.                                    |
+| `--checklist`    | string  | no       | Semicolon-separated review checklist items.                    |
+| `--human`        | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose`      | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`         | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`       | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`        | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Profile name |
-| `action` | string | no | created, modified, or deleted |
+| Field    | Type   | Verbose only | Description                   |
+| -------- | ------ | ------------ | ----------------------------- |
+| `name`   | string | no           | Profile name                  |
+| `action` | string | no           | created, modified, or deleted |
 
 ## `mf profiles modify`
 
@@ -165,32 +165,32 @@ Update a profile file in place.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Profile name (the directory slug). |
+| Argument | Type   | Required | Description                        |
+| -------- | ------ | -------- | ---------------------------------- |
+| `name`   | string | yes      | Profile name (the directory slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--description` | string | no | Replacement one-line role and job. Omit to keep. |
-| `--model` | string | no | Replacement preferred model. Omit to keep. |
-| `--skills` | string | no | Replacement comma-separated skill names. Omit to keep. |
-| `--instructions` | string | no | Replacement instructions. Omit to keep. |
-| `--checklist` | string | no | Replacement checklist items. Omit to keep. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag             | Type    | Required | Description                                                    |
+| ---------------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`          | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--description`  | string  | no       | Replacement one-line role and job. Omit to keep.               |
+| `--model`        | string  | no       | Replacement preferred model. Omit to keep.                     |
+| `--skills`       | string  | no       | Replacement comma-separated skill names. Omit to keep.         |
+| `--instructions` | string  | no       | Replacement instructions. Omit to keep.                        |
+| `--checklist`    | string  | no       | Replacement checklist items. Omit to keep.                     |
+| `--human`        | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose`      | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`         | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`       | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`        | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Profile name |
-| `action` | string | no | created, modified, or deleted |
+| Field    | Type   | Verbose only | Description                   |
+| -------- | ------ | ------------ | ----------------------------- |
+| `name`   | string | no           | Profile name                  |
+| `action` | string | no           | created, modified, or deleted |
 
 ## `mf profiles delete`
 
@@ -198,24 +198,24 @@ Delete a profile directory.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Profile name (the directory slug). |
+| Argument | Type   | Required | Description                        |
+| -------- | ------ | -------- | ---------------------------------- |
+| `name`   | string | yes      | Profile name (the directory slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Profile name |
-| `action` | string | no | created, modified, or deleted |
+| Field    | Type   | Verbose only | Description                   |
+| -------- | ------ | ------------ | ----------------------------- |
+| `name`   | string | no           | Profile name                  |
+| `action` | string | no           | created, modified, or deleted |

@@ -6,18 +6,18 @@ Inspect, verify, and execute reusable prompt templates stored in .agents/@montfl
 
 ### Commands
 
-| Command | Description |
-| --- | --- |
-| `doctor` | Install or verify the packaged prompt skills. |
-| `list` | List stored prompt names. |
-| `inspect` | Show a prompt: one record per variable, with its type, default, and value. |
+| Command   | Description                                                                                                                             |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `doctor`  | Install or verify the packaged prompt skills.                                                                                           |
+| `list`    | List stored prompt names.                                                                                                               |
+| `inspect` | Show a prompt: one record per variable, with its type, default, and value.                                                              |
 | `execute` | Validate and render a prompt for execution. Prints the rendered text raw; use /mf-prompts execute or the prompt_execute tool to run it. |
-| `show` | Print a prompt raw template. |
-| `verify` | Mechanically verify one or every prompt file. Non-zero when any fails. |
-| `render` | Render a prompt to text without running an agent. Prints the text raw. |
-| `create` | Create a prompt file. |
-| `modify` | Update a prompt file in place. |
-| `delete` | Delete a prompt file. |
+| `show`    | Print a prompt raw template.                                                                                                            |
+| `verify`  | Mechanically verify one or every prompt file. Non-zero when any fails.                                                                  |
+| `render`  | Render a prompt to text without running an agent. Prints the text raw.                                                                  |
+| `create`  | Create a prompt file.                                                                                                                   |
+| `modify`  | Update a prompt file in place.                                                                                                          |
+| `delete`  | Delete a prompt file.                                                                                                                   |
 
 ## `mf prompts doctor`
 
@@ -25,26 +25,26 @@ Install or verify the packaged prompt skills.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--check` | boolean | no | Report only; never write. Non-zero when the skills are unusable. |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--status` | string | no | Keep skills in one drift state: ok, stale, or missing. The exit code still reflects every skill. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                                      |
+| -------------- | ------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `--check`      | boolean | no       | Report only; never write. Non-zero when the skills are unusable.                                 |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character.                            |
+| `--status`     | string  | no       | Keep skills in one drift state: ok, stale, or missing. The exit code still reflects every skill. |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                                     |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                               |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                               |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                   |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                         |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                                      |
+| `--count`      | boolean | no       | Print only the number of records.                                                                |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `skill` | string | no | Shipped skill name. |
-| `status` | string | no | ok, stale, mismatched, missing, installed, or repaired. |
-| `detail` | string | no | Why the skill is in that status; empty when none. |
+| Field    | Type   | Verbose only | Description                                             |
+| -------- | ------ | ------------ | ------------------------------------------------------- |
+| `skill`  | string | no           | Shipped skill name.                                     |
+| `status` | string | no           | ok, stale, mismatched, missing, installed, or repaired. |
+| `detail` | string | no           | Why the skill is in that status; empty when none.       |
 
 ## `mf prompts list`
 
@@ -52,28 +52,28 @@ List stored prompt names.
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--status` | string | no | Keep only prompts whose file verifies (valid) or fails verification (invalid). |
-| `--name` | string | no | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no | Print only each name. Same as --fields name. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag           | Type    | Required | Description                                                                    |
+| -------------- | ------- | -------- | ------------------------------------------------------------------------------ |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                             |
+| `--status`     | string  | no       | Keep only prompts whose file verifies (valid) or fails verification (invalid). |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character.          |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                   |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                             |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                 |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                       |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                    |
+| `--count`      | boolean | no       | Print only the number of records.                                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Prompt name (the file slug). |
-| `warnings` | number | no | Warning-severity findings for the prompt. |
-| `description` | string | yes | One-line summary. |
-| `model` | string | yes | Pinned model; empty when none. |
-| `variables` | number | yes | Declared variable count. |
-| `required` | number | yes | Required variable count. |
+| Field         | Type   | Verbose only | Description                               |
+| ------------- | ------ | ------------ | ----------------------------------------- |
+| `name`        | string | no           | Prompt name (the file slug).              |
+| `warnings`    | number | no           | Warning-severity findings for the prompt. |
+| `description` | string | yes          | One-line summary.                         |
+| `model`       | string | yes          | Pinned model; empty when none.            |
+| `variables`   | number | yes          | Declared variable count.                  |
+| `required`    | number | yes          | Required variable count.                  |
 
 ## `mf prompts inspect`
 
@@ -81,36 +81,36 @@ Show a prompt: one record per variable, with its type, default, and value.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Prompt name (the file slug). |
-| `values...` | string | no | Variable values, as key=value pairs. |
+| Argument    | Type   | Required | Description                          |
+| ----------- | ------ | -------- | ------------------------------------ |
+| `name`      | string | yes      | Prompt name (the file slug).         |
+| `values...` | string | no       | Variable values, as key=value pairs. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `variable` | string | no | Variable name. |
-| `type` | string | no | text, textarea, select, or confirm. |
-| `required` | boolean | no | The run cannot dispatch without a value. |
-| `default` | string | no | Value used when left blank; empty when none. |
-| `value` | string | no | Effective value given the supplied key=value pairs. |
-| `missing` | boolean | no | Required, with no value and no default. |
-| `prompt` | string | yes | Prompt name. |
-| `description` | string | yes | Prompt description. |
-| `model` | string | yes | Pinned model; empty when none. |
-| `skills` | string | yes | Comma-separated skills the run loads. |
+| Field         | Type    | Verbose only | Description                                         |
+| ------------- | ------- | ------------ | --------------------------------------------------- |
+| `variable`    | string  | no           | Variable name.                                      |
+| `type`        | string  | no           | text, textarea, select, or confirm.                 |
+| `required`    | boolean | no           | The run cannot dispatch without a value.            |
+| `default`     | string  | no           | Value used when left blank; empty when none.        |
+| `value`       | string  | no           | Effective value given the supplied key=value pairs. |
+| `missing`     | boolean | no           | Required, with no value and no default.             |
+| `prompt`      | string  | yes          | Prompt name.                                        |
+| `description` | string  | yes          | Prompt description.                                 |
+| `model`       | string  | yes          | Pinned model; empty when none.                      |
+| `skills`      | string  | yes          | Comma-separated skills the run loads.               |
 
 ## `mf prompts execute`
 
@@ -118,22 +118,22 @@ Validate and render a prompt for execution. Prints the rendered text raw; use /m
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Prompt name (the file slug). |
-| `values...` | string | no | Variable values, as key=value pairs. |
+| Argument    | Type   | Required | Description                          |
+| ----------- | ------ | -------- | ------------------------------------ |
+| `name`      | string | yes      | Prompt name (the file slug).         |
+| `values...` | string | no       | Variable values, as key=value pairs. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--model` | string | no | Model as provider/model-id. Defaults to the prompt own model. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--model`   | string  | no       | Model as provider/model-id. Defaults to the prompt own model.  |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ## `mf prompts show`
 
@@ -141,20 +141,20 @@ Print a prompt raw template.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Prompt name (the file slug). |
+| Argument | Type   | Required | Description                  |
+| -------- | ------ | -------- | ---------------------------- |
+| `name`   | string | yes      | Prompt name (the file slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ## `mf prompts verify`
 
@@ -162,34 +162,34 @@ Mechanically verify one or every prompt file. Non-zero when any fails.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | no | Prompt name. Omit to verify every prompt. |
+| Argument | Type   | Required | Description                               |
+| -------- | ------ | -------- | ----------------------------------------- |
+| `name`   | string | no       | Prompt name. Omit to verify every prompt. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--all` | boolean | no | Verify every prompt in the store. |
-| `--strict` | boolean | no | Treat unresolved skill references as errors instead of warnings. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                      |
+| ----------- | ------- | -------- | ---------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.               |
+| `--all`     | boolean | no       | Verify every prompt in the store.                                |
+| `--strict`  | boolean | no       | Treat unresolved skill references as errors instead of warnings. |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.               |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.   |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                         |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.      |
+| `--count`   | boolean | no       | Print only the number of records.                                |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `prompt` | string | no | Prompt name. |
-| `severity` | string | no | error or warning. |
-| `field` | string | no | The prompt field the finding is about. |
-| `line` | number | no | Template line, or 0 when not about a line. |
-| `message` | string | no | What is wrong. |
-| `fix` | string | no | How to fix it; empty when none. |
-| `expected` | string | yes | The variables JSON the template implies, on the first finding. |
+| Field      | Type   | Verbose only | Description                                                    |
+| ---------- | ------ | ------------ | -------------------------------------------------------------- |
+| `prompt`   | string | no           | Prompt name.                                                   |
+| `severity` | string | no           | error or warning.                                              |
+| `field`    | string | no           | The prompt field the finding is about.                         |
+| `line`     | number | no           | Template line, or 0 when not about a line.                     |
+| `message`  | string | no           | What is wrong.                                                 |
+| `fix`      | string | no           | How to fix it; empty when none.                                |
+| `expected` | string | yes          | The variables JSON the template implies, on the first finding. |
 
 ## `mf prompts render`
 
@@ -197,21 +197,21 @@ Render a prompt to text without running an agent. Prints the text raw.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Prompt name (the file slug). |
-| `values...` | string | no | Variable values, as key=value pairs. |
+| Argument    | Type   | Required | Description                          |
+| ----------- | ------ | -------- | ------------------------------------ |
+| `name`      | string | yes      | Prompt name (the file slug).         |
+| `values...` | string | no       | Variable values, as key=value pairs. |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ## `mf prompts create`
 
@@ -219,33 +219,33 @@ Create a prompt file.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Prompt name (the file slug). |
+| Argument | Type   | Required | Description                  |
+| -------- | ------ | -------- | ---------------------------- |
+| `name`   | string | yes      | Prompt name (the file slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--description` | string | no | One-line summary. |
-| `--model` | string | no | Pinned model as provider/model-id. |
-| `--skills` | string | no | Comma-separated skill names the run loads. |
-| `--variable` | string | no | Variable spec: name, name:o (optional), name:d=<text> (default). Comma-separated. |
-| `--template` | string | yes | Prompt text. Required. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag            | Type    | Required | Description                                                                       |
+| --------------- | ------- | -------- | --------------------------------------------------------------------------------- |
+| `--dir`         | string  | no       | Workspace root. Defaults to the working directory.                                |
+| `--description` | string  | no       | One-line summary.                                                                 |
+| `--model`       | string  | no       | Pinned model as provider/model-id.                                                |
+| `--skills`      | string  | no       | Comma-separated skill names the run loads.                                        |
+| `--variable`    | string  | no       | Variable spec: name, name:o (optional), name:d=<text> (default). Comma-separated. |
+| `--template`    | string  | yes      | Prompt text. Required.                                                            |
+| `--human`       | boolean | no       | Render aligned tables, glyphs, and a summary line.                                |
+| `--verbose`     | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                    |
+| `--json`        | boolean | no       | Print the same fields as one JSON array.                                          |
+| `--fields`      | string  | no       | Comma-separated output fields to print, in the order given.                       |
+| `--count`       | boolean | no       | Print only the number of records.                                                 |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `prompt` | string | no | Prompt name. |
-| `action` | string | no | created or saved. |
-| `variables` | number | no | Declared variable count. |
+| Field       | Type   | Verbose only | Description              |
+| ----------- | ------ | ------------ | ------------------------ |
+| `prompt`    | string | no           | Prompt name.             |
+| `action`    | string | no           | created or saved.        |
+| `variables` | number | no           | Declared variable count. |
 
 ## `mf prompts modify`
 
@@ -253,33 +253,33 @@ Update a prompt file in place.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Prompt name (the file slug). |
+| Argument | Type   | Required | Description                  |
+| -------- | ------ | -------- | ---------------------------- |
+| `name`   | string | yes      | Prompt name (the file slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--description` | string | no | One-line summary. |
-| `--model` | string | no | Pinned model as provider/model-id. |
-| `--skills` | string | no | Comma-separated skill names the run loads. |
-| `--variable` | string | no | Variable spec: name, name:o (optional), name:d=<text> (default). Comma-separated. |
-| `--template` | string | no | Replacement prompt text. Omit to keep it. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag            | Type    | Required | Description                                                                       |
+| --------------- | ------- | -------- | --------------------------------------------------------------------------------- |
+| `--dir`         | string  | no       | Workspace root. Defaults to the working directory.                                |
+| `--description` | string  | no       | One-line summary.                                                                 |
+| `--model`       | string  | no       | Pinned model as provider/model-id.                                                |
+| `--skills`      | string  | no       | Comma-separated skill names the run loads.                                        |
+| `--variable`    | string  | no       | Variable spec: name, name:o (optional), name:d=<text> (default). Comma-separated. |
+| `--template`    | string  | no       | Replacement prompt text. Omit to keep it.                                         |
+| `--human`       | boolean | no       | Render aligned tables, glyphs, and a summary line.                                |
+| `--verbose`     | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                    |
+| `--json`        | boolean | no       | Print the same fields as one JSON array.                                          |
+| `--fields`      | string  | no       | Comma-separated output fields to print, in the order given.                       |
+| `--count`       | boolean | no       | Print only the number of records.                                                 |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `prompt` | string | no | Prompt name. |
-| `action` | string | no | created or saved. |
-| `variables` | number | no | Declared variable count. |
+| Field       | Type   | Verbose only | Description              |
+| ----------- | ------ | ------------ | ------------------------ |
+| `prompt`    | string | no           | Prompt name.             |
+| `action`    | string | no           | created or saved.        |
+| `variables` | number | no           | Declared variable count. |
 
 ## `mf prompts delete`
 
@@ -287,24 +287,24 @@ Delete a prompt file.
 
 ### Arguments
 
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `name` | string | yes | Prompt name (the file slug). |
+| Argument | Type   | Required | Description                  |
+| -------- | ------ | -------- | ---------------------------- |
+| `name`   | string | yes      | Prompt name (the file slug). |
 
 ### Flags
 
-| Flag | Type | Required | Description |
-| --- | --- | --- | --- |
-| `--dir` | string | no | Workspace root. Defaults to the working directory. |
-| `--human` | boolean | no | Render aligned tables, glyphs, and a summary line. |
-| `--verbose` | boolean | no | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json` | boolean | no | Print the same fields as one JSON array. |
-| `--fields` | string | no | Comma-separated output fields to print, in the order given. |
-| `--count` | boolean | no | Print only the number of records. |
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
-| Field | Type | Verbose only | Description |
-| --- | --- | --- | --- |
-| `prompt` | string | no | Prompt name. |
-| `action` | string | no | deleted. |
+| Field    | Type   | Verbose only | Description  |
+| -------- | ------ | ------------ | ------------ |
+| `prompt` | string | no           | Prompt name. |
+| `action` | string | no           | deleted.     |
