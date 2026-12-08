@@ -3,10 +3,19 @@
 A playbook is a step list for one kind of task. The agent running `/mf-mode <task>` matches the task to a playbook, copies its steps into its todo list, and works them in order. There are 24 playbooks across three layers (`entry`, `execution`, and `primitive`). Each lives at `packages/mf-mode/playbooks/<name>/PLAYBOOK.md` and is installed into `.agents/@montflow/playbooks/` by `mf mode doctor`.
 
 ```bash
-mf playbooks list              # every playbook, one line each
-mf playbooks <name>            # the full steps (or batch: mf playbooks a,b)
-mf playbooks verify --all      # shape and references check
+mf playbooks list --fields name,description    # every playbook, one line each
+mf playbooks show <name>                       # the full steps (or batch: mf playbooks show a,b)
+mf playbooks verify --all                      # shape and references check
 ```
+
+Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md). A sample of `playbooks`, with its exit codes:
+
+```text
+$ mf playbooks list --name bug-fix --fields name,source
+name=bug-fix source=shipped
+```
+
+`playbooks show` prints the Markdown steps and ignores `--fields`. `verify` prints one row per finding. Warnings do not fail it. Any error exits `1`. A usage error exits `2`.
 
 ## Index
 
@@ -66,7 +75,7 @@ mf playbooks verify --all      # shape and references check
 
 | Playbook                              | Use it when                                                                                                                                                      |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [issue-intake](#issue-intake)         | Inspect or create a tracking issue via `mf mode issue` and classify the target execution playbook                                                                |
+| [issue-intake](#issue-intake)         | Inspect or create a tracking issue via `mf mode issue view` or `mf mode issue create`, and classify the target execution playbook                                |
 | [worktree-setup](#worktree-setup)     | Create a clean git worktree and branch off trunk, bootstrap dependencies, and surface it via `mf mode workspace open`                                            |
 | [opening-a-pr](#opening-a-pr)         | Open a ready pr from small ordered commits with a conventional commits title and a body that passes mf mode pr check. invoked at the end of every other playbook |
 | [worktree-cleanup](#worktree-cleanup) | Clean up a merged run and close its surfaced workspace, or reclaim disk from unused worktrees and stale simulators                                               |
@@ -156,7 +165,7 @@ flowchart TD
 
 **Launching a fresh orchestrator session for any work type.** _You own the launch._
 
-Run [issue-intake](#issue-intake) to bind the tracking issue and classify the target execution playbook → run [worktree-setup](#worktree-setup) to create and surface a clean worktree → spawn a fresh session via `mf mode workspace spawn` with a kickoff that loads `/mf-mode`, binds to the issue, and runs `mf playbooks <target-playbook>`.
+Run [issue-intake](#issue-intake) to bind the tracking issue and classify the target execution playbook → run [worktree-setup](#worktree-setup) to create and surface a clean worktree → spawn a fresh session via `mf mode workspace spawn` with a kickoff that loads `/mf-mode`, binds to the issue, and runs `mf playbooks show <target-playbook>`.
 
 Uses: playbook [issue-intake](#issue-intake), playbook [worktree-setup](#worktree-setup).
 
@@ -352,7 +361,7 @@ Reply must contain: the issue id and URL, the classified execution playbook, and
 
 **Creating and surfacing an isolated git worktree off trunk.** _You own the isolated workspace._
 
-Symmetric pair to [worktree-cleanup](#worktree-cleanup). Fetch trunk → create a clean branch (`feat/<slug>`, `fix/<slug>`, `refactor/<slug>`) and worktree off `origin/<trunk>` → bootstrap dependencies if needed → surface it via `mf mode workspace open --cwd <path> --label <branch>`. Never invoke terminal-multiplexer CLIs directly.
+Symmetric pair to [worktree-cleanup](#worktree-cleanup). Fetch trunk → create a clean branch (`feat/<slug>`, `fix/<slug>`, `refactor/<slug>`) and worktree off `origin/<trunk>` → bootstrap dependencies if needed → surface it via `mf mode workspace open --cwd <path> --name <name>`. Never invoke terminal-multiplexer CLIs directly.
 
 Reply must contain: the worktree path, branch name, base commit, bootstrap status, and the surfaced workspace id or provider message.
 

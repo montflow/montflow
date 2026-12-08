@@ -11,10 +11,10 @@ playbooks:
 
 **You own the launch.** Set up the issue, the isolated worktree, and a clean kickoff so a fresh orchestrator session executes the task end to end.
 
-1. Run **Issue intake** (`mf playbooks issue-intake`) to inspect or create the tracking issue and classify the target execution playbook (`feature`, `bug-fix`, `refactoring`, `perf-issue`, `visual-parity`, `hillclimb`, or another matching execution playbook).
-2. Run **Worktree setup** (`mf playbooks worktree-setup`) to create the branch and worktree off trunk, bootstrap dependencies if needed, and surface it via `mf mode workspace open`.
+1. Run **Issue intake** (`mf playbooks show issue-intake`, [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) to inspect or create the tracking issue and classify the target execution playbook (`feature`, `bug-fix`, `refactoring`, `perf-issue`, `visual-parity`, `hillclimb`, or another matching execution playbook).
+2. Run **Worktree setup** (`mf playbooks show worktree-setup`) to create the branch and worktree off trunk, bootstrap dependencies if needed, and surface it via `mf mode workspace open`.
 3. Launch a fresh orchestrator session in the new worktree via `mf mode workspace spawn --name <name> --cwd <path> --prompt "<kickoff>"`. Spawn launches the `orchestrator` role's harness, else the harness you run in, with the kickoff as its first prompt, so never pass `--command`. If it cannot tell which harness you run in, rerun it with `--harness` naming yours. Never invoke terminal-multiplexer or harness CLIs directly. If `mf-mode` exits 1 with `error: HALT:` on stderr because no workspace provider is configured, stop and ask the user to configure `workspace.json` (see **mf-mode-workspace-provider**).
-   - The `<kickoff>` prompt must state the goal, tell the new session to load `/mf-mode`, bind to `<issue-id>`, and run `mf playbooks <target-playbook>`.
+   - The `<kickoff>` prompt must state the goal, tell the new session to load `/mf-mode`, bind to `<issue-id>`, and run `mf playbooks show <target-playbook>`.
    - Include any handoff brief, constraints, or already-gathered findings so the spawned session starts without redoing intake.
 
 ## Reply

@@ -53,6 +53,6 @@ Report the count per category, each item you kept on purpose with its reason, an
 
 - [mf-mode-no-comments](../mf-mode-no-comments/SKILL.md) judges comments before review.
 - [mf-mode-unslop](../mf-mode-unslop/SKILL.md) covers prose.
-- `mf principles boundary-discipline` says where guards belong.
-- `mf principles type-system-discipline` covers type escapes.
-- `mf principles minimize-reader-load` covers one-caller wrappers.
+- `mf principles show boundary-discipline` ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) says where guards belong.
+- `mf principles show type-system-discipline` covers type escapes.
+- `mf principles show minimize-reader-load` covers one-caller wrappers.
