@@ -108,6 +108,32 @@ Vitest.describe('mf mode conformance', () => {
     withRoot('doctor', (root) => conforms('doctor', ['doctor', '--check', '--dir', root])),
   );
 
+  Vitest.it.effect('doctor status filter conforms', () =>
+    withRoot('doctor-status', (root) =>
+      conforms('doctor-status', ['doctor', '--check', '--status', 'missing', '--dir', root]),
+    ),
+  );
+
+  Vitest.it.effect('doctor status outside the set is a usage error', () =>
+    withRoot('doctor-status-bad', (root) =>
+      conforms('doctor-status-bad', ['doctor', '--check', '--status', 'bogus', '--dir', root]),
+    ),
+  );
+
+  Vitest.it.effect('doctor name glob conforms', () =>
+    withRoot('doctor-name', (root) =>
+      conforms('doctor-name', [
+        'doctor',
+        '--check',
+        '--name',
+        'mf-mode-g*',
+        '--names-only',
+        '--dir',
+        root,
+      ]),
+    ),
+  );
+
   Vitest.it.effect('roles conforms', () =>
     withRoot('roles', (root) =>
       Effect.gen(function* () {

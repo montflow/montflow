@@ -8,6 +8,7 @@ import {
   defineCommand,
   defineOutput,
   respond,
+  usage,
   type CommandFailure,
   type OutputFlags,
   type Row,
@@ -28,6 +29,9 @@ const exitWith = (code: number) =>
   });
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+/** The statuses `doctor` reports for an artifact that `--status` can keep. */
+const DOCTOR_STATUSES: ReadonlyArray<string> = ['ok', 'stale', 'missing'];
 
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
@@ -214,14 +218,39 @@ export const makeCommand = () => {
       output: Records.DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; write nothing. Non-zero when unhealthy.'),
+        status: optionalString(
+          'status',
+          'Keep only artifacts with this status: ok, stale, or missing. Use with --check, which reports these statuses.',
+        ),
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
+        const status = Option.getOrUndefined(input.status);
+
+        // Flags are checked before the engine runs: without --check, doctor writes.
+        if (status !== undefined && !DOCTOR_STATUSES.includes(status)) {
+          return yield* Effect.fail(
+            usage(`unknown status: ${status}`, `--status ${DOCTOR_STATUSES.join('|')}`),
+          );
+        }
+
+        const printed = yield* namesOnly(input.output, 'name', input.namesOnly);
+
         const result = yield* Engines.doctor(rootOf(input.dir), input.check);
-        const rows = Records.doctorRows(result);
-        yield* respond(Records.DOCTOR_OUTPUT, rows, input.output);
+
+        const rows = Records.doctorRows(result).filter(
+          (row) => status === undefined || row.status === status,
+        );
+
+        yield* respond(
+          Records.DOCTOR_OUTPUT,
+          byName(rows, input.name, (row) => row.name),
+          printed,
+        );
 
         if (!result.healthy) {
           const blocked = result.installs.find((install) => install.failure !== undefined);
