@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "verify",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-verify-name-clean"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "verify",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-verify-name-clean",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "verify",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-verify-name-clean",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "verify",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-verify-name-clean",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "PROFILE  SEVERITY  FIELD  MESSAGE\n-------  --------  -----  -------\n0 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "verify",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-verify-name-clean",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "0\n",
+    "stderr": ""
+  }
+}

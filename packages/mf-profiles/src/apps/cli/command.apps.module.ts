@@ -4,6 +4,7 @@ import {
   checkFailed,
   defineCommand,
   defineOutput,
+  matchesGlob,
   respond,
   usage,
   type CommandFailure,
@@ -13,6 +14,15 @@ import { ProfileStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
+
+/** True when no glob is given, or the whole name matches it. */
+const nameMatches = (glob: Option.Option<string>, name: string): boolean =>
+  Option.match(glob, { onNone: () => true, onSome: (pattern) => matchesGlob(pattern, name) });
 
 const nameArg = Argument.String('name').pipe(
   Argument.withDescription('Profile name (the directory slug).'),
@@ -96,6 +106,7 @@ const makeList = () =>
       output: LIST_OUTPUT,
       config: {
         dir: dirFlag,
+        pattern: nameFlag,
         status: optionalString(
           'status',
           'Keep only profiles whose file verifies (valid) or fails verification (invalid).',
@@ -110,7 +121,9 @@ const makeList = () =>
           Effect.mapError((message) => usage(message, 'mf profiles list --status valid')),
         );
 
-        const profiles = yield* Engines.list(cwd);
+        const profiles = (yield* Engines.list(cwd)).filter((profile) =>
+          nameMatches(input.pattern, profile.name),
+        );
 
         const shown =
           status === undefined
@@ -158,6 +171,7 @@ const makeVerify = () =>
       config: {
         dir: dirFlag,
         name: namesArg,
+        pattern: nameFlag,
         all: optionalBoolean('all', 'Verify every profile in the store.'),
         strict: optionalBoolean(
           'strict',
@@ -173,8 +187,10 @@ const makeVerify = () =>
           strict: input.strict,
         }).pipe(Effect.mapError(failedWith('mf profiles doctor --check')));
 
+        const entries = verdict.entries.filter((entry) => nameMatches(input.pattern, entry.name));
+
         const rows = [
-          ...verdict.entries.flatMap((entry) =>
+          ...entries.flatMap((entry) =>
             entry.result.issues.map((found) => ({
               profile: entry.name,
               severity: found.severity ?? 'error',
@@ -192,7 +208,7 @@ const makeVerify = () =>
 
         yield* respond(VERIFY_OUTPUT, rows, input.output);
 
-        const failed = verdict.entries.filter((entry) => !entry.result.valid);
+        const failed = entries.filter((entry) => !entry.result.valid);
         const first = failed[0];
 
         if (first !== undefined) {
@@ -214,6 +230,7 @@ const makeDoctor = () =>
       output: DOCTOR_OUTPUT,
       config: {
         dir: dirFlag,
+        pattern: nameFlag,
         check: optionalBoolean('check', 'Report only; never write.'),
       },
     },
@@ -223,13 +240,15 @@ const makeDoctor = () =>
 
         yield* respond(
           DOCTOR_OUTPUT,
-          result.profiles.map((profile) => ({
-            name: profile.name,
-            status: profile.status,
-            detail: profile.detail ?? '',
-            source: profile.source,
-            target: profile.target,
-          })),
+          result.profiles
+            .filter((profile) => nameMatches(input.pattern, profile.name))
+            .map((profile) => ({
+              name: profile.name,
+              status: profile.status,
+              detail: profile.detail ?? '',
+              source: profile.source,
+              target: profile.target,
+            })),
           input.output,
         );
 
