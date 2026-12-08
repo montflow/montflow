@@ -20,6 +20,7 @@ import * as PrEngines from './pr-engines.apps.module.js';
 import * as Records from './records.apps.module.js';
 import * as ReportEngines from './report-engines.apps.module.js';
 import * as WorkspaceEngines from './workspace-engines.apps.module.js';
+import { byName, namesOnly, nameFlag, namesOnlyFlag } from './query.apps.module.js';
 
 const exitWith = (code: number) =>
   Effect.sync(() => {
@@ -45,11 +46,26 @@ const writeRaw = (text: string): Effect.Effect<void> =>
 const ROLES_DESCRIPTION =
   'Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`.';
 
-const showRoles = (dir: Option.Option<string>, output: OutputFlags) =>
-  Engines.show(rootOf(dir)).pipe(
-    Effect.mapError(failWith('mf mode roles verify')),
-    Effect.flatMap((rows) => respond(Records.ROLES_OUTPUT, Records.roleRows(rows), output)),
-  );
+/** The role list: `roles` and `roles show`. */
+const showRoles = (
+  dir: Option.Option<string>,
+  output: OutputFlags,
+  name: Option.Option<string>,
+  onlyNames: boolean,
+) =>
+  Effect.gen(function* () {
+    const printed = yield* namesOnly(output, 'role', onlyNames);
+
+    const rows = yield* Engines.show(rootOf(dir)).pipe(
+      Effect.mapError(failWith('mf mode roles verify')),
+    );
+
+    yield* respond(
+      Records.ROLES_OUTPUT,
+      Records.roleRows(byName(rows, name, (row) => row.role)),
+      printed,
+    );
+  });
 
 const failIfErrors = (errors: number, subject: string, fix: string) =>
   errors > 0
@@ -93,9 +109,9 @@ export const makeCommand = () => {
     {
       description: 'Print every role: its seats as specs, or `default`.',
       output: Records.ROLES_OUTPUT,
-      config: { dir: dirFlag },
+      config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },
-    (input) => showRoles(input.dir, input.output),
+    (input) => showRoles(input.dir, input.output, input.name, input.namesOnly),
   );
 
   const setCommand = defineCommand(
@@ -180,8 +196,12 @@ export const makeCommand = () => {
 
   const rolesCommand = defineCommand(
     'roles',
-    { description: ROLES_DESCRIPTION, output: Records.ROLES_OUTPUT, config: { dir: dirFlag } },
-    (input) => showRoles(input.dir, input.output),
+    {
+      description: ROLES_DESCRIPTION,
+      output: Records.ROLES_OUTPUT,
+      config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
+    },
+    (input) => showRoles(input.dir, input.output, input.name, input.namesOnly),
   ).pipe(
     Command.withSubcommands([showCommand, setCommand, unsetCommand, verifyCommand, resolveCommand]),
   );
@@ -425,13 +445,26 @@ export const makeCommand = () => {
   const WORKSPACE_FIX = 'mf mode workspace verify';
   const ISSUE_FIX = 'mf mode issue resolve';
 
-  const resolveWorkspace = (dir: Option.Option<string>, output: OutputFlags) =>
-    WorkspaceEngines.resolveWorkspace(rootOf(dir)).pipe(
-      Effect.mapError(failWith(WORKSPACE_FIX)),
-      Effect.flatMap((resolution) =>
-        respond(Records.SLOTS_OUTPUT, Records.slotRows('workspace', resolution), output),
-      ),
-    );
+  /** One record per slot, filtered by `--name` (the slot name) and printed by `--names-only`. */
+  const resolveWorkspace = (
+    dir: Option.Option<string>,
+    output: OutputFlags,
+    name: Option.Option<string>,
+    onlyNames: boolean,
+  ) =>
+    Effect.gen(function* () {
+      const printed = yield* namesOnly(output, 'slot', onlyNames);
+
+      const resolution = yield* WorkspaceEngines.resolveWorkspace(rootOf(dir)).pipe(
+        Effect.mapError(failWith(WORKSPACE_FIX)),
+      );
+
+      yield* respond(
+        Records.SLOTS_OUTPUT,
+        byName(Records.slotRows('workspace', resolution), name, (row) => row.slot),
+        printed,
+      );
+    });
 
   const workspaceResolveCommand = defineCommand(
     'resolve',
@@ -439,9 +472,9 @@ export const makeCommand = () => {
       description:
         'Show the active workspace provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.',
       output: Records.SLOTS_OUTPUT,
-      config: { dir: dirFlag },
+      config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },
-    (input) => resolveWorkspace(input.dir, input.output),
+    (input) => resolveWorkspace(input.dir, input.output, input.name, input.namesOnly),
   );
 
   const workspaceVerifyCommand = defineCommand(
@@ -626,9 +659,9 @@ export const makeCommand = () => {
       description:
         'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json. Bare `workspace` is `workspace resolve`.',
       output: Records.SLOTS_OUTPUT,
-      config: { dir: dirFlag },
+      config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },
-    (input) => resolveWorkspace(input.dir, input.output),
+    (input) => resolveWorkspace(input.dir, input.output, input.name, input.namesOnly),
   ).pipe(
     Command.withSubcommands([
       workspaceOpenCommand,
@@ -640,13 +673,26 @@ export const makeCommand = () => {
     ]),
   );
 
-  const resolveIssue = (dir: Option.Option<string>, output: OutputFlags) =>
-    WorkspaceEngines.resolveIssue(rootOf(dir)).pipe(
-      Effect.mapError(failWith(WORKSPACE_FIX)),
-      Effect.flatMap((resolution) =>
-        respond(Records.SLOTS_OUTPUT, Records.slotRows('issue', resolution), output),
-      ),
-    );
+  /** One record per slot, filtered by `--name` (the slot name) and printed by `--names-only`. */
+  const resolveIssue = (
+    dir: Option.Option<string>,
+    output: OutputFlags,
+    name: Option.Option<string>,
+    onlyNames: boolean,
+  ) =>
+    Effect.gen(function* () {
+      const printed = yield* namesOnly(output, 'slot', onlyNames);
+
+      const resolution = yield* WorkspaceEngines.resolveIssue(rootOf(dir)).pipe(
+        Effect.mapError(failWith(WORKSPACE_FIX)),
+      );
+
+      yield* respond(
+        Records.SLOTS_OUTPUT,
+        byName(Records.slotRows('issue', resolution), name, (row) => row.slot),
+        printed,
+      );
+    });
 
   const issueResolveCommand = defineCommand(
     'resolve',
@@ -654,9 +700,9 @@ export const makeCommand = () => {
       description:
         'Show the active issue-tracker provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.',
       output: Records.SLOTS_OUTPUT,
-      config: { dir: dirFlag },
+      config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },
-    (input) => resolveIssue(input.dir, input.output),
+    (input) => resolveIssue(input.dir, input.output, input.name, input.namesOnly),
   );
 
   const issueCreateCommand = defineCommand(
@@ -729,9 +775,9 @@ export const makeCommand = () => {
       description:
         'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json. Bare `issue` is `issue resolve`.',
       output: Records.SLOTS_OUTPUT,
-      config: { dir: dirFlag },
+      config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },
-    (input) => resolveIssue(input.dir, input.output),
+    (input) => resolveIssue(input.dir, input.output, input.name, input.namesOnly),
   ).pipe(Command.withSubcommands([issueCreateCommand, issueViewCommand, issueResolveCommand]));
 
   return Command.make('mode').pipe(
