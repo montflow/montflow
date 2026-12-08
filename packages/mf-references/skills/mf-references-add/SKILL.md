@@ -41,7 +41,7 @@ mf references add <url> --purpose "<one sentence>" [--name <slug>] [--ref <branc
 - `<url>` must be the **https** remote. ssh, scp-style, `file://`, and local paths are refused before any write; ask the user for the https URL and do not work around the refusal.
 - `--purpose` is required for a URL that is not registered yet. It must be one sentence, 1–280 characters, end with `.`, and contain no `#` or `": "`.
 - `--ref` is a branch, tag, or 7–40 character commit id. Omit it to track the default branch.
-- Every verb is agent-first: the default output is one `key=value` record per line. Pass `--human` for a readable table when a person will read the result, `--verbose` for additive fields, and `--json` for the same fields as an array. A routed add refuses a `--ref` it cannot apply rather than dropping it.
+- Output and flags follow the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md). A routed add refuses a `--ref` it cannot apply rather than dropping it.
 - `add` creates the entry directory, its `source/` clone, and the `.gitignore` entry itself. Never run `mkdir`, `touch`, `git clone`, or edit `.gitignore` for it.
 - When the binary is not on `PATH` but the montflow monorepo is the workspace, the equivalent local form is `bun run --cwd apps/cli cli references add … --dir "$PWD"`.
 
@@ -52,6 +52,9 @@ mf references add <url> --purpose "<one sentence>" [--name <slug>] [--ref <branc
 ```text
 result=created slug=<slug> detail=<url> ref-old="" ref-new=<ref> routed=false
 ```
+
+Exit codes: `0` created, updated, or present; `1` refused or failed; `2` usage
+error.
 
 Two other outcomes must be read, not assumed:
 
@@ -86,7 +89,7 @@ Do not write a markdown table of references, and do not edit `REFERENCE.md` beyo
 
 A `ref:` is **pinned** when it is a commit hash or a tag (`status` fills `pin=<sha7>`), and **tracking** when it is a branch name (`status` fills `tracking=<branch>`). `update --ref <commit|tag|branch>` writes the new pin to `REFERENCE.md` and refreshes; `update --latest` removes the `ref:` line so the entry follows the tracked branch. Both leave the `REFERENCE.md` change **uncommitted** for review.
 
-Every verb takes `--dir <root>` (defaults to the working directory). The default output is `key=value` records; the global `--human`, `--verbose`, `--json`, `--fields`, and `--count` flags apply to every verb that prints records; `show` prints the entry's bytes unchanged and ignores them. `add` also takes `--name`, `--ref`, and `--purpose`; `verify` takes `--all` and `--clones`.
+Every verb takes `--dir <root>` (defaults to the working directory). Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md); `show` prints the entry's bytes unchanged. `add` also takes `--name`, `--ref`, and `--purpose`; `verify` takes `--all` and `--clones`.
 
 - **Binary / slash command**: `mf references add …` and `/mf-references add …` — the same engine, the same output.
 - **Store contract**: `.agents/@montflow/references/<slug>/REFERENCE.md` (`packages/mf-references/src/modules/reference/reference.module.ts`).

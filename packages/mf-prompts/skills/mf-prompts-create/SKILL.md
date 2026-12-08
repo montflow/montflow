@@ -186,11 +186,11 @@ never be blank, so `required` would be a lie.
 
 ## 6. Reference Only Skills That Exist
 
-Discover the installed skills with the CLI — `list` prints every name with its
-description, so there is no reason to scan the store by hand:
+Discover the installed skill names with the CLI, so there is no reason to scan
+the store by hand:
 
 ```
-mf skills list
+mf skills list --names-only
 ```
 
 When a name needs its full contract, read it with `mf skills show <skill>`
@@ -198,7 +198,7 @@ instead of opening the file manually. Reference existing skills only, otherwise
 leave `skills` empty. Where the binary is not on `PATH`, use the in-repo form:
 
 ```
-bun run --cwd apps/cli cli skills list --dir "$PWD"
+bun run --cwd apps/cli cli skills list --names-only --dir "$PWD"
 bun run --cwd apps/cli cli skills show <skill> --dir "$PWD"
 ```
 
@@ -211,14 +211,25 @@ choice.
 modify. Run it and fix every issue before you stop.
 
 ```
-mf prompts verify <name>
+mf prompts verify <name> --fields severity,field,line,message,fix,expected
 ```
 
 Where the binary is not on `PATH`:
 
 ```
-bun run --cwd apps/cli cli prompts verify <name> --dir "$PWD"
+bun run --cwd apps/cli cli prompts verify <name> --dir "$PWD" --fields severity,field,line,message,fix,expected
 ```
+
+A failing prompt prints one record per problem. For a template that uses
+`{{scope}}` without declaring it, the output is:
+
+```text
+severity=error field=variables line=0 message="Template uses 'scope' but it is not listed in 'variables'." fix="Add it, or remove the reference from the template."
+```
+
+Exit codes: `0` the prompt passes, `1` the prompt fails verification (stderr
+carries `error:` and `fix:`), `2` usage error. `expected` holds the variables
+JSON the template implies. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
 
 The ten rules it measures:
 
@@ -244,10 +255,10 @@ satisfied. Change only what the request asks for, and keep the file name and the
 Finish with the same mandatory gate as creation:
 
 ```
-mf prompts verify <name>
+mf prompts verify <name> --fields severity,field,line,message,fix,expected
 ```
 
-(or `bun run --cwd apps/cli cli prompts verify <name> --dir "$PWD"` when the
+(or `bun run --cwd apps/cli cli prompts verify <name> --dir "$PWD" --fields severity,field,line,message,fix,expected` when the
 binary is not on `PATH`).
 
 # Reference

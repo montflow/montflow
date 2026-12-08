@@ -18,8 +18,10 @@ const program = Effect.gen(function* () {
 ## Surfaces
 
 - `/mf-profiles <subcommand> …` — the slash command in the OpenCode host.
-- `mf profiles list` — the same command as a binary.
+- `mf profiles list --fields name,description` — the same command as a binary.
 - `profile_execute` — run a stored profile on a task in a native session.
+
+Output and exit codes follow the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
 
 ## Payload
 

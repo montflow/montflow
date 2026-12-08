@@ -35,23 +35,25 @@ Idempotent: it installs `mf-references-add` and `mf-references-find` into `.agen
 ## 2. List what exists
 
 ```bash
-mf references list --dir "$PWD"
+mf references list --fields state,slug,purpose --dir "$PWD"
 ```
 
 Each line is one record:
 
 ```text
-state=installed slug=beta purpose="Fixture repo for the CLI engine."
+state=missing slug=vitest purpose="Vite-native test runner used across the workspace."
 ```
 
-Read the `state` and `purpose` fields to answer a topic question. `installed` means the clone path exists; it is not a claim that the clone is clean or on the recorded pin. `--verbose` adds `url`, `ref`, `ref-kind`, and `path`; add `--human` when a person will read the table.
+Read the `state` and `purpose` fields to answer a topic question. `installed` means the clone path exists; it is not a claim that the clone is clean or on the recorded pin. To also read the URL, pin, and clone path, add them to `--fields`: `--fields state,slug,purpose,url,ref,path`.
 
 For a narrower ask, filter:
 
 ```bash
-mf references list --status missing --dir "$PWD"
-mf references list --status installed --dir "$PWD"
+mf references list --status missing --fields state,slug,purpose --dir "$PWD"
+mf references list --status installed --fields state,slug,purpose --dir "$PWD"
 ```
+
+Exit codes: `0` ok, `1` a check failed, `2` usage error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
 
 ## 3. Open one entry
 
@@ -98,7 +100,7 @@ Never claim git state you did not read:
   - `status` — clone state per entry; `--fetch` adds behind/ahead. It never changes the store, but a missing store root, invalid or unknown name, unreadable clone, failed fetch or ls-remote, foreign clone, or invalid entry exits 1
   - `remove` — unregister one entry; `--keep-clone` keeps the clone
 
-  Every verb takes `--dir <root>` (defaults to the working directory). The default output is `key=value` records; the global `--human`, `--verbose`, `--json`, `--fields`, and `--count` flags apply to every verb that prints records; `show` prints the entry's bytes unchanged and ignores them.
+  Every verb takes `--dir <root>` (defaults to the working directory). Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md); `show` prints the entry's bytes unchanged.
 
 - **Binary / slash command**: `mf references` and `/mf-references`; `list`, `show`, `sync`, and `status` are the verbs this pipeline uses. In the montflow monorepo, `bun run --cwd apps/cli cli references <verb>` is the same engine.
 - **Store contract**: `.agents/@montflow/references/<slug>/REFERENCE.md` is the registry; clones live at `.agents/@montflow/references/<slug>/source` and are gitignored.

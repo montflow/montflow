@@ -48,7 +48,7 @@ Prefer a checkout already on disk:
   `https://github.com/montflow/montflow` first. Do not clone by hand.
 
 Record the path; pass it as `--source` whenever it is not the checkout the CLI
-runs from (`--from` is still accepted as an alias):
+runs from:
 
 ```bash
 S=.agents/@montflow/references/montflow/source
@@ -65,10 +65,9 @@ Install the checkout's dependencies once, and again after pulling:
 Name the source and the target before writing anything:
 
 - **Target** — `--target <workspace root>`, defaulting to the current
-  directory. Ask when the user's intent is ambiguous. (`--dir` remains an
-  alias.)
+  directory. Ask when the user's intent is ambiguous.
 - **Source** — `--source <checkout>`, defaulting to the montflow checkout the
-  package runs from. (`--from` remains an alias.)
+  package runs from.
 - **Public only** — a skill whose `SKILL.md` frontmatter carries
   `metadata.internal: true` is skipped, reported, and never copied.
   `mf-skills-sync` itself is internal, so it never lands in a target.
@@ -77,10 +76,10 @@ Name the source and the target before writing anything:
 
 ```bash
 # into the current workspace, from the checkout the CLI runs from
-bun run --cwd "$S/apps/cli" cli skills sync --target "$PWD"
+bun run --cwd "$S/apps/cli" cli skills sync --target "$PWD" --fields name,outcome,reason
 
 # explicit source and target
-bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD"
+bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD" --fields name,outcome,reason
 ```
 
 Sync is idempotent and leaves unrelated skills untouched. It prints one
@@ -97,10 +96,13 @@ skill was skipped (`internal`, `cli-owned`, or `diverged`) and is empty
 otherwise. `--verbose` adds `files` (`file:outcome` pairs), `source`, and
 `target`; `--count` prints only the number of records.
 
+Exit codes: `0` in sync or written, `1` drift (with `--check`), `2` usage
+error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+
 ## 4. Verify
 
 ```bash
-bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD" --check
+bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD" --check --fields name,outcome,reason
 ```
 
 `--check` prints the same records, writes nothing, and exits `1` on drift. A
@@ -129,3 +131,4 @@ If the target is a git repo, ask whether to commit the `.agents/skills/` changes
   `mf-references-find`
 - **Skill authoring**: [authoring-skills](../authoring-skills/SKILL.md)
 - **Skill execution**: [executing-skills](../executing-skills/SKILL.md)
+- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
