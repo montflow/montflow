@@ -10,6 +10,8 @@ const INVOCATION = 'mf principles';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
 const sourceFlag = optionalString('source', 'Keep one store only: shipped or extension.');
 
 const nameFlag = optionalString(
@@ -95,7 +97,12 @@ export const makeCommand = () => {
       description:
         'Print the index: one record per principle. A row from the extension store names its source, mode and target.',
       output: LIST_OUTPUT,
-      config: { source: sourceFlag, name: nameFlag, dir: dirFlag },
+      config: {
+        source: sourceFlag,
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
+        dir: dirFlag,
+      },
     },
     (input) =>
       Effect.gen(function* () {
@@ -107,12 +114,23 @@ export const makeCommand = () => {
           );
         }
 
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(
+            usage(
+              '--names-only and --fields cannot be combined',
+              'drop one of --names-only or --fields',
+            ),
+          );
+        }
+
         const rows = yield* Engines.list(rootOf(input.dir), {
           source,
           name: Option.getOrUndefined(input.name),
         }).pipe(Effect.mapError((message) => checkFailed(message, `${INVOCATION} verify`)));
 
-        yield* respond(LIST_OUTPUT, rows.map(listRow), input.output);
+        const output = input.namesOnly ? { ...input.output, fields: ['name'] } : input.output;
+
+        yield* respond(LIST_OUTPUT, rows.map(listRow), output);
       }),
   );
 

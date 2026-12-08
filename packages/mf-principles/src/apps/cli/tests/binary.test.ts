@@ -128,6 +128,22 @@ Vitest.describe('mf principles through the CLI', () => {
       ),
   );
 
+  Vitest.it.effect('list --names-only prints one name per line and refuses --fields', () =>
+    withRoot('mf-principles-names-', (root) =>
+      Effect.gen(function* () {
+        yield* seed(root);
+
+        const names = yield* run(['list', '--names-only', '--dir', root]);
+        Vitest.expect(names.status).toBe(0);
+        Vitest.expect(names.stdout).toBe('name=alpha\nname=beta\nname=gamma\n');
+
+        const both = yield* run(['list', '--names-only', '--fields', 'name', '--dir', root]);
+        Vitest.expect(both.status).toBe(2);
+        Vitest.expect(both.stderr).toContain('fix: drop one of --names-only or --fields');
+      }),
+    ),
+  );
+
   Vitest.it.effect('show and positional shorthand strip frontmatter for a single principle', () =>
     withRoot('mf-principles-single-', (root) =>
       Effect.gen(function* () {
