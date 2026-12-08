@@ -5,14 +5,25 @@ import {
   defineCommand,
   defineOutput,
   respond,
+  unhealthyStatus,
   type CommandFailure,
   type Row,
 } from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import * as Engines from './engines.apps.module.js';
+import * as Query from './query.apps.module.js';
 import { FallbackStore, ModelChain } from '../../modules/index.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+const nameFlag = optionalString('name', Query.NAME_HELP);
+
+const namesOnlyFlag = optionalBoolean('names-only', Query.NAMES_ONLY_HELP);
+
+const statusFlag = optionalString(
+  'status',
+  `Keep rows with this status: ${Query.DOCTOR_STATUS_VALUES.join(', ')}. ok means healthy.`,
+);
 
 const serverFlag = optionalString(
   'server',
@@ -153,13 +164,22 @@ export const makeCommand = () => {
     {
       description: 'Show the fallback configuration in force and where it came from.',
       output: ENTRIES,
-      config: { dir: dirFlag },
+      config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },
     (input) =>
-      Engines.show(scopeOf(input.dir, Option.none())).pipe(
-        failed('mf model-fallback status'),
-        Effect.flatMap((result) => respond(ENTRIES, entryRows(result), input.output)),
-      ),
+      Effect.gen(function* () {
+        yield* Query.checkNamesOnly(input.namesOnly, input.output);
+
+        const result = yield* Engines.show(scopeOf(input.dir, Option.none())).pipe(
+          failed('mf model-fallback status'),
+        );
+
+        yield* respond(
+          ENTRIES,
+          Query.matching(entryRows(result), input.name),
+          Query.namesView(input.namesOnly, input.output),
+        );
+      }),
   );
 
   const statusCommand = defineCommand(
@@ -170,16 +190,25 @@ export const makeCommand = () => {
       output: ENTRIES,
       config: {
         check: optionalBoolean('check', 'Fail when no chain is configured.'),
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
+        yield* Query.checkNamesOnly(input.namesOnly, input.output);
+
         const result = yield* Engines.status(scopeOf(input.dir, Option.none())).pipe(
           failed('mf model-fallback status'),
         );
 
-        yield* respond(ENTRIES, entryRows(result), input.output);
+        // Filters narrow the printed rows only; the exit code below always reflects the whole store.
+        yield* respond(
+          ENTRIES,
+          Query.matching(entryRows(result), input.name),
+          Query.namesView(input.namesOnly, input.output),
+        );
 
         if (!result.ok) {
           return yield* Effect.fail(
@@ -208,29 +237,38 @@ export const makeCommand = () => {
           Flag.withDescription('Maximum models to list. Defaults to 20.'),
           Flag.withDefault(20),
         ),
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
       },
     },
     (input) =>
-      Engines.models(scopeOf(input.dir, input.server), input.limit).pipe(
-        failed('mf model-fallback models --server <url>'),
-        Effect.flatMap((result) =>
-          respond(
-            MODELS,
-            result.available.map((candidate, index) => ({
-              rank: index + 1,
-              label: candidate.label,
-              name: candidate.name,
-              status: candidate.status,
-              context: candidate.context,
-              cost: candidate.outputCost,
-              favorite: candidate.favorite,
-              recent: candidate.recent,
-              suggested: result.suggested.includes(candidate.label),
-            })),
-            input.output,
-          ),
-        ),
-      ),
+      Effect.gen(function* () {
+        yield* Query.checkNamesOnly(input.namesOnly, input.output);
+
+        // --name filters before --limit, so the limit caps the matching models.
+        const result = yield* Engines.models(
+          scopeOf(input.dir, input.server),
+          input.limit,
+          Engines.defaultDeps,
+          Option.getOrUndefined(input.name),
+        ).pipe(failed('mf model-fallback models --server <url>'));
+
+        yield* respond(
+          MODELS,
+          result.available.map((candidate, index) => ({
+            rank: index + 1,
+            label: candidate.label,
+            name: candidate.name,
+            status: candidate.status,
+            context: candidate.context,
+            cost: candidate.outputCost,
+            favorite: candidate.favorite,
+            recent: candidate.recent,
+            suggested: result.suggested.includes(candidate.label),
+          })),
+          Query.namesView(input.namesOnly, input.output),
+        );
+      }),
   );
 
   const setCommand = defineCommand(
@@ -349,27 +387,48 @@ export const makeCommand = () => {
       output: DOCTOR,
       config: {
         check: optionalBoolean('check', 'Report only; never write.'),
+        status: statusFlag,
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
+        yield* Query.checkNamesOnly(input.namesOnly, input.output);
+        yield* Query.checkStatus(input.status);
+
         const result = yield* Engines.doctor(scopeOf(input.dir, Option.none()), input.check).pipe(
           failed('mf model-fallback doctor'),
         );
 
-        yield* respond(
-          DOCTOR,
-          result.artifacts.map((artifact) => ({
+        // Filters narrow the printed rows only; the exit code below always reflects every template.
+        const rows = result.artifacts
+          .filter((artifact) => Query.hasStatus(input.status, artifact.status))
+          .map((artifact) => ({
             name: artifact.name,
             status: artifact.status,
             detail: artifact.detail ?? '',
-          })),
-          input.output,
+          }));
+
+        yield* respond(
+          DOCTOR,
+          Query.matching(rows, input.name),
+          Query.namesView(input.namesOnly, input.output),
         );
 
         if (!result.healthy) {
-          return yield* Effect.fail(checkFailed(result.message, 'mf model-fallback doctor'));
+          // The engine's message carries glyphs and a repeated list; the rows above already say which.
+          const bad = result.artifacts
+            .filter((artifact) => unhealthyStatus(artifact.status))
+            .map((artifact) => artifact.name);
+
+          const message =
+            bad.length === 0
+              ? 'prompt templates are not usable'
+              : `prompt template(s) not usable: ${bad.join(', ')}`;
+
+          return yield* Effect.fail(checkFailed(message, 'mf model-fallback doctor'));
         }
       }),
   );

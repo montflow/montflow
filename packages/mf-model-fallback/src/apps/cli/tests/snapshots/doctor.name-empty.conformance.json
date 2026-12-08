@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--name",
+      "nothing-matches*"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--name",
+      "nothing-matches*",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--name",
+      "nothing-matches*",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--name",
+      "nothing-matches*",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME  STATUS  DETAIL\n----  ------  ------\n0 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--name",
+      "nothing-matches*",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "0\n",
+    "stderr": ""
+  }
+}

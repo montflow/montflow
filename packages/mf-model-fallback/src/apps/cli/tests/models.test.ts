@@ -56,6 +56,16 @@ Vitest.layer(NodeServices.layer)('Engines.models runtime', (it) => {
     ),
   );
 
+  it.effect('keeps names matching the glob before the limit applies', () =>
+    withTempDir((root) =>
+      Effect.gen(function* () {
+        const result = yield* models({ cwd: root }, 1, deps(catalog), 't*');
+
+        Vitest.expect(result.available.map((entry) => entry.label)).toStrictEqual(['b/two']);
+      }),
+    ),
+  );
+
   it.effect('never suggests more than three models, even with a larger limit', () =>
     withTempDir((root) =>
       Effect.gen(function* () {

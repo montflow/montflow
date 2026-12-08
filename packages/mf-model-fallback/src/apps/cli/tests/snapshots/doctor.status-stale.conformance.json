@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "stale"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-model-fallback-setup status=stale detail=\"'mf-model-fallback-setup.json' differs from the package\"\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  },
+  "verbose": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "stale",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-model-fallback-setup status=stale detail=\"'mf-model-fallback-setup.json' differs from the package\"\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  },
+  "json": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "stale",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"mf-model-fallback-setup\",\"status\":\"stale\",\"detail\":\"'mf-model-fallback-setup.json' differs from the package\"}]\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  },
+  "human": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "stale",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME                     STATUS  DETAIL\n-----------------------  ------  -----------------------------------------------\nmf-model-fallback-setup  stale   'mf-model-fallback-setup.json' differs from th…\n1 row\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  },
+  "count": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "stale",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  }
+}
