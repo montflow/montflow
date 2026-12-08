@@ -1,0 +1,15 @@
+{
+  "agent": {
+    "args": [
+      "show",
+      "mf-good",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/show-section-missing"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in mf-good\nfix: mf skills show mf-good --dir node_modules/.cache/mf-skills-conformance/show-section-missing\n"
+  }
+}

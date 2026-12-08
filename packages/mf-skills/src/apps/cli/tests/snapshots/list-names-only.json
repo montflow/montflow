@@ -1,0 +1,61 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-names-only"
+    ],
+    "exitCode": 0,
+    "stdout": "name=helper\nname=mf-bad\nname=mf-good\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-names-only",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=helper\nname=mf-bad\nname=mf-good\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-names-only",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"helper\"},{\"name\":\"mf-bad\"},{\"name\":\"mf-good\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-names-only",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME\n-------\nhelper\nmf-bad\nmf-good\n3 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-names-only",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "3\n",
+    "stderr": ""
+  }
+}
