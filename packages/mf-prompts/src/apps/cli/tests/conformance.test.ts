@@ -74,6 +74,39 @@ Vitest.describe('mf prompts conformance', () => {
     });
   });
 
+  Vitest.it('list --name keeps matching names', async () => {
+    const root = await freshRoot('list-name', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--name', 'a*', '--dir', root],
+      snapshot: snapshot('list-name'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('list --name with no match counts zero', async () => {
+    const root = await freshRoot('list-name-none', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--name', 'z*', '--dir', root],
+      snapshot: snapshot('list-name-none'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --name keeps matching skills', async () => {
+    const root = await freshRoot('doctor-name', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--name', 'mf-prompts-c*', '--dir', root],
+      snapshot: snapshot('doctor-name'),
+      program: 'mf prompts',
+    });
+  });
+
   Vitest.it('inspect', async () => {
     const root = await freshRoot('inspect', [audit]);
 

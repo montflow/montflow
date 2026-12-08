@@ -1,12 +1,24 @@
 import { Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  matchesGlob,
+  respond,
+  usage,
+} from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import * as Prompts from '../../modules/prompts/index.js';
 import { PromptStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
 
 const nameArg = Argument.String('name').pipe(
   Argument.withDescription('Prompt name (the file slug).'),
@@ -131,12 +143,14 @@ export const makeCommand = () => {
           'check',
           'Report only; never write. Non-zero when the skills are unusable.',
         ),
+        name: nameFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
         const root = Option.getOrUndefined(input.dir) ?? process.cwd();
+        const name = Option.getOrUndefined(input.name);
 
         const result = yield* Engines.doctor(root, input.check, BINARY_DOCTOR_INVOCATION).pipe(
           Effect.mapError(failed('mf prompts doctor')),
@@ -144,11 +158,13 @@ export const makeCommand = () => {
 
         yield* respond(
           DOCTOR_OUTPUT,
-          result.skills.map((skill) => ({
-            skill: skill.name,
-            status: skill.status,
-            detail: skill.detail ?? '',
-          })),
+          result.skills
+            .filter((skill) => name === undefined || matchesGlob(name, skill.name))
+            .map((skill) => ({
+              skill: skill.name,
+              status: skill.status,
+              detail: skill.detail ?? '',
+            })),
           input.output,
         );
 
@@ -172,6 +188,7 @@ export const makeCommand = () => {
           'status',
           'Keep only prompts whose file verifies (valid) or fails verification (invalid).',
         ),
+        name: nameFlag,
       },
     },
     (input) =>
@@ -180,20 +197,24 @@ export const makeCommand = () => {
           Effect.mapError((message) => usage(message, 'mf prompts list --status valid')),
         );
 
+        const name = Option.getOrUndefined(input.name);
+
         const entries = yield* Engines.list(scope(input.dir), { status }).pipe(
           Effect.mapError(failed('mf prompts list')),
         );
 
         return yield* respond(
           LIST_OUTPUT,
-          entries.map(({ prompt, warningCount }) => ({
-            name: prompt.name,
-            warnings: warningCount,
-            description: prompt.description,
-            model: prompt.model,
-            variables: prompt.variables.length,
-            required: prompt.variables.filter((variable) => variable.required).length,
-          })),
+          entries
+            .filter(({ prompt }) => name === undefined || matchesGlob(name, prompt.name))
+            .map(({ prompt, warningCount }) => ({
+              name: prompt.name,
+              warnings: warningCount,
+              description: prompt.description,
+              model: prompt.model,
+              variables: prompt.variables.length,
+              required: prompt.variables.filter((variable) => variable.required).length,
+            })),
           input.output,
         );
       }),

@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-prompts-c*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-name"
+    ],
+    "exitCode": 1,
+    "stdout": "skill=mf-prompts-create status=missing detail=\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor-name/.agents/skills/mf-prompts-create'\"\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "verbose": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-prompts-c*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-name",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "skill=mf-prompts-create status=missing detail=\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor-name/.agents/skills/mf-prompts-create'\"\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-prompts-c*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-name",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"skill\":\"mf-prompts-create\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor-name/.agents/skills/mf-prompts-create'\"}]\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-prompts-c*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-name",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "SKILL              STATUS   DETAIL\n-----------------  -------  ----------------------------------------------------\nmf-prompts-create  missing  not installed at 'node_modules/.tmp/mf-prompts-conf…\n1 row\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-prompts-c*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-name",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  }
+}
