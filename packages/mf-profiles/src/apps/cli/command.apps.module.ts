@@ -238,6 +238,31 @@ const makeVerify = () =>
       }),
   );
 
+/** `doctor --status` values. Each groups the per-profile statuses doctor reports. */
+const DOCTOR_STATUSES = new Set<string>(['ok', 'stale', 'missing']);
+
+/**
+ * The `doctor --status` group a per-profile status belongs to. `blocked` belongs
+ * to no group: it shows only when no `--status` is given.
+ * @param status - the status doctor reported for one profile
+ * @returns the group name, or undefined when the status has none
+ */
+const statusGroupOf = (status: string): string | undefined => {
+  switch (status) {
+    case 'present':
+    case 'installed':
+    case 'repaired':
+      return 'ok';
+    case 'stale':
+    case 'mismatched':
+      return 'stale';
+    case 'missing':
+      return 'missing';
+    default:
+      return undefined;
+  }
+};
+
 const makeDoctor = () =>
   defineCommand(
     'doctor',
@@ -248,6 +273,10 @@ const makeDoctor = () =>
         dir: dirFlag,
         pattern: nameFlag,
         namesOnly: namesOnlyFlag,
+        status: optionalString(
+          'status',
+          'Keep profiles in one state: ok (present, installed, or repaired), stale (stale or mismatched), or missing.',
+        ),
         check: optionalBoolean('check', 'Report only; never write.'),
       },
     },
@@ -257,12 +286,21 @@ const makeDoctor = () =>
 
         if (conflict !== undefined) return yield* Effect.fail(conflict);
 
+        const status = Option.getOrUndefined(input.status);
+
+        if (status !== undefined && !DOCTOR_STATUSES.has(status)) {
+          return yield* Effect.fail(
+            usage(`unknown status: ${status}`, 'mf profiles doctor --status ok|stale|missing'),
+          );
+        }
+
         const result = yield* Engines.doctor(scope(input.dir), input.check);
 
         yield* respond(
           DOCTOR_OUTPUT,
           result.profiles
             .filter((profile) => nameMatches(input.pattern, profile.name))
+            .filter((profile) => status === undefined || statusGroupOf(profile.status) === status)
             .map((profile) => ({
               name: profile.name,
               status: profile.status,
