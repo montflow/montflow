@@ -1,0 +1,57 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-status-ok"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-status-ok",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[]\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-status-ok",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME  STATUS  DETAIL\n----  ------  ------\n0 rows\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-status-ok",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "0\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  }
+}

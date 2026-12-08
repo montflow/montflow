@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Path } from 'effect';
+import { sectionOf } from '@montflow/cli';
 import * as Doctor from '../doctor/index.js';
 import * as Profiles from '../../modules/profiles/index.js';
 import * as SkillCheck from '../../modules/skill-check/index.js';
@@ -243,6 +244,28 @@ export const show = (
   name: string,
 ): Effect.Effect<Profiles.Profile, string, ProfileStore.ProfileStore> =>
   list(cwd).pipe(Effect.flatMap((profiles) => findOrFail(profiles, name)));
+
+/**
+ * One heading section of a profile's Markdown body, frontmatter stripped. The
+ * file is read raw, so the section is printed as written.
+ * @param cwd - workspace root owning the profiles store
+ * @param name - profile name
+ * @param heading - heading text, matched case-insensitively without `#` marks
+ * @returns Effect resolving to the section, or undefined when no heading matches
+ */
+export const sectionOfProfile = (
+  cwd: string,
+  name: string,
+  heading: string,
+): Effect.Effect<string | undefined, string, ProfileStore.ProfileStore> =>
+  Effect.gen(function* () {
+    yield* show(cwd, name);
+    const store = yield* ProfileStore.ProfileStore;
+    const raw = yield* store.readRaw(cwd, name).pipe(Effect.mapError((error) => error.message));
+    const body = Profiles.parseProfileFile(raw)?.body ?? raw;
+
+    return sectionOf(body, heading);
+  });
 
 /**
  * Create a profile from explicit fields. Requires a description and a valid slug.
