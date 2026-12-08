@@ -108,12 +108,102 @@ Vitest.describe('mf mode conformance', () => {
     withRoot('doctor', (root) => conforms('doctor', ['doctor', '--check', '--dir', root])),
   );
 
+  Vitest.it.effect('doctor status filter conforms', () =>
+    withRoot('doctor-status', (root) =>
+      conforms('doctor-status', ['doctor', '--check', '--status', 'missing', '--dir', root]),
+    ),
+  );
+
+  Vitest.it.effect('doctor status outside the set is a usage error', () =>
+    withRoot('doctor-status-bad', (root) =>
+      conforms('doctor-status-bad', ['doctor', '--check', '--status', 'bogus', '--dir', root]),
+    ),
+  );
+
+  Vitest.it.effect('doctor name glob conforms', () =>
+    withRoot('doctor-name', (root) =>
+      conforms('doctor-name', [
+        'doctor',
+        '--check',
+        '--name',
+        'mf-mode-g*',
+        '--names-only',
+        '--dir',
+        root,
+      ]),
+    ),
+  );
+
   Vitest.it.effect('roles conforms', () =>
     withRoot('roles', (root) =>
       Effect.gen(function* () {
         yield* Engines.set(root, 'feature', ['claude-code:opus:xhigh,codex:gpt-5.5:high']);
         yield* Engines.set(root, 'arena-runners', ['claude-code:opus', 'codex:gpt-5.5:high']);
         yield* conforms('roles', ['roles', '--dir', root]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('roles name glob conforms', () =>
+    withRoot('roles-name', (root) =>
+      Effect.gen(function* () {
+        yield* conforms('roles-name', ['roles', '--name', 'arena-*', '--dir', root]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('roles names-only conforms', () =>
+    withRoot('roles-names-only', (root) =>
+      Effect.gen(function* () {
+        yield* conforms('roles-names-only', ['roles', 'show', '--names-only', '--dir', root]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('roles names-only with fields is a usage error', () =>
+    withRoot('roles-names-only-fields', (root) =>
+      Effect.gen(function* () {
+        yield* conforms('roles-names-only-fields', [
+          'roles',
+          'show',
+          '--names-only',
+          '--fields',
+          'seats',
+          '--dir',
+          root,
+        ]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('workspace name glob conforms', () =>
+    withRoot('workspace-name', (root) =>
+      Effect.gen(function* () {
+        yield* writeFile(
+          `${root}/.agents/@montflow/mode/workspace.json`,
+          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
+        );
+        yield* conforms('workspace-name', [
+          'workspace',
+          'resolve',
+          '--name',
+          'workspace.*',
+          '--names-only',
+          '--dir',
+          root,
+        ]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('issue name glob conforms', () =>
+    withRoot('issue-name', (root) =>
+      Effect.gen(function* () {
+        yield* writeFile(
+          `${root}/.agents/@montflow/mode/workspace.json`,
+          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
+        );
+        yield* conforms('issue-name', ['issue', '--name', 'issue.v*', '--dir', root]);
       }),
     ),
   );
