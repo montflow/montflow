@@ -65,13 +65,13 @@ entry. Present the plan before editing.
 - Verify mechanically, then fix every issue it reports:
 
 ```bash
-mf skills verify <name>          # the binary, scriptable
-/mf-skills verify <name>         # the same command in the OpenCode host
+mf skills verify <name> --fields field,message     # the binary, scriptable
+/mf-skills verify <name> --fields field,message    # the same command in the OpenCode host
 ```
 
-A clean skill prints nothing and exits 0. Each finding is one
-`name=<skill> field=<field> message="<what is wrong>"` record; exit 1 means
-at least one finding, and the `fix:` line on stderr is the next command.
+A clean skill prints nothing and exits `0`. A finding exits `1` and prints the
+record and the `fix:` line described in `mf-skills-create`. Output follows the
+[output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
 
 - A diverged skill printing no finding is a pass, not a failure.
 
@@ -82,3 +82,4 @@ at least one finding, and the `fix:` line on stderr is the next command.
 - **Skill format**: `.agents/skills/<name>/SKILL.md` — one directory per skill.
 - **Creation standard**: [mf-skills-create](../mf-skills-create/SKILL.md).
 - **Contract source**: `packages/mf-skills/src/modules/skill/skill.module.ts` (`verifySkillFile`).
+- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
