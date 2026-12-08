@@ -90,6 +90,37 @@ const runShow = (root: string, names: string) =>
     Effect.flatMap((entries) => writeRaw(renderShow(entries))),
   );
 
+/** The one heading section of one principle, raw Markdown with a trailing newline. */
+const runSection = (root: string, names: string, heading: string) =>
+  Effect.gen(function* () {
+    if (names.includes(',')) {
+      return yield* Effect.fail(
+        usage(
+          `--section takes one principle, not several (${INVOCATION} show <name>)`,
+          `${INVOCATION} show <name> --section "${heading}"`,
+        ),
+      );
+    }
+
+    const entries = yield* Engines.show(root, names, INVOCATION).pipe(
+      Effect.mapError((message) => checkFailed(message, `${INVOCATION} list`)),
+    );
+
+    const [entry] = entries;
+    const text = entry === undefined ? undefined : Principle.sectionOf(entry.body, heading);
+
+    if (text === undefined) {
+      return yield* Effect.fail(
+        checkFailed(
+          `no section "${heading}" in ${entry?.name ?? names}`,
+          `${INVOCATION} show ${entry?.name ?? names}`,
+        ),
+      );
+    }
+
+    yield* writeRaw(`${text}\n`);
+  });
+
 export const makeCommand = () => {
   const listCommand = defineCommand(
     'list',
@@ -138,11 +169,19 @@ export const makeCommand = () => {
     'show',
     {
       description:
-        'Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. Raw Markdown: ignores --json, --fields, and --count.',
+        'Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. With --section, prints one heading section of a single principle. Raw Markdown: ignores --json, --fields, and --count.',
       output: RAW_OUTPUT,
-      config: { names: namesArgument, dir: dirFlag },
+      config: {
+        names: namesArgument,
+        section: optionalString('section', 'Print only the section under this heading text.'),
+        dir: dirFlag,
+      },
     },
-    (input) => runShow(rootOf(input.dir), input.names),
+    (input) =>
+      Option.match(input.section, {
+        onNone: () => runShow(rootOf(input.dir), input.names),
+        onSome: (heading) => runSection(rootOf(input.dir), input.names, heading),
+      }),
   );
 
   const verifyCommand = defineCommand(

@@ -198,6 +198,32 @@ Vitest.describe('mf principles through the CLI', () => {
     ),
   );
 
+  Vitest.it.effect('show --section prints one heading section, and refuses bad targets', () =>
+    withRoot('mf-principles-section-', (root) =>
+      Effect.gen(function* () {
+        yield* seed(root);
+        yield* writeShipped(
+          root,
+          'rich',
+          '---\nname: rich\ndescription: "Apply when rich."\n---\n\n# rich\n\nIntro.\n\n## Rules\n\n- One.\n\n## Other\n\nX.\n',
+        );
+
+        const section = yield* run(['show', 'rich', '--section', 'rules', '--dir', root]);
+        Vitest.expect(section.status).toBe(0);
+        Vitest.expect(section.stdout).toBe('## Rules\n\n- One.\n');
+
+        const missing = yield* run(['show', 'rich', '--section', 'Nope', '--dir', root]);
+        Vitest.expect(missing.status).toBe(1);
+        Vitest.expect(missing.stderr).toContain('no section "Nope" in rich');
+        Vitest.expect(missing.stderr).toContain('fix: mf principles show rich');
+
+        const many = yield* run(['show', 'alpha,beta', '--section', 'Rules', '--dir', root]);
+        Vitest.expect(many.status).toBe(2);
+        Vitest.expect(many.stderr).toContain('fix: ');
+      }),
+    ),
+  );
+
   Vitest.it.effect('unknown slug fails with exit 1', () =>
     withRoot('mf-principles-unknown-', (root) =>
       Effect.gen(function* () {
