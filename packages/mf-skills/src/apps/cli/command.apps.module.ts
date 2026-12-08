@@ -1,6 +1,13 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  matchesGlob,
+  respond,
+  usage,
+} from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import { Skill } from '../../modules/index.js';
 import * as Doctor from '../doctor/index.js';
@@ -35,6 +42,19 @@ const sourceFlag = optionalString(
 );
 
 const fromFlag = optionalString('from', 'Alias for --source.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
+
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
+/** The `--names-only` conflict, shared by every list-style command. */
+const namesOnlyClash = usage(
+  '--names-only and --fields cannot be combined',
+  'drop one of --names-only or --fields',
+);
 
 const targetFlag = optionalString(
   'target',
@@ -83,6 +103,8 @@ export const makeCommand = () => {
       output: Rows.DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; never write.'),
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
@@ -90,12 +112,27 @@ export const makeCommand = () => {
       Effect.gen(function* () {
         const root = Option.getOrUndefined(input.dir) ?? process.cwd();
 
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(namesOnlyClash);
+        }
+
         const result = yield* Doctor.runDoctor(root, {
           check: input.check,
           invocation: `${PROGRAM} doctor`,
         });
 
-        yield* respond(Rows.DOCTOR_OUTPUT, Rows.doctorRows(result), input.output);
+        const pattern = Option.getOrUndefined(input.name);
+
+        const kept = {
+          ...result,
+          skills: result.skills.filter(
+            (skill) => pattern === undefined || matchesGlob(pattern, skill.name),
+          ),
+        };
+
+        const output = input.namesOnly ? { ...input.output, fields: ['name'] } : input.output;
+
+        yield* respond(Rows.DOCTOR_OUTPUT, Rows.doctorRows(kept), output);
 
         if (result.healthy) return;
 
@@ -128,16 +165,34 @@ export const makeCommand = () => {
           'status',
           'Keep only skills whose file verifies (valid) or fails verification (invalid).',
         ),
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
       },
     },
     (input) =>
-      Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
-        Effect.mapError((message) =>
-          usage(message, withDir(`${PROGRAM} list --status valid`, input.dir)),
-        ),
-        Effect.flatMap((status) => Engines.list(scope(input.dir), { status })),
-        Effect.flatMap((skills) => respond(Rows.LIST_OUTPUT, Rows.listRows(skills), input.output)),
-      ),
+      Effect.gen(function* () {
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(namesOnlyClash);
+        }
+
+        const status = yield* Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
+          Effect.mapError((message) =>
+            usage(message, withDir(`${PROGRAM} list --status valid`, input.dir)),
+          ),
+        );
+
+        const skills = yield* Engines.list(scope(input.dir), { status });
+
+        const pattern = Option.getOrUndefined(input.name);
+
+        const kept = skills.filter(
+          (skill) => pattern === undefined || matchesGlob(pattern, skill.id),
+        );
+
+        const output = input.namesOnly ? { ...input.output, fields: ['name'] } : input.output;
+
+        yield* respond(Rows.LIST_OUTPUT, Rows.listRows(kept), output);
+      }),
   );
 
   const showCommand = defineCommand(

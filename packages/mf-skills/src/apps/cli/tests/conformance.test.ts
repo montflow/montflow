@@ -93,6 +93,49 @@ Vitest.describe('mf skills conformance', () => {
     ),
   );
 
+  Vitest.it.effect('list --name conforms', () =>
+    withRoot('list-name', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(run('list-name', ['list', '--name', 'mf-*', '--dir', root])),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('list --names-only conforms', () =>
+    withRoot('list-names-only', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(run('list-names-only', ['list', '--names-only', '--dir', root])),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('list --names-only with --fields is a usage error', () =>
+    withRoot('list-names-only-clash', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(
+          run(
+            'list-names-only-clash',
+            ['list', '--names-only', '--fields', 'name', '--dir', root],
+            ['agent'],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Vitest.it.effect(
+    'doctor --check --name --names-only conforms',
+    () =>
+      withRoot('doctor-names-only', (root) =>
+        run(
+          'doctor-names-only',
+          ['doctor', '--check', '--name', 'mf-skills-s*', '--names-only', '--dir', root],
+          ['agent', 'json', 'human', 'count'],
+        ),
+      ),
+    30_000,
+  );
+
   Vitest.it.effect('verify conforms', () =>
     withRoot('verify', (root) =>
       seedStore(root).pipe(Effect.andThen(run('verify', ['verify', '--dir', root]))),

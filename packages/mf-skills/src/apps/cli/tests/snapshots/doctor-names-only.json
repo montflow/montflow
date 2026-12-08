@@ -1,0 +1,61 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-skills-s*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-names-only"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-skills-sync\n",
+    "stderr": "error: skills are not usable: mf-skills-create missing, mf-skills-modify missing, mf-skills-sync missing\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor-names-only\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-skills-s*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-names-only",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"mf-skills-sync\"}]\n",
+    "stderr": "error: skills are not usable: mf-skills-create missing, mf-skills-modify missing, mf-skills-sync missing\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor-names-only\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-skills-s*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-names-only",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME\n--------------\nmf-skills-sync\n1 row\n",
+    "stderr": "error: skills are not usable: mf-skills-create missing, mf-skills-modify missing, mf-skills-sync missing\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor-names-only\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-skills-s*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-names-only",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: skills are not usable: mf-skills-create missing, mf-skills-modify missing, mf-skills-sync missing\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor-names-only\n"
+  }
+}
