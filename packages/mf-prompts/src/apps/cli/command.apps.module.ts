@@ -24,6 +24,14 @@ const nameFlag = optionalString(
 
 const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
 
+/** Drift states `doctor --status` accepts. */
+const DOCTOR_STATUSES = ['ok', 'stale', 'missing'] as const;
+
+type DoctorStatus = (typeof DOCTOR_STATUSES)[number];
+
+const isDoctorStatus = (value: string): value is DoctorStatus =>
+  DOCTOR_STATUSES.some((status) => status === value);
+
 /**
  * `--names-only` selects the name field alone. It conflicts with `--fields`,
  * so the two cannot both pick the columns.
@@ -168,6 +176,10 @@ export const makeCommand = () => {
           'Report only; never write. Non-zero when the skills are unusable.',
         ),
         name: nameFlag,
+        status: optionalString(
+          'status',
+          'Keep skills in one drift state: ok, stale, or missing. The exit code still reflects every skill.',
+        ),
         namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
@@ -176,7 +188,15 @@ export const makeCommand = () => {
       Effect.gen(function* () {
         const root = Option.getOrUndefined(input.dir) ?? process.cwd();
         const name = Option.getOrUndefined(input.name);
+        const status = Option.getOrUndefined(input.status);
         const output = yield* namesOnlyOutput(input.namesOnly, input.output, 'skill');
+
+        if (status !== undefined && !isDoctorStatus(status)) {
+          return yield* usage(
+            `unknown status: ${status}`,
+            `mf prompts doctor --status ${DOCTOR_STATUSES.join('|')}`,
+          );
+        }
 
         const result = yield* Engines.doctor(root, input.check, BINARY_DOCTOR_INVOCATION).pipe(
           Effect.mapError(failed('mf prompts doctor')),
@@ -186,6 +206,7 @@ export const makeCommand = () => {
           DOCTOR_OUTPUT,
           result.skills
             .filter((skill) => name === undefined || matchesGlob(name, skill.name))
+            .filter((skill) => status === undefined || skill.status === status)
             .map((skill) => ({
               skill: skill.name,
               status: skill.status,

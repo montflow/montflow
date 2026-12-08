@@ -129,6 +129,39 @@ Vitest.describe('mf prompts conformance', () => {
     });
   });
 
+  Vitest.it('doctor --status keeps skills in one drift state', async () => {
+    const root = await freshRoot('doctor-status', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--status', 'missing', '--dir', root],
+      snapshot: snapshot('doctor-status'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --status with no match still exits on the full result', async () => {
+    const root = await freshRoot('doctor-status-none', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--status', 'ok', '--dir', root],
+      snapshot: snapshot('doctor-status-none'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --status rejects an unknown state', async () => {
+    const root = await freshRoot('doctor-status-unknown', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--status', 'bogus', '--dir', root],
+      snapshot: snapshot('doctor-status-unknown'),
+      program: 'mf prompts',
+    });
+  });
+
   Vitest.it('doctor --name keeps matching skills', async () => {
     const root = await freshRoot('doctor-name', []);
 
