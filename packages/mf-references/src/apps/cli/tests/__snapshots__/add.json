@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "add",
+      "ssh://git@example.test/owner/alpha.git",
+      "--purpose",
+      "Fixture.",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/add"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: invalid url 'ssh://git@example.test/owner/alpha.git': ssh URLs are not stored; use the https URL\nfix: mf references add --help --dir node_modules/.cache/mf-references-conformance/add\n"
+  },
+  "verbose": {
+    "args": [
+      "add",
+      "ssh://git@example.test/owner/alpha.git",
+      "--purpose",
+      "Fixture.",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/add",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: invalid url 'ssh://git@example.test/owner/alpha.git': ssh URLs are not stored; use the https URL\nfix: mf references add --help --dir node_modules/.cache/mf-references-conformance/add\n"
+  },
+  "json": {
+    "args": [
+      "add",
+      "ssh://git@example.test/owner/alpha.git",
+      "--purpose",
+      "Fixture.",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/add",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: invalid url 'ssh://git@example.test/owner/alpha.git': ssh URLs are not stored; use the https URL\nfix: mf references add --help --dir node_modules/.cache/mf-references-conformance/add\n"
+  },
+  "human": {
+    "args": [
+      "add",
+      "ssh://git@example.test/owner/alpha.git",
+      "--purpose",
+      "Fixture.",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/add",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: invalid url 'ssh://git@example.test/owner/alpha.git': ssh URLs are not stored; use the https URL\nfix: mf references add --help --dir node_modules/.cache/mf-references-conformance/add\n"
+  },
+  "count": {
+    "args": [
+      "add",
+      "ssh://git@example.test/owner/alpha.git",
+      "--purpose",
+      "Fixture.",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/add",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: invalid url 'ssh://git@example.test/owner/alpha.git': ssh URLs are not stored; use the https URL\nfix: mf references add --help --dir node_modules/.cache/mf-references-conformance/add\n"
+  }
+}

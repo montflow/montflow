@@ -2,7 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path } from 'effect';
 import * as Engines from '../engines.apps.module.js';
-import * as Renderers from '../renderers.apps.module.js';
+import * as Rows from '../rows.apps.module.js';
 
 /** A throwaway workspace root, removed when the test's scope closes. */
 const freshRoot = Effect.gen(function* () {
@@ -113,10 +113,10 @@ Vitest.describe('Engines.list / load / modify / remove', () => {
 
       const listed = yield* Engines.list({ cwd: root });
       Vitest.expect(listed.map((skill) => skill.id)).toStrictEqual(['alpha']);
-      Vitest.expect(Renderers.list(listed)).toContain('alpha');
+      Vitest.expect(Rows.listRows(listed).map((row) => row.name)).toStrictEqual(['alpha']);
 
       const raw = yield* Engines.load({ cwd: root }, 'alpha');
-      Vitest.expect(raw).toBe(Renderers.show(raw));
+      Vitest.expect(raw).toContain('name: alpha');
 
       const updated = yield* Engines.modify(
         { cwd: root },
@@ -167,7 +167,7 @@ Vitest.describe('Engines.verify', () => {
       Vitest.expect(report.valid).toBe(false);
       Vitest.expect(report.entries.map((entry) => entry.name)).toStrictEqual(['mf-broken']);
       Vitest.expect(report.issueCount).toBeGreaterThan(0);
-      Vitest.expect(Renderers.verify(report)).toContain('frontmatter');
+      Vitest.expect(Rows.verifyRows(report).map((row) => row.field)).toContain('frontmatter');
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -182,7 +182,7 @@ Vitest.describe('Engines.verify', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  Vitest.it.effect('exempts a diverged montflow skill and renders it as diverged', () =>
+  Vitest.it.effect('exempts a diverged montflow skill and marks it diverged', () =>
     Effect.gen(function* () {
       const root = yield* freshRoot;
       yield* writeRaw(
@@ -206,7 +206,8 @@ Vitest.describe('Engines.verify', () => {
       const report = yield* Engines.verify({ cwd: root }, 'mf-renegade');
       Vitest.expect(report.valid).toBe(true);
       Vitest.expect(report.issueCount).toBe(0);
-      Vitest.expect(Renderers.verify(report, { verbose: true })).toContain('✓ diverged');
+      Vitest.expect(report.entries[0]?.result.diverged).toBe(true);
+      Vitest.expect(Rows.verifyRows(report)).toStrictEqual([]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

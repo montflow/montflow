@@ -1,0 +1,32 @@
+{
+  "agent": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-skills-conformance/verify"],
+    "exitCode": 1,
+    "stdout": "name=mf-bad field=id message=\"Required frontmatter field is missing or empty.\"\nname=mf-bad field=author message=\"Required frontmatter field is missing or empty.\"\nname=mf-bad field=version message=\"Required frontmatter field is missing or empty.\"\n",
+    "stderr": "error: 1 of 3 skills failed verification (3 issues): mf-bad\nfix: mf skills verify mf-bad --dir node_modules/.cache/mf-skills-conformance/verify\n"
+  },
+  "verbose": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-skills-conformance/verify", "--verbose"],
+    "exitCode": 1,
+    "stdout": "name=mf-bad field=id message=\"Required frontmatter field is missing or empty.\"\nname=mf-bad field=author message=\"Required frontmatter field is missing or empty.\"\nname=mf-bad field=version message=\"Required frontmatter field is missing or empty.\"\n",
+    "stderr": "error: 1 of 3 skills failed verification (3 issues): mf-bad\nfix: mf skills verify mf-bad --dir node_modules/.cache/mf-skills-conformance/verify\n"
+  },
+  "json": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-skills-conformance/verify", "--json"],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"mf-bad\",\"field\":\"id\",\"message\":\"Required frontmatter field is missing or empty.\"},{\"name\":\"mf-bad\",\"field\":\"author\",\"message\":\"Required frontmatter field is missing or empty.\"},{\"name\":\"mf-bad\",\"field\":\"version\",\"message\":\"Required frontmatter field is missing or empty.\"}]\n",
+    "stderr": "error: 1 of 3 skills failed verification (3 issues): mf-bad\nfix: mf skills verify mf-bad --dir node_modules/.cache/mf-skills-conformance/verify\n"
+  },
+  "human": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-skills-conformance/verify", "--human"],
+    "exitCode": 1,
+    "stdout": "NAME    FIELD    MESSAGE\n------  -------  -----------------------------------------------\nmf-bad  id       Required frontmatter field is missing or empty.\nmf-bad  author   Required frontmatter field is missing or empty.\nmf-bad  version  Required frontmatter field is missing or empty.\n3 rows\n",
+    "stderr": "error: 1 of 3 skills failed verification (3 issues): mf-bad\nfix: mf skills verify mf-bad --dir node_modules/.cache/mf-skills-conformance/verify\n"
+  },
+  "count": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-skills-conformance/verify", "--count"],
+    "exitCode": 1,
+    "stdout": "3\n",
+    "stderr": "error: 1 of 3 skills failed verification (3 issues): mf-bad\nfix: mf skills verify mf-bad --dir node_modules/.cache/mf-skills-conformance/verify\n"
+  }
+}

@@ -22,25 +22,29 @@ materialize, and verify third-party reference clones. A reference lives at
   tracked branch; `--wizard` (or a bare `update <name>` in a terminal) prompts
   for a specific commit or latest. `--ref`, `--latest`, and `--wizard` are
   mutually exclusive; `--wizard --all` is a usage error; `--ref`/`--latest`
-  with `--all` apply to every entry. A `--ref`/`--latest`/`--wizard` run prints
-  the `REFERENCE.md` change as a diff and leaves it **uncommitted** for review.
+  with `--all` apply to every entry. A `--ref`/`--latest`/`--wizard` run reports
+  the `REFERENCE.md` change in the `ref-old` and `ref-new` fields and leaves it
+  **uncommitted** for review.
 - `sync <name>|--all` — materialize missing clones or repair local checkouts;
   never writes the store.
 - `status [<name>] [--fetch]` — clone state per entry; `--fetch` adds
-  behind/ahead. A recorded `ref:` that is a branch renders `tracking <branch>`;
-  a commit or tag renders `pinned to <sha7>` (full 40-hex with `--verbose`).
+  behind/ahead. A recorded `ref:` that is a branch fills `tracking=<branch>`;
+  a commit or tag fills `pin=<sha7>` (and the full 40-hex `pin-sha` with
+  `--verbose`).
 - `remove <name> [--keep-clone]` — unregister one entry.
 
-Every verb takes `--dir <root>` (defaults to the working directory). The default
-output is agent-first; `--human` renders readable tables and prose, `--verbose`
-adds detail, and the two compose on every verb that renders rows or a result.
+Every verb takes `--dir <root>` (defaults to the working directory). Output
+follows the [output contract](../../../../mf-cli/CONTRACT.md): `key=value`
+records by default, plus the global `--verbose`, `--json`, `--human`,
+`--fields`, and `--count`; `show` prints the entry's bytes unchanged. Failures
+go to stderr as `error:` plus a `fix:` line.
 
 ## Belongs here
 
 - `engines` — headless operations returning domain results over the lifecycle,
   never text
-- `renderers` — pure `data -> text`, token-lean, no ANSI
-- `command.apps.module.ts` — `effect/cli` flags and exit codes
+- `outputs` — each verb's output schema and the pure `result -> records` mappers
+- `command.apps.module.ts` — `defineCommand` flags, `checkFailed`/`usage` failures
 - `update-wizard` — the interactive target prompt (TTY-gated, io injectable for
   headless tests)
 - `slash` — the hand-rolled `/mf-references` parser over the same engines

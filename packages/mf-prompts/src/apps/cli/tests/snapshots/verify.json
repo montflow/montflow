@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["verify", "--all", "--dir", "node_modules/.tmp/mf-prompts-conformance/verify"],
+    "exitCode": 1,
+    "stdout": "prompt=bad severity=error field=template line=0 message=\"Required field is missing or empty.\" fix=\"Write the prompt text.\"\n",
+    "stderr": "error: 1 of 2 prompts failed verification\nfix: mf prompts verify bad\n"
+  },
+  "verbose": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/verify",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "prompt=bad severity=error field=template line=0 message=\"Required field is missing or empty.\" fix=\"Write the prompt text.\" expected=\"\"\n",
+    "stderr": "error: 1 of 2 prompts failed verification\nfix: mf prompts verify bad\n"
+  },
+  "json": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/verify",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"prompt\":\"bad\",\"severity\":\"error\",\"field\":\"template\",\"line\":0,\"message\":\"Required field is missing or empty.\",\"fix\":\"Write the prompt text.\"}]\n",
+    "stderr": "error: 1 of 2 prompts failed verification\nfix: mf prompts verify bad\n"
+  },
+  "human": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/verify",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "PROMPT  SEVERITY  FIELD     LINE  MESSAGE                 FIX\n------  --------  --------  ----  ----------------------  ----------------------\nbad     error     template  0     Required field is mis…  Write the prompt text.\n1 row\n",
+    "stderr": "error: 1 of 2 prompts failed verification\nfix: mf prompts verify bad\n"
+  },
+  "count": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/verify",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: 1 of 2 prompts failed verification\nfix: mf prompts verify bad\n"
+  }
+}

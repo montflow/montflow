@@ -379,9 +379,6 @@ export const filterByStatus = (
       .map((entry) => ({ profile: entry.profile, warningCount: entry.warningCount }));
   });
 
-/** Re-exported so existing callers keep reading the render from the engines module. */
-export { renderVerifyAll } from './renderers.apps.module.js';
-
 /**
  * Install or verify the packaged profiles in `<cwd>/.agents/@montflow/profiles`.
  * `check` reports only and never writes.
@@ -391,3 +388,29 @@ export { renderVerifyAll } from './renderers.apps.module.js';
  */
 export const doctor = (cwd: string, check = false): Effect.Effect<Doctor.DoctorResult> =>
   Doctor.runDoctor(cwd, { check, invocation: 'mf profiles doctor' });
+
+/**
+ * The raw profile document `show` prints: header, meta lines, instructions,
+ * and the review checklist. A document, not a record, so it bypasses the
+ * output contract.
+ * @param profile - the profile to print
+ * @returns the document text
+ */
+export const profileDocument = (profile: Profiles.Profile): string => {
+  const header =
+    profile.description === '' ? profile.name : `${profile.name} — ${profile.description}`;
+
+  const meta = [
+    profile.model === '' ? null : `model: ${profile.model}`,
+    profile.skills.length === 0 ? null : `skills: ${profile.skills.join(', ')}`,
+  ].filter((line): line is string => line !== null);
+
+  const checklist =
+    profile.checklist.length === 0
+      ? ''
+      : `\n\nReview checklist:\n${profile.checklist.map((item) => `- [ ] ${item}`).join('\n')}`;
+
+  const instructions = profile.instructions === '' ? '(no instructions yet)' : profile.instructions;
+
+  return `${header}${meta.length > 0 ? `\n${meta.join('\n')}` : ''}\n\n${instructions}${checklist}`;
+};

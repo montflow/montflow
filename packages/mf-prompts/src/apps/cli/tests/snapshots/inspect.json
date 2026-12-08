@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["inspect", "audit", "--dir", "node_modules/.tmp/mf-prompts-conformance/inspect"],
+    "exitCode": 0,
+    "stdout": "variable=files type=text required=true default=\"\" value=\"\" missing=true\nvariable=scope type=text required=false default=\"\" value=\"\" missing=false\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "inspect",
+      "audit",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/inspect",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "variable=files type=text required=true default=\"\" value=\"\" missing=true prompt=audit description=Audits. model=\"\" skills=\"\"\nvariable=scope type=text required=false default=\"\" value=\"\" missing=false prompt=audit description=Audits. model=\"\" skills=\"\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "inspect",
+      "audit",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/inspect",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"variable\":\"files\",\"type\":\"text\",\"required\":true,\"default\":\"\",\"value\":\"\",\"missing\":true},{\"variable\":\"scope\",\"type\":\"text\",\"required\":false,\"default\":\"\",\"value\":\"\",\"missing\":false}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "inspect",
+      "audit",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/inspect",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "VARIABLE  TYPE  REQUIRED  DEFAULT  VALUE  MISSING\n--------  ----  --------  -------  -----  -------\nfiles     text  true                      true\nscope     text  false                     false\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "inspect",
+      "audit",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/inspect",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}

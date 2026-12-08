@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["verify", "--all", "--dir", "node_modules/.tmp/mf-principles-conformance/verify"],
+    "exitCode": 1,
+    "stdout": "level=error name=broken field=description message=\"Must open with its trigger ('Apply when …', 'Apply before …').\"\n",
+    "stderr": "error: 1 principle error\nfix: mf principles verify --all\n"
+  },
+  "verbose": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/verify",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "level=error name=broken field=description message=\"Must open with its trigger ('Apply when …', 'Apply before …').\"\n",
+    "stderr": "error: 1 principle error\nfix: mf principles verify --all\n"
+  },
+  "json": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/verify",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"level\":\"error\",\"name\":\"broken\",\"field\":\"description\",\"message\":\"Must open with its trigger ('Apply when …', 'Apply before …').\"}]\n",
+    "stderr": "error: 1 principle error\nfix: mf principles verify --all\n"
+  },
+  "human": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/verify",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "LEVEL  NAME    FIELD        MESSAGE\n-----  ------  -----------  ----------------------------------------------------\nerror  broken  description  Must open with its trigger ('Apply when …', 'Apply …\n1 row\n",
+    "stderr": "error: 1 principle error\nfix: mf principles verify --all\n"
+  },
+  "count": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-principles-conformance/verify",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: 1 principle error\nfix: mf principles verify --all\n"
+  }
+}

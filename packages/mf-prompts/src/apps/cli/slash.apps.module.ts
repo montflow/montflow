@@ -2,7 +2,8 @@ import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as PromptExecute from '../../modules/prompt-execute/index.js';
 import { PromptStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
+import * as Doctor from '../doctor/index.js';
+import * as Prompts from '../../modules/prompts/index.js';
 
 /**
  * The `/mf-prompts` slash-command front end: a hand-rolled parser over the
@@ -304,6 +305,54 @@ export const parseCliArgs = (args: string): CliAction => {
   }
 };
 
+/**
+ * Notification text for the slash front end. A slash command receives one
+ * argument string and notifies plain text, so it does not use the `mf` output
+ * contract; these are its own small formatters over the shared engine results.
+ */
+const Text = {
+  list: (entries: ReadonlyArray<Engines.PromptListEntry>, status: string | undefined): string => {
+    if (entries.length === 0) {
+      return status === undefined
+        ? 'No prompts yet. Create one with: /mf-prompts create <name> --template "…"'
+        : `No prompts with status '${status}'.`;
+    }
+
+    return entries
+      .map(({ prompt, warningCount }) =>
+        warningCount === 0
+          ? prompt.name
+          : `${prompt.name} (${warningCount} warning${warningCount === 1 ? '' : 's'})`,
+      )
+      .join('\n');
+  },
+  show: (prompt: Prompts.Prompt): string =>
+    prompt.template === '' ? `(prompt '${prompt.name}' has an empty template)` : prompt.template,
+  verifyAll: (report: Engines.VerifyAllReport): string => {
+    const lines: Array<string> = [];
+
+    for (const entry of report.entries) {
+      if (entry.result.valid && entry.result.issues.length === 0) continue;
+      lines.push(`${entry.name}: ${Prompts.verifyInfoLine(entry.result)}`);
+
+      for (const found of entry.result.issues) lines.push(`  ${found.field}: ${found.message}`);
+    }
+
+    if (report.entries.length === 0) lines.push('No prompts yet.');
+    const prompts = report.entries.length;
+    lines.push(
+      `${prompts} prompt${prompts === 1 ? '' : 's'} \u00b7 ${report.issueCount} issue${report.issueCount === 1 ? '' : 's'} \u00b7 ${report.warningCount} warning${report.warningCount === 1 ? '' : 's'}`,
+    );
+
+    return lines.join('\n');
+  },
+  created: (prompt: Prompts.Prompt): string =>
+    `Created prompt '${prompt.name}' (${prompt.variables.length} variable(s)).`,
+  saved: (prompt: Prompts.Prompt): string =>
+    `Saved prompt '${prompt.name}' (${prompt.variables.length} variable(s)).`,
+  deleted: (name: string): string => `Deleted prompt '${name}'.`,
+};
+
 /** Notify-only UI: the surface a slash command may use. */
 export type CliUi = {
   readonly notify: (message: string, type?: 'info' | 'warning' | 'error') => void;
@@ -334,9 +383,11 @@ export const run = (
         return yield* say(USAGE);
       case 'Doctor': {
         const result = yield* Engines.doctor(cwd, action.check);
-        yield* say(Renderers.doctor(result));
+        yield* say(Doctor.doctorMessage(result));
 
-        if (!result.healthy) return yield* Effect.fail(Renderers.gate(result));
+        if (!result.healthy) {
+          return yield* Effect.fail(Doctor.doctorGateMessage(result, '/mf-prompts doctor'));
+        }
 
         return;
       }
@@ -345,13 +396,13 @@ export const run = (
         const status = yield* Engines.resolveListStatus(action.status);
         const prompts = yield* Engines.list({ cwd }, { status });
 
-        return yield* say(Renderers.list(prompts, { verbose: false, status: action.status }));
+        return yield* say(Text.list(prompts, action.status));
       }
 
       case 'Inspect': {
         const found = yield* Engines.inspect({ cwd }, action.name, action.values);
 
-        return yield* say(Renderers.inspect(found.summary));
+        return yield* say(PromptExecute.table(found.summary));
       }
 
       case 'Execute': {
@@ -381,7 +432,7 @@ export const run = (
       case 'Show': {
         const prompt = yield* Engines.load({ cwd }, action.name);
 
-        return yield* say(Renderers.show(prompt));
+        return yield* say(Text.show(prompt));
       }
 
       case 'Verify': {
@@ -391,10 +442,10 @@ export const run = (
             { strict: action.strict },
           );
 
-          yield* say(Renderers.verifyAll(report));
+          yield* say(Text.verifyAll(report));
 
           if (report.entries.some((entry) => !entry.result.valid)) {
-            return yield* Effect.fail(`verification failed:\n${Renderers.verifyAll(report)}`);
+            return yield* Effect.fail(`verification failed:\n${Text.verifyAll(report)}`);
           }
 
           return;
@@ -404,11 +455,11 @@ export const run = (
           strict: action.strict,
         });
 
-        yield* say(Renderers.verify(action.name, result));
+        yield* say(Prompts.verifyReport(action.name, result));
 
         if (!result.valid) {
           return yield* Effect.fail(
-            `'${action.name}' failed verification:\n${Renderers.verify(action.name, result)}`,
+            `'${action.name}' failed verification:\n${Prompts.verifyReport(action.name, result)}`,
           );
         }
 
@@ -426,7 +477,7 @@ export const run = (
           variables: action.variables,
         });
 
-        return yield* say(Renderers.created(prompt));
+        return yield* say(Text.created(prompt));
       }
 
       case 'Modify': {
@@ -440,7 +491,7 @@ export const run = (
           variables: action.variables,
         });
 
-        return yield* say(Renderers.saved(prompt));
+        return yield* say(Text.saved(prompt));
       }
 
       case 'Render':
@@ -448,7 +499,7 @@ export const run = (
       case 'Delete': {
         yield* Engines.remove({ cwd: action.dir ?? cwd }, action.name);
 
-        return yield* say(Renderers.deleted(action.name));
+        return yield* say(Text.deleted(action.name));
       }
     }
   });

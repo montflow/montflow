@@ -294,15 +294,20 @@ Vitest.describe('/mf-references run', () => {
 
       Vitest.expect(failure).toContain('Reference workspace is not ready');
       const output = messages.join('\n');
-      Vitest.expect(output).toContain('failed store-root: missing .agents/@montflow/references');
-      Vitest.expect(output).toContain('summary checks=6 failed=');
+      Vitest.expect(output).toContain(
+        'check=store-root status=failed detail="missing .agents/@montflow/references"',
+      );
+      Vitest.expect(output.split('\n').filter((line) => line.startsWith('check='))).toHaveLength(6);
 
-      const repaired = yield* Slash.run(`doctor --dir ${root}`, recordingUi(messages), root).pipe(
+      const after: Array<string> = [];
+
+      const repaired = yield* Slash.run(`doctor --dir ${root}`, recordingUi(after), root).pipe(
         Effect.provide(realLive),
       );
 
       Vitest.expect(repaired).toBeUndefined();
-      Vitest.expect(messages.join('\n')).toContain('summary checks=6 failed=0');
+      Vitest.expect(after.join('\n')).toContain('check=store-root status=repaired');
+      Vitest.expect(after.join('\n')).not.toContain('status=failed');
 
       yield* cleanup(root);
     }).pipe(Effect.provide(nodeLive)),
@@ -322,8 +327,9 @@ Vitest.describe('/mf-references run', () => {
       const output = messages.join('\n');
       Vitest.expect(output).toContain('STATE');
       Vitest.expect(output).toContain('PATH');
-      Vitest.expect(output).toContain('✓');
+      Vitest.expect(output).toContain('installed');
       Vitest.expect(output).toContain(URL);
+      Vitest.expect(output).toContain('1 row');
 
       yield* cleanup(root);
     }).pipe(Effect.provide(nodeLive)),
@@ -342,8 +348,7 @@ Vitest.describe('/mf-references run', () => {
         Effect.provide(realLive),
       );
       const output = messages.join('\n');
-      Vitest.expect(output).toContain('alpha');
-      Vitest.expect(output).toContain('summary total=1 installed=0 missing=1');
+      Vitest.expect(output).toContain('state=missing slug=alpha');
 
       yield* cleanup(parent);
     }).pipe(Effect.provide(nodeLive)),
@@ -360,8 +365,8 @@ Vitest.describe('/mf-references run', () => {
         Effect.provide(realLive),
       );
       const output = messages.join('\n');
-      Vitest.expect(output).toContain('missing alpha');
-      Vitest.expect(output).toContain('summary total=1 missing=1 present=0');
+      Vitest.expect(output).toContain('state=missing slug=alpha');
+      Vitest.expect(output.split('\n')).toHaveLength(1);
 
       yield* cleanup(root);
     }).pipe(Effect.provide(nodeLive)),
@@ -463,8 +468,8 @@ Vitest.describe('/mf-references byte and failure parity', () => {
       );
 
       Vitest.expect(failure).toContain('failed alpha fetch:');
-      Vitest.expect(messages.join('\n')).toContain('present alpha');
-      Vitest.expect(messages.join('\n')).toContain('failed alpha fetch:');
+      Vitest.expect(messages.join('\n')).toContain('state=present slug=alpha');
+      Vitest.expect(messages.join('\n')).toContain('failure="failed alpha fetch:');
 
       yield* cleanup(root);
     }).pipe(Effect.provide(nodeLive)),

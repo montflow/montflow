@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["update", "--all", "--dir", "node_modules/.cache/mf-references-conformance/update"],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "update",
+      "--all",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/update",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "update",
+      "--all",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/update",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "update",
+      "--all",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/update",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "RESULT  SLUG  DETAIL  REF-OLD  REF-NEW\n------  ----  ------  -------  -------\n0 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "update",
+      "--all",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/update",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "0\n",
+    "stderr": ""
+  }
+}

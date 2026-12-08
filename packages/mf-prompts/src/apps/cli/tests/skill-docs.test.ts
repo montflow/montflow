@@ -1,8 +1,9 @@
 import { NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
-import * as PromptExecute from '../../../modules/prompt-execute/index.js';
+import { runCli } from '@montflow/cli';
 import * as Prompts from '../../../modules/prompts/index.js';
+import * as Cli from '../index.js';
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
@@ -68,16 +69,15 @@ const documentedBlock = (markdown: string, name: string): string | undefined => 
   return markdown.slice(body, markdown.indexOf('```', body)).trimEnd();
 };
 
-/** The prompt the skill's `inspect` sample describes. */
-const samplePrompt = (): Prompts.Prompt =>
-  Schema.decodeUnknownSync(Prompts.Prompt)({
-    name: 'commit-message',
-    description: 'Draft a commit message.',
-    template: 'Draft a message for {{files}}.\n{{#if scope}}Scope: {{scope}}{{else}}all{{/if}}',
-    variables: [{ name: 'files' }, { name: 'scope', required: false }],
-    skills: ['planning-git-commits'],
-    model: 'opencode-go/deepseek-v4.1-flash',
-  });
+/** The prompt file the skill's `inspect` sample describes. */
+const samplePrompt = {
+  name: 'commit-message',
+  description: 'Draft a commit message.',
+  template: 'Draft a message for {{files}}.\n{{#if scope}}Scope: {{scope}}{{else}}all{{/if}}',
+  variables: [{ name: 'files' }, { name: 'scope', required: false }],
+  skills: ['planning-git-commits'],
+  model: 'opencode-go/deepseek-v4.1-flash',
+};
 
 Vitest.describe('packaged skills', () => {
   Vitest.it.effect('ships exactly the skills doctor installs', () =>
@@ -129,13 +129,29 @@ Vitest.describe('packaged skills', () => {
 });
 
 Vitest.describe('mf-prompts-execute documented output', () => {
-  Vitest.it.effect('shows the exact bytes inspect produces for the sample prompt', () =>
+  Vitest.it.effect('shows the exact bytes mf prompts inspect prints for the sample prompt', () =>
     Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
       const documented = documentedBlock(yield* executeSkill, 'inspect');
       Vitest.expect(documented).toBeDefined();
-      Vitest.expect(PromptExecute.table(PromptExecute.inspect({ prompt: samplePrompt() }))).toBe(
-        documented,
+      const root = path.join('node_modules', '.tmp', 'mf-prompts-skill-docs');
+      const store = path.join(root, '.agents', '@montflow', 'prompts');
+      yield* fs.remove(root, { recursive: true, force: true });
+      yield* fs.makeDirectory(store, { recursive: true });
+      yield* fs.writeFileString(
+        path.join(store, `${samplePrompt.name}.json`),
+        toJson(samplePrompt),
       );
+      const args = ['inspect', samplePrompt.name, '--dir', root];
+
+      const result = yield* runCli(Cli.makeCommand(), args, {
+        version: '0.0.0',
+        program: 'mf prompts',
+      });
+
+      Vitest.expect(result.exitCode).toBe(0);
+      Vitest.expect(result.stdout.trimEnd()).toBe(documented);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

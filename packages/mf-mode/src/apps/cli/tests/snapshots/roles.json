@@ -1,0 +1,32 @@
+{
+  "agent": {
+    "args": ["roles", "--dir", "node_modules/.cache/mf-mode-conformance/roles"],
+    "exitCode": 0,
+    "stdout": "role=feature seats=claude-code:opus:xhigh,codex:gpt-5.5:high\nrole=bug-fix seats=default\nrole=perf-issue seats=default\nrole=hillclimb seats=default\nrole=judgment seats=default\nrole=swarm-workers seats=default\nrole=orchestrator seats=default\nrole=arena-runners seats=\"claude-code:opus | codex:gpt-5.5:high\"\nrole=arena-judges seats=default\nrole=interrogate-reviewers seats=default\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": ["roles", "--dir", "node_modules/.cache/mf-mode-conformance/roles", "--verbose"],
+    "exitCode": 0,
+    "stdout": "role=feature seats=claude-code:opus:xhigh,codex:gpt-5.5:high\nrole=bug-fix seats=default\nrole=perf-issue seats=default\nrole=hillclimb seats=default\nrole=judgment seats=default\nrole=swarm-workers seats=default\nrole=orchestrator seats=default\nrole=arena-runners seats=\"claude-code:opus | codex:gpt-5.5:high\"\nrole=arena-judges seats=default\nrole=interrogate-reviewers seats=default\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": ["roles", "--dir", "node_modules/.cache/mf-mode-conformance/roles", "--json"],
+    "exitCode": 0,
+    "stdout": "[{\"role\":\"feature\",\"seats\":\"claude-code:opus:xhigh,codex:gpt-5.5:high\"},{\"role\":\"bug-fix\",\"seats\":\"default\"},{\"role\":\"perf-issue\",\"seats\":\"default\"},{\"role\":\"hillclimb\",\"seats\":\"default\"},{\"role\":\"judgment\",\"seats\":\"default\"},{\"role\":\"swarm-workers\",\"seats\":\"default\"},{\"role\":\"orchestrator\",\"seats\":\"default\"},{\"role\":\"arena-runners\",\"seats\":\"claude-code:opus | codex:gpt-5.5:high\"},{\"role\":\"arena-judges\",\"seats\":\"default\"},{\"role\":\"interrogate-reviewers\",\"seats\":\"default\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": ["roles", "--dir", "node_modules/.cache/mf-mode-conformance/roles", "--human"],
+    "exitCode": 0,
+    "stdout": "ROLE                   SEATS\n---------------------  -----------------------------------------\nfeature                claude-code:opus:xhigh,codex:gpt-5.5:high\nbug-fix                default\nperf-issue             default\nhillclimb              default\njudgment               default\nswarm-workers          default\norchestrator           default\narena-runners          claude-code:opus | codex:gpt-5.5:high\narena-judges           default\ninterrogate-reviewers  default\n10 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": ["roles", "--dir", "node_modules/.cache/mf-mode-conformance/roles", "--count"],
+    "exitCode": 0,
+    "stdout": "10\n",
+    "stderr": ""
+  }
+}

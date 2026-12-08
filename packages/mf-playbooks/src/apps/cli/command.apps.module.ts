@@ -1,8 +1,18 @@
-import { Console, Effect, Option } from 'effect';
+import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
-import { exitFailed, optionalBoolean, optionalString } from '@montflow/version/cli';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  respond,
+  usage,
+  type CommandFailure,
+  type Row,
+} from '@montflow/cli';
+import { optionalBoolean, optionalString } from '@montflow/version/cli';
+import * as Extension from '../../modules/extension/index.js';
+import * as Playbook from '../../modules/playbook/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
 
 const INVOCATION = 'mf playbooks';
 
@@ -13,105 +23,154 @@ const writeRaw = (text: string): Effect.Effect<void> =>
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
-const humanFlag = optionalBoolean('human', 'Render readable tables and glyphs.');
-
-const verboseFlag = optionalBoolean('verbose', 'Add detail to the same output.');
-
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
-const refuse = (message: string): Effect.Effect<void> =>
-  Console.log(message).pipe(Effect.andThen(exitFailed));
+const LIST_OUTPUT = defineOutput({
+  name: { type: 'string', description: 'Playbook name.' },
+  description: { type: 'string', description: 'What the playbook is for.' },
+  source: {
+    type: 'string',
+    description: 'shipped, extension, or extension with replaces=/extends=.',
+  },
+  path: { type: 'string', description: 'Workspace-relative PLAYBOOK.md path.', verbose: true },
+});
+
+const VERIFY_OUTPUT = defineOutput({
+  level: { type: 'string', description: 'error or warn.' },
+  name: { type: 'string', description: 'Playbook name.' },
+  field: { type: 'string', description: 'The frontmatter field the finding is about.' },
+  message: { type: 'string', description: 'What is wrong.' },
+});
+
+/** Show prints a Markdown body, not records, so it declares no fields. */
+const SHOW_OUTPUT = defineOutput({});
+
+/** Workspace-relative path of one playbook file: the extension store's for an extension. */
+const pathOf = (row: Engines.ListRow): string =>
+  `${(row.source.kind === 'shipped' ? Playbook.STORE_DIR : Playbook.EXTENSION_DIR).join('/')}/${row.name}/${Playbook.FILE}`;
+
+const listRows = (rows: ReadonlyArray<Engines.ListRow>): ReadonlyArray<Row<typeof LIST_OUTPUT>> =>
+  rows.map((row) => ({
+    name: row.name,
+    description: row.description,
+    source: Extension.provenance(row.source, row.name).replace(/^source=/, ''),
+    path: pathOf(row),
+  }));
+
+const verifyRows = (report: Engines.VerifyReport): ReadonlyArray<Row<typeof VERIFY_OUTPUT>> =>
+  report.entries.flatMap((entry) =>
+    entry.result.issues.map((issue) => ({
+      level: Playbook.isError(issue) ? 'error' : 'warn',
+      name: entry.name,
+      field: issue.field,
+      message: issue.message,
+    })),
+  );
+
+/** Engine failures are plain strings; a `usage:` message is a usage error. */
+const failure =
+  (fix: string) =>
+  (message: string): CommandFailure =>
+    message.startsWith('usage:') ? usage(message, fix) : checkFailed(message, fix);
 
 const namesArgument = Argument.String('names').pipe(
   Argument.withDescription('Playbook name or comma-separated names (e.g. feature,opening-a-pr).'),
 );
 
 export const makeCommand = () => {
-  const listCommand = Command.make(
+  const listCommand = defineCommand(
     'list',
-    { human: humanFlag, verbose: verboseFlag, dir: dirFlag },
-    (config) =>
-      Engines.list(rootOf(config.dir)).pipe(
-        Effect.matchEffect({
-          onFailure: refuse,
-          onSuccess: (rows) => Console.log(Renderers.list(rows, config)),
-        }),
+    {
+      description:
+        'Print the index: one record per playbook. A row from the extension store names its source.',
+      output: LIST_OUTPUT,
+      config: { dir: dirFlag },
+    },
+    (input) =>
+      Engines.list(rootOf(input.dir)).pipe(
+        Effect.mapError(failure('mf playbooks list')),
+        Effect.flatMap((rows) => respond(LIST_OUTPUT, listRows(rows), input.output)),
       ),
-  ).pipe(
-    Command.withDescription(
-      'Print the index: one `<name>: <description>` line per playbook. A row from the extension store ends in its `source=`.',
-    ),
   );
 
-  const showCommand = Command.make('show', { names: namesArgument, dir: dirFlag }, (config) =>
-    Engines.show(rootOf(config.dir), config.names, INVOCATION).pipe(
-      Effect.matchEffect({ onFailure: refuse, onSuccess: writeRaw }),
-    ),
-  ).pipe(
-    Command.withDescription(
-      'Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist.',
-    ),
+  const showCommand = defineCommand(
+    'show',
+    {
+      description:
+        'Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist. Raw Markdown: ignores --json, --fields, and --count.',
+      output: SHOW_OUTPUT,
+      config: { names: namesArgument, dir: dirFlag },
+    },
+    (input) =>
+      Engines.show(rootOf(input.dir), input.names, INVOCATION).pipe(
+        Effect.mapError(failure('mf playbooks list')),
+        Effect.flatMap(writeRaw),
+      ),
   );
 
-  const verifyCommand = Command.make(
+  const verifyCommand = defineCommand(
     'verify',
     {
-      name: Argument.String('name').pipe(
-        Argument.withDescription('Playbook name. Omit to verify the whole store.'),
-        Argument.optional,
-      ),
-      all: optionalBoolean('all', 'Verify every playbook, shipped and extension.'),
-      human: humanFlag,
-      verbose: verboseFlag,
-      dir: dirFlag,
+      description:
+        'Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycles, and references. Non-zero on any error.',
+      output: VERIFY_OUTPUT,
+      config: {
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Playbook name. Omit to verify the whole store.'),
+          Argument.optional,
+        ),
+        all: optionalBoolean('all', 'Verify every playbook, shipped and extension.'),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const report = yield* Engines.verify(rootOf(config.dir), {
-          name: Option.getOrUndefined(config.name),
-          all: config.all,
+        const report = yield* Engines.verify(rootOf(input.dir), {
+          name: Option.getOrUndefined(input.name),
+          all: input.all,
           invocation: INVOCATION,
-        });
+        }).pipe(Effect.mapError(failure('mf playbooks verify --all --human')));
 
-        yield* Console.log(Renderers.verify(report, config));
+        yield* respond(VERIFY_OUTPUT, verifyRows(report), input.output);
 
-        if (report.issueCount > 0) yield* exitFailed;
-      }).pipe(Effect.catch(refuse)),
-  ).pipe(
-    Command.withDescription(
-      'Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycles, and references. Non-zero on any error.',
-    ),
+        if (report.issueCount > 0) {
+          return yield* Effect.fail(
+            checkFailed(`${report.issueCount} error(s)`, 'mf playbooks verify --all --human'),
+          );
+        }
+      }),
   );
 
-  return Command.make(
+  return defineCommand(
     'playbooks',
     {
-      names: Argument.String('names').pipe(
-        Argument.withDescription(
-          'Shorthand for `show <names>`: playbook name or comma-separated names.',
+      description:
+        'Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .agents/@montflow/playbooks/extensions win over shipped copies). Run `mf playbooks <names>` or `list`, `show`, `verify`.',
+      output: LIST_OUTPUT,
+      config: {
+        names: Argument.String('names').pipe(
+          Argument.withDescription(
+            'Shorthand for `show <names>`: playbook name or comma-separated names.',
+          ),
+          Argument.optional,
         ),
-        Argument.optional,
-      ),
-      dir: dirFlag,
+        dir: dirFlag,
+      },
     },
-    (config) =>
-      Option.match(config.names, {
+    (input) =>
+      Option.match(input.names, {
         onNone: () =>
-          Engines.list(rootOf(config.dir)).pipe(
-            Effect.matchEffect({
-              onFailure: refuse,
-              onSuccess: (rows) => Console.log(Renderers.list(rows, Renderers.AGENT)),
-            }),
+          Engines.list(rootOf(input.dir)).pipe(
+            Effect.mapError(failure('mf playbooks list')),
+            Effect.flatMap((rows) => respond(LIST_OUTPUT, listRows(rows), input.output)),
           ),
         onSome: (names) =>
-          Engines.show(rootOf(config.dir), names, INVOCATION).pipe(
-            Effect.matchEffect({ onFailure: refuse, onSuccess: writeRaw }),
+          Engines.show(rootOf(input.dir), names, INVOCATION).pipe(
+            Effect.mapError(failure('mf playbooks list')),
+            Effect.flatMap(writeRaw),
           ),
       }),
   ).pipe(
-    Command.withDescription(
-      'Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .agents/@montflow/playbooks/extensions win over shipped copies). Run `mf playbooks <names>` or `list`, `show`, `verify`.',
-    ),
     Command.withSubcommands([listCommand, showCommand, verifyCommand]),
     Command.provide(Engines.Live),
   );

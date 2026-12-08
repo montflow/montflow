@@ -1,0 +1,144 @@
+import { NodeServices } from '@effect/platform-node';
+import * as Vitest from '@effect/vitest';
+import { conform } from '@montflow/cli/testing';
+import { Effect, FileSystem, Path, Schema } from 'effect';
+import * as Cli from '../index.js';
+
+const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
+
+/** A prompt with one required and one optional variable. */
+const audit = {
+  name: 'audit',
+  description: 'Audits.',
+  template: 'Audit {{files}}{{#if scope}} in {{scope}}{{/if}}',
+  variables: [{ name: 'files' }, { name: 'scope', required: false }],
+  skills: [],
+  model: '',
+};
+
+/** A prompt whose empty template is its only verification error. */
+const bad = {
+  name: 'bad',
+  description: 'Broken.',
+  template: '',
+  variables: [],
+  skills: [],
+  model: '',
+};
+
+/**
+ * A fresh prompt store at a fixed relative path, so the snapshot's recorded
+ * arguments are the same on every machine. The directory lives under
+ * `node_modules`, which git ignores.
+ */
+const freshRoot = (label: string, prompts: ReadonlyArray<{ readonly name: string }>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = path.join('node_modules', '.tmp', 'mf-prompts-conformance', label);
+    yield* fs.remove(root, { recursive: true, force: true });
+    const dir = path.join(root, '.agents', '@montflow', 'prompts');
+    yield* fs.makeDirectory(dir, { recursive: true });
+
+    for (const prompt of prompts) {
+      yield* fs.writeFileString(path.join(dir, `${prompt.name}.json`), `${encode(prompt)}\n`);
+    }
+
+    return root;
+  }).pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
+
+const snapshot = (name: string): string => `${import.meta.dirname}/snapshots/${name}.json`;
+
+const command = Cli.makeCommand();
+
+Vitest.describe('mf prompts conformance', () => {
+  Vitest.it('doctor', async () => {
+    const root = await freshRoot('doctor', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--dir', root],
+      snapshot: snapshot('doctor'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('list', async () => {
+    const root = await freshRoot('list', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--dir', root],
+      snapshot: snapshot('list'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('inspect', async () => {
+    const root = await freshRoot('inspect', [audit]);
+
+    await conform({
+      command,
+      args: ['inspect', 'audit', '--dir', root],
+      snapshot: snapshot('inspect'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('verify', async () => {
+    const root = await freshRoot('verify', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['verify', '--all', '--dir', root],
+      snapshot: snapshot('verify'),
+      program: 'mf prompts',
+    });
+  });
+
+  // The writers change the store, so each runs once, in the agent mode.
+  Vitest.it('create', async () => {
+    const root = await freshRoot('create', []);
+
+    await conform({
+      command,
+      args: [
+        'create',
+        'audit',
+        '--template',
+        'Audit {{files}}',
+        '--variable',
+        'files',
+        '--dir',
+        root,
+      ],
+      snapshot: snapshot('create'),
+      modes: ['agent'],
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('modify', async () => {
+    const root = await freshRoot('modify', [audit]);
+
+    await conform({
+      command,
+      args: ['modify', 'audit', '--description', 'Audits files.', '--dir', root],
+      snapshot: snapshot('modify'),
+      modes: ['agent'],
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('delete', async () => {
+    const root = await freshRoot('delete', [audit]);
+
+    await conform({
+      command,
+      args: ['delete', 'audit', '--dir', root],
+      snapshot: snapshot('delete'),
+      modes: ['agent'],
+      program: 'mf prompts',
+    });
+  });
+});

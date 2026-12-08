@@ -84,9 +84,10 @@ bun run --cwd apps/cli cli profiles verify <name> --dir "$PWD"
 
 It covers the frontmatter, the name/directory match, and the one-line
 description. A declared skill that is not installed is a **warning**, not an
-error: the check prints `1 warning` and still exits 0 (`mf profiles verify` and
-`mf prompts verify` behave the same). Treat every warning as a fix item before
-the gate passes — a check mark alone does not validate a declared skill. Judge
+error: the check prints a `severity=warning` record and still exits 0
+(`mf profiles verify` and `mf prompts verify` behave the same). Treat every
+warning as a fix item before the gate passes — exit 0 alone does not validate a
+declared skill. Judge
 what the verifier cannot:
 
 - [ ] `## Instructions` is non-empty and actionable

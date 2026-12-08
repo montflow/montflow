@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["verify", "--all", "--dir", "node_modules/.tmp/mf-playbooks-conformance-verify"],
+    "exitCode": 0,
+    "stdout": "level=warn name=alpha field=principles message=\"Principles store not installed (.agents/@montflow/principles); skipping principle reference resolution.\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-verify",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "level=warn name=alpha field=principles message=\"Principles store not installed (.agents/@montflow/principles); skipping principle reference resolution.\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-verify",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"level\":\"warn\",\"name\":\"alpha\",\"field\":\"principles\",\"message\":\"Principles store not installed (.agents/@montflow/principles); skipping principle reference resolution.\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-verify",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "LEVEL  NAME   FIELD       MESSAGE\n-----  -----  ----------  ------------------------------------------------------\nwarn   alpha  principles  Principles store not installed (.agents/@montflow/pri…\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "verify",
+      "--all",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-verify",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

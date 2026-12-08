@@ -12,10 +12,12 @@ below the parser.
   shared input grammars: `keyValues` for `key=value` positionals,
   `parseVariableSpec` for `name[:o|d=…]`, and `resolveListStatus` for
   `list --status valid|invalid`
-- `renderers.apps.module.ts` — pure `data -> text`, carrying the **token
-  contract** (lean by default, `--verbose` only adds, failures never suppressed)
-- `command.apps.module.ts` — the domain command tree loaded by `apps/cli`
-- `slash.apps.module.ts` — the `/mf-prompts` parser, `run`, and `register`
+- `command.apps.module.ts` — the domain command tree loaded by `apps/cli`.
+  Each command declares its fields with `defineOutput` and prints through
+  `respond`, so output follows the [output contract](../../../../mf-cli/CONTRACT.md):
+  `key=value` records by default, `--verbose` only adds
+- `slash.apps.module.ts` — the `/mf-prompts` parser, `run`, and `register`,
+  with its own plain-text notification formatters
 
 The interactive menu is a different command: `/mf-prompts`,
 `../interactive/`.
@@ -36,10 +38,9 @@ The interactive menu is a different command: `/mf-prompts`,
 - **The binary does not execute.** It has no `ModelRuntime`; `prompt_execute`
   and the slash command own that. So `mf prompts execute` validates, renders,
   and prints what _would_ be sent. Its own description says so.
-- **A non-zero exit is set inside the handler** via `exitFailed`, not by failing
-  the handler. Failing would make `Command.run` render a second error report on
-  top of ours, so the reader would see the same failure twice. `process.exitCode`
-  rather than `process.exit` leaves stdout to flush when piped.
+- **A failure is `checkFailed(message, fix)` (exit 1) or `usage(message, fix)`
+  (exit 2).** The contract writes `error: <message>` and `fix: <command>` to
+  stderr, so stdout stays parseable.
 
 ## Does not belong here
 

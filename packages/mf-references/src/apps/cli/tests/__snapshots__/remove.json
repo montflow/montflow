@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["remove", "absent", "--dir", "node_modules/.cache/mf-references-conformance/remove"],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: unknown reference 'absent'; run 'mf references list'\nfix: mf references list --dir node_modules/.cache/mf-references-conformance/remove\n"
+  },
+  "verbose": {
+    "args": [
+      "remove",
+      "absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/remove",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: unknown reference 'absent'; run 'mf references list'\nfix: mf references list --dir node_modules/.cache/mf-references-conformance/remove\n"
+  },
+  "json": {
+    "args": [
+      "remove",
+      "absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/remove",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: unknown reference 'absent'; run 'mf references list'\nfix: mf references list --dir node_modules/.cache/mf-references-conformance/remove\n"
+  },
+  "human": {
+    "args": [
+      "remove",
+      "absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/remove",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: unknown reference 'absent'; run 'mf references list'\nfix: mf references list --dir node_modules/.cache/mf-references-conformance/remove\n"
+  },
+  "count": {
+    "args": [
+      "remove",
+      "absent",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/remove",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: refused: unknown reference 'absent'; run 'mf references list'\nfix: mf references list --dir node_modules/.cache/mf-references-conformance/remove\n"
+  }
+}

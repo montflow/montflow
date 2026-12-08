@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["sync", "--all", "--dir", "node_modules/.cache/mf-references-conformance/sync"],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "sync",
+      "--all",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/sync",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "sync",
+      "--all",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/sync",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "sync",
+      "--all",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/sync",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "RESULT  SLUG  DETAIL\n------  ----  ------\n0 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "sync",
+      "--all",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/sync",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "0\n",
+    "stderr": ""
+  }
+}

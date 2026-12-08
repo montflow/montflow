@@ -1,0 +1,32 @@
+{
+  "agent": {
+    "args": ["verify", "--dir", "node_modules/.tmp/mf-profiles-conformance-verify"],
+    "exitCode": 1,
+    "stdout": "profile=bad severity=error field=body message=\"Missing `## Review Checklist` items.\"\n",
+    "stderr": "error: 1 profile failed verification\nfix: mf profiles show bad\n"
+  },
+  "verbose": {
+    "args": ["verify", "--dir", "node_modules/.tmp/mf-profiles-conformance-verify", "--verbose"],
+    "exitCode": 1,
+    "stdout": "profile=bad severity=error field=body message=\"Missing `## Review Checklist` items.\"\n",
+    "stderr": "error: 1 profile failed verification\nfix: mf profiles show bad\n"
+  },
+  "json": {
+    "args": ["verify", "--dir", "node_modules/.tmp/mf-profiles-conformance-verify", "--json"],
+    "exitCode": 1,
+    "stdout": "[{\"profile\":\"bad\",\"severity\":\"error\",\"field\":\"body\",\"message\":\"Missing `## Review Checklist` items.\"}]\n",
+    "stderr": "error: 1 profile failed verification\nfix: mf profiles show bad\n"
+  },
+  "human": {
+    "args": ["verify", "--dir", "node_modules/.tmp/mf-profiles-conformance-verify", "--human"],
+    "exitCode": 1,
+    "stdout": "PROFILE  SEVERITY  FIELD  MESSAGE\n-------  --------  -----  ------------------------------------\nbad      error     body   Missing `## Review Checklist` items.\n1 row\n",
+    "stderr": "error: 1 profile failed verification\nfix: mf profiles show bad\n"
+  },
+  "count": {
+    "args": ["verify", "--dir", "node_modules/.tmp/mf-profiles-conformance-verify", "--count"],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: 1 profile failed verification\nfix: mf profiles show bad\n"
+  }
+}

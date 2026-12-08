@@ -122,11 +122,11 @@ sequenceDiagram
     participant Here as Subagent, same harness
     participant There as Other harness (headless)
     Lead->>CLI: mf mode roles resolve bug-fix
-    CLI-->>Lead: seat=1 run=native … next="spawn with your subagent tool…"
+    CLI-->>Lead: role=bug-fix … seat=1 run=native … next="spawn with your subagent tool…"
     Lead->>Here: spawn mf-mode-generic-worker on that model
     Here-->>Lead: report
     Lead->>CLI: mf mode roles resolve interrogate-reviewers
-    CLI-->>Lead: seat=2 run=dispatch harness=codex … next="mf mode dispatch …"
+    CLI-->>Lead: role=interrogate-reviewers … seat=2 run=dispatch harness=codex … next="mf mode dispatch …"
     Lead->>CLI: mf mode dispatch interrogate-reviewers --seat 2 --brief brief.md
     CLI->>There: codex exec --model … (brief on stdin)
     There-->>CLI: final report
@@ -240,13 +240,16 @@ A **playbook** is a procedure run end to end: frontmatter `name` and
 | `playbooks`  | `.agents/@montflow/playbooks/<name>/PLAYBOOK.md`   |
 
 ```bash
-mf principles list [--human] [--verbose] [--dir <root>]  # `<name>: <description>`
+mf principles list [--dir <root>]                        # one `name=… source=… description=…` record per principle
 mf principles <a,b> [--dir <root>]                       # body-only (batch supported)
-mf principles verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
-mf playbooks list [--human] [--verbose] [--dir <root>]
+mf principles verify [<name>] [--all] [--dir <root>]
+mf playbooks list [--dir <root>]                         # one `name=… description=… source=…` record per playbook
 mf playbooks <a,b> [--dir <root>]                        # body-only + required-context footer (batch supported)
-mf playbooks verify [<name>] [--all] [--human] [--verbose] [--dir <root>]
+mf playbooks verify [<name>] [--all] [--dir <root>]
 ```
+
+`list` and `verify` also take the global `--human`, `--verbose`, `--json`,
+`--fields` and `--count`; `show` prints Markdown unchanged and ignores them.
 
 A locally edited shipped file is `stale` and `doctor` overwrites it; a
 principle or playbook the package does not ship is user data and is never
@@ -271,9 +274,8 @@ reference resolution read the extension store first, then the shipped store.
 | no `extends`          | The extension alone. It replaces the shipped entry of the same name (`source=extension replaces=<name>`), or adds a new one (`source=extension`).                                                    |
 | `extends: <shipped>`  | The shipped entry, its `skills`, `principles` and `playbooks` lists unioned with the extension's, and the extension body appended under `## Local additions` (`source=extension extends=<shipped>`). |
 
-`show` always prints the `source=` line first, and `list` appends it to every
-row that does not come from the shipped store. A shipped entry prints
-`source=shipped`.
+`show` always prints the `source=` line first, and `list` carries the origin in
+every record's `source` field. A shipped entry prints `source=shipped`.
 
 ```markdown
 ---
@@ -298,28 +300,33 @@ behavior through an extension instead.
 
 ```bash
 mf mode doctor [--check] [--dir <root>]                 # install or check the skills, profiles, principles and playbooks
-mf mode verify [--human] [--verbose] [--dir <root>]         # roles, workspace config, principles and playbooks in one run; non-zero on any error
-mf mode roles [--human] [--dir <root>]                  # = roles show
-mf mode roles show [--human] [--dir <root>]             # every role: its seats, or `default`
+mf mode verify [--dir <root>]                           # roles, workspace config, principles and playbooks in one run; non-zero on any error
+mf mode roles [--dir <root>]                            # = roles show
+mf mode roles show [--dir <root>]                       # every role: its seats, or `default`
 mf mode roles set <role> --seat <spec> [--seat <spec>…]  # spec: harness:model[:effort],… in preference order
 mf mode roles unset <role>                               # back to the defaults
-mf mode roles verify [--human] [--dir <root>]            # non-zero on any error; no file is valid
-mf mode roles resolve <role> [--harness <h>] [--human] [--verbose]
+mf mode roles verify [--dir <root>]                      # non-zero on any error; no file is valid
+mf mode roles resolve <role> [--harness <h>]
 mf mode dispatch <role> --seat <n> --brief <file> [--profile <name>|none] [--read-only] [--harness <h>] [--dry-run]
 mf mode report <trace> [--out <dir>] [--title <t>] [--browser <path>] [--no-images] [--dir <root>]
 mf mode pr template                                     # the PR body skeleton
-mf mode pr check --body-file <file> [--title <t>] [--human]   # errors exit non-zero; hints never do
-mf mode workspace [resolve] [--human] [--verbose] [--dir <root>]  # active workspace provider and slot readiness
-mf mode workspace verify [--human] [--verbose] [--dir <root>]     # validate merged global + repo workspace.json
+mf mode pr check --body-file <file> [--title <t>]       # errors exit non-zero; hints never do
+mf mode workspace [resolve] [--dir <root>]               # active workspace provider and slot readiness
+mf mode workspace verify [--dir <root>]                  # validate merged global + repo workspace.json
 mf mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
 mf mode workspace spawn --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--prompt <p>] [--harness <h>] [--focus] [--space <s>] [--dry-run]
                                                                   # escape hatch: [--command <c>] [--arg <a>...] launches a raw command instead
 mf mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
 mf mode workspace bootstrap [--cwd <p>] [--dry-run]              # run configured worktree.bootstrap steps inside worktree.shell
-mf mode issue [resolve] [--human] [--verbose] [--dir <root>]      # active issue-tracker provider and slot readiness
+mf mode issue [resolve] [--dir <root>]                   # active issue-tracker provider and slot readiness
 mf mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
-mf mode issue view <id> [--repo <r>] [--json] [--human] [--dry-run]
+mf mode issue view <id> [--repo <r>] [--dry-run]
 ```
+
+Every command prints `key=value` records and takes the global `--human`,
+`--verbose`, `--json`, `--fields` and `--count`. `pr template` and a real
+`dispatch` run print raw text instead. Failures go to stderr as `error:` plus a
+`fix:` line.
 
 `workspace spawn` launches the `orchestrator` role's harness, model and effort, or the harness you run in when that role is unset, with `--prompt` as its first message; pass `--harness` only when that harness cannot be detected.
 
@@ -332,14 +339,13 @@ Playbooks stay 100% tool-agnostic by delegating workspace management (`mf mode w
 
 Repo fields merge over global defaults. Both files support `extends` (built-in presets `herdr-app`, `herdr-tui`, `github`, `linear`, or another JSON file path), per-slot custom script overrides, and `worktree` (`shell` + `bootstrap` commands that run automatically inside newly created worktrees before any workspace opens or agent starts). `workspace open` and `workspace spawn` validate `--name` at the CLI boundary with Effect Schema (`<slug>` or `<issue-number>/<slug>`); adapters stay format-agnostic. The `herdr-app` preset creates a dedicated new space in both topologies: `herdr-app do space.new --name <name> --folder <cwd>` when local `herdr-app.sock` exists, or `hc run --label herdr.space=<fresh-id>` over SSH (never reusing the caller's `main` space; in remote SSH mode, Herdr App derives the adopted space's display name from the terminal folder because `herdr-core 0.1.23` has no remote space-name label). When neither file exists (or a required domain is missing), `mf-mode` exits non-zero with a `HALT:` instruction pointing to the `mf-mode-workspace-configuration-setup` skill. See `mf-mode-workspace-provider` to author custom provider scripts.
 
-`resolve` prints one line per seat. Each ends with `next=`, the one thing to do:
+`resolve` prints one record per seat. Each ends with `next=`, the one thing to do:
 
 ```
 $ mf mode roles resolve interrogate-reviewers
-role=interrogate-reviewers source=set current=claude-code seats=3
-seat=1 run=native harness=claude-code model=fable effort=high next="spawn with your subagent tool on this model and effort"
-seat=2 run=dispatch harness=codex model=gpt-5.5 effort=high next="mf mode dispatch interrogate-reviewers --seat 2 --brief <file>"
-seat=3 run=dropped skipped="pi:google/gemini-4-neon (pi not installed)" next="skip this seat and say so"
+role=interrogate-reviewers source=set current=claude-code seat=1 run=native harness=claude-code model=fable effort=high skipped="" next="spawn with your subagent tool on this model and effort"
+role=interrogate-reviewers source=set current=claude-code seat=2 run=dispatch harness=codex model=gpt-5.5 effort=high skipped="" next="mf mode dispatch interrogate-reviewers --seat 2 --brief <file>"
+role=interrogate-reviewers source=set current=claude-code seat=3 run=dropped harness="" model="" effort="" skipped="pi:google/gemini-4-neon (pi not installed)" next="skip this seat and say so"
 ```
 
 ### The roles file
@@ -395,7 +401,7 @@ harnesses, is a refusal that asks for `--harness`: the CLI never guesses.
 `bun run mf-mode:check` runs `verify` and `doctor --check` on this
 checkout. The binary test also scans every `mf-mode` skill, playbook,
 principle, profile, the harnesses reference and `PLAYBOOKS.md` for
-`` `mf mode <command>` `` and fails on a command this binary does not have.
+`mf mode` commands and fails on one this binary does not have.
 
 ### Where the files come from
 

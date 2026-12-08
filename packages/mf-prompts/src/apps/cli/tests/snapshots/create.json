@@ -1,0 +1,17 @@
+{
+  "agent": {
+    "args": [
+      "create",
+      "audit",
+      "--template",
+      "Audit {{files}}",
+      "--variable",
+      "files",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/create"
+    ],
+    "exitCode": 0,
+    "stdout": "prompt=audit action=created variables=1\n",
+    "stderr": ""
+  }
+}

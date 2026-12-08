@@ -1,0 +1,32 @@
+{
+  "agent": {
+    "args": ["list", "--dir", "node_modules/.tmp/mf-playbooks-conformance-list"],
+    "exitCode": 0,
+    "stdout": "name=alpha description=\"First playbook.\" source=shipped\nname=beta description=\"Second playbook.\" source=\"extension extends=beta\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": ["list", "--dir", "node_modules/.tmp/mf-playbooks-conformance-list", "--verbose"],
+    "exitCode": 0,
+    "stdout": "name=alpha description=\"First playbook.\" source=shipped path=.agents/@montflow/playbooks/alpha/PLAYBOOK.md\nname=beta description=\"Second playbook.\" source=\"extension extends=beta\" path=.agents/@montflow/playbooks/extensions/beta/PLAYBOOK.md\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": ["list", "--dir", "node_modules/.tmp/mf-playbooks-conformance-list", "--json"],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"alpha\",\"description\":\"First playbook.\",\"source\":\"shipped\"},{\"name\":\"beta\",\"description\":\"Second playbook.\",\"source\":\"extension extends=beta\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": ["list", "--dir", "node_modules/.tmp/mf-playbooks-conformance-list", "--human"],
+    "exitCode": 0,
+    "stdout": "NAME   DESCRIPTION       SOURCE\n-----  ----------------  ----------------------\nalpha  First playbook.   shipped\nbeta   Second playbook.  extension extends=beta\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": ["list", "--dir", "node_modules/.tmp/mf-playbooks-conformance-list", "--count"],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}

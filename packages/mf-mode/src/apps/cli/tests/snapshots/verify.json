@@ -1,0 +1,32 @@
+{
+  "agent": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-mode-conformance/verify"],
+    "exitCode": 1,
+    "stdout": "section=roles level=error path=roles.feature[1][1].model message=\"codex runs OpenAI models only (gpt-*, o*, codex-*), not 'fable'.\" fix=\"\"\nsection=workspace level=info path=node_modules/.cache/mf-mode-conformance/verify/.agents/@montflow/mode/workspace.json message=\"No workspace config at node_modules/.cache/mf-mode-conformance/verify/.agents/@montflow/mode/workspace.json or node_modules/.cache/mf-mode-conformance/verify/xdg/montflow/workspace.json.\" fix=\"\"\n",
+    "stderr": "error: verify failed in roles\nfix: mf mode roles verify\n"
+  },
+  "verbose": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-mode-conformance/verify", "--verbose"],
+    "exitCode": 1,
+    "stdout": "section=roles level=error path=roles.feature[1][1].model message=\"codex runs OpenAI models only (gpt-*, o*, codex-*), not 'fable'.\" fix=\"\"\nsection=workspace level=info path=node_modules/.cache/mf-mode-conformance/verify/.agents/@montflow/mode/workspace.json message=\"No workspace config at node_modules/.cache/mf-mode-conformance/verify/.agents/@montflow/mode/workspace.json or node_modules/.cache/mf-mode-conformance/verify/xdg/montflow/workspace.json.\" fix=\"\"\n",
+    "stderr": "error: verify failed in roles\nfix: mf mode roles verify\n"
+  },
+  "json": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-mode-conformance/verify", "--json"],
+    "exitCode": 1,
+    "stdout": "[{\"section\":\"roles\",\"level\":\"error\",\"path\":\"roles.feature[1][1].model\",\"message\":\"codex runs OpenAI models only (gpt-*, o*, codex-*), not 'fable'.\",\"fix\":\"\"},{\"section\":\"workspace\",\"level\":\"info\",\"path\":\"node_modules/.cache/mf-mode-conformance/verify/.agents/@montflow/mode/workspace.json\",\"message\":\"No workspace config at node_modules/.cache/mf-mode-conformance/verify/.agents/@montflow/mode/workspace.json or node_modules/.cache/mf-mode-conformance/verify/xdg/montflow/workspace.json.\",\"fix\":\"\"}]\n",
+    "stderr": "error: verify failed in roles\nfix: mf mode roles verify\n"
+  },
+  "human": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-mode-conformance/verify", "--human"],
+    "exitCode": 1,
+    "stdout": "SECTION    LEVEL  PATH                         MESSAGE                       FIX\n---------  -----  ---------------------------  ----------------------------  ---\nroles      error  roles.feature[1][1].model    codex runs OpenAI models on…\nworkspace  info   node_modules/.cache/mf-mod…  No workspace config at node…\n2 rows\n",
+    "stderr": "error: verify failed in roles\nfix: mf mode roles verify\n"
+  },
+  "count": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-mode-conformance/verify", "--count"],
+    "exitCode": 1,
+    "stdout": "2\n",
+    "stderr": "error: verify failed in roles\nfix: mf mode roles verify\n"
+  }
+}

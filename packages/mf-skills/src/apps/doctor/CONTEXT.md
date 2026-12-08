@@ -24,8 +24,9 @@ author and modify skills. Inside OpenCode, the same command is `/mf-skills docto
   `EMBEDDED_SKILL_PAYLOAD`. Preferring disk means editing a skill in a source
   checkout takes effect with no regeneration step.
 - **`check` mode never writes.** `doctor --check` exposes a read-only answer.
-- **`invocation` is threaded into the report.** The binary's fix line reads
-  `Run: mf skills doctor`; the slash command's reads
+- **`invocation` is threaded into the report.** The binary prints one
+  `name= status= detail= target=` record per skill and, when unhealthy,
+  `fix: mf skills doctor` on stderr; the slash command's report reads
   `Run: /mf-skills doctor`. One needs a leading slash and one must not have it.
 - **Statuses are per skill** — `ok`, `missing`, `stale`, `mismatched`,
   `installed`, `repaired` — and the aggregate is `ok` / `repaired` / `drifted`.

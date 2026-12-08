@@ -30,7 +30,7 @@ mf references doctor --dir "$PWD"
 /mf-references doctor --dir "$PWD"
 ```
 
-Idempotent: it installs `mf-references-add` and `mf-references-find` into `.agents/skills/` when missing and repairs stale copies. It also repairs the store root and the ignore rule. `--check` reports without writing and exits 1 on drift.
+Idempotent: it installs `mf-references-add` and `mf-references-find` into `.agents/skills/` when missing and repairs stale copies. It also repairs the store root and the ignore rule. It prints one `check=<id> status=<ok|repaired|failed|warn> detail=<text>` record per check. `--check` reports without writing and exits 1 on drift.
 
 ## 2. List what exists
 
@@ -38,7 +38,13 @@ Idempotent: it installs `mf-references-add` and `mf-references-find` into `.agen
 mf references list --dir "$PWD"
 ```
 
-Each row is `installed|missing <slug>  <purpose>`. Read the state and the purpose column to answer a topic question. `installed` means the clone path exists; it is not a claim that the clone is clean or on the recorded pin. The default output is agent-first: add `--human` when a person will read the table, and `--verbose` for additive detail (`--human --verbose` composes).
+Each line is one record:
+
+```text
+state=installed slug=beta purpose="Fixture repo for the CLI engine."
+```
+
+Read the `state` and `purpose` fields to answer a topic question. `installed` means the clone path exists; it is not a claim that the clone is clean or on the recorded pin. `--verbose` adds `url`, `ref`, `ref-kind`, and `path`; add `--human` when a person will read the table.
 
 For a narrower ask, filter:
 
@@ -92,7 +98,7 @@ Never claim git state you did not read:
   - `status` — clone state per entry; `--fetch` adds behind/ahead. It never changes the store, but a missing store root, invalid or unknown name, unreadable clone, failed fetch or ls-remote, foreign clone, or invalid entry exits 1
   - `remove` — unregister one entry; `--keep-clone` keeps the clone
 
-  Every verb takes `--dir <root>` (defaults to the working directory). The default output is agent-first; `--human` renders readable tables and prose, `--verbose` adds detail, and the two compose on every verb that renders rows or a result; `show` prints bytes and takes `--dir` only.
+  Every verb takes `--dir <root>` (defaults to the working directory). The default output is `key=value` records; the global `--human`, `--verbose`, `--json`, `--fields`, and `--count` flags apply to every verb that prints records; `show` prints the entry's bytes unchanged and ignores them.
 
 - **Binary / slash command**: `mf references` and `/mf-references`; `list`, `show`, `sync`, and `status` are the verbs this pipeline uses. In the montflow monorepo, `bun run --cwd apps/cli cli references <verb>` is the same engine.
 - **Store contract**: `.agents/@montflow/references/<slug>/REFERENCE.md` is the registry; clones live at `.agents/@montflow/references/<slug>/source` and are gitignored.

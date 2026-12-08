@@ -1,6 +1,6 @@
 import { NodeServices } from '@effect/platform-node';
 import { Console, Effect, Result } from 'effect';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dispatch } from '../dispatch.ts';
 import { MissingDomainPackageError, resolveDomainPackage } from '../loader/lazy-load.ts';
 
@@ -71,6 +71,8 @@ describe('loader/lazy-load', () => {
     const { attempted, importer } = makeSkillsOnlyImporter();
     const stdout: Array<string> = [];
     const stderr: Array<string> = [];
+    // Domain output is written to process.stdout by writeResult, not through the Console service.
+    const writes = vi.spyOn(process.stdout, 'write');
     const baseConsole = await Console.consoleWith((c) => Effect.succeed(c)).pipe(Effect.runPromise);
 
     const testConsole: Console.Console = {
@@ -91,6 +93,8 @@ describe('loader/lazy-load', () => {
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
+    stdout.push(...writes.mock.calls.map(([chunk]) => String(chunk)));
+    writes.mockRestore();
 
     expect(attempted).toEqual(['@montflow/skills']);
     expect(stderr).toEqual([]);

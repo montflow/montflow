@@ -1,14 +1,16 @@
-import { Console, Effect, Option } from 'effect';
+import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
 import {
-  exitFailed,
-  optionalBoolean,
-  optionalString,
-  reportCommandResult,
-} from '@montflow/version/cli';
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  respond,
+  usage,
+  type CommandFailure,
+} from '@montflow/cli';
+import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import { ProfileStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
@@ -23,19 +25,11 @@ const namesArg: Argument.Argument<ReadonlyArray<string>> = Argument.String('name
 
 const scope = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
-const csv = (value: string | undefined): ReadonlyArray<string> =>
+const split = (value: string | undefined, separator: string): ReadonlyArray<string> =>
   value === undefined || value === ''
     ? []
     : value
-        .split(',')
-        .map((part) => part.trim())
-        .filter((part) => part !== '');
-
-const checklist = (value: string | undefined): ReadonlyArray<string> =>
-  value === undefined || value === ''
-    ? []
-    : value
-        .split(';')
+        .split(separator)
         .map((part) => part.trim())
         .filter((part) => part !== '');
 
@@ -48,25 +42,74 @@ const fieldsOf = (config: {
 }): Engines.ProfileFields => ({
   description: Option.getOrUndefined(config.description),
   model: Option.getOrUndefined(config.model),
-  skills: csv(Option.getOrUndefined(config.skills)),
+  skills: split(Option.getOrUndefined(config.skills), ','),
   instructions: Option.getOrUndefined(config.instructions),
-  checklist: checklist(Option.getOrUndefined(config.checklist)),
+  checklist: split(Option.getOrUndefined(config.checklist), ';'),
 });
 
-export const makeCommand = () => {
-  const listCommand = Command.make(
+const LIST_OUTPUT = defineOutput({
+  name: { type: 'string', description: 'Profile name' },
+  description: { type: 'string', description: 'One-line role and job' },
+  warnings: { type: 'number', description: 'Warning-severity findings for this profile' },
+});
+
+const VERIFY_OUTPUT = defineOutput({
+  profile: { type: 'string', description: 'Profile name, or empty for a store-level warning' },
+  severity: { type: 'string', description: 'error or warning' },
+  field: { type: 'string', description: 'Field the finding is about' },
+  message: { type: 'string', description: 'What is wrong' },
+});
+
+const DOCTOR_OUTPUT = defineOutput({
+  name: { type: 'string', description: 'Packaged profile name' },
+  status: {
+    type: 'string',
+    description: 'present, installed, repaired, missing, stale, mismatched, or blocked',
+  },
+  detail: { type: 'string', description: 'What differed or what doctor did' },
+  source: { type: 'string', description: 'Where the payload came from', verbose: true },
+  target: {
+    type: 'string',
+    description: 'Where the payload lives in the workspace',
+    verbose: true,
+  },
+});
+
+const SAVED_OUTPUT = defineOutput({
+  name: { type: 'string', description: 'Profile name' },
+  action: { type: 'string', description: 'created, modified, or deleted' },
+});
+
+const RAW_OUTPUT = defineOutput({});
+
+/** Maps an engine's displayable failure to a failed check with its next command. */
+const failedWith =
+  (fix: string) =>
+  (message: string): CommandFailure =>
+    checkFailed(message, fix);
+
+const makeList = () =>
+  defineCommand(
     'list',
     {
-      dir: dirFlag,
-      status: optionalString(
-        'status',
-        'Keep only profiles whose file verifies (valid) or fails verification (invalid).',
-      ),
+      description: 'List stored profile names.',
+      output: LIST_OUTPUT,
+      config: {
+        dir: dirFlag,
+        status: optionalString(
+          'status',
+          'Keep only profiles whose file verifies (valid) or fails verification (invalid).',
+        ),
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const cwd = scope(config.dir);
-        const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
+        const cwd = scope(input.dir);
+
+        const status = yield* Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
+          Effect.mapError((message) => usage(message, 'mf profiles list --status valid')),
+        );
+
         const profiles = yield* Engines.list(cwd);
 
         const shown =
@@ -74,136 +117,227 @@ export const makeCommand = () => {
             ? profiles.map((profile) => ({ profile, warningCount: 0 }))
             : yield* Engines.filterByStatus(cwd, profiles, status);
 
-        const text =
-          shown.length === 0 && status !== undefined
-            ? `No profiles with status '${status}'.`
-            : Renderers.list(shown);
-
-        yield* Console.log(text);
-
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(Command.withDescription('List stored profile names.'));
-
-  const showCommand = Command.make('show', { dir: dirFlag, name: nameArg }, (config) =>
-    reportCommandResult(Engines.show(scope(config.dir), config.name), Renderers.show),
-  ).pipe(
-    Command.withDescription(
-      'Print a profile: description, model, skills, instructions, checklist.',
-    ),
+        return yield* respond(
+          LIST_OUTPUT,
+          shown.map(({ profile, warningCount }) => ({
+            name: profile.name,
+            description: profile.description,
+            warnings: warningCount,
+          })),
+          input.output,
+        );
+      }),
   );
 
-  const verifyCommand = Command.make(
+const makeShow = () =>
+  defineCommand(
+    'show',
+    {
+      description: 'Print a profile: description, model, skills, instructions, checklist.',
+      output: RAW_OUTPUT,
+      config: { dir: dirFlag, name: nameArg },
+    },
+    (input) =>
+      Engines.show(scope(input.dir), input.name).pipe(
+        Effect.mapError(failedWith('mf profiles list')),
+        // A profile document, not records: printed raw, so --json, --fields, and --count do not apply.
+        Effect.flatMap((profile) =>
+          Effect.sync(() => {
+            process.stdout.write(`${Engines.profileDocument(profile)}\n`);
+          }),
+        ),
+      ),
+  );
+
+const makeVerify = () =>
+  defineCommand(
     'verify',
     {
-      dir: dirFlag,
-      name: namesArg,
-      all: optionalBoolean('all', 'Verify every profile in the store.'),
-      verbose: optionalBoolean('verbose', 'Show passing profiles. Default is token-lean.'),
-      strict: optionalBoolean(
-        'strict',
-        'Treat unresolved skill references as errors instead of warnings.',
-      ),
+      description: 'Mechanically verify profile files and declared skills. Non-zero on failure.',
+      output: VERIFY_OUTPUT,
+      config: {
+        dir: dirFlag,
+        name: namesArg,
+        all: optionalBoolean('all', 'Verify every profile in the store.'),
+        strict: optionalBoolean(
+          'strict',
+          'Treat unresolved skill references as errors instead of warnings.',
+        ),
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const names = config.all || config.name.length === 0 ? undefined : config.name;
+        const names = input.all || input.name.length === 0 ? undefined : input.name;
 
-        const verdict = yield* Engines.verifyAll(scope(config.dir), names, {
-          strict: config.strict,
-        });
+        const verdict = yield* Engines.verifyAll(scope(input.dir), names, {
+          strict: input.strict,
+        }).pipe(Effect.mapError(failedWith('mf profiles doctor --check')));
 
-        yield* Console.log(Renderers.renderVerifyAll(verdict, config.verbose));
+        const rows = [
+          ...verdict.entries.flatMap((entry) =>
+            entry.result.issues.map((found) => ({
+              profile: entry.name,
+              severity: found.severity ?? 'error',
+              field: found.field,
+              message: found.message,
+            })),
+          ),
+          ...verdict.warnings.map((message) => ({
+            profile: '',
+            severity: 'warning',
+            field: 'skills',
+            message,
+          })),
+        ];
 
-        if (verdict.entries.some((entry) => !entry.result.valid)) yield* exitFailed;
+        yield* respond(VERIFY_OUTPUT, rows, input.output);
 
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(
-    Command.withDescription(
-      'Mechanically verify profile files and declared skills. Non-zero on failure.',
-    ),
+        const failed = verdict.entries.filter((entry) => !entry.result.valid);
+        const first = failed[0];
+
+        if (first !== undefined) {
+          return yield* Effect.fail(
+            checkFailed(
+              `${failed.length} profile${failed.length === 1 ? '' : 's'} failed verification`,
+              `mf profiles show ${first.name}`,
+            ),
+          );
+        }
+      }),
   );
 
-  const doctorCommand = Command.make(
+const makeDoctor = () =>
+  defineCommand(
     'doctor',
     {
-      dir: dirFlag,
-      check: optionalBoolean('check', 'Report only; never write.'),
+      description: 'Install or verify the packaged profiles in .agents/@montflow/profiles.',
+      output: DOCTOR_OUTPUT,
+      config: {
+        dir: dirFlag,
+        check: optionalBoolean('check', 'Report only; never write.'),
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.doctor(scope(config.dir), config.check);
-        yield* Console.log(Renderers.doctor(result));
+        const result = yield* Engines.doctor(scope(input.dir), input.check);
 
-        if (!result.healthy) yield* exitFailed;
+        yield* respond(
+          DOCTOR_OUTPUT,
+          result.profiles.map((profile) => ({
+            name: profile.name,
+            status: profile.status,
+            detail: profile.detail ?? '',
+            source: profile.source,
+            target: profile.target,
+          })),
+          input.output,
+        );
 
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(
-    Command.withDescription(
-      'Install or verify the packaged profiles in .agents/@montflow/profiles.',
-    ),
+        if (!result.healthy) {
+          return yield* Effect.fail(
+            checkFailed(`profiles are ${result.status}`, 'mf profiles doctor'),
+          );
+        }
+      }),
   );
 
-  const createCommand = Command.make(
+const profileFlags = (replace: boolean) => ({
+  dir: dirFlag,
+  name: nameArg,
+  description: optionalString(
+    'description',
+    replace
+      ? 'Replacement one-line role and job. Omit to keep.'
+      : 'One-line role and job. Required.',
+  ),
+  model: optionalString(
+    'model',
+    replace
+      ? 'Replacement preferred model. Omit to keep.'
+      : 'Preferred model as provider/model-id.',
+  ),
+  skills: optionalString(
+    'skills',
+    replace
+      ? 'Replacement comma-separated skill names. Omit to keep.'
+      : 'Comma-separated skill names the run loads.',
+  ),
+  instructions: optionalString(
+    'instructions',
+    replace ? 'Replacement instructions. Omit to keep.' : 'System-prompt instructions.',
+  ),
+  checklist: optionalString(
+    'checklist',
+    replace
+      ? 'Replacement checklist items. Omit to keep.'
+      : 'Semicolon-separated review checklist items.',
+  ),
+});
+
+const makeCreate = () =>
+  defineCommand(
     'create',
     {
-      dir: dirFlag,
-      name: nameArg,
-      description: optionalString('description', 'One-line role and job. Required.'),
-      model: optionalString('model', 'Preferred model as provider/model-id.'),
-      skills: optionalString('skills', 'Comma-separated skill names the run loads.'),
-      instructions: optionalString('instructions', 'System-prompt instructions.'),
-      checklist: optionalString('checklist', 'Semicolon-separated review checklist items.'),
+      description: 'Create a profile file.',
+      output: SAVED_OUTPUT,
+      config: profileFlags(false),
     },
-    (config) =>
-      reportCommandResult(
-        Engines.create(scope(config.dir), config.name, fieldsOf(config)),
-        Renderers.saved,
+    (input) =>
+      Engines.create(scope(input.dir), input.name, fieldsOf(input)).pipe(
+        Effect.mapError(failedWith(`mf profiles create ${input.name} --description "<text>"`)),
+        Effect.flatMap((profile) =>
+          respond(SAVED_OUTPUT, [{ name: profile.name, action: 'created' }], input.output),
+        ),
       ),
-  ).pipe(Command.withDescription('Create a profile file.'));
+  );
 
-  const modifyCommand = Command.make(
+const makeModify = () =>
+  defineCommand(
     'modify',
     {
-      dir: dirFlag,
-      name: nameArg,
-      description: optionalString(
-        'description',
-        'Replacement one-line role and job. Omit to keep.',
-      ),
-      model: optionalString('model', 'Replacement preferred model. Omit to keep.'),
-      skills: optionalString('skills', 'Replacement comma-separated skill names. Omit to keep.'),
-      instructions: optionalString('instructions', 'Replacement instructions. Omit to keep.'),
-      checklist: optionalString('checklist', 'Replacement checklist items. Omit to keep.'),
+      description: 'Update a profile file in place.',
+      output: SAVED_OUTPUT,
+      config: profileFlags(true),
     },
-    (config) =>
-      reportCommandResult(
-        Engines.modify(scope(config.dir), config.name, fieldsOf(config)),
-        Renderers.saved,
+    (input) =>
+      Engines.modify(scope(input.dir), input.name, fieldsOf(input)).pipe(
+        Effect.mapError(failedWith('mf profiles list')),
+        Effect.flatMap((profile) =>
+          respond(SAVED_OUTPUT, [{ name: profile.name, action: 'modified' }], input.output),
+        ),
       ),
-  ).pipe(Command.withDescription('Update a profile file in place.'));
+  );
 
-  const deleteCommand = Command.make('delete', { dir: dirFlag, name: nameArg }, (config) =>
-    reportCommandResult(Engines.remove(scope(config.dir), config.name), (profile) =>
-      Renderers.deleted(profile.name),
-    ),
-  ).pipe(Command.withDescription('Delete a profile directory.'));
+const makeDelete = () =>
+  defineCommand(
+    'delete',
+    {
+      description: 'Delete a profile directory.',
+      output: SAVED_OUTPUT,
+      config: { dir: dirFlag, name: nameArg },
+    },
+    (input) =>
+      Engines.remove(scope(input.dir), input.name).pipe(
+        Effect.mapError(failedWith('mf profiles list')),
+        Effect.flatMap((profile) =>
+          respond(SAVED_OUTPUT, [{ name: profile.name, action: 'deleted' }], input.output),
+        ),
+      ),
+  );
 
-  return Command.make('profiles').pipe(
+export const makeCommand = () =>
+  Command.make('profiles').pipe(
     Command.withDescription(
       'Inspect, verify, and manage agent profiles in .agents/@montflow/profiles.',
     ),
     Command.withSubcommands([
-      listCommand,
-      showCommand,
-      verifyCommand,
-      doctorCommand,
-      createCommand,
-      modifyCommand,
-      deleteCommand,
+      makeList(),
+      makeShow(),
+      makeVerify(),
+      makeDoctor(),
+      makeCreate(),
+      makeModify(),
+      makeDelete(),
     ]),
     Command.provide(ProfileStore.Default),
   );
-};

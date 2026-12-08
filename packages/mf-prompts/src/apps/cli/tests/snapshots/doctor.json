@@ -1,0 +1,56 @@
+{
+  "agent": {
+    "args": ["doctor", "--check", "--dir", "node_modules/.tmp/mf-prompts-conformance/doctor"],
+    "exitCode": 1,
+    "stdout": "skill=mf-prompts-create status=missing detail=\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor/.agents/skills/mf-prompts-create'\"\nskill=mf-prompts-execute status=missing detail=\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor/.agents/skills/mf-prompts-execute'\"\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "verbose": {
+    "args": [
+      "doctor",
+      "--check",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "skill=mf-prompts-create status=missing detail=\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor/.agents/skills/mf-prompts-create'\"\nskill=mf-prompts-execute status=missing detail=\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor/.agents/skills/mf-prompts-execute'\"\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"skill\":\"mf-prompts-create\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor/.agents/skills/mf-prompts-create'\"},{\"skill\":\"mf-prompts-execute\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-prompts-conformance/doctor/.agents/skills/mf-prompts-execute'\"}]\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "SKILL               STATUS   DETAIL\n------------------  -------  ---------------------------------------------------\nmf-prompts-create   missing  not installed at 'node_modules/.tmp/mf-prompts-con…\nmf-prompts-execute  missing  not installed at 'node_modules/.tmp/mf-prompts-con…\n2 rows\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "2\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  }
+}

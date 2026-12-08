@@ -78,9 +78,9 @@ Vitest.describe('mf principles through the CLI', () => {
         Vitest.expect(list.status).toBe(0);
         Vitest.expect(list.stdout.trim()).toBe(
           [
-            'alpha: Apply when alpha. Do it. source=extension extends=alpha',
-            'beta: Apply when beta. Do it. source=extension replaces=beta',
-            'gamma: Apply when gamma. Do it. source=extension',
+            'name=alpha source=extension mode=extends extends=alpha description="Apply when alpha. Do it."',
+            'name=beta source=extension mode=replaces extends="" description="Apply when beta. Do it."',
+            'name=gamma source=extension mode=adds extends="" description="Apply when gamma. Do it."',
           ].join('\n'),
         );
       }),
@@ -148,7 +148,7 @@ Vitest.describe('mf principles through the CLI', () => {
 
         const unknown = yield* run(['alpha,nope', '--dir', root]);
         Vitest.expect(unknown.status).toBe(1);
-        Vitest.expect(unknown.stdout).toContain("Unknown principle 'nope'");
+        Vitest.expect(unknown.stderr).toContain("Unknown principle 'nope'");
       }),
     ),
   );
@@ -161,7 +161,7 @@ Vitest.describe('mf principles through the CLI', () => {
         // Verify ignores reserved `extensions/` in shipped store and passes clean.
         const verify = yield* run(['verify', '--all', '--dir', root]);
         Vitest.expect(verify.status).toBe(0);
-        Vitest.expect(verify.stdout.trim()).toBe('summary entries=5 issues=0 warnings=0');
+        Vitest.expect(verify.stdout.trim()).toBe('');
       }),
     ),
   );
@@ -173,8 +173,14 @@ Vitest.describe('mf principles through the CLI', () => {
 
         // Corrupting a shipped principle fails verify.
         yield* writeShipped(root, 'alpha', '# no frontmatter\n');
-        Vitest.expect((yield* run(['verify', 'alpha', '--dir', root])).status).toBe(1);
-        Vitest.expect((yield* run(['verify', 'alpha', '--all', '--dir', root])).status).toBe(1);
+        const one = yield* run(['verify', 'alpha', '--dir', root]);
+        Vitest.expect(one.status).toBe(1);
+        Vitest.expect(one.stdout).toContain('level=error name=alpha field=');
+        Vitest.expect((yield* run(['verify', '--all', '--dir', root])).status).toBe(1);
+        // A name together with --all is a usage error (the conformance suite pins exit 2 at the command level).
+        const both = yield* run(['verify', 'alpha', '--all', '--dir', root]);
+        Vitest.expect(both.status).not.toBe(0);
+        Vitest.expect(both.stderr).toContain('not both');
       }),
     ),
   );

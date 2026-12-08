@@ -401,6 +401,11 @@ export const update = (
       .pipe(Effect.mapError(lifecycleError));
   });
 
+/** True when an `add` or `update` result is a refusal or failure. */
+export const isFailure = (
+  result: Git.AddResult | Git.UpdateResult,
+): result is Git.LifecycleFailure => result.kind === 'refused' || result.kind === 'failed';
+
 /** One `update --all` row. */
 export interface UpdateAllEntry {
   readonly slug: string;

@@ -1,18 +1,12 @@
-import { Console, Effect, Option } from 'effect';
+import { Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import {
-  exitFailed,
-  optionalBoolean,
-  optionalString,
-  reportCommandResult,
-} from '@montflow/version/cli';
+import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import { optionalBoolean, optionalString } from '@montflow/version/cli';
+import * as Prompts from '../../modules/prompts/index.js';
 import { PromptStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
-
-const verboseFlag = optionalBoolean('verbose', 'Show per-item detail. Default is token-lean.');
 
 const nameArg = Argument.String('name').pipe(
   Argument.withDescription('Prompt name (the file slug).'),
@@ -36,6 +30,82 @@ const editFlags = {
   variables: variableFlag,
 };
 
+const raw = (text: string) =>
+  Effect.sync(() => {
+    process.stdout.write(`${text}\n`);
+  });
+
+const failed = (fix: string) => (message: string) => checkFailed(message, fix);
+
+const DOCTOR_OUTPUT = defineOutput({
+  skill: { type: 'string', description: 'Shipped skill name.' },
+  status: {
+    type: 'string',
+    description: 'ok, stale, mismatched, missing, installed, or repaired.',
+  },
+  detail: { type: 'string', description: 'Why the skill is in that status; empty when none.' },
+});
+
+const LIST_OUTPUT = defineOutput({
+  name: { type: 'string', description: 'Prompt name (the file slug).' },
+  warnings: { type: 'number', description: 'Warning-severity findings for the prompt.' },
+  description: { type: 'string', description: 'One-line summary.', verbose: true },
+  model: { type: 'string', description: 'Pinned model; empty when none.', verbose: true },
+  variables: { type: 'number', description: 'Declared variable count.', verbose: true },
+  required: { type: 'number', description: 'Required variable count.', verbose: true },
+});
+
+const INSPECT_OUTPUT = defineOutput({
+  variable: { type: 'string', description: 'Variable name.' },
+  type: { type: 'string', description: 'text, textarea, select, or confirm.' },
+  required: { type: 'boolean', description: 'The run cannot dispatch without a value.' },
+  default: { type: 'string', description: 'Value used when left blank; empty when none.' },
+  value: { type: 'string', description: 'Effective value given the supplied key=value pairs.' },
+  missing: { type: 'boolean', description: 'Required, with no value and no default.' },
+  prompt: { type: 'string', description: 'Prompt name.', verbose: true },
+  description: { type: 'string', description: 'Prompt description.', verbose: true },
+  model: { type: 'string', description: 'Pinned model; empty when none.', verbose: true },
+  skills: { type: 'string', description: 'Comma-separated skills the run loads.', verbose: true },
+});
+
+const VERIFY_OUTPUT = defineOutput({
+  prompt: { type: 'string', description: 'Prompt name.' },
+  severity: { type: 'string', description: 'error or warning.' },
+  field: { type: 'string', description: 'The prompt field the finding is about.' },
+  line: { type: 'number', description: 'Template line, or 0 when not about a line.' },
+  message: { type: 'string', description: 'What is wrong.' },
+  fix: { type: 'string', description: 'How to fix it; empty when none.' },
+  expected: {
+    type: 'string',
+    description: 'The variables JSON the template implies, on the first finding.',
+    verbose: true,
+  },
+});
+
+const SAVE_OUTPUT = defineOutput({
+  prompt: { type: 'string', description: 'Prompt name.' },
+  action: { type: 'string', description: 'created or saved.' },
+  variables: { type: 'number', description: 'Declared variable count.' },
+});
+
+const DELETE_OUTPUT = defineOutput({
+  prompt: { type: 'string', description: 'Prompt name.' },
+  action: { type: 'string', description: 'deleted.' },
+});
+
+const RAW_OUTPUT = defineOutput({});
+
+const findings = (name: string, result: Prompts.VerifyResult) =>
+  result.issues.map((found, index) => ({
+    prompt: name,
+    severity: found.severity ?? 'error',
+    field: found.field,
+    line: found.line ?? 0,
+    message: found.message,
+    fix: found.fix ?? '',
+    expected: index === 0 ? (result.expectedVariables ?? '') : '',
+  }));
+
 const BINARY_EXECUTE_INVOCATION = 'mf prompts execute';
 
 const BINARY_DOCTOR_INVOCATION = 'mf prompts doctor';
@@ -51,200 +121,315 @@ export const makeCommand = () => {
     Argument.withDescription('Variable values, as key=value pairs.'),
   );
 
-  const doctorCommand = Command.make(
+  const doctorCommand = defineCommand(
     'doctor',
     {
-      check: optionalBoolean(
-        'check',
-        'Report only; never write. Non-zero when the skills are unusable.',
-      ),
-      dir: dirFlag,
-      verbose: verboseFlag,
+      description: 'Install or verify the packaged prompt skills.',
+      output: DOCTOR_OUTPUT,
+      config: {
+        check: optionalBoolean(
+          'check',
+          'Report only; never write. Non-zero when the skills are unusable.',
+        ),
+        dir: dirFlag,
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const root = Option.getOrUndefined(config.dir) ?? process.cwd();
-        const result = yield* Engines.doctor(root, config.check, BINARY_DOCTOR_INVOCATION);
-        yield* Console.log(Renderers.doctor(result));
+        const root = Option.getOrUndefined(input.dir) ?? process.cwd();
 
-        if (!result.healthy) yield* exitFailed;
+        const result = yield* Engines.doctor(root, input.check, BINARY_DOCTOR_INVOCATION).pipe(
+          Effect.mapError(failed('mf prompts doctor')),
+        );
 
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(Command.withDescription('Install or verify the packaged prompt skills.'));
+        yield* respond(
+          DOCTOR_OUTPUT,
+          result.skills.map((skill) => ({
+            skill: skill.name,
+            status: skill.status,
+            detail: skill.detail ?? '',
+          })),
+          input.output,
+        );
 
-  const listCommand = Command.make(
-    'list',
-    {
-      dir: dirFlag,
-      status: optionalString(
-        'status',
-        'Keep only prompts whose file verifies (valid) or fails verification (invalid).',
-      ),
-      verbose: verboseFlag,
-    },
-    (config) =>
-      reportCommandResult(
-        Effect.gen(function* () {
-          const status = yield* Engines.resolveListStatus(Option.getOrUndefined(config.status));
-
-          return yield* Engines.list(scope(config.dir), { status });
-        }),
-        (prompts) =>
-          Renderers.list(prompts, {
-            verbose: config.verbose,
-            status: Option.getOrUndefined(config.status),
-          }),
-      ),
-  ).pipe(Command.withDescription('List stored prompt names.'));
-
-  const inspectCommand = Command.make(
-    'inspect',
-    { dir: dirFlag, name: nameArg, values: valuesArg },
-    (config) =>
-      reportCommandResult(Engines.inspect(scope(config.dir), config.name, config.values), (found) =>
-        Renderers.inspect(found.summary),
-      ),
-  ).pipe(
-    Command.withDescription(
-      'Show a prompt: description, model, skills, and a table of every variable.',
-    ),
+        if (!result.healthy) {
+          return yield* checkFailed(
+            `prompts skills are not usable (${result.status})`,
+            BINARY_DOCTOR_INVOCATION,
+          );
+        }
+      }),
   );
 
-  const executeCommand = Command.make(
-    'execute',
-    { dir: dirFlag, model: modelFlag, name: nameArg, values: valuesArg },
-    (config) =>
+  const listCommand = defineCommand(
+    'list',
+    {
+      description: 'List stored prompt names.',
+      output: LIST_OUTPUT,
+      config: {
+        dir: dirFlag,
+        status: optionalString(
+          'status',
+          'Keep only prompts whose file verifies (valid) or fails verification (invalid).',
+        ),
+      },
+    },
+    (input) =>
       Effect.gen(function* () {
+        const status = yield* Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
+          Effect.mapError((message) => usage(message, 'mf prompts list --status valid')),
+        );
+
+        const entries = yield* Engines.list(scope(input.dir), { status }).pipe(
+          Effect.mapError(failed('mf prompts list')),
+        );
+
+        return yield* respond(
+          LIST_OUTPUT,
+          entries.map(({ prompt, warningCount }) => ({
+            name: prompt.name,
+            warnings: warningCount,
+            description: prompt.description,
+            model: prompt.model,
+            variables: prompt.variables.length,
+            required: prompt.variables.filter((variable) => variable.required).length,
+          })),
+          input.output,
+        );
+      }),
+  );
+
+  const inspectCommand = defineCommand(
+    'inspect',
+    {
+      description: 'Show a prompt: one record per variable, with its type, default, and value.',
+      output: INSPECT_OUTPUT,
+      config: { dir: dirFlag, name: nameArg, values: valuesArg },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const { summary } = yield* Engines.inspect(scope(input.dir), input.name, input.values).pipe(
+          Effect.mapError(failed('mf prompts list')),
+        );
+
+        return yield* respond(
+          INSPECT_OUTPUT,
+          summary.variables.map((variable) => ({
+            variable: variable.name,
+            type: variable.type,
+            required: variable.required,
+            default: variable.default,
+            value: variable.value,
+            missing: summary.missing.includes(variable.name),
+            prompt: summary.name,
+            description: summary.description,
+            model: summary.model,
+            skills: summary.skills.join(','),
+          })),
+          input.output,
+        );
+      }),
+  );
+
+  const executeCommand = defineCommand(
+    'execute',
+    {
+      description:
+        'Validate and render a prompt for execution. Prints the rendered text raw; use /mf-prompts execute or the prompt_execute tool to run it.',
+      output: RAW_OUTPUT,
+      config: { dir: dirFlag, model: modelFlag, name: nameArg, values: valuesArg },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const fix = `mf prompts inspect ${input.name}`;
+
         const resolved = yield* Engines.plan(
           {
-            ...scope(config.dir),
-            model: Option.getOrUndefined(config.model),
-            values: config.values,
+            ...scope(input.dir),
+            model: Option.getOrUndefined(input.model),
+            values: input.values,
             invocation: BINARY_EXECUTE_INVOCATION,
             doctorInvocation: BINARY_DOCTOR_INVOCATION,
           },
-          config.name,
-        );
+          input.name,
+        ).pipe(Effect.mapError(failed(fix)));
 
-        if (!resolved.ok) {
-          return yield* reportCommandResult(Effect.fail(resolved.message), (text: string) => text);
-        }
+        if (!resolved.ok) return yield* checkFailed(resolved.message, fix);
 
-        yield* Console.log(`Rendered for ${resolved.model}:\n\n${resolved.text}`);
-
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(
-    Command.withDescription(
-      'Validate and render a prompt for execution. Prints the rendered text; use /mf-prompts execute or the prompt_execute tool to run it.',
-    ),
+        return yield* raw(`Rendered for ${resolved.model}:\n\n${resolved.text}`);
+      }),
   );
 
-  const showCommand = Command.make('show', { dir: dirFlag, name: nameArg }, (config) =>
-    reportCommandResult(Engines.load(scope(config.dir), config.name), Renderers.show),
-  ).pipe(Command.withDescription('Print a prompt raw template.'));
+  const showCommand = defineCommand(
+    'show',
+    {
+      description: 'Print a prompt raw template.',
+      output: RAW_OUTPUT,
+      config: { dir: dirFlag, name: nameArg },
+    },
+    (input) =>
+      Engines.load(scope(input.dir), input.name).pipe(
+        Effect.mapError(failed('mf prompts list')),
+        Effect.flatMap((prompt) =>
+          raw(
+            prompt.template === ''
+              ? `(prompt '${prompt.name}' has an empty template)`
+              : prompt.template,
+          ),
+        ),
+      ),
+  );
 
-  const verifyCommand = Command.make(
+  const verifyCommand = defineCommand(
     'verify',
     {
-      dir: dirFlag,
-      name: Argument.String('name').pipe(
-        Argument.withDescription('Prompt name. Omit to verify every prompt.'),
-        Argument.optional,
-      ),
-      all: optionalBoolean('all', 'Verify every prompt in the store.'),
-      verbose: verboseFlag,
-      strict: optionalBoolean(
-        'strict',
-        'Treat unresolved skill references as errors instead of warnings.',
-      ),
+      description: 'Mechanically verify one or every prompt file. Non-zero when any fails.',
+      output: VERIFY_OUTPUT,
+      config: {
+        dir: dirFlag,
+        name: Argument.String('name').pipe(
+          Argument.withDescription('Prompt name. Omit to verify every prompt.'),
+          Argument.optional,
+        ),
+        all: optionalBoolean('all', 'Verify every prompt in the store.'),
+        strict: optionalBoolean(
+          'strict',
+          'Treat unresolved skill references as errors instead of warnings.',
+        ),
+      },
     },
-    (config) =>
+    (input) =>
       Effect.gen(function* () {
-        const name = Option.getOrUndefined(config.name);
+        const name = Option.getOrUndefined(input.name);
 
-        if (config.all || name === undefined) {
-          const all = yield* Engines.verifyAll(scope(config.dir), { strict: config.strict });
-          yield* Console.log(Renderers.verifyAll(all, { verbose: config.verbose }));
+        if (input.all || name === undefined) {
+          const all = yield* Engines.verifyAll(scope(input.dir), { strict: input.strict }).pipe(
+            Effect.mapError(failed('mf prompts list')),
+          );
 
-          if (all.entries.some((entry) => !entry.result.valid)) yield* exitFailed;
+          yield* respond(
+            VERIFY_OUTPUT,
+            all.entries.flatMap((entry) => findings(entry.name, entry.result)),
+            input.output,
+          );
 
-          return yield* Effect.void;
+          const invalid = all.entries.filter((entry) => !entry.result.valid);
+
+          if (invalid.length > 0) {
+            return yield* checkFailed(
+              `${invalid.length} of ${all.entries.length} prompts failed verification`,
+              `mf prompts verify ${invalid[0]?.name ?? '--all'}`,
+            );
+          }
+
+          return;
         }
 
-        const result = yield* Engines.verify(scope(config.dir), name, { strict: config.strict });
-        yield* Console.log(Renderers.verify(name, result, { verbose: config.verbose }));
+        const result = yield* Engines.verify(scope(input.dir), name, {
+          strict: input.strict,
+        }).pipe(Effect.mapError(failed('mf prompts list')));
 
-        if (!result.valid) yield* exitFailed;
+        yield* respond(VERIFY_OUTPUT, findings(name, result), input.output);
 
-        return yield* Effect.void;
-      }).pipe(Effect.catch((message) => Console.log(message).pipe(Effect.andThen(exitFailed)))),
-  ).pipe(
-    Command.withDescription(
-      'Mechanically verify one or every prompt file. Non-zero when any fails.',
-    ),
+        if (!result.valid) {
+          return yield* checkFailed(`'${name}' failed verification`, `mf prompts verify ${name}`);
+        }
+      }),
   );
 
-  const renderCommand = Command.make(
+  const renderCommand = defineCommand(
     'render',
-    { dir: dirFlag, name: nameArg, values: valuesArg },
-    (config) =>
-      reportCommandResult(
-        Engines.render(scope(config.dir), config.name, config.values),
-        (text) => text,
+    {
+      description: 'Render a prompt to text without running an agent. Prints the text raw.',
+      output: RAW_OUTPUT,
+      config: { dir: dirFlag, name: nameArg, values: valuesArg },
+    },
+    (input) =>
+      Engines.render(scope(input.dir), input.name, input.values).pipe(
+        Effect.mapError(failed(`mf prompts inspect ${input.name}`)),
+        Effect.flatMap(raw),
       ),
-  ).pipe(Command.withDescription('Render a prompt to text without running an agent.'));
+  );
 
-  const createCommand = Command.make(
+  const createCommand = defineCommand(
     'create',
     {
-      ...editFlags,
-      name: nameArg,
-      template: Flag.String('template').pipe(Flag.withDescription('Prompt text. Required.')),
+      description: 'Create a prompt file.',
+      output: SAVE_OUTPUT,
+      config: {
+        ...editFlags,
+        name: nameArg,
+        template: Flag.String('template').pipe(Flag.withDescription('Prompt text. Required.')),
+      },
     },
-    (config) =>
-      reportCommandResult(
-        Engines.create({
-          ...scope(config.dir),
-          name: config.name,
-          template: config.template,
-          description: Option.getOrUndefined(config.description),
-          model: Option.getOrUndefined(config.model),
-          skills: Engines.variableFlag(Option.getOrUndefined(config.skills)),
-          variables: Engines.variableFlag(Option.getOrUndefined(config.variables)),
-        }),
-        Renderers.created,
+    (input) =>
+      Engines.create({
+        ...scope(input.dir),
+        name: input.name,
+        template: input.template,
+        description: Option.getOrUndefined(input.description),
+        model: Option.getOrUndefined(input.model),
+        skills: Engines.variableFlag(Option.getOrUndefined(input.skills)),
+        variables: Engines.variableFlag(Option.getOrUndefined(input.variables)),
+      }).pipe(
+        Effect.mapError(failed('mf prompts create --help')),
+        Effect.flatMap((prompt) =>
+          respond(
+            SAVE_OUTPUT,
+            [{ prompt: prompt.name, action: 'created', variables: prompt.variables.length }],
+            input.output,
+          ),
+        ),
       ),
-  ).pipe(Command.withDescription('Create a prompt file.'));
+  );
 
-  const modifyCommand = Command.make(
+  const modifyCommand = defineCommand(
     'modify',
     {
-      ...editFlags,
-      name: nameArg,
-      template: optionalString('template', 'Replacement prompt text. Omit to keep it.'),
+      description: 'Update a prompt file in place.',
+      output: SAVE_OUTPUT,
+      config: {
+        ...editFlags,
+        name: nameArg,
+        template: optionalString('template', 'Replacement prompt text. Omit to keep it.'),
+      },
     },
-    (config) =>
-      reportCommandResult(
-        Engines.modify({
-          ...scope(config.dir),
-          name: config.name,
-          template: Option.getOrUndefined(config.template),
-          description: Option.getOrUndefined(config.description),
-          model: Option.getOrUndefined(config.model),
-          skills: Engines.variableFlag(Option.getOrUndefined(config.skills)),
-          variables: Engines.variableFlag(Option.getOrUndefined(config.variables)),
-        }),
-        Renderers.saved,
+    (input) =>
+      Engines.modify({
+        ...scope(input.dir),
+        name: input.name,
+        template: Option.getOrUndefined(input.template),
+        description: Option.getOrUndefined(input.description),
+        model: Option.getOrUndefined(input.model),
+        skills: Engines.variableFlag(Option.getOrUndefined(input.skills)),
+        variables: Engines.variableFlag(Option.getOrUndefined(input.variables)),
+      }).pipe(
+        Effect.mapError(failed('mf prompts list')),
+        Effect.flatMap((prompt) =>
+          respond(
+            SAVE_OUTPUT,
+            [{ prompt: prompt.name, action: 'saved', variables: prompt.variables.length }],
+            input.output,
+          ),
+        ),
       ),
-  ).pipe(Command.withDescription('Update a prompt file in place.'));
+  );
 
-  const deleteCommand = Command.make('delete', { dir: dirFlag, name: nameArg }, (config) =>
-    reportCommandResult(Engines.remove(scope(config.dir), config.name), () =>
-      Renderers.deleted(config.name),
-    ),
-  ).pipe(Command.withDescription('Delete a prompt file.'));
+  const deleteCommand = defineCommand(
+    'delete',
+    {
+      description: 'Delete a prompt file.',
+      output: DELETE_OUTPUT,
+      config: { dir: dirFlag, name: nameArg },
+    },
+    (input) =>
+      Engines.remove(scope(input.dir), input.name).pipe(
+        Effect.mapError(failed('mf prompts list')),
+        Effect.flatMap(() =>
+          respond(DELETE_OUTPUT, [{ prompt: input.name, action: 'deleted' }], input.output),
+        ),
+      ),
+  );
 
   return Command.make('prompts').pipe(
     Command.withDescription(

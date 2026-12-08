@@ -1,0 +1,37 @@
+{
+  "agent": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-references-conformance/verify"],
+    "exitCode": 0,
+    "stdout": "path=.agents/@montflow/references/alpha/REFERENCE.md status=ok field=\"\" message=\"\" fix=\"\"\npath=packages/mf-references/skills/mf-references-add/SKILL.md status=ok field=\"\" message=\"\" fix=\"\"\npath=packages/mf-references/skills/mf-references-find/SKILL.md status=ok field=\"\" message=\"\" fix=\"\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "verify",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/verify",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "path=.agents/@montflow/references/alpha/REFERENCE.md status=ok field=\"\" message=\"\" fix=\"\"\npath=packages/mf-references/skills/mf-references-add/SKILL.md status=ok field=\"\" message=\"\" fix=\"\"\npath=packages/mf-references/skills/mf-references-find/SKILL.md status=ok field=\"\" message=\"\" fix=\"\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-references-conformance/verify", "--json"],
+    "exitCode": 0,
+    "stdout": "[{\"path\":\".agents/@montflow/references/alpha/REFERENCE.md\",\"status\":\"ok\",\"field\":\"\",\"message\":\"\",\"fix\":\"\"},{\"path\":\"packages/mf-references/skills/mf-references-add/SKILL.md\",\"status\":\"ok\",\"field\":\"\",\"message\":\"\",\"fix\":\"\"},{\"path\":\"packages/mf-references/skills/mf-references-find/SKILL.md\",\"status\":\"ok\",\"field\":\"\",\"message\":\"\",\"fix\":\"\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-references-conformance/verify", "--human"],
+    "exitCode": 0,
+    "stdout": "PATH                                                 STATUS  FIELD  MESSAGE  FIX\n---------------------------------------------------  ------  -----  -------  ---\n.agents/@montflow/references/alpha/REFERENCE.md      ok\npackages/mf-references/skills/mf-references-add/SK…  ok\npackages/mf-references/skills/mf-references-find/S…  ok\n3 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": ["verify", "--dir", "node_modules/.cache/mf-references-conformance/verify", "--count"],
+    "exitCode": 0,
+    "stdout": "3\n",
+    "stderr": ""
+  }
+}

@@ -3,7 +3,6 @@ import * as Vitest from '@effect/vitest';
 import { Effect, Layer, Schema } from 'effect';
 import * as Cli from '../index.js';
 import * as Engines from '../engines.apps.module.js';
-import * as Renderers from '../renderers.apps.module.js';
 import * as Prompts from '../../../modules/prompts/index.js';
 import { PromptStore } from '../../../services/index.js';
 
@@ -121,17 +120,5 @@ Vitest.describe('Cli.parseCliArgs list status', () => {
 
   Vitest.it('falls back to Help for an unknown flag', () => {
     Vitest.expect(Cli.parseCliArgs('list --bogus')).toStrictEqual({ kind: 'Help' });
-  });
-});
-
-Vitest.describe('Renderers.list empty messages', () => {
-  Vitest.it('points at create when the store is empty', () => {
-    Vitest.expect(Renderers.list([])).toContain('No prompts yet');
-  });
-
-  Vitest.it('names the filter when nothing matches', () => {
-    Vitest.expect(Renderers.list([], { verbose: false, status: 'invalid' })).toBe(
-      "No prompts with status 'invalid'.",
-    );
   });
 });

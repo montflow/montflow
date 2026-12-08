@@ -1,0 +1,86 @@
+{
+  "agent": {
+    "args": [
+      "report",
+      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "--out",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--no-images",
+      "--fields",
+      "images,reason,events,problems,next",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/report"
+    ],
+    "exitCode": 0,
+    "stdout": "images=skipped reason=--no-images events=72 problems=0 next=\"link the HTML in your reply; pass --browser to get the PNG and PDF\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "report",
+      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "--out",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--no-images",
+      "--fields",
+      "images,reason,events,problems,next",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "images=skipped reason=--no-images events=72 problems=0 next=\"link the HTML in your reply; pass --browser to get the PNG and PDF\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "report",
+      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "--out",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--no-images",
+      "--fields",
+      "images,reason,events,problems,next",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"images\":\"skipped\",\"reason\":\"--no-images\",\"events\":72,\"problems\":0,\"next\":\"link the HTML in your reply; pass --browser to get the PNG and PDF\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "report",
+      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "--out",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--no-images",
+      "--fields",
+      "images,reason,events,problems,next",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "IMAGES   REASON       EVENTS  PROBLEMS  NEXT\n-------  -----------  ------  --------  ----------------------------------------\nskipped  --no-images  72      0         link the HTML in your reply; pass --bro…\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "report",
+      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "--out",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--no-images",
+      "--fields",
+      "images,reason,events,problems,next",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/report",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

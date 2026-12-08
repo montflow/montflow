@@ -24,7 +24,7 @@ this engine; neither front end owns a domain rule.
 
 - **Outcomes are per skill** — `added`, `updated`, `unchanged`, `skipped`
   (internal) — each carrying `name`, `source`, `target`, and a per-file status
-  list for a `--verbose` renderer.
+  list behind the verbose-only `files` field.
 - **Only bytes that differ are written.** A current skill is never rewritten,
   which is what makes sync idempotent.
 - **One skill is all or nothing.** Every changed file is staged as a sibling
@@ -64,7 +64,7 @@ this engine; neither front end owns a domain rule.
 
 ## Does not belong here
 
-- Flag parsing, output, and `--verbose` rendering — `../cli` (B002)
+- Flag parsing and output records — `../cli` (B002)
 - The `SKILL.md` grammar and file store — `../../modules/skill`,
   `../../modules/skill-store`
 - Doctor's packaged-skill install/repair path — `../doctor`

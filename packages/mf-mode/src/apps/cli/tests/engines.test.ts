@@ -4,7 +4,7 @@ import { Cause, Effect, Exit, Layer, Path, Schema } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import type * as Dispatch from '../../../modules/dispatch/index.js';
 import { Host } from '../../../services/index.js';
-import { Engines, Renderers } from '../index.js';
+import { Engines, Records } from '../index.js';
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
@@ -30,21 +30,23 @@ Vitest.describe('roles engines', () => {
       const path = yield* Path.Path;
       const root = yield* freshRoot();
       const before = yield* Engines.show(root);
-      Vitest.expect(Renderers.show(before).split('\n')).toContain('bug-fix: default');
+      Vitest.expect(Records.roleRows(before)).toContainEqual({ role: 'bug-fix', seats: 'default' });
 
       yield* Engines.set(root, 'bug-fix', ['claude-code:opus:xhigh,codex:gpt-5.5:high']);
       const after = yield* Engines.show(root);
-      Vitest.expect(Renderers.show(after).split('\n')).toContain(
-        'bug-fix: claude-code:opus:xhigh,codex:gpt-5.5:high',
-      );
+      Vitest.expect(Records.roleRows(after)).toContainEqual({
+        role: 'bug-fix',
+        seats: 'claude-code:opus:xhigh,codex:gpt-5.5:high',
+      });
       Vitest.expect(
         yield* fs.readFileString(path.join(root, '.agents/@montflow/mode/.gitignore')),
       ).toBe('roles.json\n');
 
       yield* Engines.unset(root, 'bug-fix');
-      Vitest.expect(Renderers.show(yield* Engines.show(root)).split('\n')).toContain(
-        'bug-fix: default',
-      );
+      Vitest.expect(Records.roleRows(yield* Engines.show(root))).toContainEqual({
+        role: 'bug-fix',
+        seats: 'default',
+      });
     }).pipe(Effect.provide(layer({}))),
   );
 
@@ -75,9 +77,14 @@ Vitest.describe('roles engines', () => {
       const path = yield* Path.Path;
       const root = yield* freshRoot();
       const empty = yield* Engines.verify(root);
-      Vitest.expect(Renderers.verify(empty)).toMatch(
-        /^no-file path=.*\nsummary issues=0 warnings=0$/,
-      );
+      Vitest.expect(Records.rolesVerifyRows(empty)).toEqual([
+        {
+          level: 'info',
+          path: empty.path,
+          message: 'No roles file: every role uses its defaults.',
+          fix: '',
+        },
+      ]);
 
       const dir = path.join(root, '.agents/@montflow/mode');
       yield* fs.makeDirectory(dir, { recursive: true });
@@ -90,14 +97,16 @@ Vitest.describe('roles engines', () => {
       );
       const report = yield* Engines.verify(root);
       Vitest.expect(report.errorCount).toBe(1);
-      Vitest.expect(Renderers.verify(report)).toContain('error [roles.feature[1][1].model]');
+      Vitest.expect(Records.rolesVerifyRows(report)).toContainEqual(
+        Vitest.expect.objectContaining({ level: 'error', path: 'roles.feature[1][1].model' }),
+      );
       Vitest.expect(
         failure(yield* Effect.exit(Engines.resolve(root, 'feature', 'claude-code'))),
       ).toContain('mf mode roles verify');
     }).pipe(Effect.provide(layer({}))),
   );
 
-  Vitest.it.effect('resolve renders one actionable line per seat', () =>
+  Vitest.it.effect('resolve gives one actionable record per seat', () =>
     Effect.gen(function* () {
       const root = yield* freshRoot();
       yield* Engines.set(root, 'interrogate-reviewers', [
@@ -106,19 +115,47 @@ Vitest.describe('roles engines', () => {
         'pi:google/gemini-4-neon',
       ]);
       const resolution = yield* Engines.resolve(root, 'interrogate-reviewers', undefined);
-      Vitest.expect(Renderers.resolve(resolution).split('\n')).toEqual([
-        'role=interrogate-reviewers source=set current=claude-code seats=3',
-        'seat=1 run=native harness=claude-code model=fable effort=high next="spawn with your subagent tool on this model and effort"',
-        'seat=2 run=dispatch harness=codex model=gpt-5.5 effort=high next="mf mode dispatch interrogate-reviewers --seat 2 --brief <file>"',
-        'seat=3 run=dropped skipped="pi:google/gemini-4-neon (pi not installed)" next="skip this seat and say so"',
+      const head = { role: 'interrogate-reviewers', source: 'set', current: 'claude-code' };
+      Vitest.expect(Records.resolveRows(resolution)).toEqual([
+        {
+          ...head,
+          seat: 1,
+          run: 'native',
+          harness: 'claude-code',
+          model: 'fable',
+          effort: 'high',
+          skipped: '',
+          next: 'spawn with your subagent tool on this model and effort',
+        },
+        {
+          ...head,
+          seat: 2,
+          run: 'dispatch',
+          harness: 'codex',
+          model: 'gpt-5.5',
+          effort: 'high',
+          skipped: 'pi:openai/gpt-5.5 (pi not installed)',
+          next: 'mf mode dispatch interrogate-reviewers --seat 2 --brief <file>',
+        },
+        {
+          ...head,
+          seat: 3,
+          run: 'dropped',
+          harness: '',
+          model: '',
+          effort: '',
+          skipped: 'pi:google/gemini-4-neon (pi not installed)',
+          next: 'skip this seat and say so',
+        },
       ]);
-      const unset = yield* Engines.resolve(root, 'feature', undefined);
-      Vitest.expect(Renderers.resolve(unset)).toContain('source=default');
-      Vitest.expect(Renderers.resolve(unset)).toContain('model=default');
-      const orchestrator = yield* Engines.resolve(root, 'orchestrator', undefined);
-      Vitest.expect(Renderers.resolve(orchestrator)).toContain(
-        'next="mf mode workspace spawn launches it"',
+      const [unset] = Records.resolveRows(yield* Engines.resolve(root, 'feature', undefined));
+      Vitest.expect(unset).toMatchObject({ source: 'default', model: 'default' });
+
+      const [orchestrator] = Records.resolveRows(
+        yield* Engines.resolve(root, 'orchestrator', undefined),
       );
+
+      Vitest.expect(orchestrator?.next).toBe('mf mode workspace spawn launches it');
     }).pipe(Effect.provide(layer({ env: { CLAUDECODE: '1' }, installed: ['codex'] }))),
   );
 

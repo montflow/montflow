@@ -289,7 +289,7 @@ Vitest.describe('relative paths resolve against the session directory', () => {
             // sync reads the session checkout, not the host one.
             const synced = recorder();
             yield* Slash.run('sync --source . --target .', synced.ui, session);
-            Vitest.expect(synced.messages.join('\n')).toContain('Unchanged');
+            Vitest.expect(synced.messages.join('\n')).toContain('outcome=unchanged');
             Vitest.expect(synced.messages.join('\n')).not.toContain('hostonly');
             Vitest.expect(yield* pathExists(yield* join(sessionStore, 'hostonly'))).toBe(false);
           }).pipe(
@@ -332,7 +332,7 @@ Vitest.describe('effect/cli lexer parity', () => {
               sandbox.workspace,
             ]);
 
-            Vitest.expect(binary.status).toBe(1);
+            Vitest.expect(binary.status).toBe(2);
 
             if (value === '-x') {
               Vitest.expect(binary.stdout).toContain('Missing value for flag --description');
@@ -462,7 +462,7 @@ Vitest.describe('flag parity with the binary', () => {
           const target = yield* join(sandbox.workspace, '.agents', 'skills', 'alpha');
 
           const binary = yield* runBinary(['delete', 'alpha', '--dir']);
-          Vitest.expect(binary.status).toBe(1);
+          Vitest.expect(binary.status).toBe(2);
           Vitest.expect(binary.stdout).toContain('Missing value for flag --dir');
 
           const slash = yield* Slash.run(

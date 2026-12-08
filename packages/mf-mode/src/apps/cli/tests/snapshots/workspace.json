@@ -1,0 +1,37 @@
+{
+  "agent": {
+    "args": ["workspace", "--dir", "node_modules/.cache/mf-mode-conformance/workspace"],
+    "exitCode": 0,
+    "stdout": "domain=workspace provider=herdr-tui label=\"Herdr TUI (herdr)\" scope=repo slot=workspace.open kind=builtin preset=herdr-tui script=\"\" target=herdr status=missing-binary detail=\"herdr not on PATH\"\ndomain=workspace provider=herdr-tui label=\"Herdr TUI (herdr)\" scope=repo slot=agent.spawn kind=builtin preset=herdr-tui script=\"\" target=herdr status=missing-binary detail=\"herdr not on PATH\"\ndomain=workspace provider=herdr-tui label=\"Herdr TUI (herdr)\" scope=repo slot=workspace.close kind=builtin preset=herdr-tui script=\"\" target=herdr status=missing-binary detail=\"herdr not on PATH\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "workspace",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/workspace",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "domain=workspace provider=herdr-tui label=\"Herdr TUI (herdr)\" scope=repo slot=workspace.open kind=builtin preset=herdr-tui script=\"\" target=herdr status=missing-binary detail=\"herdr not on PATH\" source=\"preset:herdr-tui (node_modules/.cache/mf-mode-conformance/workspace/.agents/@montflow/mode/workspace.json)\"\ndomain=workspace provider=herdr-tui label=\"Herdr TUI (herdr)\" scope=repo slot=agent.spawn kind=builtin preset=herdr-tui script=\"\" target=herdr status=missing-binary detail=\"herdr not on PATH\" source=\"preset:herdr-tui (node_modules/.cache/mf-mode-conformance/workspace/.agents/@montflow/mode/workspace.json)\"\ndomain=workspace provider=herdr-tui label=\"Herdr TUI (herdr)\" scope=repo slot=workspace.close kind=builtin preset=herdr-tui script=\"\" target=herdr status=missing-binary detail=\"herdr not on PATH\" source=\"preset:herdr-tui (node_modules/.cache/mf-mode-conformance/workspace/.agents/@montflow/mode/workspace.json)\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": ["workspace", "--dir", "node_modules/.cache/mf-mode-conformance/workspace", "--json"],
+    "exitCode": 0,
+    "stdout": "[{\"domain\":\"workspace\",\"provider\":\"herdr-tui\",\"label\":\"Herdr TUI (herdr)\",\"scope\":\"repo\",\"slot\":\"workspace.open\",\"kind\":\"builtin\",\"preset\":\"herdr-tui\",\"script\":\"\",\"target\":\"herdr\",\"status\":\"missing-binary\",\"detail\":\"herdr not on PATH\"},{\"domain\":\"workspace\",\"provider\":\"herdr-tui\",\"label\":\"Herdr TUI (herdr)\",\"scope\":\"repo\",\"slot\":\"agent.spawn\",\"kind\":\"builtin\",\"preset\":\"herdr-tui\",\"script\":\"\",\"target\":\"herdr\",\"status\":\"missing-binary\",\"detail\":\"herdr not on PATH\"},{\"domain\":\"workspace\",\"provider\":\"herdr-tui\",\"label\":\"Herdr TUI (herdr)\",\"scope\":\"repo\",\"slot\":\"workspace.close\",\"kind\":\"builtin\",\"preset\":\"herdr-tui\",\"script\":\"\",\"target\":\"herdr\",\"status\":\"missing-binary\",\"detail\":\"herdr not on PATH\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": ["workspace", "--dir", "node_modules/.cache/mf-mode-conformance/workspace", "--human"],
+    "exitCode": 0,
+    "stdout": "DOMA…  PROV…  LABEL  SCOPE  SLOT   KIND   PRESET  SCRIPT  TARGET  STATUS  DETAIL\n-----  -----  -----  -----  -----  -----  ------  ------  ------  ------  ------\nwork…  herd…  Herd…  repo   work…  buil…  herdr…          herdr   missi…  herdr…\nwork…  herd…  Herd…  repo   agen…  buil…  herdr…          herdr   missi…  herdr…\nwork…  herd…  Herd…  repo   work…  buil…  herdr…          herdr   missi…  herdr…\n3 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": ["workspace", "--dir", "node_modules/.cache/mf-mode-conformance/workspace", "--count"],
+    "exitCode": 0,
+    "stdout": "3\n",
+    "stderr": ""
+  }
+}

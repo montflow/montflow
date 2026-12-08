@@ -20,7 +20,7 @@ const REPO = Effect.fnUntraced(function* () {
   return path.resolve(import.meta.dirname, '../../../../../..');
 });
 
-/** Runs the real binary with the harness markers cleared, and captures its exit status and stdout. */
+/** Runs the real binary with the harness markers cleared, and captures its exit status, stdout, and stderr. */
 const run = Effect.fnUntraced(function* (
   args: ReadonlyArray<string>,
   env: Record<string, string> = {},
@@ -51,16 +51,20 @@ const run = Effect.fnUntraced(function* (
       },
       stdin: 'ignore',
       stdout: 'pipe',
-      stderr: 'ignore',
+      stderr: 'pipe',
     }),
   );
 
-  const [stdout, status] = yield* Effect.all(
-    [child.stdout.pipe(Stream.decodeText(), Stream.mkString), child.exitCode],
+  const [stdout, stderr, status] = yield* Effect.all(
+    [
+      child.stdout.pipe(Stream.decodeText(), Stream.mkString),
+      child.stderr.pipe(Stream.decodeText(), Stream.mkString),
+      child.exitCode,
+    ],
     { concurrency: 'unbounded' },
   );
 
-  return { status, stdout };
+  return { status, stdout, stderr };
 }, Effect.scoped);
 
 /** Every Markdown file under a directory, recursively. */
@@ -275,7 +279,7 @@ Vitest.describe('mf mode through the CLI', () => {
         const env = { XDG_CONFIG_HOME: xdg };
         const halted = yield* run(['workspace', 'resolve', '--dir', root], env);
         Vitest.expect(halted.status).toBe(1);
-        Vitest.expect(halted.stdout).toContain('HALT:');
+        Vitest.expect(halted.stderr).toContain('HALT:');
 
         const globalConfig = path.join(xdg, 'montflow/workspace.json');
         yield* fs.makeDirectory(path.dirname(globalConfig), { recursive: true });
@@ -294,7 +298,7 @@ Vitest.describe('mf mode through the CLI', () => {
         );
 
         Vitest.expect(badName.status).toBe(1);
-        Vitest.expect(badName.stdout).toContain("Invalid workspace name 'feat/demo'");
+        Vitest.expect(badName.stderr).toContain("Invalid workspace name 'feat/demo'");
 
         const dryOpen = yield* run(
           ['workspace', 'open', '--cwd', root, '--name', '52/demo', '--dry-run', '--dir', root],
@@ -346,7 +350,7 @@ Vitest.describe('mf mode through the CLI', () => {
         ])).status,
       ).toBe(0);
       Vitest.expect((yield* run(['roles', '--dir', root])).stdout).toContain(
-        'feature: claude-code:opus:xhigh,codex:gpt-5.5:high',
+        'role=feature seats=claude-code:opus:xhigh,codex:gpt-5.5:high',
       );
 
       Vitest.expect((yield* run(['roles', 'resolve', 'feature', '--dir', root])).status).toBe(1);
@@ -361,7 +365,7 @@ Vitest.describe('mf mode through the CLI', () => {
         root,
       ]);
 
-      Vitest.expect(fromCodex.stdout).toMatch(/^seat=1 run=(dispatch|native|dropped) /m);
+      Vitest.expect(fromCodex.stdout).toMatch(/ seat=1 run=(dispatch|native|dropped) /);
 
       const native = yield* run(['roles', 'resolve', 'feature', '--dir', root], {
         MF_MODE_HARNESS: 'claude-code',
@@ -389,10 +393,10 @@ Vitest.describe('mf mode through the CLI', () => {
       );
 
       Vitest.expect(refused.status).toBe(1);
-      Vitest.expect(refused.stdout).toContain('runs natively on claude-code');
+      Vitest.expect(refused.stderr).toContain('runs natively on claude-code');
 
-      Vitest.expect((yield* run(['roles', 'verify', '--dir', root])).stdout.trim()).toBe(
-        'summary issues=0 warnings=0',
+      Vitest.expect((yield* run(['roles', 'verify', '--dir', root])).stdout.trim()).toMatch(
+        /^level=ok path=\S+ message="no issues" fix=""$/,
       );
     }).pipe(Effect.provide(NodeServices.layer)),
   );

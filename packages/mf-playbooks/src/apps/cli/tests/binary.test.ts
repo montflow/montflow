@@ -143,9 +143,9 @@ Vitest.describe('mf playbooks through the CLI', () => {
         Vitest.expect(list.status).toBe(0);
         Vitest.expect(list.stdout.trim()).toBe(
           [
-            'alpha: First playbook.',
-            'beta: Second playbook. source=extension extends=beta',
-            'gamma: Third playbook.',
+            'name=alpha description="First playbook." source=shipped',
+            'name=beta description="Second playbook." source="extension extends=beta"',
+            'name=gamma description="Third playbook." source=shipped',
           ].join('\n'),
         );
       }),
@@ -222,8 +222,10 @@ Vitest.describe('mf playbooks through the CLI', () => {
           // Principles not installed -> warning only, exit code 0!
           const lazyVerify = yield* run(['verify', '--all', '--dir', root]);
           Vitest.expect(lazyVerify.status).toBe(0);
-          Vitest.expect(lazyVerify.stdout).toContain('warn alpha [principles]');
-          Vitest.expect(lazyVerify.stdout).toContain('summary entries=2 issues=0 warnings=1');
+          Vitest.expect(lazyVerify.stdout).toContain('level=warn name=alpha field=principles');
+          Vitest.expect(
+            (yield* run(['verify', '--all', '--dir', root, '--count'])).stdout.trim(),
+          ).toBe('1');
 
           // Once principles store exists, missing principle fails with exit code 1.
           yield* fs.makeDirectory(path.join(root, '.agents', '@montflow', 'principles'), {
@@ -231,7 +233,7 @@ Vitest.describe('mf playbooks through the CLI', () => {
           });
           const strictVerify = yield* run(['verify', '--all', '--dir', root]);
           Vitest.expect(strictVerify.status).toBe(1);
-          Vitest.expect(strictVerify.stdout).toContain("error alpha [principles] Principle 'p1'");
+          Vitest.expect(strictVerify.stdout).toContain('level=error name=alpha field=principles');
 
           // Install the principle -> passes cleanly.
           yield* put(root, ['.agents', '@montflow', 'principles', 'p1'], 'PRINCIPLE.md', 'x');
@@ -257,7 +259,7 @@ Vitest.describe('mf playbooks through the CLI', () => {
           );
           const kindVerify = yield* run(['verify', 'bad-kind', '--dir', root]);
           Vitest.expect(kindVerify.status).toBe(1);
-          Vitest.expect(kindVerify.stdout).toContain('error bad-kind [kind]');
+          Vitest.expect(kindVerify.stdout).toContain('level=error name=bad-kind field=kind');
         }),
       ),
   );

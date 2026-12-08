@@ -14,8 +14,10 @@ can drive them mechanically (e.g. from a script or a tool call).
   for `list --status valid|invalid`. Structured in, data out: no argv, no
   output. `verifyAll` also checks each profile's declared skills through
   [`SkillCheck`](../../modules/skill-check/CONTEXT.md)
-- `renderers.apps.module.ts` — pure `data -> text`
-- `command.apps.module.ts` — the domain command tree loaded by `apps/cli`
+- `command.apps.module.ts` — the domain command tree loaded by `apps/cli`.
+  Each command declares its fields with `defineOutput` and prints through
+  `respond`, so output follows the [output contract](../../../../mf-cli/CONTRACT.md):
+  `key=value` records by default; `show` prints the profile document raw
 - `cli.apps.module.ts` — the `/mf-profiles-cli` parser, `run`, and `register`;
   a hand-rolled parser because the slash command passes one argument string, not an argv array
 
@@ -27,9 +29,9 @@ can drive them mechanically (e.g. from a script or a tool call).
 - **`--dir` is the workspace root**, not the profiles directory: the store is
   always `<root>/.agents/@montflow/profiles`, and the skills check reads
   `<root>/.agents/skills`. Default is the working directory.
-- **A non-zero exit is set inside the handler** via `exitFailed`, not by failing
-  the handler; `Command.run` would otherwise print a second error report.
-  `process.exitCode` rather than `process.exit` leaves stdout to flush when piped.
+- **A failure is `checkFailed(message, fix)` (exit 1) or `usage(message, fix)`
+  (exit 2).** The contract writes `error: <message>` and `fix: <command>` to
+  stderr, so stdout stays parseable.
 
 ## Does not belong here
 

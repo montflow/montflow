@@ -60,9 +60,9 @@ Every verb has a single-artifact form run from the workspace root:
 bun run --cwd apps/cli cli references verify <slug> --dir $PWD
 ```
 
-`--dir` is the **workspace root**, not the store. The agent default is compact
-and stable; `--human` renders readable tables and `--verbose` adds detail, and
-the two compose. Whole-store forms (`verify --all`, `sync --all`) belong to CI
+`--dir` is the **workspace root**, not the store. The agent default is one
+`key=value` record per line; the global `--human` renders a table, `--verbose`
+adds fields, `--json` prints an array, and `--count` prints the total. Whole-store forms (`verify --all`, `sync --all`) belong to CI
 and explicit requests, not to a one-artifact edit.
 
 Inside OpenCode, the slash form is `/mf-references …`; from a shell it is

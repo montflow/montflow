@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Path, Schema } from 'effect';
+import * as Profiles from '../../modules/profiles/index.js';
 import { ProfileStore } from '../../services/index.js';
 import * as Interactive from '../interactive/index.js';
 import {
@@ -8,13 +9,14 @@ import {
   filterByStatus,
   list,
   modify,
+  profileDocument,
   remove,
   resolveListStatus,
   show,
   verifyAll,
   type ProfileFields,
+  type ProfileListEntry,
 } from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
 
 export { LIST_STATUSES, resolveListStatus };
 
@@ -37,6 +39,34 @@ export const COMMAND_DESCRIPTION =
 /** Usage line notified by the `help` action. */
 export const USAGE =
   '/mf-profiles-cli list [--status valid|invalid] | show <name> | verify [<name>...] [--strict] | doctor [--check] [--dir path] | create <name> --description "text" [--model p/m] [--skills a,b] [--instructions "text"] [--checklist "item 1; item 2"] | modify <name> [--description ...] [--model ...] [--skills ...] [--instructions ...] [--checklist ...] | delete <name> | help';
+
+/** The slash command notifies plain sentences; the `mf profiles` binary prints records instead. */
+const listText = (entries: ReadonlyArray<ProfileListEntry>): string =>
+  entries.length === 0
+    ? 'No profiles yet — create one with `/mf-profiles create <name>`.'
+    : entries
+        .map(({ profile, warningCount }) => {
+          const marker =
+            warningCount === 0 ? '' : ` (${warningCount} warning${warningCount === 1 ? '' : 's'})`;
+
+          return `• ${profile.name} — ${profile.description}${marker}`;
+        })
+        .join('\n');
+
+const verifyText = (name: string, result: Profiles.VerifyResult): string => {
+  if (result.issues.length === 0) return `✓ '${name}' matches the standard format.`;
+  const errors = Profiles.errorCount(result.issues);
+  const warnings = Profiles.warningCount(result.issues);
+  const warningClause = warnings === 0 ? '' : ` · ${warnings} warning${warnings === 1 ? '' : 's'}`;
+
+  const header = result.valid
+    ? `✓ '${name}' matches the standard format — ${warnings} warning${warnings === 1 ? '' : 's'}:`
+    : `✗ '${name}' has ${errors} issue${errors === 1 ? '' : 's'}${warningClause}:`;
+
+  return `${header}\n${result.issues.map((found) => `• [${found.field}] ${found.message}`).join('\n')}`;
+};
+
+const savedText = (profile: Profiles.Profile): string => `Saved profile '${profile.name}'.`;
 
 /** Fields for `create` / `modify`, re-exported under the historical name. */
 export type CliFields = ProfileFields;
@@ -289,13 +319,13 @@ export const run = (
           return yield* say(`No profiles with status '${status}'.`);
         }
 
-        return yield* say(Renderers.list(shown));
+        return yield* say(listText(shown));
       }
 
       case 'Show': {
         const profile = yield* show(cwd, action.name);
 
-        return yield* say(Renderers.show(profile));
+        return yield* say(profileDocument(profile));
       }
 
       case 'Verify': {
@@ -304,7 +334,7 @@ export const run = (
         });
 
         for (const entry of report.entries) {
-          yield* say(Renderers.verify(entry.name, entry.result));
+          yield* say(verifyText(entry.name, entry.result));
         }
 
         for (const warning of report.warnings) {
@@ -331,25 +361,25 @@ export const run = (
       case 'Doctor': {
         const result = yield* doctor(action.dir ?? cwd, action.check);
 
-        return yield* say(Renderers.doctor(result));
+        return yield* say(result.message);
       }
 
       case 'Create': {
         const profile = yield* create(cwd, action.name, action.fields);
 
-        return yield* say(Renderers.saved(profile));
+        return yield* say(savedText(profile));
       }
 
       case 'Modify': {
         const profile = yield* modify(cwd, action.name, action.fields);
 
-        return yield* say(Renderers.saved(profile));
+        return yield* say(savedText(profile));
       }
 
       case 'Delete': {
         const profile = yield* remove(cwd, action.name);
 
-        return yield* say(Renderers.deleted(profile.name));
+        return yield* say(`Deleted profile '${profile.name}'.`);
       }
     }
   });

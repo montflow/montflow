@@ -1,6 +1,6 @@
 export * as Engines from './engines.apps.module.js';
 
-export * as Renderers from './renderers.apps.module.js';
+export * as Outputs from './outputs.apps.module.js';
 
 export * as UpdateWizard from './update-wizard/index.js';
 

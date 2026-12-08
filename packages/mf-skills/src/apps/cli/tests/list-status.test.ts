@@ -3,7 +3,6 @@ import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path } from 'effect';
 import * as SkillStore from '../../../modules/skill-store/index.js';
 import * as Engines from '../engines.apps.module.js';
-import * as Renderers from '../renderers.apps.module.js';
 
 /** A body in the conventional three-section layout. */
 const BODY = '# When To Use\n\ndemo.\n\n# Pipeline\n\n1. do it.\n\n# Reference\n\n- none.\n';
@@ -91,10 +90,4 @@ Vitest.describe('Engines.resolveListStatus runtime', () => {
       Vitest.expect(error).toContain('valid, invalid');
     }),
   );
-});
-
-Vitest.describe('Renderers.list empty messages', () => {
-  Vitest.it('names the filter when nothing matches', () => {
-    Vitest.expect(Renderers.list([], { status: 'valid' })).toBe("No skills with status 'valid'.");
-  });
 });

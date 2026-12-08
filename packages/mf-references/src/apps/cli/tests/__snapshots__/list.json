@@ -1,0 +1,32 @@
+{
+  "agent": {
+    "args": ["list", "--dir", "node_modules/.cache/mf-references-conformance/list"],
+    "exitCode": 0,
+    "stdout": "state=missing slug=alpha purpose=\"Fixture repo for the CLI engine.\"\nstate=installed slug=beta purpose=\"Fixture repo for the CLI engine.\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": ["list", "--dir", "node_modules/.cache/mf-references-conformance/list", "--verbose"],
+    "exitCode": 0,
+    "stdout": "state=missing slug=alpha purpose=\"Fixture repo for the CLI engine.\" url=https://example.test/montflow/fixture.git ref=\"\" ref-kind=\"\" path=.agents/@montflow/references/alpha/source\nstate=installed slug=beta purpose=\"Fixture repo for the CLI engine.\" url=https://example.test/montflow/fixture.git ref=v1 ref-kind=tag path=.agents/@montflow/references/beta/source\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": ["list", "--dir", "node_modules/.cache/mf-references-conformance/list", "--json"],
+    "exitCode": 0,
+    "stdout": "[{\"state\":\"missing\",\"slug\":\"alpha\",\"purpose\":\"Fixture repo for the CLI engine.\"},{\"state\":\"installed\",\"slug\":\"beta\",\"purpose\":\"Fixture repo for the CLI engine.\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": ["list", "--dir", "node_modules/.cache/mf-references-conformance/list", "--human"],
+    "exitCode": 0,
+    "stdout": "STATE      SLUG   PURPOSE\n---------  -----  --------------------------------\nmissing    alpha  Fixture repo for the CLI engine.\ninstalled  beta   Fixture repo for the CLI engine.\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": ["list", "--dir", "node_modules/.cache/mf-references-conformance/list", "--count"],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}

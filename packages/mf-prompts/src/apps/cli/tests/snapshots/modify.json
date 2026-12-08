@@ -1,0 +1,15 @@
+{
+  "agent": {
+    "args": [
+      "modify",
+      "audit",
+      "--description",
+      "Audits files.",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/modify"
+    ],
+    "exitCode": 0,
+    "stdout": "prompt=audit action=saved variables=2\n",
+    "stderr": ""
+  }
+}

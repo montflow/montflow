@@ -1,10 +1,12 @@
 import { NodeStdio } from '@effect/platform-node';
+import { respond, type OutputSchema, type Row } from '@montflow/cli';
 import type { ServerPorts } from '@montflow/opencode';
-import { Effect, Schema } from 'effect';
+import { Console, Effect, Schema } from 'effect';
 import type { Scope } from 'effect';
 import { Stdio } from 'effect/Stdio';
+import * as Doctor from '../doctor/index.js';
 import * as Engines from './engines.apps.module.js';
-import * as Renderers from './renderers.apps.module.js';
+import * as Outputs from './outputs.apps.module.js';
 import * as UpdateWizard from './update-wizard/index.js';
 
 /**
@@ -550,11 +552,40 @@ export type CliUi = {
 /** How this front end spells the actions, for the fix-it text it emits. */
 const INVOCATION = '/mf-references';
 
-/** Render modes from one parsed action. */
-const renderMode = (action: {
-  readonly human: boolean;
-  readonly verbose: boolean;
-}): Renderers.RenderOptions => ({ human: action.human, verbose: action.verbose });
+/** A console that collects `respond` output so it can be notified as one message. */
+const collectingConsole = (lines: Array<string>) =>
+  Object.assign(Object.create(globalThis.console), {
+    log: (...args: ReadonlyArray<unknown>) => lines.push(args.map(String).join(' ')),
+  });
+
+/**
+ * Records in the contract's agent or human form, collected as text. The slash
+ * surface takes `--human` and `--verbose`; it has no `--json`, `--fields`, or `--count`.
+ * @param schema - the verb's output schema
+ * @param rows - the verb's records
+ * @param action - the parsed `--human` and `--verbose` flags
+ * @returns the rendered records, one line each
+ */
+const records = <S extends OutputSchema>(
+  schema: S,
+  rows: ReadonlyArray<Row<S>>,
+  action: { readonly human: boolean; readonly verbose: boolean },
+): Effect.Effect<string, string> =>
+  Effect.suspend(() => {
+    const lines: Array<string> = [];
+
+    return respond(schema, rows, {
+      human: action.human,
+      verbose: action.verbose,
+      json: false,
+      count: false,
+      fields: undefined,
+    }).pipe(
+      Effect.provideService(Console.Console, collectingConsole(lines)),
+      Effect.map(() => lines.join('\n')),
+      Effect.mapError((failure) => failure.message),
+    );
+  });
 
 /** True when stdin is a real terminal, so a bare `update <name>` can auto-wizard. */
 const isTtyNow = (): boolean => process.stdin.isTTY ?? false;
@@ -574,6 +605,15 @@ export const run = (
   const action = parseCliArgs(args);
   const say = (text: string): Effect.Effect<void> => Effect.sync(() => ui.notify(text, 'info'));
 
+  const sayRecords = <S extends OutputSchema>(
+    schema: S,
+    rows: ReadonlyArray<Row<S>>,
+    flags: { readonly human: boolean; readonly verbose: boolean },
+  ): Effect.Effect<void, string> =>
+    records(schema, rows, flags).pipe(
+      Effect.flatMap((text) => (text === '' ? Effect.void : say(text))),
+    );
+
   return Effect.gen(function* () {
     switch (action.kind) {
       case 'Help':
@@ -592,9 +632,11 @@ export const run = (
           invocation: INVOCATION,
         });
 
-        yield* say(Renderers.doctor(result, renderMode(action)));
+        yield* sayRecords(Outputs.DOCTOR_OUTPUT, Outputs.doctorRows(result), action);
 
-        if (!result.healthy) return yield* Effect.fail(Renderers.gate(result, INVOCATION));
+        if (!result.healthy) {
+          return yield* Effect.fail(Doctor.doctorGateMessage(result, INVOCATION));
+        }
 
         return;
       }
@@ -608,7 +650,7 @@ export const run = (
           },
         );
 
-        return yield* say(Renderers.list(rows, renderMode(action)));
+        return yield* sayRecords(Outputs.LIST_OUTPUT, Outputs.listRows(rows), action);
       }
 
       case 'Show':
@@ -624,7 +666,7 @@ export const run = (
           },
         );
 
-        yield* say(Renderers.verify(report, renderMode(action)));
+        yield* sayRecords(Outputs.VERIFY_OUTPUT, Outputs.verifyRows(report), action);
 
         if (report.issueCount > 0) {
           return yield* Effect.fail(`verify failed: ${report.issueCount} issue(s)`);
@@ -641,17 +683,19 @@ export const run = (
           invocation: INVOCATION,
         });
 
-        yield* say(Renderers.added(result, renderMode(action)));
+        if (Engines.isFailure(result)) {
+          yield* say(result.message);
 
-        if (result.kind === 'refused' || result.kind === 'failed') {
           return yield* Effect.fail(result.message);
         }
 
-        if (result.kind === 'routed' && Renderers.updateFailed(result.update)) {
+        if (result.kind === 'routed' && Engines.isFailure(result.update)) {
+          yield* say([result.notice, result.update.message].join('\n'));
+
           return yield* Effect.fail(result.update.message);
         }
 
-        return;
+        return yield* sayRecords(Outputs.ADD_OUTPUT, [Outputs.addRow(result)], action);
       }
 
       case 'Update': {
@@ -666,7 +710,7 @@ export const run = (
             },
           );
 
-          yield* say(Renderers.updatedAll(report, renderMode(action)));
+          yield* sayRecords(Outputs.UPDATE_OUTPUT, Outputs.updateAllRows(report), action);
 
           if (report.failed) return yield* Effect.fail(report.summary);
 
@@ -692,11 +736,17 @@ export const run = (
                 invocation: INVOCATION,
               });
 
-        yield* say(Renderers.updated(result, renderMode(action)));
+        if (Engines.isFailure(result)) {
+          yield* say(result.message);
 
-        if (Renderers.updateFailed(result)) return yield* Effect.fail(result.message);
+          return yield* Effect.fail(result.message);
+        }
 
-        return;
+        return yield* sayRecords(
+          Outputs.UPDATE_OUTPUT,
+          [Outputs.updateRow(result, action.target)],
+          action,
+        );
       }
 
       case 'Sync': {
@@ -715,7 +765,7 @@ export const run = (
           return yield* Effect.fail(result.message);
         }
 
-        yield* say(Renderers.synced(result, renderMode(action)));
+        yield* sayRecords(Outputs.SYNC_OUTPUT, Outputs.syncRows(result), action);
 
         if (result.failed) return yield* Effect.fail('sync failed');
 
@@ -738,7 +788,7 @@ export const run = (
           return yield* Effect.fail(result.message);
         }
 
-        yield* say(Renderers.status(result, renderMode(action)));
+        yield* sayRecords(Outputs.STATUS_OUTPUT, Outputs.statusRows(result), action);
 
         if (result.refused) {
           const failures = result.rows.flatMap((row) =>
@@ -759,7 +809,7 @@ export const run = (
           invocation: INVOCATION,
         });
 
-        return yield* say(Renderers.removed(result, renderMode(action)));
+        return yield* sayRecords(Outputs.REMOVE_OUTPUT, [Outputs.removeRow(result)], action);
       }
 
       default:

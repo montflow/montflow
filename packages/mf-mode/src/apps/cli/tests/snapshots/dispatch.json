@@ -1,0 +1,96 @@
+{
+  "agent": {
+    "args": [
+      "dispatch",
+      "arena-runners",
+      "--seat",
+      "2",
+      "--brief",
+      "node_modules/.cache/mf-mode-conformance/dispatch/brief.md",
+      "--profile",
+      "none",
+      "--dry-run",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/dispatch"
+    ],
+    "exitCode": 0,
+    "stdout": "seat=2 harness=codex model=gpt-5.5 command=\"codex exec --model gpt-5.5 --config 'model_reasoning_effort=\\\"high\\\"' --sandbox workspace-write - < <brief>\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "dispatch",
+      "arena-runners",
+      "--seat",
+      "2",
+      "--brief",
+      "node_modules/.cache/mf-mode-conformance/dispatch/brief.md",
+      "--profile",
+      "none",
+      "--dry-run",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/dispatch",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "seat=2 harness=codex model=gpt-5.5 command=\"codex exec --model gpt-5.5 --config 'model_reasoning_effort=\\\"high\\\"' --sandbox workspace-write - < <brief>\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "dispatch",
+      "arena-runners",
+      "--seat",
+      "2",
+      "--brief",
+      "node_modules/.cache/mf-mode-conformance/dispatch/brief.md",
+      "--profile",
+      "none",
+      "--dry-run",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/dispatch",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"seat\":2,\"harness\":\"codex\",\"model\":\"gpt-5.5\",\"command\":\"codex exec --model gpt-5.5 --config 'model_reasoning_effort=\\\"high\\\"' --sandbox workspace-write - < <brief>\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "dispatch",
+      "arena-runners",
+      "--seat",
+      "2",
+      "--brief",
+      "node_modules/.cache/mf-mode-conformance/dispatch/brief.md",
+      "--profile",
+      "none",
+      "--dry-run",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/dispatch",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "SEAT  HARNESS  MODEL    COMMAND\n----  -------  -------  --------------------------------------------------------\n2     codex    gpt-5.5  codex exec --model gpt-5.5 --config 'model_reasoning_ef…\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "dispatch",
+      "arena-runners",
+      "--seat",
+      "2",
+      "--brief",
+      "node_modules/.cache/mf-mode-conformance/dispatch/brief.md",
+      "--profile",
+      "none",
+      "--dry-run",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/dispatch",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

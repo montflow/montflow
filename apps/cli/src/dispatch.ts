@@ -1,6 +1,7 @@
 import type { NodeServices } from '@effect/platform-node/NodeServices';
 import { Console, Effect, Match, Stdio } from 'effect';
 import { CliError, Command } from 'effect/cli';
+import { type CommandFailure, runCli, writeResult } from '@montflow/cli';
 import { type BuildInfo } from '@montflow/version';
 import * as VersionCli from '@montflow/version/cli';
 import type * as ModePkg from '@montflow/mode';
@@ -65,6 +66,39 @@ export const formatHelp = (): string => {
   return lines.join('\n');
 };
 
+/**
+ * Runs a domain command through the shared output contract: `runCli` captures
+ * its output, and `writeResult` prints it with the exit code and `fix:` lines.
+ * @param command - the domain's command tree, built with `defineCommand`
+ * @param args - the arguments after the domain name
+ * @param domain - the domain id, used as the `fix:` program name
+ * @returns an effect that prints the result and sets the exit code
+ */
+const runDomainCli = (
+  command: Command.Command.Any,
+  args: ReadonlyArray<string>,
+  domain: DomainId,
+): Effect.Effect<void, never, NodeServices> =>
+  Effect.gen(function* () {
+    // SAFETY: every domain command is built with defineCommand, so its error channel is CommandFailure and its requirements resolve to NodeServices.
+    const runnable = command as Command.Command<
+      string,
+      unknown,
+      unknown,
+      CommandFailure,
+      NodeServices
+    >;
+
+    const result = yield* runCli(runnable, args, {
+      version: PACKAGE_IDENTITY.version,
+      program: `mf ${domain}`,
+    });
+
+    const code = writeResult(result);
+
+    if (code !== 0) process.exitCode = code;
+  });
+
 const runCommandWithArgs = <Name extends string, Input, ContextInput, E, R>(
   command: Command.Command<Name, Input, ContextInput, E, R>,
   args: ReadonlyArray<string>,
@@ -108,42 +142,42 @@ const runDomainCommand = (
     Match.when('skills', () =>
       resolveDomainPackage<typeof SkillsPkg>('@montflow/skills', cwd, {
         importer: narrowImporter<typeof SkillsPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.when('prompts', () =>
       resolveDomainPackage<typeof PromptsPkg>('@montflow/prompts', cwd, {
         importer: narrowImporter<typeof PromptsPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.when('profiles', () =>
       resolveDomainPackage<typeof ProfilesPkg>('@montflow/profiles', cwd, {
         importer: narrowImporter<typeof ProfilesPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.when('references', () =>
       resolveDomainPackage<typeof ReferencesPkg>('@montflow/references', cwd, {
         importer: narrowImporter<typeof ReferencesPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.when('principles', () =>
       resolveDomainPackage<typeof PrinciplesPkg>('@montflow/principles', cwd, {
         importer: narrowImporter<typeof PrinciplesPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.when('playbooks', () =>
       resolveDomainPackage<typeof PlaybooksPkg>('@montflow/playbooks', cwd, {
         importer: narrowImporter<typeof PlaybooksPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.when('mode', () =>
       resolveDomainPackage<typeof ModePkg>('@montflow/mode', cwd, {
         importer: narrowImporter<typeof ModePkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.when('model-fallback', () =>
       resolveDomainPackage<typeof ModelFallbackPkg>('@montflow/model-fallback', cwd, {
         importer: narrowImporter<typeof ModelFallbackPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runCommandWithArgs(pkg.Cli.makeCommand(), args))),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.exhaustive,
   );
