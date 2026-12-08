@@ -1,0 +1,61 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-names-only"
+    ],
+    "exitCode": 0,
+    "stdout": "name=alpha\nname=beta\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-names-only",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=alpha\nname=beta\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-names-only",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"alpha\"},{\"name\":\"beta\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-names-only",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME\n-----\nalpha\nbeta\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-names-only",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}

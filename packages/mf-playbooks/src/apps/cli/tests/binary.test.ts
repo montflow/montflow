@@ -263,4 +263,89 @@ Vitest.describe('mf playbooks through the CLI', () => {
         }),
       ),
   );
+
+  Vitest.it.effect('list filters by source and name, and --count counts after the filter', () =>
+    withRoot('mf-playbooks-list-filter-', (root) =>
+      Effect.gen(function* () {
+        yield* seed(root);
+
+        Vitest.expect((yield* run(['list', '--count', '--dir', root])).stdout.trim()).toBe('3');
+        Vitest.expect(
+          (yield* run([
+            'list',
+            '--source',
+            'shipped',
+            '--name',
+            'g*',
+            '--count',
+            '--dir',
+            root,
+          ])).stdout.trim(),
+        ).toBe('1');
+
+        const extension = yield* run(['list', '--source', 'extension', '--dir', root]);
+        Vitest.expect(extension.status).toBe(0);
+        Vitest.expect(extension.stdout.trim()).toBe(
+          'name=beta description="Second playbook." source="extension extends=beta"',
+        );
+
+        const names = yield* run(['list', '--name', '?eta', '--names-only', '--dir', root]);
+        Vitest.expect(names.status).toBe(0);
+        Vitest.expect(names.stdout).toBe('name=beta\n');
+
+        // The root command with no name is the same list: the flags apply there too.
+        Vitest.expect((yield* run(['--name', 'alpha', '--dir', root])).stdout.trim()).toBe(
+          'name=alpha description="First playbook." source=shipped',
+        );
+      }),
+    ),
+  );
+
+  Vitest.it.effect('list refuses an unknown source and --names-only with --fields', () =>
+    withRoot('mf-playbooks-list-usage-', (root) =>
+      Effect.gen(function* () {
+        yield* seed(root);
+
+        const badSource = yield* run(['list', '--source', 'bogus', '--dir', root]);
+        Vitest.expect(badSource.status).toBe(2);
+        Vitest.expect(badSource.stderr).toContain('unknown source: bogus');
+        Vitest.expect(badSource.stderr).toContain('fix: --source shipped|extension');
+
+        const both = yield* run(['list', '--names-only', '--fields', 'name', '--dir', root]);
+        Vitest.expect(both.status).toBe(2);
+        Vitest.expect(both.stderr).toContain('--names-only and --fields cannot be combined');
+      }),
+    ),
+  );
+
+  Vitest.it.effect('show --section prints one heading section and refuses a bad one', () =>
+    withRoot('mf-playbooks-section-', (root) =>
+      Effect.gen(function* () {
+        yield* put(
+          root,
+          ['.agents', '@montflow', 'playbooks', 'guide'],
+          'PLAYBOOK.md',
+          '---\nname: guide\ndescription: Guide.\n---\n\n# Guide\n\nIntro.\n\n## Rules\n\n1. Do the rule.\n\n## Reply\n\nSay done.\n',
+        );
+
+        const rules = yield* run(['show', 'guide', '--section', 'Rules', '--dir', root]);
+        Vitest.expect(rules.status).toBe(0);
+        Vitest.expect(rules.stdout).toBe('## Rules\n\n1. Do the rule.\n');
+
+        // Heading match is case-insensitive; the positional shorthand takes the same flag.
+        const reply = yield* run(['guide', '--section', 'reply', '--dir', root]);
+        Vitest.expect(reply.status).toBe(0);
+        Vitest.expect(reply.stdout).toBe('## Reply\n\nSay done.\n');
+
+        const missing = yield* run(['show', 'guide', '--section', 'Nope', '--dir', root]);
+        Vitest.expect(missing.status).toBe(1);
+        Vitest.expect(missing.stderr).toContain('no section "Nope" in guide');
+        Vitest.expect(missing.stderr).toContain('fix: mf playbooks show guide');
+
+        const several = yield* run(['show', 'alpha,beta', '--section', 'Rules', '--dir', root]);
+        Vitest.expect(several.status).toBe(2);
+        Vitest.expect(several.stderr).toContain('--section takes exactly one playbook');
+      }),
+    ),
+  );
 });

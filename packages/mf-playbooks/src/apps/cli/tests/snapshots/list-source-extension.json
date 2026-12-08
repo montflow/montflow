@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source"
+    ],
+    "exitCode": 0,
+    "stdout": "name=beta description=\"Second playbook.\" source=\"extension extends=beta\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=beta description=\"Second playbook.\" source=\"extension extends=beta\" path=.agents/@montflow/playbooks/extensions/beta/PLAYBOOK.md\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"beta\",\"description\":\"Second playbook.\",\"source\":\"extension extends=beta\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME  DESCRIPTION       SOURCE\n----  ----------------  ----------------------\nbeta  Second playbook.  extension extends=beta\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--source",
+      "extension",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-source",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}
