@@ -1,6 +1,14 @@
 import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
-import { checkFailed, defineCommand, defineOutput, respond, usage, type Row } from '@montflow/cli';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  respond,
+  sectionOf,
+  usage,
+  type Row,
+} from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import * as Extension from '../../modules/extension/index.js';
 import * as Principle from '../../modules/principle/index.js';
@@ -107,7 +115,7 @@ const runSection = (root: string, names: string, heading: string) =>
     );
 
     const [entry] = entries;
-    const text = entry === undefined ? undefined : Principle.sectionOf(entry.body, heading);
+    const text = entry === undefined ? undefined : sectionOf(entry.body, heading);
 
     if (text === undefined) {
       return yield* Effect.fail(
