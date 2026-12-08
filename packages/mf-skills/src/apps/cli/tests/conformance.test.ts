@@ -204,6 +204,34 @@ Vitest.describe('mf skills conformance', () => {
     30_000,
   );
 
+  Vitest.it.effect('show --section conforms', () =>
+    withRoot('show-section', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(
+          run(
+            'show-section',
+            ['show', 'mf-good', '--section', 'pipeline', '--dir', root],
+            ['agent'],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('show --section with a missing heading is a check failure', () =>
+    withRoot('show-section-missing', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(
+          run(
+            'show-section-missing',
+            ['show', 'mf-good', '--section', 'Nope', '--dir', root],
+            ['agent'],
+          ),
+        ),
+      ),
+    ),
+  );
+
   Vitest.it.effect(
     'sync --check conforms',
     () =>

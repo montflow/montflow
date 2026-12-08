@@ -1,0 +1,15 @@
+{
+  "agent": {
+    "args": [
+      "show",
+      "mf-good",
+      "--section",
+      "pipeline",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/show-section"
+    ],
+    "exitCode": 0,
+    "stdout": "# Pipeline\n\n1. do it.\n",
+    "stderr": ""
+  }
+}

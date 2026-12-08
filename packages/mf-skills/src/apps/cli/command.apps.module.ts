@@ -6,6 +6,7 @@ import {
   defineOutput,
   matchesGlob,
   respond,
+  sectionOf,
   usage,
 } from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
@@ -221,14 +222,34 @@ export const makeCommand = () => {
     'show',
     {
       description:
-        'Print a skill raw SKILL.md. Raw document text: ignores --json, --fields, and --count.',
+        'Print a skill raw SKILL.md, or with --section only that heading section. Output: raw Markdown, no record fields; ignores --json, --fields, and --count.',
       output: SHOW_OUTPUT,
-      config: { dir: dirFlag, name: nameArg },
+      config: {
+        dir: dirFlag,
+        name: nameArg,
+        section: optionalString('section', 'Print only the section under this heading text.'),
+      },
     },
     (input) =>
       Engines.load(scope(input.dir), input.name).pipe(
         Effect.mapError((message) => checkFailed(message, withDir(`${PROGRAM} list`, input.dir))),
-        Effect.flatMap((raw) => Console.log(raw)),
+        Effect.flatMap((raw) =>
+          Option.match(input.section, {
+            onNone: () => Console.log(raw),
+            onSome: (heading) => {
+              const text = sectionOf(raw, heading);
+
+              return text === undefined
+                ? Effect.fail(
+                    checkFailed(
+                      `no section "${heading}" in ${input.name}`,
+                      withDir(`${PROGRAM} show ${word(input.name)}`, input.dir),
+                    ),
+                  )
+                : Console.log(text);
+            },
+          }),
+        ),
       ),
   );
 
