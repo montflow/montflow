@@ -1,0 +1,61 @@
+{
+  "agent": {
+    "args": [
+      "status",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-names-only"
+    ],
+    "exitCode": 1,
+    "stdout": "slug=alpha\nslug=beta\n",
+    "stderr": "error: status refused for beta: refused: beta at .agents/@montflow/references/beta/source has origin https://github.com/montflow/montflow.git, expected https://example.test/montflow/fixture.git; remove the directory and run 'mf references sync beta'\nfix: mf references sync beta --dir node_modules/.cache/mf-references-conformance/status-names-only\n"
+  },
+  "verbose": {
+    "args": [
+      "status",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-names-only",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "slug=alpha\nslug=beta\n",
+    "stderr": "error: status refused for beta: refused: beta at .agents/@montflow/references/beta/source has origin https://github.com/montflow/montflow.git, expected https://example.test/montflow/fixture.git; remove the directory and run 'mf references sync beta'\nfix: mf references sync beta --dir node_modules/.cache/mf-references-conformance/status-names-only\n"
+  },
+  "json": {
+    "args": [
+      "status",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-names-only",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"slug\":\"alpha\"},{\"slug\":\"beta\"}]\n",
+    "stderr": "error: status refused for beta: refused: beta at .agents/@montflow/references/beta/source has origin https://github.com/montflow/montflow.git, expected https://example.test/montflow/fixture.git; remove the directory and run 'mf references sync beta'\nfix: mf references sync beta --dir node_modules/.cache/mf-references-conformance/status-names-only\n"
+  },
+  "human": {
+    "args": [
+      "status",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-names-only",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "SLUG\n-----\nalpha\nbeta\n2 rows\n",
+    "stderr": "error: status refused for beta: refused: beta at .agents/@montflow/references/beta/source has origin https://github.com/montflow/montflow.git, expected https://example.test/montflow/fixture.git; remove the directory and run 'mf references sync beta'\nfix: mf references sync beta --dir node_modules/.cache/mf-references-conformance/status-names-only\n"
+  },
+  "count": {
+    "args": [
+      "status",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-names-only",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "2\n",
+    "stderr": "error: status refused for beta: refused: beta at .agents/@montflow/references/beta/source has origin https://github.com/montflow/montflow.git, expected https://example.test/montflow/fixture.git; remove the directory and run 'mf references sync beta'\nfix: mf references sync beta --dir node_modules/.cache/mf-references-conformance/status-names-only\n"
+  }
+}

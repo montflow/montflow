@@ -36,6 +36,15 @@ const prepare = <E>(
     return root;
   }).pipe(Effect.provide(realLive), Effect.provide(nodeLive), Effect.runPromise);
 
+/** Two entries: `alpha` with no clone and `beta` with one. */
+const seedPair = (root: string) =>
+  Effect.gen(function* () {
+    yield* seedStoreRoot(root);
+    yield* seedEntry(root, { name: 'alpha' });
+    yield* seedEntry(root, { name: 'beta', ref: 'v1' });
+    yield* mkdirp(Reference.clonePath(root, 'beta'));
+  });
+
 const command = makeCommand();
 
 const run = (name: string, args: ReadonlyArray<string>) =>
@@ -69,6 +78,46 @@ Vitest.describe('mf references output contract', () => {
       }),
     );
     await run('list', ['list']);
+  });
+
+  Vitest.it('list --name keeps matching slugs and counts after the filter', async () => {
+    await prepare('list-name', seedPair);
+    await run('list-name', ['list', '--name', 'b*']);
+  });
+
+  Vitest.it('list --name matches nothing and counts zero', async () => {
+    await prepare('list-name-none', seedPair);
+    await run('list-name-none', ['list', '--name', 'z?']);
+  });
+
+  Vitest.it('list --names-only prints only slugs', async () => {
+    await prepare('list-names-only', seedPair);
+    await run('list-names-only', ['list', '--names-only', '--name', '*a*']);
+  });
+
+  Vitest.it('list --names-only with --fields is a usage error', async () => {
+    await prepare('list-names-only-fields', seedPair);
+    await run('list-names-only-fields', ['list', '--names-only', '--fields', 'slug']);
+  });
+
+  Vitest.it('status --name keeps matching entries', async () => {
+    await prepare('status-name', seedPair);
+    await run('status-name', ['status', '--name', 'a*']);
+  });
+
+  Vitest.it('status --names-only prints only slugs', async () => {
+    await prepare('status-names-only', seedPair);
+    await run('status-names-only', ['status', '--names-only']);
+  });
+
+  Vitest.it('status with both <name> and --name is a usage error', async () => {
+    await prepare('status-name-both', seedPair);
+    await run('status-name-both', ['status', 'alpha', '--name', 'a*']);
+  });
+
+  Vitest.it('show --section fails on a missing heading', async () => {
+    await prepare('show-section-missing', seedPair);
+    await run('show-section-missing', ['show', 'alpha', '--section', 'Absent']);
   });
 
   Vitest.it('verify conforms', async () => {

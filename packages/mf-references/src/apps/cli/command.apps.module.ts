@@ -1,8 +1,18 @@
-import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  matchesGlob,
+  respond,
+  sectionOf,
+  usage,
+} from '@montflow/cli';
 import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import { Stdio } from 'effect/Stdio';
+import * as Frontmatter from '../../modules/frontmatter/index.js';
+import type * as Git from '../../modules/git/index.js';
 import * as Doctor from '../doctor/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as Outputs from './outputs.apps.module.js';
@@ -13,6 +23,20 @@ const INVOCATION = 'mf references';
 const isInteractiveCli = (): boolean => process.stdin.isTTY ?? false;
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep slugs matching a glob: * any run of characters, ? one character.',
+);
+
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each slug. Same as --fields slug.');
+
+/** Keeps the status rows whose slug matches the glob, with the refusal recomputed. */
+const withGlob = (report: Git.StatusReport, glob: string): Git.StatusReport => {
+  const rows = report.rows.filter((row) => matchesGlob(glob, row.slug));
+
+  return { ...report, rows, refused: rows.some((row) => row.refused) };
+};
 
 /** `show` prints file bytes, not records: it declares no output fields. */
 const RAW_OUTPUT = defineOutput({});
@@ -67,6 +91,38 @@ const engineFailure =
   <A, R>(self: Effect.Effect<A, string, R>) =>
     self.pipe(Effect.mapError((message) => checkFailed(message, fixFor(message, dir, fallback))));
 
+/** Writes raw text to stdout, byte for byte. */
+const writeRaw = (text: string): Effect.Effect<void> =>
+  Effect.sync(() => {
+    process.stdout.write(text);
+  });
+
+/**
+ * One heading section of an entry's REFERENCE.md, frontmatter excluded, so a
+ * `#` inside the YAML block never matches. A missing heading is a check failure.
+ * @param dir - the `--dir` the caller passed, if any
+ * @param name - entry slug
+ * @param heading - heading text to print
+ * @returns the section followed by a newline
+ */
+const runSection = (dir: Option.Option<string>, name: string, heading: string) =>
+  Effect.gen(function* () {
+    const text = yield* Engines.show(scope(dir), name, INVOCATION).pipe(
+      engineFailure(dir, ['list']),
+    );
+
+    const body = Frontmatter.parseMarkdown(text)?.body ?? text;
+    const section = sectionOf(body, heading);
+
+    if (section === undefined) {
+      return yield* Effect.fail(
+        checkFailed(`no section "${heading}" in ${name}`, commandLine(dir, 'show', name)),
+      );
+    }
+
+    yield* writeRaw(`${section}\n`);
+  });
+
 export const makeCommand = () => {
   const doctorCommand = defineCommand(
     'doctor',
@@ -105,41 +161,57 @@ export const makeCommand = () => {
       output: Outputs.LIST_OUTPUT,
       config: {
         status: optionalString('status', 'Only installed or missing clones: installed|missing.'),
+        glob: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(
+            usage(
+              '--names-only and --fields cannot be combined',
+              commandLine(input.dir, 'list', '--names-only'),
+            ),
+          );
+        }
+
         const rows = yield* Engines.list(scope(input.dir), {
           status: Option.getOrUndefined(input.status),
+          name: Option.getOrUndefined(input.glob),
           invocation: INVOCATION,
         }).pipe(engineFailure(input.dir, ['list']));
 
-        yield* respond(Outputs.LIST_OUTPUT, Outputs.listRows(rows), input.output);
+        const output = input.namesOnly ? { ...input.output, fields: ['slug'] } : input.output;
+
+        yield* respond(Outputs.LIST_OUTPUT, Outputs.listRows(rows), output);
       }),
   );
 
   const showCommand = defineCommand(
     'show',
     {
-      description: 'Print one entry’s REFERENCE.md bytes.',
+      description:
+        'Print one entry’s REFERENCE.md bytes. With --section, print one heading section of it. Raw Markdown, not records: no output fields; ignores --json, --fields, and --count.',
       output: RAW_OUTPUT,
       config: {
         name: Argument.String('name').pipe(
           Argument.withDescription('Reference slug (the entry directory name).'),
         ),
+        section: optionalString('section', 'Print only the section under this heading text.'),
         dir: dirFlag,
       },
     },
     (input) =>
-      Engines.show(scope(input.dir), input.name, INVOCATION).pipe(
-        engineFailure(input.dir, ['list']),
-        Effect.flatMap((text) =>
-          Effect.sync(() => {
-            process.stdout.write(text);
-          }),
-        ),
-      ),
+      Option.match(input.section, {
+        onNone: () =>
+          Engines.show(scope(input.dir), input.name, INVOCATION).pipe(
+            engineFailure(input.dir, ['list']),
+            Effect.flatMap((text) => writeRaw(text)),
+          ),
+        onSome: (heading) => runSection(input.dir, input.name, heading),
+      }),
   );
 
   const verifyCommand = defineCommand(
@@ -402,24 +474,47 @@ export const makeCommand = () => {
           'fetch',
           'Fetch origin first to report behind/ahead and moved tags.',
         ),
+        glob: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
-        const result = yield* Engines.status(scope(input.dir), {
-          name: Option.getOrUndefined(input.name),
+        const name = Option.getOrUndefined(input.name);
+        const glob = Option.getOrUndefined(input.glob);
+
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(
+            usage(
+              '--names-only and --fields cannot be combined',
+              commandLine(input.dir, 'status', '--names-only'),
+            ),
+          );
+        }
+
+        if (name !== undefined && glob !== undefined) {
+          return yield* Effect.fail(
+            usage('pass either <name> or --name, not both', commandLine(input.dir, 'status', name)),
+          );
+        }
+
+        const fetched = yield* Engines.status(scope(input.dir), {
+          name,
           fetch: input.fetch,
           invocation: INVOCATION,
         }).pipe(engineFailure(input.dir, ['list']));
 
-        if ('kind' in result) {
+        if ('kind' in fetched) {
           return yield* Effect.fail(
-            checkFailed(result.message, fixFor(result.message, input.dir, ['list'])),
+            checkFailed(fetched.message, fixFor(fetched.message, input.dir, ['list'])),
           );
         }
 
-        yield* respond(Outputs.STATUS_OUTPUT, Outputs.statusRows(result), input.output);
+        const result = glob === undefined ? fetched : withGlob(fetched, glob);
+        const output = input.namesOnly ? { ...input.output, fields: ['slug'] } : input.output;
+
+        yield* respond(Outputs.STATUS_OUTPUT, Outputs.statusRows(result), output);
 
         if (result.refused) {
           const refused = result.rows.filter((row) => row.refused);
