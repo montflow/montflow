@@ -76,4 +76,6 @@ Vitest.describe('mf profiles conformance', () => {
   conforms('doctor-status-missing', ['--check', '--status', 'missing'], DOCTOR_MODES, 'doctor');
   conforms('doctor-status-ok', ['--check', '--status', 'ok'], DOCTOR_MODES, 'doctor');
   conforms('doctor-status-unknown', ['--check', '--status', 'bogus'], DOCTOR_MODES, 'doctor');
+
+  conforms('show-section-missing', ['good', '--section', 'Nope'], ALL_MODES, 'show');
 });

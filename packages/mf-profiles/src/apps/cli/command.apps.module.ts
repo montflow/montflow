@@ -158,24 +158,49 @@ const makeList = () =>
       }),
   );
 
+/** Prints one heading section of a profile file as raw Markdown, or fails when the heading is absent. */
+const runSection = (cwd: string, name: string, heading: string) =>
+  Engines.sectionOfProfile(cwd, name, heading).pipe(
+    Effect.mapError(failedWith('mf profiles list')),
+    Effect.flatMap((text) =>
+      text === undefined
+        ? Effect.fail(checkFailed(`no section "${heading}" in ${name}`, `mf profiles show ${name}`))
+        : Effect.sync(() => {
+            process.stdout.write(`${text}\n`);
+          }),
+    ),
+  );
+
 const makeShow = () =>
   defineCommand(
     'show',
     {
-      description: 'Print a profile: description, model, skills, instructions, checklist.',
+      description:
+        'Print a profile: description, model, skills, instructions, checklist. With --section, prints one Markdown heading section of the profile file. Raw text: ignores --json, --fields, and --count.',
       output: RAW_OUTPUT,
-      config: { dir: dirFlag, name: nameArg },
+      config: {
+        dir: dirFlag,
+        name: nameArg,
+        section: optionalString(
+          'section',
+          'Print only the section under this Markdown heading, e.g. Instructions.',
+        ),
+      },
     },
     (input) =>
-      Engines.show(scope(input.dir), input.name).pipe(
-        Effect.mapError(failedWith('mf profiles list')),
-        // A profile document, not records: printed raw, so --json, --fields, and --count do not apply.
-        Effect.flatMap((profile) =>
-          Effect.sync(() => {
-            process.stdout.write(`${Engines.profileDocument(profile)}\n`);
-          }),
-        ),
-      ),
+      Option.match(input.section, {
+        onNone: () =>
+          Engines.show(scope(input.dir), input.name).pipe(
+            Effect.mapError(failedWith('mf profiles list')),
+            // A profile document, not records: printed raw, so --json, --fields, and --count do not apply.
+            Effect.flatMap((profile) =>
+              Effect.sync(() => {
+                process.stdout.write(`${Engines.profileDocument(profile)}\n`);
+              }),
+            ),
+          ),
+        onSome: (heading) => runSection(scope(input.dir), input.name, heading),
+      }),
   );
 
 const makeVerify = () =>
