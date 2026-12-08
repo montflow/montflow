@@ -32,6 +32,25 @@ is what `mf-profiles:check` runs. A manifest-owned profile edited locally is
 `stale` and repair overwrites it; an unlisted profile in the same store is user
 data and is never deleted.
 
+## Storage
+
+One directory per profile, one file per profile:
+
+```text
+.agents/@montflow/profiles/<kebab-case-name>/PROFILE.md
+```
+
+`<name>` must match `^[a-z0-9]+(-[a-z0-9]+)*$`, else commands fail. Slugify
+first: lowercase, non-alphanumeric runs to a single `-`, trim edge `-`.
+
+`mf profiles verify` checks the `PROFILE.md` shape and every declared skill
+against `.agents/skills/`. Montflow skills (`mf-*`) must satisfy the full skill
+standard; generic and vendored skills only have to exist. `--dir` is the
+workspace root; the store is `<root>/.agents/@montflow/profiles`.
+
+Every command, flag, and output field is listed in the generated
+[CLI.md](./CLI.md); `bun run mf-cli-reference` regenerates it.
+
 ## Status
 
 Private (`0.0.2`), source-only — no build step: a local-path OpenCode install

@@ -1,4 +1,4 @@
-import { Effect } from 'effect';
+import { Context, Effect, Option } from 'effect';
 import { Command } from 'effect/cli';
 import { type CommandFailure } from './exit.module.js';
 import { globalFlags, outputFlags, type OutputFlags } from './flags.module.js';
@@ -34,6 +34,25 @@ export const helpText = (description: string, schema: OutputSchema): string => {
   return [description, '', 'Output fields:', ...lines].join('\n');
 };
 
+/** A command's own description and output schema, kept on the command for generated references. */
+export interface CommandMeta {
+  readonly description: string;
+  readonly output: OutputSchema;
+}
+
+/** Annotation key under which `defineCommand` stores a command's `CommandMeta`. */
+export const CommandMetaKey = Context.Service<CommandMeta>('@montflow/cli/CommandMeta');
+
+/**
+ * The description and output schema a `defineCommand` command was made with.
+ * @param command - any command
+ * @returns its meta, or undefined for a command not made by `defineCommand`
+ */
+export const commandMetaOf = (command: {
+  readonly annotations: Context.Context<never>;
+}): CommandMeta | undefined =>
+  Option.getOrUndefined(Context.getOption(command.annotations, CommandMetaKey));
+
 /**
  * A command with the global output flags and its output schema. Every
  * command in the CLI is made here, so every command gets the same flags.
@@ -62,4 +81,7 @@ export const defineCommand = <
 
     // SAFETY: Object.assign copies the parsed flags and adds only `output`, which is what CommandInput declares.
     return handler(Object.assign({}, values, { output }) as CommandInput<Config>);
-  }).pipe(Command.withDescription(helpText(spec.description, spec.output)));
+  }).pipe(
+    Command.withDescription(helpText(spec.description, spec.output)),
+    Command.annotate(CommandMetaKey, { description: spec.description, output: spec.output }),
+  );
