@@ -7,6 +7,8 @@ import {
   matchesGlob,
   respond,
   usage,
+  type CommandFailure,
+  type OutputFlags,
 } from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import * as Prompts from '../../modules/prompts/index.js';
@@ -19,6 +21,28 @@ const nameFlag = optionalString(
   'name',
   'Keep names matching a glob: * any run of characters, ? one character.',
 );
+
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
+/**
+ * `--names-only` selects the name field alone. It conflicts with `--fields`,
+ * so the two cannot both pick the columns.
+ */
+const namesOnlyOutput = (
+  namesOnly: boolean,
+  output: OutputFlags,
+  field: string,
+): Effect.Effect<OutputFlags, CommandFailure> => {
+  if (!namesOnly) return Effect.succeed(output);
+
+  if (output.fields !== undefined) {
+    return Effect.fail(
+      usage('--names-only and --fields cannot be combined', 'drop one of --names-only or --fields'),
+    );
+  }
+
+  return Effect.succeed({ ...output, fields: [field] });
+};
 
 const nameArg = Argument.String('name').pipe(
   Argument.withDescription('Prompt name (the file slug).'),
@@ -144,6 +168,7 @@ export const makeCommand = () => {
           'Report only; never write. Non-zero when the skills are unusable.',
         ),
         name: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
@@ -151,6 +176,7 @@ export const makeCommand = () => {
       Effect.gen(function* () {
         const root = Option.getOrUndefined(input.dir) ?? process.cwd();
         const name = Option.getOrUndefined(input.name);
+        const output = yield* namesOnlyOutput(input.namesOnly, input.output, 'skill');
 
         const result = yield* Engines.doctor(root, input.check, BINARY_DOCTOR_INVOCATION).pipe(
           Effect.mapError(failed('mf prompts doctor')),
@@ -165,7 +191,7 @@ export const makeCommand = () => {
               status: skill.status,
               detail: skill.detail ?? '',
             })),
-          input.output,
+          output,
         );
 
         if (!result.healthy) {
@@ -189,10 +215,13 @@ export const makeCommand = () => {
           'Keep only prompts whose file verifies (valid) or fails verification (invalid).',
         ),
         name: nameFlag,
+        namesOnly: namesOnlyFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
+        const output = yield* namesOnlyOutput(input.namesOnly, input.output, 'name');
+
         const status = yield* Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
           Effect.mapError((message) => usage(message, 'mf prompts list --status valid')),
         );
@@ -215,7 +244,7 @@ export const makeCommand = () => {
               variables: prompt.variables.length,
               required: prompt.variables.filter((variable) => variable.required).length,
             })),
-          input.output,
+          output,
         );
       }),
   );

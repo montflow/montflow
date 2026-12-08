@@ -96,6 +96,39 @@ Vitest.describe('mf prompts conformance', () => {
     });
   });
 
+  Vitest.it('list --names-only prints only names', async () => {
+    const root = await freshRoot('list-names-only', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--names-only', '--dir', root],
+      snapshot: snapshot('list-names-only'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('list --names-only with --fields is a usage error', async () => {
+    const root = await freshRoot('list-names-only-fields', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--names-only', '--fields', 'warnings', '--dir', root],
+      snapshot: snapshot('list-names-only-fields'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --names-only prints only skill names', async () => {
+    const root = await freshRoot('doctor-names-only', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--names-only', '--dir', root],
+      snapshot: snapshot('doctor-names-only'),
+      program: 'mf prompts',
+    });
+  });
+
   Vitest.it('doctor --name keeps matching skills', async () => {
     const root = await freshRoot('doctor-name', []);
 
