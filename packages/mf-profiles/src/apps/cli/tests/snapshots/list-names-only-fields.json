@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "name",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only-fields"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: drop one of --names-only or --fields\n"
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "name",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only-fields",
+      "--verbose"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: drop one of --names-only or --fields\n"
+  },
+  "json": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "name",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only-fields",
+      "--json"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: drop one of --names-only or --fields\n"
+  },
+  "human": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "name",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only-fields",
+      "--human"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: drop one of --names-only or --fields\n"
+  },
+  "count": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "name",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only-fields",
+      "--count"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: drop one of --names-only or --fields\n"
+  }
+}

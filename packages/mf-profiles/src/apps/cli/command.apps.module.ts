@@ -20,6 +20,17 @@ const nameFlag = optionalString(
   'Keep names matching a glob: * any run of characters, ? one character.',
 );
 
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
+/** `--names-only` prints the name field alone, so it cannot also take `--fields`. */
+const namesOnlyConflict = (
+  namesOnly: boolean,
+  fields: ReadonlyArray<string> | undefined,
+): CommandFailure | undefined =>
+  namesOnly && fields !== undefined
+    ? usage('--names-only and --fields cannot be combined', 'drop one of --names-only or --fields')
+    : undefined;
+
 /** True when no glob is given, or the whole name matches it. */
 const nameMatches = (glob: Option.Option<string>, name: string): boolean =>
   Option.match(glob, { onNone: () => true, onSome: (pattern) => matchesGlob(pattern, name) });
@@ -107,6 +118,7 @@ const makeList = () =>
       config: {
         dir: dirFlag,
         pattern: nameFlag,
+        namesOnly: namesOnlyFlag,
         status: optionalString(
           'status',
           'Keep only profiles whose file verifies (valid) or fails verification (invalid).',
@@ -116,6 +128,10 @@ const makeList = () =>
     (input) =>
       Effect.gen(function* () {
         const cwd = scope(input.dir);
+
+        const conflict = namesOnlyConflict(input.namesOnly, input.output.fields);
+
+        if (conflict !== undefined) return yield* Effect.fail(conflict);
 
         const status = yield* Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
           Effect.mapError((message) => usage(message, 'mf profiles list --status valid')),
@@ -137,7 +153,7 @@ const makeList = () =>
             description: profile.description,
             warnings: warningCount,
           })),
-          input.output,
+          input.namesOnly ? { ...input.output, fields: ['name'] } : input.output,
         );
       }),
   );
@@ -231,11 +247,16 @@ const makeDoctor = () =>
       config: {
         dir: dirFlag,
         pattern: nameFlag,
+        namesOnly: namesOnlyFlag,
         check: optionalBoolean('check', 'Report only; never write.'),
       },
     },
     (input) =>
       Effect.gen(function* () {
+        const conflict = namesOnlyConflict(input.namesOnly, input.output.fields);
+
+        if (conflict !== undefined) return yield* Effect.fail(conflict);
+
         const result = yield* Engines.doctor(scope(input.dir), input.check);
 
         yield* respond(
@@ -249,7 +270,7 @@ const makeDoctor = () =>
               source: profile.source,
               target: profile.target,
             })),
-          input.output,
+          input.namesOnly ? { ...input.output, fields: ['name'] } : input.output,
         );
 
         if (!result.healthy) {

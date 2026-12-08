@@ -68,4 +68,8 @@ Vitest.describe('mf profiles conformance', () => {
   conforms('verify-name', ['--name', 'b*'], ALL_MODES, 'verify');
   conforms('verify-name-clean', ['--name', 'g*'], ALL_MODES, 'verify');
   conforms('doctor-name', ['--check', '--name', 'mf-profiles-b*'], DOCTOR_MODES, 'doctor');
+
+  conforms('list-names-only', ['--names-only'], ALL_MODES, 'list');
+  conforms('list-names-only-fields', ['--names-only', '--fields', 'name'], ALL_MODES, 'list');
+  conforms('doctor-names-only', ['--check', '--names-only'], DOCTOR_MODES, 'doctor');
 });
