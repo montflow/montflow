@@ -36,8 +36,8 @@ const program = Effect.gen(function* () {
 
 ```bash
 # The CLI, or the same command via the OpenCode slash command
-mf prompts doctor [--check]                    # install / verify the skills
-mf prompts list [--status valid|invalid]
+mf prompts doctor [--check] [--status ok|stale|missing] [--name <glob>] [--names-only]
+mf prompts list [--status valid|invalid] [--name <glob>] [--names-only] [--count]
 mf prompts inspect <name> [key=value ...]     # one record per variable
 mf prompts execute <name> --model p/m [key=value ...]
 mf prompts render <name> [key=value ...]      # text only, no agent

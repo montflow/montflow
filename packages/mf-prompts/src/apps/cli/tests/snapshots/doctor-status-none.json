@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-status-none"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "verbose": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-status-none",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-status-none",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[]\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-status-none",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "SKILL  STATUS  DETAIL\n-----  ------  ------\n0 rows\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-status-none",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "0\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  }
+}

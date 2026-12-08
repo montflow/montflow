@@ -1,0 +1,61 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-names-only"
+    ],
+    "exitCode": 0,
+    "stdout": "name=audit\nname=bad\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-names-only",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=audit\nname=bad\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-names-only",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"audit\"},{\"name\":\"bad\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-names-only",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME\n-----\naudit\nbad\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-names-only",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}
