@@ -16,7 +16,7 @@ playbooks:
 
 **You own the measurement story. Plan, review, verify the numbers.** Tie every fix to a measurement, don't read source instead of measuring.
 
-1. Run **Issue intake** (`mf playbooks issue-intake`) unless this session was already handed a linked issue.
+1. Run **Issue intake** (`mf playbooks show issue-intake`, [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) unless this session was already handed a linked issue.
 2. Capture a baseline trace via the matching control skill. Vet the baseline, and each later number, with the **mf-mode-benchmark-checklist** skill.
 3. Trace the code to ground hypotheses. Don't claim a perf ceiling without running it first.
    Try the performance mantras in order, cheapest first:
@@ -35,7 +35,7 @@ playbooks:
 6. Cite the measurement in the PR.
 7. Run **Opening a PR**.
 
-For sustained improvement against a metric rather than a one-off fix, use the Hillclimb playbook (`mf playbooks hillclimb`).
+For sustained improvement against a metric rather than a one-off fix, use the Hillclimb playbook (`mf playbooks show hillclimb`).
 
 ## Reply
 
