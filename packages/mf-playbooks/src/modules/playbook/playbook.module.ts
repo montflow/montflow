@@ -1,3 +1,4 @@
+import { linesOf } from '@montflow/cli';
 import { Effect, Schema } from 'effect';
 import * as Extension from '../extension/index.js';
 import { type FieldValue, fieldString, parseMarkdown } from '../frontmatter/index.js';
@@ -178,21 +179,10 @@ const error = (field: string, message: string): VerifyIssue => ({ field, message
  * @param body - markdown after the frontmatter block
  * @returns the lines outside fences, fence markers dropped
  */
-const proseLines = (body: string): ReadonlyArray<string> => {
-  const lines: Array<string> = [];
-  let fenced = false;
-
-  for (const line of body.split(/\r?\n/)) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      fenced = !fenced;
-      continue;
-    }
-
-    if (!fenced) lines.push(line);
-  }
-
-  return lines;
-};
+const proseLines = (body: string): ReadonlyArray<string> =>
+  linesOf(body)
+    .filter((line) => !line.fenced)
+    .map((line) => line.text);
 
 /** Script paths in inline code spans, including commands with arguments. */
 export const scriptPathsOf = (body: string): ReadonlyArray<string> =>
