@@ -77,7 +77,7 @@ const repoFacts = Effect.gen(function* () {
   )(yield* fs.readFileString(path.join(cli, 'package.json'))).version;
 
   const KEY = UpdateCheck.cacheKey(
-    '@montflow/mf',
+    '@montflow/cli',
     TOPLEVEL,
     VERSION,
     HEAD,
@@ -124,7 +124,7 @@ const seedCache = (home: string, seed: VerdictSeed) =>
               schemaVersion: 1,
               entries: { [KEY]: entry },
               notices: {
-                [UpdateCheck.noticeKey('@montflow/mf', TOPLEVEL, VERSION)]: seed.notifiedAt,
+                [UpdateCheck.noticeKey('@montflow/cli', TOPLEVEL, VERSION)]: seed.notifiedAt,
               },
             },
       )}\n`,
@@ -177,7 +177,7 @@ const withSandbox = <A, E, R>(
         "const list = Command.make('list', {}, () => Console.log('ok'));",
         "const failCmd = Command.make('fail', {}, () => Effect.fail(new Error('missing')));",
         "const command = Command.make('mf').pipe(Command.withSubcommands([list, failCmd]));",
-        `Cli.run({ command, identity: { name: '@montflow/mf', version: ${toJson(VERSION)} }, packageRoot: ${toJson(cliDirectory)} });`,
+        `Cli.run({ command, identity: { name: '@montflow/cli', version: ${toJson(VERSION)} }, packageRoot: ${toJson(cliDirectory)} });`,
         '',
       ].join('\n'),
     );
@@ -280,7 +280,7 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
         // SAFETY: the CLI wrote this file; the assertion below reads one field.
         const cache = parsed as { notices: Record<string, number> };
         Vitest.expect(
-          cache.notices[UpdateCheck.noticeKey('@montflow/mf', TOPLEVEL, VERSION)],
+          cache.notices[UpdateCheck.noticeKey('@montflow/cli', TOPLEVEL, VERSION)],
         ).toBeTypeOf('number');
       }),
     ),
@@ -304,8 +304,8 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
 });
 
 Vitest.describe('Cli.cliName runtime', () => {
-  Vitest.it('maps @montflow/mf to mf and domain packages to mf <domain>', () => {
-    Vitest.expect(Cli.cliName('@montflow/mf')).toBe('mf');
+  Vitest.it('maps @montflow/cli to mf and domain packages to mf <domain>', () => {
+    Vitest.expect(Cli.cliName('@montflow/cli')).toBe('mf');
     Vitest.expect(Cli.cliName('@montflow/skills')).toBe('mf skills');
     Vitest.expect(Cli.cliName('@montflow/mode')).toBe('mf mode');
   });
@@ -383,13 +383,13 @@ Vitest.layer(NodeServices.layer)('version --check runtime', (it) => {
       yield* git(['init', '-b', 'main']);
       yield* git(['add', '.']);
       yield* git(['-c', 'user.name=T', '-c', 'user.email=t@example.com', 'commit', '-m', 'one']);
-      yield* git(['tag', `@montflow/mf@${VERSION}`]);
+      yield* git(['tag', `@montflow/cli@${VERSION}`]);
 
       const current = yield* runScript(main, home, ['version', '--check', '--remote', repo]);
       Vitest.expect(current.status).toBe(0);
       Vitest.expect(current.stdout).toContain('current');
 
-      yield* git(['tag', '@montflow/mf@9.9.9']);
+      yield* git(['tag', '@montflow/cli@9.9.9']);
       const behind = yield* runScript(main, home, ['version', '--check', '--remote', repo]);
       Vitest.expect(behind.status).toBe(1);
       Vitest.expect(behind.stdout).toContain('behind 9.9.9');

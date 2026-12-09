@@ -20,7 +20,7 @@
 
   using-git-worktrees 1.6.1 points to the Worktree cleanup playbook for closing the herdr workspace after merge.
 
-Releases: published to npm via changesets in the fixed @montflow/mf release group.
+Releases: published to npm via changesets in the fixed @montflow/cli release group.
 
 ## Unreleased
 

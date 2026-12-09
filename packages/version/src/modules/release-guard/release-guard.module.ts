@@ -1,6 +1,6 @@
 /** The eight publishable packages (CLI + seven domain packages) that share one version and one fixed group. */
 export const CLIS = [
-  '@montflow/mf',
+  '@montflow/cli',
   '@montflow/skills',
   '@montflow/prompts',
   '@montflow/profiles',
@@ -12,8 +12,8 @@ export const CLIS = [
 
 /** Repo-relative directory for each package in the fixed release group. */
 export const packageDir = (name: string): string =>
-  name === '@montflow/mf' ? 'apps/cli' : `packages/mf-${name.replace('@montflow/', '')}`;
+  name === '@montflow/cli' ? 'apps/cli' : `packages/mf-${name.replace('@montflow/', '')}`;
 
 /** Sentence every release-group CHANGELOG must carry about the publish model. */
 export const CHANGELOG_MARKER =
-  'Releases: published to npm via changesets in the fixed @montflow/mf release group';
+  'Releases: published to npm via changesets in the fixed @montflow/cli release group';

@@ -1,5 +1,5 @@
 import { NodeServices } from '@effect/platform-node';
-import { defineCommand, defineOutput } from '@montflow/cli';
+import { defineCommand, defineOutput } from '../modules/index.js';
 import { Effect, FileSystem, Path } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 import { describe, expect, it } from 'vitest';
