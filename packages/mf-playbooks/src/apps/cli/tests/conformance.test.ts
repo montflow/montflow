@@ -47,6 +47,26 @@ const withRoot = <A, E, R>(name: string, use: (root: string) => Effect.Effect<A,
     return yield* use(root);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
+/** A temp root with one playbook whose body has headed sections, for `show --section`. */
+const withGuideRoot = <A, E, R>(use: (root: string) => Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    // Fixed path: the snapshot records the `--dir` argument, so it cannot be random.
+    const root = 'node_modules/.tmp/mf-playbooks-conformance-section';
+    yield* fs.remove(root, { recursive: true, force: true });
+    yield* Effect.addFinalizer(() =>
+      fs.remove(root, { recursive: true, force: true }).pipe(Effect.orDie),
+    );
+    yield* put(
+      root,
+      [...STORE, 'guide'],
+      'PLAYBOOK.md',
+      '---\nname: guide\ndescription: Guide.\n---\n\n# Guide\n\nIntro.\n\n## Rules\n\n1. Do the rule.\n\n## Reply\n\nSay done.\n',
+    );
+
+    return yield* use(root);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
 const snapshot = (name: string): string =>
   new URL(`./snapshots/${name}.json`, import.meta.url).pathname;
 
@@ -71,6 +91,84 @@ Vitest.describe('mf playbooks conformance', () => {
           command: makeCommand(),
           args: ['verify', '--all', '--dir', root],
           snapshot: snapshot('verify'),
+          program: 'mf playbooks',
+        }),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('list --source extension conforms', () =>
+    withRoot('list-source', (root) =>
+      Effect.promise(() =>
+        conform({
+          command: makeCommand(),
+          args: ['list', '--source', 'extension', '--dir', root],
+          snapshot: snapshot('list-source-extension'),
+          program: 'mf playbooks',
+        }),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('list --name conforms', () =>
+    withRoot('list-name', (root) =>
+      Effect.promise(() =>
+        conform({
+          command: makeCommand(),
+          args: ['list', '--name', 'a*', '--dir', root],
+          snapshot: snapshot('list-name'),
+          program: 'mf playbooks',
+        }),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('list --names-only conforms', () =>
+    withRoot('list-names-only', (root) =>
+      Effect.promise(() =>
+        conform({
+          command: makeCommand(),
+          args: ['list', '--names-only', '--dir', root],
+          snapshot: snapshot('list-names-only'),
+          program: 'mf playbooks',
+        }),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('list --source with an unknown value conforms', () =>
+    withRoot('list-source-invalid', (root) =>
+      Effect.promise(() =>
+        conform({
+          command: makeCommand(),
+          args: ['list', '--source', 'bogus', '--dir', root],
+          snapshot: snapshot('list-source-invalid'),
+          program: 'mf playbooks',
+        }),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('show --section conforms', () =>
+    withGuideRoot((root) =>
+      Effect.promise(() =>
+        conform({
+          command: makeCommand(),
+          args: ['show', 'guide', '--section', 'Rules', '--dir', root],
+          snapshot: snapshot('show-section'),
+          program: 'mf playbooks',
+        }),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('show --section with a missing heading conforms', () =>
+    withGuideRoot((root) =>
+      Effect.promise(() =>
+        conform({
+          command: makeCommand(),
+          args: ['show', 'guide', '--section', 'Nope', '--dir', root],
+          snapshot: snapshot('show-section-missing'),
           program: 'mf playbooks',
         }),
       ),

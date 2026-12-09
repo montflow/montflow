@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in guide\nfix: mf playbooks show guide\n"
+  },
+  "verbose": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in guide\nfix: mf playbooks show guide\n"
+  },
+  "json": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in guide\nfix: mf playbooks show guide\n"
+  },
+  "human": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in guide\nfix: mf playbooks show guide\n"
+  },
+  "count": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in guide\nfix: mf playbooks show guide\n"
+  }
+}
