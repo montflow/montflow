@@ -820,8 +820,6 @@ export const workspaceOpen = (
     const target = yield* ensureWorktreeTarget(root, name, options);
     const cwd = target.cwd;
 
-    if (target.created) yield* runSnatch(cwd, options.dryRun);
-
     const shouldBootstrap =
       options.noBootstrap !== true &&
       (target.created || (options.dryRun && target.worktreeCommand !== undefined));
@@ -829,6 +827,8 @@ export const workspaceOpen = (
     const bootstrapSteps = shouldBootstrap
       ? yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun)
       : [];
+
+    if (target.created) yield* runSnatch(cwd, options.dryRun);
 
     const prefixCommand = (cmd: string): string => {
       if (!options.dryRun) return cmd;
@@ -1091,8 +1091,6 @@ export const workspaceSpawn = (
     const target = yield* ensureWorktreeTarget(root, name, options);
     const cwd = target.cwd;
 
-    if (target.created) yield* runSnatch(cwd, options.dryRun);
-
     const shouldBootstrap =
       options.noBootstrap !== true &&
       (target.created || (options.dryRun && target.worktreeCommand !== undefined));
@@ -1100,6 +1098,8 @@ export const workspaceSpawn = (
     const bootstrapSteps = shouldBootstrap
       ? yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun)
       : [];
+
+    if (target.created) yield* runSnatch(cwd, options.dryRun);
 
     const prefixCommand = (cmd: string): string => {
       if (!options.dryRun) return cmd;
