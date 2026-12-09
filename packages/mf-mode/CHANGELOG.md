@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+### Minor Changes
+
+- [#72](https://github.com/montflow/montflow/pull/72) [`98de9ec`](https://github.com/montflow/montflow/commit/98de9ecd08525f1146601c2f949d51d8c0f0b746) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - PR proof lives only in GitHub's attachment store. `mf-mode pr attach` is removed, along with the orphan `assets/<branch>` branch it pushed PDFs and failed image uploads to. Attach images and videos with `gh pr create --attach` or `gh pr edit --attach`, and keep the report PDF local. The opening-a-pr playbook checks the published body for leftover `./` paths and for `user-attachments` URLs that do not answer 200. The worktree-cleanup playbook archives a leftover assets branch to `refs/archive/<branch>` before deleting it. `mf-mode report` now prints a `next=` hint for `gh pr edit --attach`.
+
+### Patch Changes
+
+- [#65](https://github.com/montflow/montflow/pull/65) [`62a8fb2`](https://github.com/montflow/montflow/commit/62a8fb20943161057cd0e6f35c607db1ea9455ea) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - `mf mode workspace spawn` launches the agent harness by itself: the new `orchestrator` role's harness, model and effort, or the harness you run in when that role is unset, with the prompt as its first message. `--harness` names your harness when it cannot be detected. `--command` stays as a raw escape hatch. The dispatch-work and worktree-setup playbooks no longer pass `--command`.
+
+- Updated dependencies [[`3fb7f51`](https://github.com/montflow/montflow/commit/3fb7f51e3e36afcf5c06288314c07d6ec065e839), [`84dc8f2`](https://github.com/montflow/montflow/commit/84dc8f2230d74cbb4fdbbcb319fc5fc6d95b34db)]:
+  - @montflow/cli@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

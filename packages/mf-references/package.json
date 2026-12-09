@@ -1,6 +1,6 @@
 {
   "name": "@montflow/references",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "description": "Effect-first reference-code primitives (REFERENCE.md store, pinned git clones) and the mf references command",
   "keywords": [
