@@ -94,15 +94,6 @@ const writeFile = Effect.fnUntraced(function* (file: string, text: string) {
   yield* fs.writeFileString(file, text);
 });
 
-const EXAMPLE_TRACE = Effect.fnUntraced(function* () {
-  const path = yield* Path.Path;
-
-  return path.resolve(
-    import.meta.dirname,
-    '../../../../skills/mf-mode-observe/references/example.trace.jsonl',
-  );
-});
-
 Vitest.describe('mf mode conformance', () => {
   Vitest.it.effect('doctor conforms', () =>
     withRoot('doctor', (root) => conforms('doctor', ['doctor', '--check', '--dir', root])),
@@ -246,9 +237,18 @@ Vitest.describe('mf mode conformance', () => {
   Vitest.it.effect('report conforms', () =>
     withRoot('report', (root) =>
       Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        yield* fs.copyFile(
+          path.resolve(
+            import.meta.dirname,
+            '../../../../skills/mf-mode-observe/references/example.trace.jsonl',
+          ),
+          path.join(root, 'example.trace.jsonl'),
+        );
         yield* conforms('report', [
           'report',
-          yield* EXAMPLE_TRACE(),
+          'example.trace.jsonl',
           '--out',
           root,
           '--no-images',

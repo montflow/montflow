@@ -418,6 +418,61 @@ Vitest.describe('workspace and issue engines', () => {
   );
 
   Vitest.it.effect(
+    'runs mf worktree snatch after creating a worktree and halts the launch when it fails',
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem;
+        const path = yield* Path.Path;
+        const repoRoot = yield* freshDir('mf-mode-snatch-repo-');
+        const mainCheckout = path.join(repoRoot, 'main');
+        const bareDir = path.join(repoRoot, '.bare');
+        yield* fs.makeDirectory(mainCheckout, { recursive: true });
+        yield* fs.makeDirectory(bareDir, { recursive: true });
+        const home = yield* freshDir('mf-mode-snatch-home-');
+        yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
+          version: 1,
+          extends: 'herdr-app',
+        });
+
+        const failCalls: Array<string> = [];
+
+        const failLayer = layer({
+          env: { HOME: home },
+          installed: ['hc', 'nix'],
+          exec: (binary, args) => {
+            failCalls.push(binary);
+
+            if (binary === 'git' && args[0] === 'rev-parse') {
+              return { code: 0, stdout: `${bareDir}\n`, stderr: '' };
+            }
+
+            if (binary === 'git' && args[0] === 'show-ref') {
+              return { code: 1, stdout: '', stderr: '' };
+            }
+
+            if (binary === 'bun' && args.join(' ') === 'run mf worktree snatch') {
+              return { code: 1, stdout: '', stderr: 'no local config' };
+            }
+
+            return { code: 0, stdout: 'ok\n', stderr: '' };
+          },
+        });
+
+        const failed = yield* Effect.exit(
+          WorkspaceEngines.workspaceOpen(mainCheckout, {
+            name: '55/snatch-fails',
+            type: 'feat',
+            focus: false,
+            dryRun: false,
+          }).pipe(Effect.provide(failLayer)),
+        );
+
+        Vitest.expect(failure(failed)).toContain('mf worktree snatch failed (exit 1)');
+        Vitest.expect(failCalls).not.toContain('hc');
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect(
     'runs herdr-app in local topology using herdr-app do space.new when herdr-app.sock exists',
     () =>
       Effect.gen(function* () {

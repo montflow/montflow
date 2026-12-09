@@ -18,6 +18,7 @@
         "@montflow/prompts": "workspace:*",
         "@montflow/references": "workspace:*",
         "@montflow/skills": "workspace:*",
+        "@montflow/worktree": "workspace:*",
         "effect": "4.0.1",
         "lefthook": "2.1.10",
         "oxfmt": "0.63.0",
@@ -280,6 +281,27 @@
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
         "@montflow/opencode": "workspace:*",
+        "@montflow/version": "workspace:*",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.0.1",
+        "@types/node": "^26.1.2",
+        "effect": "4.0.1",
+        "oxfmt": "0.63.0",
+        "oxlint": "1.91.0",
+        "typescript": "^7.0.2",
+        "vitest": "^5.0.4",
+      },
+      "peerDependencies": {
+        "effect": "4.0.1",
+      },
+    },
+    "packages/mf-worktree": {
+      "name": "@montflow/worktree",
+      "version": "0.1.0",
+      "dependencies": {
+        "@effect/platform-node": "4.0.1",
+        "@montflow/cli": "workspace:*",
         "@montflow/version": "workspace:*",
       },
       "devDependencies": {
@@ -625,6 +647,8 @@
     "@montflow/tooling-typescript": ["@montflow/tooling-typescript@workspace:tooling/typescript"],
 
     "@montflow/version": ["@montflow/version@workspace:packages/version"],
+
+    "@montflow/worktree": ["@montflow/worktree@workspace:packages/mf-worktree"],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.3.0", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6" } }, "sha512-S3gO1nTb64lybyfaHQ4MCRqCvNK34ikSCjkd56vZfSYbOpAHJ+C8Word1j98tZ2J0U8Ao8tG/d4uhSusnNbjNA=="],
 

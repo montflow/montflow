@@ -51,6 +51,7 @@ The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd ap
 | `mf playbooks` | Playbook store truth: `list`, `show` (takes `<a,b>` to read several, with required-context footer), and `verify`. |
 | `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check]` (the PR body standard). |
 | `mf model-fallback` | Model fallback chains: `status`, `show`, `models`, `set`, `verify`, `migrate`, `remove`, and `doctor`. |
+| `mf worktree` | Hydrate git worktrees: `snatch` (copy git-ignored local config from the main worktree, run bootstrap), `verify`, and `doctor` (with `--check`) for the root `postinstall` wiring. |
 
 Every `mf` command prints per the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 

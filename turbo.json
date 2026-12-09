@@ -17,7 +17,8 @@
         "@montflow/references#build",
         "@montflow/principles#build",
         "@montflow/playbooks#build",
-        "@montflow/mode#build"
+        "@montflow/mode#build",
+        "@montflow/worktree#build"
       ]
     },
     "ts:check": {

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DOMAINS, DOMAIN_BY_ID, resolveDomain } from '../registry/domains.ts';
 
 describe('registry/domains', () => {
-  it('registers all 8 Montflow domains', () => {
-    expect(DOMAINS).toHaveLength(8);
+  it('registers all 9 Montflow domains', () => {
+    expect(DOMAINS).toHaveLength(9);
     const ids = DOMAINS.map((spec) => spec.id);
     expect(ids).toEqual([
       'skills',
@@ -13,6 +13,7 @@ describe('registry/domains', () => {
       'principles',
       'playbooks',
       'mode',
+      'worktree',
       'model-fallback',
     ]);
 
