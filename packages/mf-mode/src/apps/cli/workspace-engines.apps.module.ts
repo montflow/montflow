@@ -749,6 +749,26 @@ export interface WorkspaceBootstrapOptions {
   readonly dryRun: boolean;
 }
 
+const runSnatch = (cwd: string, dryRun: boolean): Effect.Effect<void, string, Host.Host> =>
+  Effect.gen(function* () {
+    if (dryRun) return;
+
+    const host = yield* Host.Host;
+
+    const done = yield* host.exec('bun', ['run', 'mf', 'worktree', 'snatch'], {
+      cwd,
+      timeoutMs: 300_000,
+    });
+
+    if (done.code !== 0) {
+      const detail = firstLine(done.stderr || done.stdout);
+
+      return yield* Effect.fail(
+        `mf worktree snatch failed (exit ${done.code}) in ${cwd}${detail.length > 0 ? ` — ${detail}` : ''}`,
+      );
+    }
+  });
+
 /** Run configured `worktree.bootstrap` steps inside a worktree directory. */
 export const workspaceBootstrap = (
   root: string,
@@ -807,6 +827,8 @@ export const workspaceOpen = (
     const bootstrapSteps = shouldBootstrap
       ? yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun)
       : [];
+
+    if (target.created) yield* runSnatch(cwd, options.dryRun);
 
     const prefixCommand = (cmd: string): string => {
       if (!options.dryRun) return cmd;
@@ -1076,6 +1098,8 @@ export const workspaceSpawn = (
     const bootstrapSteps = shouldBootstrap
       ? yield* runBootstrapSteps(loaded.config.worktree, cwd, options.dryRun)
       : [];
+
+    if (target.created) yield* runSnatch(cwd, options.dryRun);
 
     const prefixCommand = (cmd: string): string => {
       if (!options.dryRun) return cmd;

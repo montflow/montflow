@@ -2,7 +2,7 @@
   "agent": {
     "args": [
       "report",
-      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "example.trace.jsonl",
       "--out",
       "node_modules/.cache/mf-mode-conformance/report",
       "--no-images",
@@ -18,7 +18,7 @@
   "verbose": {
     "args": [
       "report",
-      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "example.trace.jsonl",
       "--out",
       "node_modules/.cache/mf-mode-conformance/report",
       "--no-images",
@@ -35,7 +35,7 @@
   "json": {
     "args": [
       "report",
-      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "example.trace.jsonl",
       "--out",
       "node_modules/.cache/mf-mode-conformance/report",
       "--no-images",
@@ -52,7 +52,7 @@
   "human": {
     "args": [
       "report",
-      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "example.trace.jsonl",
       "--out",
       "node_modules/.cache/mf-mode-conformance/report",
       "--no-images",
@@ -69,7 +69,7 @@
   "count": {
     "args": [
       "report",
-      "/Users/danielmontilla/dev/montflow/feat/14-migrate-domain-commands/packages/mf-mode/skills/mf-mode-observe/references/example.trace.jsonl",
+      "example.trace.jsonl",
       "--out",
       "node_modules/.cache/mf-mode-conformance/report",
       "--no-images",
