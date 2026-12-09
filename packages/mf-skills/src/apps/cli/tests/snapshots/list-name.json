@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--name",
+      "mf-*",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-name"
+    ],
+    "exitCode": 0,
+    "stdout": "name=mf-bad description=\"A skill missing the required sections.\"\nname=mf-good description=\"A skill that verifies clean.\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--name",
+      "mf-*",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=mf-bad description=\"A skill missing the required sections.\" groups=\"\" dependencies=\"\"\nname=mf-good description=\"A skill that verifies clean.\" groups=testing dependencies=helper\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--name",
+      "mf-*",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"mf-bad\",\"description\":\"A skill missing the required sections.\"},{\"name\":\"mf-good\",\"description\":\"A skill that verifies clean.\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--name",
+      "mf-*",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME     DESCRIPTION\n-------  --------------------------------------\nmf-bad   A skill missing the required sections.\nmf-good  A skill that verifies clean.\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--name",
+      "mf-*",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}

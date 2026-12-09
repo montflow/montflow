@@ -2,6 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import { conform, MODES, type Mode } from '@montflow/cli/testing';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path } from 'effect';
+import * as Doctor from '../../doctor/index.js';
 import * as Engines from '../engines.apps.module.js';
 import { makeCommand } from '../index.js';
 
@@ -93,6 +94,100 @@ Vitest.describe('mf skills conformance', () => {
     ),
   );
 
+  Vitest.it.effect('list --name conforms', () =>
+    withRoot('list-name', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(run('list-name', ['list', '--name', 'mf-*', '--dir', root])),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('list --names-only conforms', () =>
+    withRoot('list-names-only', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(run('list-names-only', ['list', '--names-only', '--dir', root])),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('list --names-only with --fields is a usage error', () =>
+    withRoot('list-names-only-clash', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(
+          run(
+            'list-names-only-clash',
+            ['list', '--names-only', '--fields', 'name', '--dir', root],
+            ['agent'],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Vitest.it.effect(
+    'doctor --check --name --names-only conforms',
+    () =>
+      withRoot('doctor-names-only', (root) =>
+        run(
+          'doctor-names-only',
+          ['doctor', '--check', '--name', 'mf-skills-s*', '--names-only', '--dir', root],
+          ['agent', 'json', 'human', 'count'],
+        ),
+      ),
+    30_000,
+  );
+
+  Vitest.it.effect(
+    'doctor --check --status stale conforms',
+    () =>
+      withRoot('doctor-status', (root) =>
+        // Install every shipped skill, then edit one: that one reads as stale.
+        Doctor.runDoctor(root, { invocation: 'mf skills doctor' }).pipe(
+          Effect.andThen(
+            put(root, '.agents/skills/mf-skills-create/SKILL.md', 'an outdated copy\n'),
+          ),
+          Effect.andThen(
+            run(
+              'doctor-status',
+              ['doctor', '--check', '--status', 'stale', '--dir', root],
+              ['agent', 'json', 'human', 'count'],
+            ),
+          ),
+        ),
+      ),
+    30_000,
+  );
+
+  Vitest.it.effect(
+    'doctor --check --status ok conforms',
+    () =>
+      withRoot('doctor-status-ok', (root) =>
+        Doctor.runDoctor(root, { invocation: 'mf skills doctor' }).pipe(
+          Effect.andThen(
+            run(
+              'doctor-status-ok',
+              ['doctor', '--check', '--status', 'ok', '--dir', root],
+              ['agent', 'json', 'count'],
+            ),
+          ),
+        ),
+      ),
+    30_000,
+  );
+
+  Vitest.it.effect(
+    'doctor --status with an unknown value is a usage error',
+    () =>
+      withRoot('doctor-status-bogus', (root) =>
+        run(
+          'doctor-status-bogus',
+          ['doctor', '--check', '--status', 'bogus', '--dir', root],
+          ['agent'],
+        ),
+      ),
+    30_000,
+  );
+
   Vitest.it.effect('verify conforms', () =>
     withRoot('verify', (root) =>
       seedStore(root).pipe(Effect.andThen(run('verify', ['verify', '--dir', root]))),
@@ -107,6 +202,34 @@ Vitest.describe('mf skills conformance', () => {
         run('doctor', ['doctor', '--check', '--dir', root], ['agent', 'json', 'human', 'count']),
       ),
     30_000,
+  );
+
+  Vitest.it.effect('show --section conforms', () =>
+    withRoot('show-section', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(
+          run(
+            'show-section',
+            ['show', 'mf-good', '--section', 'pipeline', '--dir', root],
+            ['agent'],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Vitest.it.effect('show --section with a missing heading is a check failure', () =>
+    withRoot('show-section-missing', (root) =>
+      seedStore(root).pipe(
+        Effect.andThen(
+          run(
+            'show-section-missing',
+            ['show', 'mf-good', '--section', 'Nope', '--dir', root],
+            ['agent'],
+          ),
+        ),
+      ),
+    ),
   );
 
   Vitest.it.effect(
