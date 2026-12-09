@@ -1,12 +1,56 @@
 import { Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  matchesGlob,
+  respond,
+  usage,
+  type CommandFailure,
+  type OutputFlags,
+} from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import * as Prompts from '../../modules/prompts/index.js';
 import { PromptStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
+
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
+/** Drift states `doctor --status` accepts. */
+const DOCTOR_STATUSES = ['ok', 'stale', 'missing'] as const;
+
+type DoctorStatus = (typeof DOCTOR_STATUSES)[number];
+
+const isDoctorStatus = (value: string): value is DoctorStatus =>
+  DOCTOR_STATUSES.some((status) => status === value);
+
+/**
+ * `--names-only` selects the name field alone. It conflicts with `--fields`,
+ * so the two cannot both pick the columns.
+ */
+const namesOnlyOutput = (
+  namesOnly: boolean,
+  output: OutputFlags,
+  field: string,
+): Effect.Effect<OutputFlags, CommandFailure> => {
+  if (!namesOnly) return Effect.succeed(output);
+
+  if (output.fields !== undefined) {
+    return Effect.fail(
+      usage('--names-only and --fields cannot be combined', 'drop one of --names-only or --fields'),
+    );
+  }
+
+  return Effect.succeed({ ...output, fields: [field] });
+};
 
 const nameArg = Argument.String('name').pipe(
   Argument.withDescription('Prompt name (the file slug).'),
@@ -131,12 +175,28 @@ export const makeCommand = () => {
           'check',
           'Report only; never write. Non-zero when the skills are unusable.',
         ),
+        name: nameFlag,
+        status: optionalString(
+          'status',
+          'Keep skills in one drift state: ok, stale, or missing. The exit code still reflects every skill.',
+        ),
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
         const root = Option.getOrUndefined(input.dir) ?? process.cwd();
+        const name = Option.getOrUndefined(input.name);
+        const status = Option.getOrUndefined(input.status);
+        const output = yield* namesOnlyOutput(input.namesOnly, input.output, 'skill');
+
+        if (status !== undefined && !isDoctorStatus(status)) {
+          return yield* usage(
+            `unknown status: ${status}`,
+            `mf prompts doctor --status ${DOCTOR_STATUSES.join('|')}`,
+          );
+        }
 
         const result = yield* Engines.doctor(root, input.check, BINARY_DOCTOR_INVOCATION).pipe(
           Effect.mapError(failed('mf prompts doctor')),
@@ -144,12 +204,15 @@ export const makeCommand = () => {
 
         yield* respond(
           DOCTOR_OUTPUT,
-          result.skills.map((skill) => ({
-            skill: skill.name,
-            status: skill.status,
-            detail: skill.detail ?? '',
-          })),
-          input.output,
+          result.skills
+            .filter((skill) => name === undefined || matchesGlob(name, skill.name))
+            .filter((skill) => status === undefined || skill.status === status)
+            .map((skill) => ({
+              skill: skill.name,
+              status: skill.status,
+              detail: skill.detail ?? '',
+            })),
+          output,
         );
 
         if (!result.healthy) {
@@ -172,13 +235,19 @@ export const makeCommand = () => {
           'status',
           'Keep only prompts whose file verifies (valid) or fails verification (invalid).',
         ),
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
+        const output = yield* namesOnlyOutput(input.namesOnly, input.output, 'name');
+
         const status = yield* Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
           Effect.mapError((message) => usage(message, 'mf prompts list --status valid')),
         );
+
+        const name = Option.getOrUndefined(input.name);
 
         const entries = yield* Engines.list(scope(input.dir), { status }).pipe(
           Effect.mapError(failed('mf prompts list')),
@@ -186,15 +255,17 @@ export const makeCommand = () => {
 
         return yield* respond(
           LIST_OUTPUT,
-          entries.map(({ prompt, warningCount }) => ({
-            name: prompt.name,
-            warnings: warningCount,
-            description: prompt.description,
-            model: prompt.model,
-            variables: prompt.variables.length,
-            required: prompt.variables.filter((variable) => variable.required).length,
-          })),
-          input.output,
+          entries
+            .filter(({ prompt }) => name === undefined || matchesGlob(name, prompt.name))
+            .map(({ prompt, warningCount }) => ({
+              name: prompt.name,
+              warnings: warningCount,
+              description: prompt.description,
+              model: prompt.model,
+              variables: prompt.variables.length,
+              required: prompt.variables.filter((variable) => variable.required).length,
+            })),
+          output,
         );
       }),
   );

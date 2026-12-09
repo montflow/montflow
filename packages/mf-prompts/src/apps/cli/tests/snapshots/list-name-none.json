@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--name",
+      "z*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name-none"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--name",
+      "z*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name-none",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--name",
+      "z*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name-none",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--name",
+      "z*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name-none",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME  WARNINGS\n----  --------\n0 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--name",
+      "z*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name-none",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "0\n",
+    "stderr": ""
+  }
+}

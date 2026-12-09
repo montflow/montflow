@@ -1,0 +1,60 @@
+{
+  "agent": {
+    "args": ["list", "--name", "a*", "--dir", "node_modules/.tmp/mf-prompts-conformance/list-name"],
+    "exitCode": 0,
+    "stdout": "name=audit warnings=0\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=audit warnings=0 description=Audits. model=\"\" variables=2 required=1\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"audit\",\"warnings\":0}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME   WARNINGS\n-----  --------\naudit  0\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/list-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

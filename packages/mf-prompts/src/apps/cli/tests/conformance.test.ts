@@ -74,6 +74,105 @@ Vitest.describe('mf prompts conformance', () => {
     });
   });
 
+  Vitest.it('list --name keeps matching names', async () => {
+    const root = await freshRoot('list-name', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--name', 'a*', '--dir', root],
+      snapshot: snapshot('list-name'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('list --name with no match counts zero', async () => {
+    const root = await freshRoot('list-name-none', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--name', 'z*', '--dir', root],
+      snapshot: snapshot('list-name-none'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('list --names-only prints only names', async () => {
+    const root = await freshRoot('list-names-only', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--names-only', '--dir', root],
+      snapshot: snapshot('list-names-only'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('list --names-only with --fields is a usage error', async () => {
+    const root = await freshRoot('list-names-only-fields', [audit, bad]);
+
+    await conform({
+      command,
+      args: ['list', '--names-only', '--fields', 'warnings', '--dir', root],
+      snapshot: snapshot('list-names-only-fields'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --names-only prints only skill names', async () => {
+    const root = await freshRoot('doctor-names-only', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--names-only', '--dir', root],
+      snapshot: snapshot('doctor-names-only'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --status keeps skills in one drift state', async () => {
+    const root = await freshRoot('doctor-status', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--status', 'missing', '--dir', root],
+      snapshot: snapshot('doctor-status'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --status with no match still exits on the full result', async () => {
+    const root = await freshRoot('doctor-status-none', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--status', 'ok', '--dir', root],
+      snapshot: snapshot('doctor-status-none'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --status rejects an unknown state', async () => {
+    const root = await freshRoot('doctor-status-unknown', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--status', 'bogus', '--dir', root],
+      snapshot: snapshot('doctor-status-unknown'),
+      program: 'mf prompts',
+    });
+  });
+
+  Vitest.it('doctor --name keeps matching skills', async () => {
+    const root = await freshRoot('doctor-name', []);
+
+    await conform({
+      command,
+      args: ['doctor', '--check', '--name', 'mf-prompts-c*', '--dir', root],
+      snapshot: snapshot('doctor-name'),
+      program: 'mf prompts',
+    });
+  });
+
   Vitest.it('inspect', async () => {
     const root = await freshRoot('inspect', [audit]);
 
