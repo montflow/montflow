@@ -71,7 +71,7 @@ mf model-fallback status
 mf model-fallback show
 
 # Models this machine can run, favorites/recents first, plus a suggestion
-mf model-fallback models
+mf model-fallback models --fields rank,label,name,context,cost,favorite,recent,suggested
 
 # Write a chain (validated against the live catalog), then confirm it
 mf model-fallback set --chain deepseek/deepseek-chat,openrouter/anthropic/claude-sonnet-4
@@ -91,6 +91,20 @@ decode. Add `--check` when a missing chain should also fail (CI that expects a
 configured workspace). `verify` is the live check: shape plus every chain model
 resolving against the running catalog.
 
+Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Sample of `status --check` in a workspace with no chain, with its exit codes
+(`0` ok, `1` a check failed or the store is invalid, `2` usage error):
+
+```text
+$ mf model-fallback status --check --fields kind,name,detail
+kind=store name=<workspace>/.agents/@montflow/model-fallback/config.json detail=none
+kind=trigger name=quota detail=""
+kind=trigger name=rate-limit detail=""
+kind=trigger name=auth detail=""
+error: no chain configured
+fix: mf model-fallback set --chain <provider/model>,...
+```
+
 Every command takes `--dir <workspace>` and `--json`; catalog commands take
 `--server <url>` when the local service is not discoverable. `set` refuses models
 the catalog does not list unless `--allow-unknown` is passed.
@@ -106,7 +120,7 @@ lead the ranking, followed by the cheapest tools-capable model per provider.
 checks `status`, lists the live choices, asks which models you want and in what
 order, writes the store, verifies it, and reports the result.
 
-`doctor --check` never writes and exits non-zero when the installed prompt is
+`mf model-fallback doctor --check` never writes and exits non-zero when the installed prompt is
 missing, stale, or invalid; the repo gate runs it with `status` as
 `mf-model-fallback:check`.
 

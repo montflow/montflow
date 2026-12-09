@@ -60,10 +60,10 @@ Every verb has a single-artifact form run from the workspace root:
 bun run --cwd apps/cli cli references verify <slug> --dir $PWD
 ```
 
-`--dir` is the **workspace root**, not the store. The agent default is one
-`key=value` record per line; the global `--human` renders a table, `--verbose`
-adds fields, `--json` prints an array, and `--count` prints the total. Whole-store forms (`verify --all`, `sync --all`) belong to CI
-and explicit requests, not to a one-artifact edit.
+`--dir` is the **workspace root**, not the store. Output and exit codes follow
+the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Whole-store forms (`verify --all`, `sync --all`) belong to CI and explicit
+requests, not to a one-artifact edit.
 
 Inside OpenCode, the slash form is `/mf-references …`; from a shell it is
 `mf references …`. They are one CLI in two runtimes over one engine set.

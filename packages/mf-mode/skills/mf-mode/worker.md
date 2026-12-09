@@ -8,5 +8,5 @@ You are working for the operator. The operator is the person this whole run work
 - Open every PR ready for review, never as a draft.
 - PR title: `type(scope): subject`.
 - `mf` not on your PATH: run `bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli mode <args> --dir "$PWD"` from the repository root.
-- PR body: start from `mf mode pr template`, and publish only when `mf mode pr check --title <title> --body-file <file>` shows no error. Put screenshots and report images under `## Proof` with `gh pr edit <number> --body-file <file> --attach <file>`, never on a branch.
+- PR body: start from `mf mode pr template` ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)), and publish only when `mf mode pr check --title <title> --body-file <file>` shows no error. Put screenshots and report images under `## Proof` with `gh pr edit <number> --body-file <file> --attach <file>`, never on a branch.
 - Put evidence logs, run histories and long tables in a file or a PR comment, and link to them from the body.

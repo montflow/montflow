@@ -11,7 +11,7 @@ license: MIT
 
 Use when:
 
-- `mf mode workspace` or `mf mode issue` halts because no `workspace.json` is configured.
+- `mf mode workspace resolve` or `mf mode issue resolve` halts because no `workspace.json` is configured.
 - A developer or team wants to register a custom terminal multiplexer (for example tmux, Zellij, WezTerm, Ghostty) or issue tracker (for example Jira, Shortcut, GitLab, Linear API) behind `mf-mode`.
 - You need to partially override one slot of a built-in preset (`herdr-app`, `herdr-tui`, `github`, `linear`) without replacing the rest.
 
@@ -66,7 +66,7 @@ Any slot can point to an executable script (`./relative/to/config.json`, `~/...`
 | `issue`     | `issue.create`    | `mf mode issue create`   | `MF_MODE_ISSUE_TITLE`, `MF_MODE_ISSUE_BODY`, `MF_MODE_ISSUE_LABELS`, `MF_MODE_ISSUE_ASSIGNEES`, `MF_MODE_ISSUE_REPO`, `MF_MODE_ISSUE_TEAM` |
 | `issue`     | `issue.view`      | `mf mode issue view`     | `MF_MODE_ISSUE_ID`, `MF_MODE_ISSUE_REPO` (id also passed as first arg after `slot.args`)                          |
 
-`mf mode workspace` validates `--name` at the CLI boundary with Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`). Custom scripts and presets stay format-agnostic: receive `MF_MODE_NAME` and apply it directly as the workspace/space label without re-validating the naming grammar.
+`mf mode workspace resolve` validates `--name` at the CLI boundary with Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`). Custom scripts and presets stay format-agnostic: receive `MF_MODE_NAME` and apply it directly as the workspace/space label without re-validating the naming grammar.
 
 Every slot script also receives:
 
@@ -137,7 +137,7 @@ Assign a custom `name` (slug) and `label` (display name surfaced by `mf mode wor
 
 ## 5. Verify and Smoke Test
 
-Validate schema, `extends` resolution, preset names, and binary/script permissions:
+Validate schema, `extends` resolution, preset names, and binary/script permissions ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)):
 
 ```bash
 mf mode workspace verify

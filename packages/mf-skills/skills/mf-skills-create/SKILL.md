@@ -97,13 +97,19 @@ Add only what the skill needs: `CHANGELOG.md` (dated entries), `references/`,
 - Verify mechanically, then fix every issue it reports:
 
 ```bash
-mf skills verify <name>          # the binary, scriptable
-/mf-skills verify <name>         # the same command in the OpenCode host
+mf skills verify <name> --fields field,message     # the binary, scriptable
+/mf-skills verify <name> --fields field,message    # the same command in the OpenCode host
 ```
 
-A clean skill prints nothing and exits 0. Each finding is one
-`name=<skill> field=<field> message="<what is wrong>"` record; exit 1 means
-at least one finding, and the `fix:` line on stderr is the next command.
+A finding prints one record per problem, then an `error:` line and a `fix:`
+line on stderr. For a skill with no `id`, the output is:
+
+```text
+field=id message="Required frontmatter field is missing or empty."
+```
+
+Exit codes: `0` clean (prints nothing), `1` at least one finding, `2` usage
+error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
 
 - Nothing outside `.agents/skills/` was touched.
 
@@ -112,3 +118,4 @@ at least one finding, and the `fix:` line on stderr is the next command.
 - **Skill format**: `.agents/skills/<name>/SKILL.md` — one directory per skill.
 - **Contract source**: `packages/mf-skills/src/modules/skill/skill.module.ts` (`verifySkillFile`).
 - **Executor skill**: [executing-skills](../executing-skills/SKILL.md).
+- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).

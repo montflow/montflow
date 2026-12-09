@@ -28,7 +28,7 @@ Infer the need from the message and the conversation. A named situation, such as
 
 Check the state that changes the answer, and mention it only when it does:
 
-- No roles set (`mf mode roles` shows `seats=default` for every role) means nobody has chosen harnesses and models for the roles, so every role uses its default model on the current harness.
+- No roles set (`mf mode roles show` shows `seats=default` for every role) means nobody has chosen harnesses and models for the roles, so every role uses its default model on the current harness.
 - No `verify-*` skill or other app harness in the project means agents have no scripted way to drive the app. Mention `/mf-mode-create-verification-skill` when the question is about proving a change works.
 - No formal verification skill in the project means no property is checked past what tests reach. Mention `/mf-mode-create-formal-verification-skill` when the question is about a race, an invariant, or another case tests rarely hit. When one exists and the code it covers changed after the commit it records as last in sync, mention `/mf-mode-maintain-formal-verification-skill` if the question touches that code.
 
@@ -132,11 +132,11 @@ Playbooks are step lists inside `/mf-mode`, not skills, so they have no slash co
 - "full autopilot on this queue" runs Autopilot-full. "autopilot, don't merge" runs Autopilot-stack.
 - "run the eval playbook" runs Eval.
 
-Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf playbooks list` lists every playbook.
+Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf playbooks list --fields name,description` ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) lists every playbook.
 
-mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the Multi-phase plan playbook (`mf playbooks multi-phase-plan`), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
+mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the Multi-phase plan playbook (`mf playbooks show multi-phase-plan`), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
 
-Principles are one-rule documents in the principles store that `/mf-mode` reads and cites in its replies. The user rarely asks for one. They steer with the names instead, as in "apply prove it works. show me the real output." `mf principles list` lists them, and `mf principles <name>` (or `mf principles a,b`) prints one or more.
+Principles are one-rule documents in the principles store that `/mf-mode` reads and cites in its replies. The user rarely asks for one. They steer with the names instead, as in "apply prove it works. show me the real output." `mf principles list` lists them, and `mf principles show <name>` (or `mf principles show a,b`) prints one or more.
 
 ## Fix a run that went wrong
 

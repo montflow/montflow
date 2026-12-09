@@ -44,7 +44,7 @@ Field rules:
 - `name`: kebab-case slug, matches the directory name. Must equal the file's directory.
 - `description`: one line saying WHAT the agent is — its role and job. It drives profile selection, so lead with the role.
 - `model`: preferred model as `provider/model-id`, or blank when unset. Never invent a model id.
-- `skills`: names from `SKILL.md` frontmatter `name:` fields. Discover them with `mf skills list` — it prints every skill name with its description — and read a full contract with `mf skills show <skill>`. Reference existing skills only, otherwise leave skills empty or omit the key. Profiles never activate skills themselves; consumers load them. Where the binary is not on `PATH`: `bun run --cwd apps/cli cli skills list --dir "$PWD"`.
+- `skills`: names from `SKILL.md` frontmatter `name:` fields. Discover them with `mf skills list --names-only`, and read a full contract with `mf skills show <skill>`. Reference existing skills only, otherwise leave skills empty or omit the key. Profiles never activate skills themselves; consumers load them. Where the binary is not on `PATH`: `bun run --cwd apps/cli cli skills list --names-only --dir "$PWD"`.
 - `## Instructions`: the custom system prompt. Concrete behavior, focus areas, and avoidances. Short sections and bullets over prose.
 - `## Review Checklist`: at least one verifiable `- [ ]` item the work must satisfy before it is done.
 
@@ -73,22 +73,29 @@ Run the mechanical check first — it validates the file shape and reports the
 skills declared in `skills:`:
 
 ```
-mf profiles verify <name>
+mf profiles verify <name> --fields severity,field,message
 ```
 
 Where the binary is not on `PATH`:
 
 ```
-bun run --cwd apps/cli cli profiles verify <name> --dir "$PWD"
+bun run --cwd apps/cli cli profiles verify <name> --dir "$PWD" --fields severity,field,message
 ```
 
 It covers the frontmatter, the name/directory match, and the one-line
 description. A declared skill that is not installed is a **warning**, not an
-error: the check prints a `severity=warning` record and still exits 0
-(`mf profiles verify` and `mf prompts verify` behave the same). Treat every
-warning as a fix item before the gate passes — exit 0 alone does not validate a
-declared skill. Judge
-what the verifier cannot:
+error. For a profile that declares `no-such-skill`, the check prints:
+
+```text
+severity=warning field=skills message="Skill 'no-such-skill' is not installed under <root>/.agents/skills/."
+```
+
+Exit codes: `0` ok, including warnings only; `1` a profile fails verification;
+`2` usage error. `mf profiles verify` and `mf prompts verify` behave the same.
+Treat every warning as a fix item before the gate passes. Exit 0 alone does not
+validate a declared skill. Output follows the
+[output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Judge what the verifier cannot:
 
 - [ ] `## Instructions` is non-empty and actionable
 - [ ] `## Review Checklist` has at least one item
