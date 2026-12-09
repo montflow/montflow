@@ -1,0 +1,57 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-profiles-b*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-name"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-profiles-bookkeeper status=missing detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-name/.agents/@montflow/profiles/mf-profiles-bookkeeper'\"\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-profiles-b*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-name",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"mf-profiles-bookkeeper\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-name/.agents/@montflow/profiles/mf-profiles-bookkeeper'\"}]\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-profiles-b*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-name",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME                    STATUS   DETAIL\n----------------------  -------  -----------------------------------------------\nmf-profiles-bookkeeper  missing  not installed at 'node_modules/.tmp/mf-profile…\n1 row\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-profiles-b*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-name",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  }
+}

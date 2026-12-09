@@ -1,0 +1,57 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "missing",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-status-missing"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-profiles-bookkeeper status=missing detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-bookkeeper'\"\nname=mf-profiles-documentation-reviewer status=missing detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-documentation-reviewer'\"\nname=mf-profiles-effect-reviewer status=missing detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-effect-reviewer'\"\nname=mf-profiles-generic-reviewer status=missing detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-generic-reviewer'\"\nname=mf-profiles-language-quality-reviewer status=missing detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-language-quality-reviewer'\"\nname=mf-profiles-pattern-consistency-reviewer status=missing detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-pattern-consistency-reviewer'\"\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "missing",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-status-missing",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"mf-profiles-bookkeeper\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-bookkeeper'\"},{\"name\":\"mf-profiles-documentation-reviewer\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-documentation-reviewer'\"},{\"name\":\"mf-profiles-effect-reviewer\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-effect-reviewer'\"},{\"name\":\"mf-profiles-generic-reviewer\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-generic-reviewer'\"},{\"name\":\"mf-profiles-language-quality-reviewer\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-language-quality-reviewer'\"},{\"name\":\"mf-profiles-pattern-consistency-reviewer\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-status-missing/.agents/@montflow/profiles/mf-profiles-pattern-consistency-reviewer'\"}]\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "missing",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-status-missing",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME                                STATUS   DETAIL\n----------------------------------  -------  -----------------------------------\nmf-profiles-bookkeeper              missing  not installed at 'node_modules/.tm…\nmf-profiles-documentation-reviewer  missing  not installed at 'node_modules/.tm…\nmf-profiles-effect-reviewer         missing  not installed at 'node_modules/.tm…\nmf-profiles-generic-reviewer        missing  not installed at 'node_modules/.tm…\nmf-profiles-language-quality-revi…  missing  not installed at 'node_modules/.tm…\nmf-profiles-pattern-consistency-r…  missing  not installed at 'node_modules/.tm…\n6 rows\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "missing",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-doctor-status-missing",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "6\n",
+    "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
+  }
+}

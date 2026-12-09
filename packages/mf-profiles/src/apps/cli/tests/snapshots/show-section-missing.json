@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "show",
+      "good",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-show-section-missing"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in good\nfix: mf profiles show good\n"
+  },
+  "verbose": {
+    "args": [
+      "show",
+      "good",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-show-section-missing",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in good\nfix: mf profiles show good\n"
+  },
+  "json": {
+    "args": [
+      "show",
+      "good",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-show-section-missing",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in good\nfix: mf profiles show good\n"
+  },
+  "human": {
+    "args": [
+      "show",
+      "good",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-show-section-missing",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in good\nfix: mf profiles show good\n"
+  },
+  "count": {
+    "args": [
+      "show",
+      "good",
+      "--section",
+      "Nope",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-show-section-missing",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "error: no section \"Nope\" in good\nfix: mf profiles show good\n"
+  }
+}

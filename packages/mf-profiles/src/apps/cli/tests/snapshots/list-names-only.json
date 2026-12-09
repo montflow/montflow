@@ -1,0 +1,61 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only"
+    ],
+    "exitCode": 0,
+    "stdout": "name=bad\nname=good\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=bad\nname=good\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"bad\"},{\"name\":\"good\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME\n----\nbad\ngood\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-names-only",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}
