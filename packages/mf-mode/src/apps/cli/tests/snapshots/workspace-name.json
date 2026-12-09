@@ -1,0 +1,76 @@
+{
+  "agent": {
+    "args": [
+      "workspace",
+      "resolve",
+      "--name",
+      "workspace.*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/workspace-name"
+    ],
+    "exitCode": 0,
+    "stdout": "slot=workspace.open\nslot=workspace.close\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "workspace",
+      "resolve",
+      "--name",
+      "workspace.*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/workspace-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "slot=workspace.open\nslot=workspace.close\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "workspace",
+      "resolve",
+      "--name",
+      "workspace.*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/workspace-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"slot\":\"workspace.open\"},{\"slot\":\"workspace.close\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "workspace",
+      "resolve",
+      "--name",
+      "workspace.*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/workspace-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "SLOT\n---------------\nworkspace.open\nworkspace.close\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "workspace",
+      "resolve",
+      "--name",
+      "workspace.*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/workspace-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}
