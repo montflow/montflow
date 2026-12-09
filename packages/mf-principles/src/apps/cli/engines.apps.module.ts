@@ -26,6 +26,14 @@ export interface ListRow {
   readonly source: Extension.Source;
 }
 
+/** Which principles `list` keeps. Both filters apply before the rows return. */
+export interface ListOptions {
+  /** Keep only principles from this store. */
+  readonly source?: Extension.Source['kind'] | undefined;
+  /** Keep only names matching this glob (`*`, `?`), whole name, case-sensitive. */
+  readonly name?: string | undefined;
+}
+
 /** One resolved principle ready to print, with frontmatter already stripped. */
 export interface ShowEntry {
   readonly name: string;
@@ -69,12 +77,14 @@ const notFound: Principle.VerifyResult = {
 };
 
 /**
- * Every resolved principle that decodes, as its index line.
+ * Every resolved principle that decodes, as its index line, optionally filtered.
  * @param root - workspace root
+ * @param options - source and name-glob filters
  * @returns name-sorted rows, each with its source
  */
 export const list = (
   root: string,
+  options: ListOptions = {},
 ): Effect.Effect<ReadonlyArray<ListRow>, string, PrincipleStore.PrincipleStore> =>
   Effect.gen(function* () {
     const store = yield* PrincipleStore.PrincipleStore;
@@ -87,7 +97,13 @@ export const list = (
       ),
     );
 
-    return rows.filter((row): row is ListRow => row !== undefined);
+    return rows
+      .filter((row): row is ListRow => row !== undefined)
+      .filter(
+        (row) =>
+          (options.source === undefined || row.source.kind === options.source) &&
+          (options.name === undefined || Principle.matchesGlob(options.name, row.name)),
+      );
   });
 
 /**

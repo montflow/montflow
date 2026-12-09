@@ -10,6 +10,15 @@ const INVOCATION = 'mf principles';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
 
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
+const sourceFlag = optionalString('source', 'Keep one store only: shipped or extension.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
+
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
 const writeRaw = (text: string): Effect.Effect<void> =>
@@ -81,6 +90,37 @@ const runShow = (root: string, names: string) =>
     Effect.flatMap((entries) => writeRaw(renderShow(entries))),
   );
 
+/** The one heading section of one principle, raw Markdown with a trailing newline. */
+const runSection = (root: string, names: string, heading: string) =>
+  Effect.gen(function* () {
+    if (names.includes(',')) {
+      return yield* Effect.fail(
+        usage(
+          `--section takes one principle, not several (${INVOCATION} show <name>)`,
+          `${INVOCATION} show <name> --section "${heading}"`,
+        ),
+      );
+    }
+
+    const entries = yield* Engines.show(root, names, INVOCATION).pipe(
+      Effect.mapError((message) => checkFailed(message, `${INVOCATION} list`)),
+    );
+
+    const [entry] = entries;
+    const text = entry === undefined ? undefined : Principle.sectionOf(entry.body, heading);
+
+    if (text === undefined) {
+      return yield* Effect.fail(
+        checkFailed(
+          `no section "${heading}" in ${entry?.name ?? names}`,
+          `${INVOCATION} show ${entry?.name ?? names}`,
+        ),
+      );
+    }
+
+    yield* writeRaw(`${text}\n`);
+  });
+
 export const makeCommand = () => {
   const listCommand = defineCommand(
     'list',
@@ -88,24 +128,60 @@ export const makeCommand = () => {
       description:
         'Print the index: one record per principle. A row from the extension store names its source, mode and target.',
       output: LIST_OUTPUT,
-      config: { dir: dirFlag },
+      config: {
+        source: sourceFlag,
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
+        dir: dirFlag,
+      },
     },
     (input) =>
-      Engines.list(rootOf(input.dir)).pipe(
-        Effect.mapError((message) => checkFailed(message, `${INVOCATION} verify`)),
-        Effect.flatMap((rows) => respond(LIST_OUTPUT, rows.map(listRow), input.output)),
-      ),
+      Effect.gen(function* () {
+        const source = Option.getOrUndefined(input.source);
+
+        if (source !== undefined && source !== 'shipped' && source !== 'extension') {
+          return yield* Effect.fail(
+            usage(`unknown source: ${source}`, '--source shipped|extension'),
+          );
+        }
+
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(
+            usage(
+              '--names-only and --fields cannot be combined',
+              'drop one of --names-only or --fields',
+            ),
+          );
+        }
+
+        const rows = yield* Engines.list(rootOf(input.dir), {
+          source,
+          name: Option.getOrUndefined(input.name),
+        }).pipe(Effect.mapError((message) => checkFailed(message, `${INVOCATION} verify`)));
+
+        const output = input.namesOnly ? { ...input.output, fields: ['name'] } : input.output;
+
+        yield* respond(LIST_OUTPUT, rows.map(listRow), output);
+      }),
   );
 
   const showCommand = defineCommand(
     'show',
     {
       description:
-        'Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. Raw Markdown: ignores --json, --fields, and --count.',
+        'Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. With --section, prints one heading section of a single principle. Raw Markdown: ignores --json, --fields, and --count.',
       output: RAW_OUTPUT,
-      config: { names: namesArgument, dir: dirFlag },
+      config: {
+        names: namesArgument,
+        section: optionalString('section', 'Print only the section under this heading text.'),
+        dir: dirFlag,
+      },
     },
-    (input) => runShow(rootOf(input.dir), input.names),
+    (input) =>
+      Option.match(input.section, {
+        onNone: () => runShow(rootOf(input.dir), input.names),
+        onSome: (heading) => runSection(rootOf(input.dir), input.names, heading),
+      }),
   );
 
   const verifyCommand = defineCommand(

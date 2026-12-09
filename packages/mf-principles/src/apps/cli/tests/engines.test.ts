@@ -49,6 +49,27 @@ Vitest.describe('engines', () => {
     ),
   );
 
+  Vitest.it.effect('list filters by source and by a whole-name glob before returning rows', () =>
+    withRoot((root) =>
+      Effect.gen(function* () {
+        yield* write(root, 'alpha', GOOD('alpha'));
+        yield* write(root, 'beta', GOOD('beta'));
+        yield* extend(root, 'gamma', GOOD('gamma'));
+
+        const names = (options: Engines.ListOptions) =>
+          Engines.list(root, options).pipe(Effect.map((rows) => rows.map((row) => row.name)));
+
+        Vitest.expect(yield* names({ source: 'extension' })).toStrictEqual(['gamma']);
+        Vitest.expect(yield* names({ source: 'shipped' })).toStrictEqual(['alpha', 'beta']);
+        Vitest.expect(yield* names({ name: '*a' })).toStrictEqual(['alpha', 'beta', 'gamma']);
+        Vitest.expect(yield* names({ name: '?eta' })).toStrictEqual(['beta']);
+        Vitest.expect(yield* names({ name: 'alp*' })).toStrictEqual(['alpha']);
+        Vitest.expect(yield* names({ name: 'nope' })).toStrictEqual([]);
+        Vitest.expect(yield* names({ source: 'extension', name: 'alpha' })).toStrictEqual([]);
+      }).pipe(Effect.provide(TestLive)),
+    ),
+  );
+
   Vitest.it.effect(
     'show prints body-only for single and divided bodies for multiple, trims & deduplicates, and fails on unknown slugs',
     () =>
