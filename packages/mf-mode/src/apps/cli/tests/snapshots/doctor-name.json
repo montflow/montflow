@@ -1,0 +1,76 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-mode-g*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-name"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-mode-generic-worker\n",
+    "stderr": "error: mf-mode skills, profiles, principles and playbooks are not usable (status=drifted)\nfix: mf mode doctor\n"
+  },
+  "verbose": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-mode-g*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-name",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-mode-generic-worker\n",
+    "stderr": "error: mf-mode skills, profiles, principles and playbooks are not usable (status=drifted)\nfix: mf mode doctor\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-mode-g*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-name",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"mf-mode-generic-worker\"}]\n",
+    "stderr": "error: mf-mode skills, profiles, principles and playbooks are not usable (status=drifted)\nfix: mf mode doctor\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-mode-g*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-name",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME\n----------------------\nmf-mode-generic-worker\n1 row\n",
+    "stderr": "error: mf-mode skills, profiles, principles and playbooks are not usable (status=drifted)\nfix: mf mode doctor\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--name",
+      "mf-mode-g*",
+      "--names-only",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-name",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: mf-mode skills, profiles, principles and playbooks are not usable (status=drifted)\nfix: mf mode doctor\n"
+  }
+}

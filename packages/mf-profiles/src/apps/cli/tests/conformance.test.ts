@@ -37,18 +37,20 @@ const ALL_MODES = ['agent', 'verbose', 'json', 'human', 'count'] as const;
 /** Doctor's verbose fields hold this machine's package path, so that mode is skipped. */
 const DOCTOR_MODES = ['agent', 'json', 'human', 'count'] as const;
 
+/** One case: `command extra... --dir <fixture>`, stored as `<snapshot>.json`. */
 const conforms = (
-  name: string,
+  snapshotName: string,
   extra: ReadonlyArray<string> = [],
   modes: ReadonlyArray<(typeof ALL_MODES)[number]> = ALL_MODES,
+  command: string = snapshotName,
 ) =>
-  Vitest.it.effect(`${name} conforms`, () =>
-    withRoot(name, (root) =>
+  Vitest.it.effect(`${snapshotName} conforms`, () =>
+    withRoot(snapshotName, (root) =>
       Effect.promise(() =>
         conform({
           command: makeCommand(),
-          args: [name, ...extra, '--dir', root],
-          snapshot: snapshot(name),
+          args: [command, ...extra, '--dir', root],
+          snapshot: snapshot(snapshotName),
           program: 'mf profiles',
           modes,
         }),
@@ -60,4 +62,20 @@ Vitest.describe('mf profiles conformance', () => {
   conforms('list');
   conforms('verify');
   conforms('doctor', ['--check'], DOCTOR_MODES);
+
+  conforms('list-name', ['--name', 'g*'], ALL_MODES, 'list');
+  conforms('list-name-none', ['--name', 'x*'], ALL_MODES, 'list');
+  conforms('verify-name', ['--name', 'b*'], ALL_MODES, 'verify');
+  conforms('verify-name-clean', ['--name', 'g*'], ALL_MODES, 'verify');
+  conforms('doctor-name', ['--check', '--name', 'mf-profiles-b*'], DOCTOR_MODES, 'doctor');
+
+  conforms('list-names-only', ['--names-only'], ALL_MODES, 'list');
+  conforms('list-names-only-fields', ['--names-only', '--fields', 'name'], ALL_MODES, 'list');
+  conforms('doctor-names-only', ['--check', '--names-only'], DOCTOR_MODES, 'doctor');
+
+  conforms('doctor-status-missing', ['--check', '--status', 'missing'], DOCTOR_MODES, 'doctor');
+  conforms('doctor-status-ok', ['--check', '--status', 'ok'], DOCTOR_MODES, 'doctor');
+  conforms('doctor-status-unknown', ['--check', '--status', 'bogus'], DOCTOR_MODES, 'doctor');
+
+  conforms('show-section-missing', ['good', '--section', 'Nope'], ALL_MODES, 'show');
 });

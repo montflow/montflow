@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "roles",
+      "--name",
+      "arena-*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/roles-name"
+    ],
+    "exitCode": 0,
+    "stdout": "role=arena-runners seats=default\nrole=arena-judges seats=default\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "roles",
+      "--name",
+      "arena-*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/roles-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "role=arena-runners seats=default\nrole=arena-judges seats=default\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "roles",
+      "--name",
+      "arena-*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/roles-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"role\":\"arena-runners\",\"seats\":\"default\"},{\"role\":\"arena-judges\",\"seats\":\"default\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "roles",
+      "--name",
+      "arena-*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/roles-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "ROLE           SEATS\n-------------  -------\narena-runners  default\narena-judges   default\n2 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "roles",
+      "--name",
+      "arena-*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/roles-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "2\n",
+    "stderr": ""
+  }
+}

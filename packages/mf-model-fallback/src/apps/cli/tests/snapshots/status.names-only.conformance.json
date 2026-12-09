@@ -1,0 +1,37 @@
+{
+  "agent": {
+    "args": ["--dir", "node_modules/.tmp/mf-model-fallback-conformance", "--names-only"],
+    "exitCode": 0,
+    "stdout": "name=node_modules/.tmp/mf-model-fallback-conformance/.agents/@montflow/model-fallback/config.json\nname=a/one\nname=b/two\nname=auth\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--names-only",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=node_modules/.tmp/mf-model-fallback-conformance/.agents/@montflow/model-fallback/config.json\nname=a/one\nname=b/two\nname=auth\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": ["--dir", "node_modules/.tmp/mf-model-fallback-conformance", "--names-only", "--json"],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"node_modules/.tmp/mf-model-fallback-conformance/.agents/@montflow/model-fallback/config.json\"},{\"name\":\"a/one\"},{\"name\":\"b/two\"},{\"name\":\"auth\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": ["--dir", "node_modules/.tmp/mf-model-fallback-conformance", "--names-only", "--human"],
+    "exitCode": 0,
+    "stdout": "NAME\n--------------------------------------------------------------------------------\nnode_modules/.tmp/mf-model-fallback-conformance/.agents/@montflow/model-fallbac…\na/one\nb/two\nauth\n4 rows\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": ["--dir", "node_modules/.tmp/mf-model-fallback-conformance", "--names-only", "--count"],
+    "exitCode": 0,
+    "stdout": "4\n",
+    "stderr": ""
+  }
+}

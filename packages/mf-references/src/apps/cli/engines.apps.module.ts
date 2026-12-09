@@ -1,4 +1,5 @@
 import { NodeChildProcessSpawner, NodeFileSystem, NodePath } from '@effect/platform-node';
+import { matchesGlob } from '@montflow/cli';
 import { Effect, FileSystem, Layer, Option, Path } from 'effect';
 import type { PlatformError } from 'effect/PlatformError';
 import * as Git from '../../modules/git/index.js';
@@ -98,13 +99,15 @@ export interface ReferenceRow {
 /** `list` options. Unknown `--status` values are refused. */
 export interface ListOptions {
   readonly status?: string | undefined;
+  /** Glob over the slug: `*` any run, `?` one character. */
+  readonly name?: string | undefined;
   readonly invocation?: string | undefined;
 }
 
 /**
  * Every store entry with its clone presence, slug-sorted.
  * @param scope - store scope
- * @param options - optional `installed`/`missing` filter
+ * @param options - optional `installed`/`missing` filter and slug glob
  * @returns one row per matching entry
  */
 export const list = (
@@ -149,6 +152,8 @@ export const list = (
       if (filter === 'installed' && !installed) continue;
 
       if (filter === 'missing' && installed) continue;
+
+      if (options.name !== undefined && !matchesGlob(options.name, entry.slug)) continue;
 
       const row: ReferenceRow = {
         slug: entry.slug,

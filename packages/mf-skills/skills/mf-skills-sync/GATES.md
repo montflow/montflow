@@ -21,7 +21,7 @@ Validation gates for the `mf skills sync` flow. Run through these after every sy
 
 ## Phase 3: Verification
 
-- [ ] `mf skills sync --target <root> --check` ran after the write
+- [ ] `mf skills sync --target <root> --check --fields name,outcome,reason` ran after the write
 - [ ] `--check` wrote nothing
 - [ ] `--check` exited 0; on exit 1 the drift was resolved by re-running the sync
 

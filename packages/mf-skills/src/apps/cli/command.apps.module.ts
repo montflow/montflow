@@ -1,6 +1,14 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
-import { checkFailed, defineCommand, defineOutput, respond, usage } from '@montflow/cli';
+import {
+  checkFailed,
+  defineCommand,
+  defineOutput,
+  matchesGlob,
+  respond,
+  sectionOf,
+  usage,
+} from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import { Skill } from '../../modules/index.js';
 import * as Doctor from '../doctor/index.js';
@@ -35,6 +43,25 @@ const sourceFlag = optionalString(
 );
 
 const fromFlag = optionalString('from', 'Alias for --source.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
+
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
+/** Doctor states `--status` keeps: the drift a check reports, as the store sees it. */
+const DOCTOR_STATUSES = ['ok', 'stale', 'missing'] as const;
+
+/** A repair run reports an up-to-date skill as `present`; it is `ok` for `--status`. */
+const doctorStateOf = (status: string): string => (status === 'present' ? 'ok' : status);
+
+/** The `--names-only` conflict, shared by every list-style command. */
+const namesOnlyClash = usage(
+  '--names-only and --fields cannot be combined',
+  'drop one of --names-only or --fields',
+);
 
 const targetFlag = optionalString(
   'target',
@@ -83,19 +110,52 @@ export const makeCommand = () => {
       output: Rows.DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; never write.'),
+        status: optionalString(
+          'status',
+          'Keep only shipped skills in this state: ok, stale, or missing.',
+        ),
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Effect.gen(function* () {
         const root = Option.getOrUndefined(input.dir) ?? process.cwd();
+        const wanted = Option.getOrUndefined(input.status);
+
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(namesOnlyClash);
+        }
+
+        if (wanted !== undefined && !DOCTOR_STATUSES.some((status) => status === wanted)) {
+          return yield* Effect.fail(
+            usage(
+              `unknown status: ${wanted}`,
+              `${PROGRAM} doctor --status ${DOCTOR_STATUSES.join('|')}`,
+            ),
+          );
+        }
 
         const result = yield* Doctor.runDoctor(root, {
           check: input.check,
           invocation: `${PROGRAM} doctor`,
         });
 
-        yield* respond(Rows.DOCTOR_OUTPUT, Rows.doctorRows(result), input.output);
+        const pattern = Option.getOrUndefined(input.name);
+
+        const kept = {
+          ...result,
+          skills: result.skills.filter(
+            (skill) =>
+              (pattern === undefined || matchesGlob(pattern, skill.name)) &&
+              (wanted === undefined || doctorStateOf(skill.status) === wanted),
+          ),
+        };
+
+        const output = input.namesOnly ? { ...input.output, fields: ['name'] } : input.output;
+
+        yield* respond(Rows.DOCTOR_OUTPUT, Rows.doctorRows(kept), output);
 
         if (result.healthy) return;
 
@@ -128,30 +188,68 @@ export const makeCommand = () => {
           'status',
           'Keep only skills whose file verifies (valid) or fails verification (invalid).',
         ),
+        name: nameFlag,
+        namesOnly: namesOnlyFlag,
       },
     },
     (input) =>
-      Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
-        Effect.mapError((message) =>
-          usage(message, withDir(`${PROGRAM} list --status valid`, input.dir)),
-        ),
-        Effect.flatMap((status) => Engines.list(scope(input.dir), { status })),
-        Effect.flatMap((skills) => respond(Rows.LIST_OUTPUT, Rows.listRows(skills), input.output)),
-      ),
+      Effect.gen(function* () {
+        if (input.namesOnly && input.output.fields !== undefined) {
+          return yield* Effect.fail(namesOnlyClash);
+        }
+
+        const status = yield* Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
+          Effect.mapError((message) =>
+            usage(message, withDir(`${PROGRAM} list --status valid`, input.dir)),
+          ),
+        );
+
+        const skills = yield* Engines.list(scope(input.dir), { status });
+
+        const pattern = Option.getOrUndefined(input.name);
+
+        const kept = skills.filter(
+          (skill) => pattern === undefined || matchesGlob(pattern, skill.id),
+        );
+
+        const output = input.namesOnly ? { ...input.output, fields: ['name'] } : input.output;
+
+        yield* respond(Rows.LIST_OUTPUT, Rows.listRows(kept), output);
+      }),
   );
 
   const showCommand = defineCommand(
     'show',
     {
       description:
-        'Print a skill raw SKILL.md. Raw document text: ignores --json, --fields, and --count.',
+        'Print a skill raw SKILL.md, or with --section only that heading section. Output: raw Markdown, no record fields; ignores --json, --fields, and --count.',
       output: SHOW_OUTPUT,
-      config: { dir: dirFlag, name: nameArg },
+      config: {
+        dir: dirFlag,
+        name: nameArg,
+        section: optionalString('section', 'Print only the section under this heading text.'),
+      },
     },
     (input) =>
       Engines.load(scope(input.dir), input.name).pipe(
         Effect.mapError((message) => checkFailed(message, withDir(`${PROGRAM} list`, input.dir))),
-        Effect.flatMap((raw) => Console.log(raw)),
+        Effect.flatMap((raw) =>
+          Option.match(input.section, {
+            onNone: () => Console.log(raw),
+            onSome: (heading) => {
+              const text = sectionOf(raw, heading);
+
+              return text === undefined
+                ? Effect.fail(
+                    checkFailed(
+                      `no section "${heading}" in ${input.name}`,
+                      withDir(`${PROGRAM} show ${word(input.name)}`, input.dir),
+                    ),
+                  )
+                : Console.log(text);
+            },
+          }),
+        ),
       ),
   );
 

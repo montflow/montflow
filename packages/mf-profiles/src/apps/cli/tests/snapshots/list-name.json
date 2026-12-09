@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-name"
+    ],
+    "exitCode": 0,
+    "stdout": "name=good description=\"Does X.\" warnings=0\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=good description=\"Does X.\" warnings=0\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"good\",\"description\":\"Does X.\",\"warnings\":0}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME  DESCRIPTION  WARNINGS\n----  -----------  --------\ngood  Does X.      0\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--name",
+      "g*",
+      "--dir",
+      "node_modules/.tmp/mf-profiles-conformance-list-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

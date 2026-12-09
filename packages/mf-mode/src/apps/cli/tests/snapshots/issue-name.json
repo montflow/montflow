@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "issue",
+      "--name",
+      "issue.v*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/issue-name"
+    ],
+    "exitCode": 0,
+    "stdout": "domain=issue provider=github label=\"GitHub Issues (gh)\" scope=repo slot=issue.view kind=builtin preset=github script=\"\" target=gh status=missing-binary detail=\"gh not on PATH\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "issue",
+      "--name",
+      "issue.v*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/issue-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "domain=issue provider=github label=\"GitHub Issues (gh)\" scope=repo slot=issue.view kind=builtin preset=github script=\"\" target=gh status=missing-binary detail=\"gh not on PATH\" source=\"preset:github (node_modules/.cache/mf-mode-conformance/issue-name/.agents/@montflow/mode/workspace.json)\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "issue",
+      "--name",
+      "issue.v*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/issue-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"domain\":\"issue\",\"provider\":\"github\",\"label\":\"GitHub Issues (gh)\",\"scope\":\"repo\",\"slot\":\"issue.view\",\"kind\":\"builtin\",\"preset\":\"github\",\"script\":\"\",\"target\":\"gh\",\"status\":\"missing-binary\",\"detail\":\"gh not on PATH\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "issue",
+      "--name",
+      "issue.v*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/issue-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "DOMA…  PROV…  LABEL  SCOPE  SLOT   KIND   PRESET  SCRIPT  TARGET  STATUS  DETAIL\n-----  -----  -----  -----  -----  -----  ------  ------  ------  ------  ------\nissue  gith…  GitH…  repo   issu…  buil…  github          gh      missi…  gh no…\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "issue",
+      "--name",
+      "issue.v*",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/issue-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

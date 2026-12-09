@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-name"
+    ],
+    "exitCode": 0,
+    "stdout": "name=alpha description=\"First playbook.\" source=shipped\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=alpha description=\"First playbook.\" source=shipped path=.agents/@montflow/playbooks/alpha/PLAYBOOK.md\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"alpha\",\"description\":\"First playbook.\",\"source\":\"shipped\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME   DESCRIPTION      SOURCE\n-----  ---------------  -------\nalpha  First playbook.  shipped\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "list",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-list-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

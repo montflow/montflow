@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "slug",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-names-only-fields"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: mf references list --names-only --dir node_modules/.cache/mf-references-conformance/list-names-only-fields\n"
+  },
+  "verbose": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "slug",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-names-only-fields",
+      "--verbose"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: mf references list --names-only --dir node_modules/.cache/mf-references-conformance/list-names-only-fields\n"
+  },
+  "json": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "slug",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-names-only-fields",
+      "--json"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: mf references list --names-only --dir node_modules/.cache/mf-references-conformance/list-names-only-fields\n"
+  },
+  "human": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "slug",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-names-only-fields",
+      "--human"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: mf references list --names-only --dir node_modules/.cache/mf-references-conformance/list-names-only-fields\n"
+  },
+  "count": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "slug",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/list-names-only-fields",
+      "--count"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: mf references list --names-only --dir node_modules/.cache/mf-references-conformance/list-names-only-fields\n"
+  }
+}

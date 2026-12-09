@@ -26,8 +26,8 @@ takes, supply what is required, run it on a model, and use the reply.
 Two ways in, over the same engines:
 
 ```bash
-mf prompts list                 # the binary — scriptable, real exit codes
-/mf-prompts <subcommand> …     # the same command in the OpenCode host
+mf prompts list --fields name,warnings     # the binary, scriptable
+/mf-prompts <subcommand> …                # the same command in the OpenCode host
 ```
 
 Agents can also call the `prompt_inspect` and `prompt_execute` tools directly.
@@ -36,8 +36,9 @@ session, returning the reply. The `/mf-prompts` slash command does the same in
 the host. The **binary** has no model runtime, so its `execute` validates,
 renders, and stops there.
 
-From a Montflow checkout, run `bun run mf prompts list`. Use `--dir`
-to point at another repository's `.agents/@montflow/prompts` store.
+From a Montflow checkout, run `bun run --cwd apps/cli cli prompts list --dir "$PWD"`.
+Use `--dir` to point at another repository's `.agents/@montflow/prompts` store.
+Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
 
 ## 1. Ensure the Skills Are Installed
 
@@ -71,13 +72,20 @@ failing. Run `doctor`, then retry.
 ## 2. Find the Prompt
 
 ```bash
-mf prompts list                   # name=<name> warnings=<n>, one record per prompt
-mf prompts list --verbose         # plus description, model, variables, and required
-mf prompts list --status valid    # only files that pass verification
-mf prompts list --status invalid  # only files that fail verification
+mf prompts list --fields name,warnings                            # one record per prompt
+mf prompts list --fields name,description,model,variables,required
+mf prompts list --status valid --fields name,warnings             # only files that pass verification
+mf prompts list --status invalid --fields name,warnings           # only files that fail verification
 ```
 
-`show <name>` prints a prompt's raw template.
+```text
+name=commit warnings=0
+name=commit-plan warnings=0
+```
+
+Exit codes: `0` ok, `1` a check failed, `2` usage error.
+
+`mf prompts show <name>` prints a prompt's raw template.
 
 ## 3. Inspect It
 
@@ -160,9 +168,7 @@ same prompt.
 - **Engines** — `list`, `load`, `verify`, `inspect`, `render`, `plan`, `doctor`,
   `create`, `modify`, `remove` — plus the input grammars both front ends share:
   `packages/mf-prompts/src/apps/cli/engines.apps.module.ts`
-- **Output contract** (`key=value` records by default, `--verbose` only adds,
-  `--json`, `--fields`, `--count`, `--human`; failures as `error:` + `fix:` on
-  stderr): `packages/mf-cli/CONTRACT.md`
+- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)
 - **Terminal command tree** (`effect/cli`):
   `packages/mf-prompts/src/apps/cli/command.apps.module.ts`
 - **Slash parser** (registered as `/mf-prompts`):

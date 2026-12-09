@@ -1,0 +1,27 @@
+{
+  "agent": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "bogus"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown status: bogus\nfix: --status ok|stale|missing\n"
+  },
+  "json": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "bogus",
+      "--json"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown status: bogus\nfix: --status ok|stale|missing\n"
+  }
+}

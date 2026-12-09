@@ -4,6 +4,7 @@ import {
   checkFailed,
   defineCommand,
   defineOutput,
+  matchesGlob,
   respond,
   usage,
   type CommandFailure,
@@ -13,6 +14,26 @@ import { ProfileStore } from '../../services/index.js';
 import * as Engines from './engines.apps.module.js';
 
 const dirFlag = optionalString('dir', 'Workspace root. Defaults to the working directory.');
+
+const nameFlag = optionalString(
+  'name',
+  'Keep names matching a glob: * any run of characters, ? one character.',
+);
+
+const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same as --fields name.');
+
+/** `--names-only` prints the name field alone, so it cannot also take `--fields`. */
+const namesOnlyConflict = (
+  namesOnly: boolean,
+  fields: ReadonlyArray<string> | undefined,
+): CommandFailure | undefined =>
+  namesOnly && fields !== undefined
+    ? usage('--names-only and --fields cannot be combined', 'drop one of --names-only or --fields')
+    : undefined;
+
+/** True when no glob is given, or the whole name matches it. */
+const nameMatches = (glob: Option.Option<string>, name: string): boolean =>
+  Option.match(glob, { onNone: () => true, onSome: (pattern) => matchesGlob(pattern, name) });
 
 const nameArg = Argument.String('name').pipe(
   Argument.withDescription('Profile name (the directory slug).'),
@@ -96,6 +117,8 @@ const makeList = () =>
       output: LIST_OUTPUT,
       config: {
         dir: dirFlag,
+        pattern: nameFlag,
+        namesOnly: namesOnlyFlag,
         status: optionalString(
           'status',
           'Keep only profiles whose file verifies (valid) or fails verification (invalid).',
@@ -106,11 +129,17 @@ const makeList = () =>
       Effect.gen(function* () {
         const cwd = scope(input.dir);
 
+        const conflict = namesOnlyConflict(input.namesOnly, input.output.fields);
+
+        if (conflict !== undefined) return yield* Effect.fail(conflict);
+
         const status = yield* Engines.resolveListStatus(Option.getOrUndefined(input.status)).pipe(
           Effect.mapError((message) => usage(message, 'mf profiles list --status valid')),
         );
 
-        const profiles = yield* Engines.list(cwd);
+        const profiles = (yield* Engines.list(cwd)).filter((profile) =>
+          nameMatches(input.pattern, profile.name),
+        );
 
         const shown =
           status === undefined
@@ -124,29 +153,54 @@ const makeList = () =>
             description: profile.description,
             warnings: warningCount,
           })),
-          input.output,
+          input.namesOnly ? { ...input.output, fields: ['name'] } : input.output,
         );
       }),
+  );
+
+/** Prints one heading section of a profile file as raw Markdown, or fails when the heading is absent. */
+const runSection = (cwd: string, name: string, heading: string) =>
+  Engines.sectionOfProfile(cwd, name, heading).pipe(
+    Effect.mapError(failedWith('mf profiles list')),
+    Effect.flatMap((text) =>
+      text === undefined
+        ? Effect.fail(checkFailed(`no section "${heading}" in ${name}`, `mf profiles show ${name}`))
+        : Effect.sync(() => {
+            process.stdout.write(`${text}\n`);
+          }),
+    ),
   );
 
 const makeShow = () =>
   defineCommand(
     'show',
     {
-      description: 'Print a profile: description, model, skills, instructions, checklist.',
+      description:
+        'Print a profile: description, model, skills, instructions, checklist. With --section, prints one Markdown heading section of the profile file. Raw text: ignores --json, --fields, and --count.',
       output: RAW_OUTPUT,
-      config: { dir: dirFlag, name: nameArg },
+      config: {
+        dir: dirFlag,
+        name: nameArg,
+        section: optionalString(
+          'section',
+          'Print only the section under this Markdown heading, e.g. Instructions.',
+        ),
+      },
     },
     (input) =>
-      Engines.show(scope(input.dir), input.name).pipe(
-        Effect.mapError(failedWith('mf profiles list')),
-        // A profile document, not records: printed raw, so --json, --fields, and --count do not apply.
-        Effect.flatMap((profile) =>
-          Effect.sync(() => {
-            process.stdout.write(`${Engines.profileDocument(profile)}\n`);
-          }),
-        ),
-      ),
+      Option.match(input.section, {
+        onNone: () =>
+          Engines.show(scope(input.dir), input.name).pipe(
+            Effect.mapError(failedWith('mf profiles list')),
+            // A profile document, not records: printed raw, so --json, --fields, and --count do not apply.
+            Effect.flatMap((profile) =>
+              Effect.sync(() => {
+                process.stdout.write(`${Engines.profileDocument(profile)}\n`);
+              }),
+            ),
+          ),
+        onSome: (heading) => runSection(scope(input.dir), input.name, heading),
+      }),
   );
 
 const makeVerify = () =>
@@ -158,6 +212,7 @@ const makeVerify = () =>
       config: {
         dir: dirFlag,
         name: namesArg,
+        pattern: nameFlag,
         all: optionalBoolean('all', 'Verify every profile in the store.'),
         strict: optionalBoolean(
           'strict',
@@ -173,8 +228,10 @@ const makeVerify = () =>
           strict: input.strict,
         }).pipe(Effect.mapError(failedWith('mf profiles doctor --check')));
 
+        const entries = verdict.entries.filter((entry) => nameMatches(input.pattern, entry.name));
+
         const rows = [
-          ...verdict.entries.flatMap((entry) =>
+          ...entries.flatMap((entry) =>
             entry.result.issues.map((found) => ({
               profile: entry.name,
               severity: found.severity ?? 'error',
@@ -192,7 +249,7 @@ const makeVerify = () =>
 
         yield* respond(VERIFY_OUTPUT, rows, input.output);
 
-        const failed = verdict.entries.filter((entry) => !entry.result.valid);
+        const failed = entries.filter((entry) => !entry.result.valid);
         const first = failed[0];
 
         if (first !== undefined) {
@@ -206,6 +263,31 @@ const makeVerify = () =>
       }),
   );
 
+/** `doctor --status` values. Each groups the per-profile statuses doctor reports. */
+const DOCTOR_STATUSES = new Set<string>(['ok', 'stale', 'missing']);
+
+/**
+ * The `doctor --status` group a per-profile status belongs to. `blocked` belongs
+ * to no group: it shows only when no `--status` is given.
+ * @param status - the status doctor reported for one profile
+ * @returns the group name, or undefined when the status has none
+ */
+const statusGroupOf = (status: string): string | undefined => {
+  switch (status) {
+    case 'present':
+    case 'installed':
+    case 'repaired':
+      return 'ok';
+    case 'stale':
+    case 'mismatched':
+      return 'stale';
+    case 'missing':
+      return 'missing';
+    default:
+      return undefined;
+  }
+};
+
 const makeDoctor = () =>
   defineCommand(
     'doctor',
@@ -214,23 +296,44 @@ const makeDoctor = () =>
       output: DOCTOR_OUTPUT,
       config: {
         dir: dirFlag,
+        pattern: nameFlag,
+        namesOnly: namesOnlyFlag,
+        status: optionalString(
+          'status',
+          'Keep profiles in one state: ok (present, installed, or repaired), stale (stale or mismatched), or missing.',
+        ),
         check: optionalBoolean('check', 'Report only; never write.'),
       },
     },
     (input) =>
       Effect.gen(function* () {
+        const conflict = namesOnlyConflict(input.namesOnly, input.output.fields);
+
+        if (conflict !== undefined) return yield* Effect.fail(conflict);
+
+        const status = Option.getOrUndefined(input.status);
+
+        if (status !== undefined && !DOCTOR_STATUSES.has(status)) {
+          return yield* Effect.fail(
+            usage(`unknown status: ${status}`, 'mf profiles doctor --status ok|stale|missing'),
+          );
+        }
+
         const result = yield* Engines.doctor(scope(input.dir), input.check);
 
         yield* respond(
           DOCTOR_OUTPUT,
-          result.profiles.map((profile) => ({
-            name: profile.name,
-            status: profile.status,
-            detail: profile.detail ?? '',
-            source: profile.source,
-            target: profile.target,
-          })),
-          input.output,
+          result.profiles
+            .filter((profile) => nameMatches(input.pattern, profile.name))
+            .filter((profile) => status === undefined || statusGroupOf(profile.status) === status)
+            .map((profile) => ({
+              name: profile.name,
+              status: profile.status,
+              detail: profile.detail ?? '',
+              source: profile.source,
+              target: profile.target,
+            })),
+          input.namesOnly ? { ...input.output, fields: ['name'] } : input.output,
         );
 
         if (!result.healthy) {

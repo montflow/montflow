@@ -47,11 +47,13 @@ The unified CLI is `mf` (`@montflow/mf`; repo-local fallback: `bun run --cwd app
 | `mf prompts` | Prompt store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
-| `mf principles` | Principle store truth: `list`, `show` (and shorthand `mf principles <a,b>`), and `verify`. |
-| `mf playbooks` | Playbook store truth: `list`, `show` (and shorthand `mf playbooks <a,b>` with required-context footer), and `verify`. |
+| `mf principles` | Principle store truth: `list`, `show` (takes `<a,b>` to read several), and `verify`. |
+| `mf playbooks` | Playbook store truth: `list`, `show` (takes `<a,b>` to read several, with required-context footer), and `verify`. |
 | `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check]` (the PR body standard). |
-| `mf model-fallback` | Model fallback chains: `status`, `doctor`, and `list`. |
+| `mf model-fallback` | Model fallback chains: `status`, `show`, `models`, `set`, `verify`, `migrate`, `remove`, and `doctor`. |
 | `mf worktree` | Hydrate git worktrees: `snatch` (copy git-ignored local config from the main worktree, run bootstrap), `verify`, and `doctor` (with `--check`) for the root `postinstall` wiring. |
+
+Every `mf` command prints per the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
 
 ## Verification
 
@@ -86,8 +88,8 @@ The unified CLI is `mf` (`@montflow/mf`; repo-local fallback: `bun run --cwd app
   `.agents/@montflow/playbooks/extensions/<name>/` or
   `.agents/@montflow/principles/extensions/<name>/`, never the shipped copy.
   The consumer owns and commits it; doctor never touches it and `.gitignore`
-  never ignores it. Agents read both only through `mf playbooks <a,b>` /
-  `mf principles <a,b>`, which resolve the extension first.
+  never ignores it. Agents read both only through `mf playbooks show <a,b>` /
+  `mf principles show <a,b>`, which resolve the extension first.
 - Source of truth is `packages/mf-<cli>/`. The installed copies under
   `.agents/` are git-ignored (generated block in `.gitignore`: `bun run
   mf-ignore`, checked by `mf-ignore:check`) and filled by `postinstall`

@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "bogus",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-status-bad"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown status: bogus\nfix: --status ok|stale|missing\n"
+  },
+  "verbose": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "bogus",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-status-bad",
+      "--verbose"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown status: bogus\nfix: --status ok|stale|missing\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "bogus",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-status-bad",
+      "--json"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown status: bogus\nfix: --status ok|stale|missing\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "bogus",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-status-bad",
+      "--human"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown status: bogus\nfix: --status ok|stale|missing\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "bogus",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/doctor-status-bad",
+      "--count"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown status: bogus\nfix: --status ok|stale|missing\n"
+  }
+}

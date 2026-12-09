@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-names-only"
+    ],
+    "exitCode": 1,
+    "stdout": "skill=mf-prompts-create\nskill=mf-prompts-execute\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "verbose": {
+    "args": [
+      "doctor",
+      "--check",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-names-only",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "skill=mf-prompts-create\nskill=mf-prompts-execute\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-names-only",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"skill\":\"mf-prompts-create\"},{\"skill\":\"mf-prompts-execute\"}]\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "human": {
+    "args": [
+      "doctor",
+      "--check",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-names-only",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "SKILL\n------------------\nmf-prompts-create\nmf-prompts-execute\n2 rows\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--names-only",
+      "--dir",
+      "node_modules/.tmp/mf-prompts-conformance/doctor-names-only",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "2\n",
+    "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "bogus",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-status-bogus"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: unknown status: bogus\nfix: mf skills doctor --status ok|stale|missing\n"
+  }
+}

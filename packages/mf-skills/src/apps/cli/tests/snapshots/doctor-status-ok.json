@@ -1,0 +1,43 @@
+{
+  "agent": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-status-ok"
+    ],
+    "exitCode": 0,
+    "stdout": "name=mf-skills-create status=ok detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-create\nname=mf-skills-modify status=ok detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-modify\nname=mf-skills-sync status=ok detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-sync\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-status-ok",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"mf-skills-create\",\"status\":\"ok\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-create\"},{\"name\":\"mf-skills-modify\",\"status\":\"ok\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-modify\"},{\"name\":\"mf-skills-sync\",\"status\":\"ok\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-sync\"}]\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "doctor",
+      "--check",
+      "--status",
+      "ok",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/doctor-status-ok",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "3\n",
+    "stderr": ""
+  }
+}

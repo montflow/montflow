@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "status",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name"
+    ],
+    "exitCode": 0,
+    "stdout": "state=missing slug=alpha detail=\"\" tracking=\"\" pin=\"\" failure=\"\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "status",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "state=missing slug=alpha detail=\"\" tracking=\"\" pin=\"\" failure=\"\" pin-sha=\"\" path=.agents/@montflow/references/alpha/source origin=\"\" head=\"\" upstream=\"\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "status",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"state\":\"missing\",\"slug\":\"alpha\",\"detail\":\"\",\"tracking\":\"\",\"pin\":\"\",\"failure\":\"\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "status",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "STATE    SLUG   DETAIL  TRACKING  PIN  FAILURE\n-------  -----  ------  --------  ---  -------\nmissing  alpha\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "status",
+      "--name",
+      "a*",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/status-name",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "agent": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Rules",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Rules",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Rules",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Rules",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "show",
+      "guide",
+      "--section",
+      "Rules",
+      "--dir",
+      "node_modules/.tmp/mf-playbooks-conformance-section",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  }
+}

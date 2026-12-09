@@ -187,7 +187,7 @@ mf mode roles set interrogate-reviewers \
   --seat codex:gpt-5.5:high,opencode:openai/gpt-5.5 \
   --seat opencode:google/gemini-4-neon
 
-mf mode roles                                   # what is set
+mf mode roles show                                   # what is set
 mf mode roles resolve interrogate-reviewers --human   # what would run from here
 mf mode roles unset bug-fix                     # back to the default
 ```
@@ -219,8 +219,8 @@ Installing them is `mf mode doctor`.
 .agents/@montflow/playbooks/<name>/PLAYBOOK.md
 ```
 
-Agents read both only through `mf principles <a,b>` and
-`mf playbooks <a,b>`, never by path, so a repository can change what they
+Agents read both only through `mf principles show <a,b>` and
+`mf playbooks show <a,b>`, never by path, so a repository can change what they
 read without editing the shipped copies (see [Extensions](#extensions)).
 
 A **principle** is a short conditional rule ("Apply when debugging. Fix the
@@ -241,15 +241,24 @@ A **playbook** is a procedure run end to end: frontmatter `name` and
 
 ```bash
 mf principles list [--dir <root>]                        # one `name=… source=… description=…` record per principle
-mf principles <a,b> [--dir <root>]                       # body-only (batch supported)
+mf principles show <a,b> [--dir <root>]                       # body-only (batch supported)
 mf principles verify [<name>] [--all] [--dir <root>]
 mf playbooks list [--dir <root>]                         # one `name=… description=… source=…` record per playbook
-mf playbooks <a,b> [--dir <root>]                        # body-only + required-context footer (batch supported)
+mf playbooks show <a,b> [--dir <root>]                        # body-only + required-context footer (batch supported)
 mf playbooks verify [<name>] [--all] [--dir <root>]
 ```
 
 `list` and `verify` also take the global `--human`, `--verbose`, `--json`,
 `--fields` and `--count`; `show` prints Markdown unchanged and ignores them.
+A sample of `principles`, with its exit codes (the playbook sample is in [PLAYBOOKS.md](PLAYBOOKS.md)):
+
+```text
+$ mf principles list --name attack-the-premise --fields name,source
+name=attack-the-premise source=shipped
+```
+
+`principles verify --all` prints one row per error or warning. Any error exits
+`1`; a passing store exits `0`. A usage error exits `2`.
 
 A locally edited shipped file is `stale` and `doctor` overwrites it; a
 principle or playbook the package does not ship is user data and is never
@@ -301,7 +310,6 @@ behavior through an extension instead.
 ```bash
 mf mode doctor [--check] [--dir <root>]                 # install or check the skills, profiles, principles and playbooks
 mf mode verify [--dir <root>]                           # roles, workspace config, principles and playbooks in one run; non-zero on any error
-mf mode roles [--dir <root>]                            # = roles show
 mf mode roles show [--dir <root>]                       # every role: its seats, or `default`
 mf mode roles set <role> --seat <spec> [--seat <spec>…]  # spec: harness:model[:effort],… in preference order
 mf mode roles unset <role>                               # back to the defaults
@@ -311,14 +319,14 @@ mf mode dispatch <role> --seat <n> --brief <file> [--profile <name>|none] [--rea
 mf mode report <trace> [--out <dir>] [--title <t>] [--browser <path>] [--no-images] [--dir <root>]
 mf mode pr template                                     # the PR body skeleton
 mf mode pr check --body-file <file> [--title <t>]       # errors exit non-zero; hints never do
-mf mode workspace [resolve] [--dir <root>]               # active workspace provider and slot readiness
+mf mode workspace resolve [--dir <root>]                         # active workspace provider and slot readiness
 mf mode workspace verify [--dir <root>]                  # validate merged global + repo workspace.json
 mf mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
 mf mode workspace spawn --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--prompt <p>] [--harness <h>] [--focus] [--space <s>] [--dry-run]
                                                                   # escape hatch: [--command <c>] [--arg <a>...] launches a raw command instead
 mf mode workspace close [--cwd <p>] [--id <id>] [--dry-run]
 mf mode workspace bootstrap [--cwd <p>] [--dry-run]              # run configured worktree.bootstrap steps inside worktree.shell
-mf mode issue [resolve] [--dir <root>]                   # active issue-tracker provider and slot readiness
+mf mode issue resolve [--dir <root>]                             # active issue-tracker provider and slot readiness
 mf mode issue create --title <t> [--body <b>|--body-file <f>] [--label <l>...] [--assignee <a>...] [--repo <r>] [--team <t>] [--dry-run]
 mf mode issue view <id> [--repo <r>] [--dry-run]
 ```
@@ -326,7 +334,8 @@ mf mode issue view <id> [--repo <r>] [--dry-run]
 Every command prints `key=value` records and takes the global `--human`,
 `--verbose`, `--json`, `--fields` and `--count`. `pr template` and a real
 `dispatch` run print raw text instead. Failures go to stderr as `error:` plus a
-`fix:` line.
+`fix:` line. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Exit codes: `0` ok, `1` a check failed or the store drifted, `2` usage error.
 
 `workspace spawn` launches the `orchestrator` role's harness, model and effort, or the harness you run in when that role is unset, with `--prompt` as its first message; pass `--harness` only when that harness cannot be detected.
 

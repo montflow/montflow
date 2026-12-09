@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "ok"
+    ],
+    "exitCode": 0,
+    "stdout": "name=mf-model-fallback-setup status=ok detail=\"up to date\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "ok",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "name=mf-model-fallback-setup status=ok detail=\"up to date\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "ok",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"name\":\"mf-model-fallback-setup\",\"status\":\"ok\",\"detail\":\"up to date\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "ok",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "NAME                     STATUS  DETAIL\n-----------------------  ------  ----------\nmf-model-fallback-setup  ok      up to date\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "ok",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

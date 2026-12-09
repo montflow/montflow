@@ -1,0 +1,15 @@
+{
+  "agent": {
+    "args": [
+      "list",
+      "--names-only",
+      "--fields",
+      "name",
+      "--dir",
+      "node_modules/.cache/mf-skills-conformance/list-names-only-clash"
+    ],
+    "exitCode": 2,
+    "stdout": "",
+    "stderr": "error: --names-only and --fields cannot be combined\nfix: drop one of --names-only or --fields\n"
+  }
+}

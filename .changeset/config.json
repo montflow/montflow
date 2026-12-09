@@ -21,16 +21,14 @@
   "ignore": [
     "@montflow/linting",
     "@montflow/model-fallback",
-    "@montflow/opencode",
     "@montflow/tooling-pack",
     "@montflow/tooling-oxfmt",
     "@montflow/tooling-oxlint",
-    "@montflow/tooling-typescript",
-    "@montflow/version"
+    "@montflow/tooling-typescript"
   ],
   "privatePackages": {
     "version": true,
     "tag": true
   },
-  "$comment": "The fixed group keeps @montflow/mf and the seven domain packages on one version and publishes them to npm via changesets. Trade-off: a change to one package bumps all eight. @montflow/core is intentionally outside the group and keeps its own cadence; private/internal packages remain in ignore."
+  "$comment": "The fixed group keeps @montflow/mf and the seven domain packages on one version and publishes them to npm via changesets. A change to one package bumps all eight. @montflow/core keeps its own release cadence. Changesets must include @montflow/opencode and @montflow/version because packages in the fixed group depend on them."
 }

@@ -1,0 +1,50 @@
+{
+  "agent": {
+    "args": ["--dir", "node_modules/.tmp/mf-model-fallback-conformance", "--name", "b/*"],
+    "exitCode": 0,
+    "stdout": "kind=model name=b/two detail=\"position 2\" fix=\"\"\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--name",
+      "b/*",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "kind=model name=b/two detail=\"position 2\" fix=\"\"\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": ["--dir", "node_modules/.tmp/mf-model-fallback-conformance", "--name", "b/*", "--json"],
+    "exitCode": 0,
+    "stdout": "[{\"kind\":\"model\",\"name\":\"b/two\",\"detail\":\"position 2\",\"fix\":\"\"}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--name",
+      "b/*",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "KIND   NAME   DETAIL      FIX\n-----  -----  ----------  ---\nmodel  b/two  position 2\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--name",
+      "b/*",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

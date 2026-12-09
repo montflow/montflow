@@ -87,6 +87,63 @@ Vitest.describe('mf principles through the CLI', () => {
     ),
   );
 
+  Vitest.it.effect(
+    'list filters by --source and --name, and --count counts the filtered rows',
+    () =>
+      withRoot('mf-principles-filter-', (root) =>
+        Effect.gen(function* () {
+          yield* seed(root);
+
+          const extension = yield* run(['list', '--source', 'extension', '--dir', root]);
+          Vitest.expect(extension.status).toBe(0);
+          Vitest.expect(
+            extension.stdout
+              .trim()
+              .split('\n')
+              .map((line) => line.split(' ')[0]),
+          ).toStrictEqual(['name=alpha', 'name=beta', 'name=gamma']);
+
+          const glob = yield* run(['list', '--name', '?eta', '--dir', root]);
+          Vitest.expect(glob.stdout.trim().split('\n')).toStrictEqual([
+            'name=beta source=extension mode=replaces extends="" description="Apply when beta. Do it."',
+          ]);
+
+          const count = yield* run([
+            'list',
+            '--source',
+            'extension',
+            '--name',
+            'a*',
+            '--count',
+            '--dir',
+            root,
+          ]);
+
+          Vitest.expect(count.stdout).toBe('1\n');
+
+          const bad = yield* run(['list', '--source', 'nope', '--dir', root]);
+          Vitest.expect(bad.status).toBe(2);
+          Vitest.expect(bad.stderr).toContain('fix: --source shipped|extension');
+        }),
+      ),
+  );
+
+  Vitest.it.effect('list --names-only prints one name per line and refuses --fields', () =>
+    withRoot('mf-principles-names-', (root) =>
+      Effect.gen(function* () {
+        yield* seed(root);
+
+        const names = yield* run(['list', '--names-only', '--dir', root]);
+        Vitest.expect(names.status).toBe(0);
+        Vitest.expect(names.stdout).toBe('name=alpha\nname=beta\nname=gamma\n');
+
+        const both = yield* run(['list', '--names-only', '--fields', 'name', '--dir', root]);
+        Vitest.expect(both.status).toBe(2);
+        Vitest.expect(both.stderr).toContain('fix: drop one of --names-only or --fields');
+      }),
+    ),
+  );
+
   Vitest.it.effect('show and positional shorthand strip frontmatter for a single principle', () =>
     withRoot('mf-principles-single-', (root) =>
       Effect.gen(function* () {
@@ -137,6 +194,32 @@ Vitest.describe('mf principles through the CLI', () => {
         const shortBatch = yield* run(['alpha,beta', '--dir', root]);
         Vitest.expect(shortBatch.status).toBe(0);
         Vitest.expect(shortBatch.stdout).toBe(expectedBatch);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('show --section prints one heading section, and refuses bad targets', () =>
+    withRoot('mf-principles-section-', (root) =>
+      Effect.gen(function* () {
+        yield* seed(root);
+        yield* writeShipped(
+          root,
+          'rich',
+          '---\nname: rich\ndescription: "Apply when rich."\n---\n\n# rich\n\nIntro.\n\n## Rules\n\n- One.\n\n## Other\n\nX.\n',
+        );
+
+        const section = yield* run(['show', 'rich', '--section', 'rules', '--dir', root]);
+        Vitest.expect(section.status).toBe(0);
+        Vitest.expect(section.stdout).toBe('## Rules\n\n- One.\n');
+
+        const missing = yield* run(['show', 'rich', '--section', 'Nope', '--dir', root]);
+        Vitest.expect(missing.status).toBe(1);
+        Vitest.expect(missing.stderr).toContain('no section "Nope" in rich');
+        Vitest.expect(missing.stderr).toContain('fix: mf principles show rich');
+
+        const many = yield* run(['show', 'alpha,beta', '--section', 'Rules', '--dir', root]);
+        Vitest.expect(many.status).toBe(2);
+        Vitest.expect(many.stderr).toContain('fix: ');
       }),
     ),
   );

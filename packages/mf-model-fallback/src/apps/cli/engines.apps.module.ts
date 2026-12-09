@@ -1,4 +1,5 @@
 import { Crypto, Effect, FileSystem, Path } from 'effect';
+import { matchesGlob } from '@montflow/cli';
 import {
   FallbackFile,
   FallbackStore,
@@ -150,11 +151,15 @@ export interface ModelsResult {
   readonly suggested: ReadonlyArray<string>;
 }
 
-/** List the models the machine can actually run. Requires a live host. */
+/**
+ * List the models the machine can actually run. Requires a live host. `name`
+ * keeps models whose display name matches a glob, before `limit` applies.
+ */
 export const models = (
   scope: Scope,
   limit: number,
   deps: Deps = defaultDeps,
+  name?: string | undefined,
 ): Effect.Effect<ModelsResult, string, Files> =>
   Effect.gen(function* () {
     const prefs = yield* deps.preferences();
@@ -165,8 +170,11 @@ export const models = (
 
     const ranked = ModelCatalog.rank(candidates, prefs);
 
+    const shown =
+      name === undefined ? ranked : ranked.filter((model) => matchesGlob(name, model.name));
+
     return {
-      available: ranked.slice(0, limit),
+      available: shown.slice(0, limit),
       suggested: ModelCatalog.suggest(ranked, prefs, Math.min(limit, 3)),
     };
   });

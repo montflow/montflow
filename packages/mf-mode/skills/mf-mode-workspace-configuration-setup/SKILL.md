@@ -11,7 +11,7 @@ license: MIT
 
 Use when:
 
-- `mf mode workspace` or `mf mode issue` halts with `HALT:` because no workspace configuration exists (or a required domain is missing).
+- `mf mode workspace resolve` or `mf mode issue resolve` halts with `HALT:` because no workspace configuration exists (or a required domain is missing).
 - Onboarding a repository so new worktrees are automatically created at `<repo>/<type>/<issue>-<slug>` and fully bootstrapped (shell environment, dependency install, codegen, CLI sync) before any agent starts.
 - Auditing or updating an existing `.agents/@montflow/mode/workspace.json` or `~/.config/montflow/workspace.json`.
 
@@ -87,7 +87,7 @@ Present the detected repo config and personal config concisely and ask **once** 
 
 ## 5. Verify and Prove Before Resuming Work
 
-Run all four checks and fix every error they report:
+Run all four checks ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) and fix every error they report:
 
 ```bash
 mf mode workspace verify

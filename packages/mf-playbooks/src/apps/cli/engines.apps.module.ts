@@ -1,3 +1,4 @@
+import { matchesGlob } from '@montflow/cli';
 import { Effect } from 'effect';
 import * as Extension from '../../modules/extension/index.js';
 import * as Playbook from '../../modules/playbook/index.js';
@@ -23,6 +24,14 @@ export interface ListRow {
   readonly description: string;
   /** Where the entry came from; a row not shipped names it. */
   readonly source: Extension.Source;
+}
+
+/** Which playbooks `list` keeps. Both filters apply before the rows return. */
+export interface ListOptions {
+  /** Keep only playbooks from this store. */
+  readonly source?: Extension.Source['kind'] | undefined;
+  /** Keep only names matching this glob (`*`, `?`), whole name, case-sensitive. */
+  readonly name?: string | undefined;
 }
 
 /** One playbook's verification result, paired with its name. */
@@ -71,12 +80,14 @@ export const parseNames = (input: string): ReadonlyArray<string> =>
     .filter((part) => part !== '');
 
 /**
- * Every resolved playbook that decodes, as its index line.
+ * Every resolved playbook that decodes, as its index line, optionally filtered.
  * @param root - workspace root
+ * @param options - source and name-glob filters
  * @returns name-sorted rows, each with its source
  */
 export const list = (
   root: string,
+  options: ListOptions = {},
 ): Effect.Effect<ReadonlyArray<ListRow>, string, PlaybookStore.PlaybookStore> =>
   Effect.gen(function* () {
     const store = yield* PlaybookStore.PlaybookStore;
@@ -89,7 +100,40 @@ export const list = (
       ),
     );
 
-    return rows.filter((row): row is ListRow => row !== undefined);
+    return rows
+      .filter((row): row is ListRow => row !== undefined)
+      .filter(
+        (row) =>
+          (options.source === undefined || row.source.kind === options.source) &&
+          (options.name === undefined || matchesGlob(options.name, row.name)),
+      );
+  });
+
+/**
+ * One heading section of one playbook's body. Frontmatter and the
+ * required-context footer are not part of the body, so they never match.
+ * @param root - workspace root
+ * @param name - one playbook slug
+ * @param heading - heading text to find, without `#` marks
+ * @returns the section's Markdown, or undefined when the playbook has no such heading
+ */
+export const section = (
+  root: string,
+  name: string,
+  heading: string,
+): Effect.Effect<string | undefined, string, PlaybookStore.PlaybookStore> =>
+  Effect.gen(function* () {
+    const store = yield* PlaybookStore.PlaybookStore;
+    const { entries } = yield* store.resolve(root).pipe(Effect.mapError(storeMessage));
+    const entry = new Map(entries.map((candidate) => [candidate.name, candidate])).get(name);
+
+    if (entry === undefined || entry.text === '') {
+      return yield* Effect.fail(
+        `Unknown playbook '${name}'. Run \`${INVOCATION} list\` to see the store.`,
+      );
+    }
+
+    return Playbook.sectionOfFile(entry.text, heading);
   });
 
 /**

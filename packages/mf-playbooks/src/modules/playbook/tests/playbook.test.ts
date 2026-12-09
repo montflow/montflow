@@ -103,6 +103,21 @@ Vitest.describe('Playbook.verifyFile', () => {
     ]);
   });
 
+  Vitest.it('closes a tilde fence only with a tilde fence', () => {
+    const body = '# Real\n\n~~~md\n# Hidden\n## Reply\n~~~\n\n1. Step.\n';
+
+    Vitest.expect(Playbook.titlesOf(body)).toStrictEqual(['Real']);
+    Vitest.expect(Playbook.replyOf(body)).toBeUndefined();
+    Vitest.expect(Playbook.hasListItem(body)).toBe(true);
+  });
+
+  Vitest.it('hides everything after an unterminated fence', () => {
+    const body = '# Real\n\n```md\n# Hidden\n1. hidden step\n';
+
+    Vitest.expect(Playbook.titlesOf(body)).toStrictEqual(['Real']);
+    Vitest.expect(Playbook.hasListItem(body)).toBe(false);
+  });
+
   Vitest.it('resolves every reference list and names each missing entry', () => {
     const refs = file(
       `${GOOD_FM}\nskills:\n  - mf-mode-why\n  - ghost-skill\nprinciples:\n  - fix-root-causes\n  - ghost-principle\nplaybooks:\n  - opening-a-pr\n  - ghost-playbook`,
