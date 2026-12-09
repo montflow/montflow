@@ -1,0 +1,66 @@
+{
+  "agent": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "missing"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-model-fallback-setup status=missing detail=\"not installed\"\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  },
+  "verbose": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "missing",
+      "--verbose"
+    ],
+    "exitCode": 1,
+    "stdout": "name=mf-model-fallback-setup status=missing detail=\"not installed\"\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  },
+  "json": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "missing",
+      "--json"
+    ],
+    "exitCode": 1,
+    "stdout": "[{\"name\":\"mf-model-fallback-setup\",\"status\":\"missing\",\"detail\":\"not installed\"}]\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  },
+  "human": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "missing",
+      "--human"
+    ],
+    "exitCode": 1,
+    "stdout": "NAME                     STATUS   DETAIL\n-----------------------  -------  -------------\nmf-model-fallback-setup  missing  not installed\n1 row\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  },
+  "count": {
+    "args": [
+      "--dir",
+      "node_modules/.tmp/mf-model-fallback-conformance",
+      "--check",
+      "--status",
+      "missing",
+      "--count"
+    ],
+    "exitCode": 1,
+    "stdout": "1\n",
+    "stderr": "error: prompt template(s) not usable: mf-model-fallback-setup\nfix: mf model-fallback doctor\n"
+  }
+}
