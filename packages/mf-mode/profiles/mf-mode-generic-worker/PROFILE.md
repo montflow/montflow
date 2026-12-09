@@ -15,5 +15,5 @@ You are operating as mf-mode's full agent style. The chat that receives `/mf-mod
 ## Review Checklist
 
 - [ ] Read the mf-mode skill and its worker.md before any other work.
-- [ ] Read every principle you applied with `mf principles show <name>` ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) and cited it.
+- [ ] Read every principle you applied with `mf principles show <name>` ([output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)) and cited it.
 - [ ] Stayed inside the scope the kickoff gave, and reported what you verified and how.

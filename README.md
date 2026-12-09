@@ -4,11 +4,11 @@ Skills, stores and CLIs for agentic development, checked by machines.
 
 ## Setup
 
-Install the unified `mf` CLI (`@montflow/mf`) via Bun or npm (recommended —
+Install the unified `mf` CLI (`@montflow/cli`) via Bun or npm (recommended —
 see [guides/installation.md](guides/installation.md)):
 
 ```bash
-bun add -g @montflow/mf
+bun add -g @montflow/cli
 mf packages install skills mode
 ```
 
@@ -95,7 +95,7 @@ upkeep.
 it with `git config core.symlinks true`, then replace the text file with the
 link: `rm .claude/skills && git checkout -- .claude/skills`.
 
-When `mf` is installed globally (`@montflow/mf`), run `mf <domain> <verb> --dir "$PWD"`.
+When `mf` is installed globally (`@montflow/cli`), run `mf <domain> <verb> --dir "$PWD"`.
 From a project-local checkout without `mf` on your `PATH`, run
 `bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli <domain> <verb> --dir "$PWD"`,
 and wrap the ones you use in `package.json` scripts. To install or update montflow, see

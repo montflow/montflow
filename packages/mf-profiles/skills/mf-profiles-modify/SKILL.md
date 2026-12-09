@@ -82,7 +82,7 @@ prints a `severity=warning` record and exits 0. Exit codes and a sample are in
 `mf-profiles-create`. `mf profiles verify` and `mf prompts verify` behave the
 same. Treat every warning as a fix item before the gate passes. Exit 0 alone
 does not validate a declared skill. Output follows the
-[output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+[output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 Then run through [GATES.md](GATES.md) for what the verifier cannot judge, and fix any failures.
 
 # Reference

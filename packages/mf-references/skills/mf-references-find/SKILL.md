@@ -53,7 +53,7 @@ mf references list --status missing --fields state,slug,purpose --dir "$PWD"
 mf references list --status installed --fields state,slug,purpose --dir "$PWD"
 ```
 
-Exit codes: `0` ok, `1` a check failed, `2` usage error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Exit codes: `0` ok, `1` a check failed, `2` usage error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 ## 3. Open one entry
 
@@ -100,7 +100,7 @@ Never claim git state you did not read:
   - `status` — clone state per entry; `--fetch` adds behind/ahead. It never changes the store, but a missing store root, invalid or unknown name, unreadable clone, failed fetch or ls-remote, foreign clone, or invalid entry exits 1
   - `remove` — unregister one entry; `--keep-clone` keeps the clone
 
-  Every verb takes `--dir <root>` (defaults to the working directory). Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md); `show` prints the entry's bytes unchanged.
+  Every verb takes `--dir <root>` (defaults to the working directory). Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md); `show` prints the entry's bytes unchanged.
 
 - **Binary / slash command**: `mf references` and `/mf-references`; `list`, `show`, `sync`, and `status` are the verbs this pipeline uses. In the montflow monorepo, `bun run --cwd apps/cli cli references <verb>` is the same engine.
 - **Store contract**: `.agents/@montflow/references/<slug>/REFERENCE.md` is the registry; clones live at `.agents/@montflow/references/<slug>/source` and are gitignored.

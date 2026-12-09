@@ -8,7 +8,7 @@ mf playbooks show <name>                       # the full steps (or batch: mf pl
 mf playbooks verify --all                      # shape and references check
 ```
 
-Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md). A sample of `playbooks`, with its exit codes:
+Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md). A sample of `playbooks`, with its exit codes:
 
 ```text
 $ mf playbooks list --name bug-fix --fields name,source

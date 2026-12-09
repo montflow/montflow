@@ -18,7 +18,7 @@ playbooks:
 2. Check working-tree and branch state (`git status --porcelain`, current branch, commits ahead of trunk):
    - If uncommitted edits or local commits should travel with the handoff, commit a clean checkpoint on a named branch and record the branch name and commit SHA in the brief.
    - If the current tree is clean or scratch-only, note that the receiving session starts fresh off trunk.
-3. Run **Dispatch work** (`mf playbooks show dispatch-work`, [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)), passing the handoff brief (and any checkpoint branch/SHA) into the kickoff prompt so the fresh worktree session loads `/mf-mode`, binds to the tracking issue, and executes the target playbook with full context.
+3. Run **Dispatch work** (`mf playbooks show dispatch-work`, [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)), passing the handoff brief (and any checkpoint branch/SHA) into the kickoff prompt so the fresh worktree session loads `/mf-mode`, binds to the tracking issue, and executes the target playbook with full context.
 
 ## Reply
 

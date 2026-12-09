@@ -21,7 +21,7 @@ const program = Effect.gen(function* () {
 - `mf profiles list --fields name,description` — the same command as a binary.
 - `profile_execute` — run a stored profile on a task in a native session.
 
-Output and exit codes follow the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Output and exit codes follow the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 ## Payload
 

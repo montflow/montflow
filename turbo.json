@@ -7,6 +7,19 @@
         "^build"
       ]
     },
+    "@montflow/cli#test": {
+      "cache": true,
+      "dependsOn": [
+        "^build",
+        "@montflow/skills#build",
+        "@montflow/prompts#build",
+        "@montflow/profiles#build",
+        "@montflow/references#build",
+        "@montflow/principles#build",
+        "@montflow/playbooks#build",
+        "@montflow/mode#build"
+      ]
+    },
     "ts:check": {
       "cache": true,
       "dependsOn": [

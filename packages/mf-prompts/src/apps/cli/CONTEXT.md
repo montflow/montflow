@@ -14,7 +14,7 @@ below the parser.
   `list --status valid|invalid`
 - `command.apps.module.ts` — the domain command tree loaded by `apps/cli`.
   Each command declares its fields with `defineOutput` and prints through
-  `respond`, so output follows the [output contract](../../../../mf-cli/CONTRACT.md):
+  `respond`, so output follows the [output contract](../../../../../apps/cli/CONTRACT.md):
   `key=value` records by default, `--verbose` only adds
 - `slash.apps.module.ts` — the `/mf-prompts` parser, `run`, and `register`,
   with its own plain-text notification formatters

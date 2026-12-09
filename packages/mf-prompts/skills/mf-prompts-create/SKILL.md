@@ -229,7 +229,7 @@ severity=error field=variables line=0 message="Template uses 'scope' but it is n
 
 Exit codes: `0` the prompt passes, `1` the prompt fails verification (stderr
 carries `error:` and `fix:`), `2` usage error. `expected` holds the variables
-JSON the template implies. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+JSON the template implies. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 The ten rules it measures:
 

@@ -37,7 +37,7 @@ the full and fast gates are `mf-gate` and `mf-gate:fast`.
 
 ## Tools
 
-The unified CLI is `mf` (`@montflow/mf`; repo-local fallback: `bun run --cwd apps/cli cli <command>`). The shared output and payload library is `@montflow/cli` (`packages/mf-cli`).
+The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd apps/cli cli <command>`). The output contract and artifact payload library ship in the same package (`apps/cli`).
 
 | CLI | Description |
 | --- | --- |
@@ -52,7 +52,7 @@ The unified CLI is `mf` (`@montflow/mf`; repo-local fallback: `bun run --cwd app
 | `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check]` (the PR body standard). |
 | `mf model-fallback` | Model fallback chains: `status`, `show`, `models`, `set`, `verify`, `migrate`, `remove`, and `doctor`. |
 
-Every `mf` command prints per the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Every `mf` command prints per the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 ## Verification
 

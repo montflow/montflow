@@ -1,6 +1,6 @@
 # Bugbot triage
 
-Use this reference when the Babysit playbook (`mf playbooks show babysit`, [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) handles Bugbot or review-automation comments. The goal is not to ignore Bugbot by default. The goal is to stop treating every comment as a required code change.
+Use this reference when the Babysit playbook (`mf playbooks show babysit`, [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)) handles Bugbot or review-automation comments. The goal is not to ignore Bugbot by default. The goal is to stop treating every comment as a required code change.
 
 ## Decision rubric
 

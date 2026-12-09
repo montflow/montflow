@@ -109,7 +109,7 @@ field=id message="Required frontmatter field is missing or empty."
 ```
 
 Exit codes: `0` clean (prints nothing), `1` at least one finding, `2` usage
-error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 - Nothing outside `.agents/skills/` was touched.
 
@@ -118,4 +118,4 @@ error. Output follows the [output contract](https://github.com/montflow/montflow
 - **Skill format**: `.agents/skills/<name>/SKILL.md` — one directory per skill.
 - **Contract source**: `packages/mf-skills/src/modules/skill/skill.module.ts` (`verifySkillFile`).
 - **Executor skill**: [executing-skills](../executing-skills/SKILL.md).
-- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).

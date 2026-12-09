@@ -9,7 +9,7 @@ description: "Inspect or create a tracking issue via mf mode issue and classify 
 **You own the tracking record and task classification.** Bind the work to a real issue before implementation starts.
 
 1. Sync trunk first (`git fetch origin`) when starting fresh work so branch and issue context reflect current `origin/<trunk>`.
-2. Bind to a tracking issue through `mf mode issue view` or `mf mode issue create` ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)):
+2. Bind to a tracking issue through `mf mode issue view` or `mf mode issue create` ([output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)):
    - If the request names an existing issue id, inspect it with `mf mode issue view <id> --fields title,body,labels,state` to read its `title`, `body`, `labels`, and `state` fields.
    - If no issue exists yet, create one with `mf mode issue create --title "<title>" --body "<body>"` capturing the goal, scope, and acceptance criteria.
    - If the command exits 1 with `error: HALT:` on stderr because no issue provider is configured, stop and recommend configuring `workspace.json` with **mf-mode-workspace-configuration-setup**. Never run tracker CLIs directly.

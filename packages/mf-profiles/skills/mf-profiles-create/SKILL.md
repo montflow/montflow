@@ -94,7 +94,7 @@ Exit codes: `0` ok, including warnings only; `1` a profile fails verification;
 `2` usage error. `mf profiles verify` and `mf prompts verify` behave the same.
 Treat every warning as a fix item before the gate passes. Exit 0 alone does not
 validate a declared skill. Output follows the
-[output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+[output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 Judge what the verifier cannot:
 
 - [ ] `## Instructions` is non-empty and actionable

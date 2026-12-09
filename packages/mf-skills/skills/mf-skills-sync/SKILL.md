@@ -97,7 +97,7 @@ otherwise. `--verbose` adds `files` (`file:outcome` pairs), `source`, and
 `target`; `--count` prints only the number of records.
 
 Exit codes: `0` in sync or written, `1` drift (with `--check`), `2` usage
-error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+error. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 ## 4. Verify
 
@@ -131,4 +131,4 @@ If the target is a git repo, ask whether to commit the `.agents/skills/` changes
   `mf-references-find`
 - **Skill authoring**: [authoring-skills](../authoring-skills/SKILL.md)
 - **Skill execution**: [executing-skills](../executing-skills/SKILL.md)
-- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).

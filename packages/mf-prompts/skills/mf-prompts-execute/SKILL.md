@@ -38,7 +38,7 @@ renders, and stops there.
 
 From a Montflow checkout, run `bun run --cwd apps/cli cli prompts list --dir "$PWD"`.
 Use `--dir` to point at another repository's `.agents/@montflow/prompts` store.
-Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 ## 1. Ensure the Skills Are Installed
 
@@ -168,7 +168,7 @@ same prompt.
 - **Engines** — `list`, `load`, `verify`, `inspect`, `render`, `plan`, `doctor`,
   `create`, `modify`, `remove` — plus the input grammars both front ends share:
   `packages/mf-prompts/src/apps/cli/engines.apps.module.ts`
-- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)
+- **Output contract**: [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)
 - **Terminal command tree** (`effect/cli`):
   `packages/mf-prompts/src/apps/cli/command.apps.module.ts`
 - **Slash parser** (registered as `/mf-prompts`):

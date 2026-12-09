@@ -334,7 +334,7 @@ mf mode issue view <id> [--repo <r>] [--dry-run]
 Every command prints `key=value` records and takes the global `--human`,
 `--verbose`, `--json`, `--fields` and `--count`. `pr template` and a real
 `dispatch` run print raw text instead. Failures go to stderr as `error:` plus a
-`fix:` line. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+`fix:` line. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 Exit codes: `0` ok, `1` a check failed or the store drifted, `2` usage error.
 
 `workspace spawn` launches the `orchestrator` role's harness, model and effort, or the harness you run in when that role is unset, with `--prompt` as its first message; pass `--harness` only when that harness cannot be detected.

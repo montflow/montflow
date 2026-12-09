@@ -34,7 +34,7 @@ materialize, and verify third-party reference clones. A reference lives at
 - `remove <name> [--keep-clone]` — unregister one entry.
 
 Every verb takes `--dir <root>` (defaults to the working directory). Output
-follows the [output contract](../../../../mf-cli/CONTRACT.md): `key=value`
+follows the [output contract](../../../../../apps/cli/CONTRACT.md): `key=value`
 records by default, plus the global `--verbose`, `--json`, `--human`,
 `--fields`, and `--count`; `show` prints the entry's bytes unchanged. Failures
 go to stderr as `error:` plus a `fix:` line.
