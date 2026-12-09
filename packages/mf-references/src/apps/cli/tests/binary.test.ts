@@ -130,6 +130,31 @@ Vitest.describe('mf references through the CLI end to end', () => {
     }).pipe(Effect.scoped, Effect.provide(nodeLive)),
   );
 
+  Vitest.it.effect('show --section prints one heading section, frontmatter excluded', () =>
+    Effect.gen(function* () {
+      const root = yield* scopedRoot('mf-references-bin-');
+      const paths = yield* Path.Path;
+      const dir = paths.join(root, Reference.STORE_DIR, 'alpha');
+
+      const file = Reference.encodeReferenceFile({
+        reference: Reference.Reference.make({
+          name: 'alpha',
+          url: 'https://example.test/owner/alpha.git',
+          purpose: 'Section fixture.',
+          added: '2026-10-26',
+        }),
+        body: '\n# Notes\nkept line\n\n## Sub\ndeep\n\n# Other\nlater\n',
+      });
+
+      yield* mkdirp(dir);
+      yield* writeText(paths.join(dir, Reference.ENTRY_FILE), file);
+
+      const result = yield* runCli(['show', 'alpha', '--section', 'Notes', '--dir', root]);
+      Vitest.expect(result.code).toBe(0);
+      Vitest.expect(result.stdout).toBe('# Notes\nkept line\n\n## Sub\ndeep\n');
+    }).pipe(Effect.scoped, Effect.provide(nodeLive)),
+  );
+
   Vitest.it.effect('refuses a traversal name end to end and leaks nothing', () =>
     Effect.gen(function* () {
       const root = yield* scopedRoot('mf-references-bin-');
