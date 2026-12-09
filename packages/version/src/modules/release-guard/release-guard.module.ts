@@ -1,4 +1,4 @@
-/** The eight publishable packages (CLI + seven domain packages) that share one version and one fixed group. */
+/** The CLI and domain packages that share one version and one fixed group. */
 export const CLIS = [
   '@montflow/cli',
   '@montflow/skills',
@@ -8,6 +8,7 @@ export const CLIS = [
   '@montflow/principles',
   '@montflow/playbooks',
   '@montflow/mode',
+  '@montflow/worktree',
 ] as const;
 
 /** Repo-relative directory for each package in the fixed release group. */

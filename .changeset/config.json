@@ -12,7 +12,8 @@
       "@montflow/references",
       "@montflow/principles",
       "@montflow/playbooks",
-      "@montflow/mode"
+      "@montflow/mode",
+      "@montflow/worktree"
     ]
   ],
   "access": "public",
@@ -30,5 +31,5 @@
     "version": true,
     "tag": true
   },
-  "$comment": "The fixed group keeps @montflow/cli and the seven domain packages on one version and publishes them to npm via changesets. A change to one package bumps all eight. @montflow/core keeps its own release cadence. Changesets must include @montflow/opencode and @montflow/version because packages in the fixed group depend on them."
+  "$comment": "The fixed group keeps @montflow/cli and its domain packages on one version and publishes them to npm via changesets. A change to one package bumps the whole group. @montflow/core keeps its own release cadence. Changesets must include @montflow/opencode and @montflow/version because packages in the fixed group depend on them."
 }

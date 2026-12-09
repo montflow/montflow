@@ -5,7 +5,7 @@ import { FileSystem } from 'effect/FileSystem';
 import { Path } from 'effect/Path';
 
 /**
- * Release guard: `@montflow/cli` and the seven domain packages must share one
+ * Release guard: `@montflow/cli` and its domain packages must share one
  * version, stay in one changesets fixed group, be publishable to npm, and keep
  * their release-model note.
  *
