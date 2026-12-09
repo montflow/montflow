@@ -1,3 +1,4 @@
+import { matchesGlob } from '@montflow/cli';
 import { Effect } from 'effect';
 import * as Extension from '../../modules/extension/index.js';
 import * as Principle from '../../modules/principle/index.js';
@@ -102,7 +103,7 @@ export const list = (
       .filter(
         (row) =>
           (options.source === undefined || row.source.kind === options.source) &&
-          (options.name === undefined || Principle.matchesGlob(options.name, row.name)),
+          (options.name === undefined || matchesGlob(options.name, row.name)),
       );
   });
 

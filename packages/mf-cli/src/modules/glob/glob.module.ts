@@ -1,9 +1,9 @@
 /**
- * True when a whole principle name matches a glob. `*` matches any run of
- * characters, including none; `?` matches exactly one. Every other character
- * is literal and case-sensitive.
+ * True when a whole name matches a glob. `*` matches any run of characters,
+ * including none; `?` matches exactly one. Every other character is literal
+ * and case-sensitive.
  * @param pattern - glob such as `ship*` or `?eta`
- * @param name - principle slug to test
+ * @param name - name to test
  * @returns true when the whole name matches
  */
 export const matchesGlob = (pattern: string, name: string): boolean => {

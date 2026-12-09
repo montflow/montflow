@@ -1,6 +1,12 @@
+import { linesOf, type MarkdownLine } from './markdown.module.js';
+
 const HEADING = /^(#{1,6})\s+(.+?)\s*$/;
 
-const FENCE = /^\s*(```|~~~)/;
+const textOf = (lines: ReadonlyArray<MarkdownLine>): string =>
+  lines
+    .map((line) => line.text)
+    .join('\n')
+    .trimEnd();
 
 /**
  * One heading section of a Markdown body: the heading line and everything under
@@ -12,21 +18,15 @@ const FENCE = /^\s*(```|~~~)/;
  * @returns the section, trailing blank lines trimmed, or undefined when no heading matches
  */
 export const sectionOf = (body: string, heading: string): string | undefined => {
-  const lines = body.split(/\r?\n/);
+  const lines = linesOf(body);
   const wanted = heading.trim().toLowerCase();
-  let fenced = false;
   let start = -1;
   let level = 0;
 
   for (let at = 0; at < lines.length; at++) {
-    const line = lines[at] ?? '';
+    const line = lines[at];
 
-    if (FENCE.test(line)) {
-      fenced = !fenced;
-      continue;
-    }
-
-    const match = fenced ? null : HEADING.exec(line);
+    const match = line === undefined || line.fenced ? null : HEADING.exec(line.text);
 
     if (match === null) continue;
 
@@ -38,9 +38,9 @@ export const sectionOf = (body: string, heading: string): string | undefined => 
         level = marks.length;
       }
     } else if (marks.length <= level) {
-      return lines.slice(start, at).join('\n').trimEnd();
+      return textOf(lines.slice(start, at));
     }
   }
 
-  return start === -1 ? undefined : lines.slice(start).join('\n').trimEnd();
+  return start === -1 ? undefined : textOf(lines.slice(start));
 };
