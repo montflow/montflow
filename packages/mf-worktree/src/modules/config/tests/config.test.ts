@@ -33,8 +33,6 @@ Vitest.describe('Config.parseConfig', () => {
   });
 
   Vitest.it('fails on an empty setup argv', () => {
-    const exit = parse('{"setup":[[]]}');
-
-    Vitest.expect(String(exit)).toContain('setup step 0 is an empty argv');
+    Vitest.expect(Exit.isFailure(parse('{"setup":[[]]}'))).toBe(true);
   });
 });

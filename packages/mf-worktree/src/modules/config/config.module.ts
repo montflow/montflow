@@ -28,7 +28,7 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set([
  */
 export const WorktreeConfig = Schema.Struct({
   copy: Schema.optionalKey(Schema.Array(Schema.String)),
-  setup: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
+  setup: Schema.optionalKey(Schema.Array(Schema.NonEmptyArray(Schema.String))),
 });
 
 export type WorktreeConfig = typeof WorktreeConfig.Type;
@@ -53,8 +53,7 @@ export const pathProblem = (entry: string): string | undefined => {
 };
 
 /**
- * Decode and validate the committed config. Every `copy` entry must be a safe relative path and
- * every `setup` entry a non-empty argv.
+ * Decode and validate the committed config. Every `copy` entry must be a safe relative path.
  * @param raw - the file's JSON text
  * @returns the validated config, or a message naming the first problem
  */
@@ -66,10 +65,6 @@ export const parseConfig = (raw: string): Effect.Effect<WorktreeConfig, string> 
       const bad = badCopy.find(([, problem]) => problem !== undefined);
 
       if (bad !== undefined) return Effect.fail(`copy entry "${bad[0]}": ${bad[1]}`);
-
-      const emptyStep = (config.setup ?? []).findIndex((argv) => argv.length === 0);
-
-      if (emptyStep !== -1) return Effect.fail(`setup step ${emptyStep} is an empty argv`);
 
       return Effect.succeed(config);
     }),

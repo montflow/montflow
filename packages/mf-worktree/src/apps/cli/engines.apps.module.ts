@@ -1,5 +1,6 @@
 import { Data, Effect, FileSystem, Option, Path, Predicate, Schema, Stream } from 'effect';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
+import * as Codex from '../../modules/codex/index.js';
 import * as Config from '../../modules/config/index.js';
 import * as Glob from '../../modules/glob/index.js';
 import * as Layout from '../../modules/layout/index.js';
@@ -10,11 +11,9 @@ import * as Postinstall from '../../modules/postinstall/index.js';
  * `WorktreeError` carrying the fix line. No argv and no output, so the CLI is the only front end.
  */
 
-/** Set on every `setup` child so a snatch that child triggers returns at once. */
 export const GUARD_ENV = 'MF_WORKTREE_SNATCH_ACTIVE';
 
-/** The fix line for a failure that needs no more specific command. */
-const FIX_VERIFY = 'mf worktree verify';
+const FIX_LINE = 'mf worktree verify';
 
 /** A failed step, with the one command that fixes or inspects it. */
 export class WorktreeError extends Data.TaggedError('WorktreeError')<{
@@ -45,7 +44,6 @@ export interface SnatchOptions {
   readonly cwd: string;
   /** The user's home directory, for the harness trust config. */
   readonly home: string | undefined;
-  /** True when `GUARD_ENV` is already set, i.e. this snatch runs inside another one. */
   readonly nested: boolean;
 }
 
@@ -79,14 +77,12 @@ const textOf = (cause: unknown): string => {
 
 const tail = (text: string): string => text.trim().split('\n').slice(-20).join('\n');
 
-/** Map any platform failure to a `WorktreeError` that names the fix line. */
 const io = <A, R>(
   effect: Effect.Effect<A, unknown, R>,
   fix: string,
 ): Effect.Effect<A, WorktreeError, R> =>
   effect.pipe(Effect.mapError((cause) => new WorktreeError({ message: textOf(cause), fix })));
 
-/** Decode a JSON document, failing with a `WorktreeError` that names the file. */
 const decodeFile = <A, I, RD>(
   codec: Schema.Codec<A, I, never, RD>,
   file: string,
@@ -94,7 +90,7 @@ const decodeFile = <A, I, RD>(
 ): Effect.Effect<A, WorktreeError, RD> =>
   Schema.decodeUnknownEffect(codec)(text).pipe(
     Effect.mapError(
-      (error) => new WorktreeError({ message: `${file}: ${error.message}`, fix: FIX_VERIFY }),
+      (error) => new WorktreeError({ message: `${file}: ${error.message}`, fix: FIX_LINE }),
     ),
   );
 
@@ -107,7 +103,6 @@ interface Captured {
   readonly exitCode: number;
 }
 
-/** Run one command to completion and capture its output. A spawn failure is an error. */
 const capture = (
   command: string,
   args: ReadonlyArray<string>,
@@ -135,12 +130,11 @@ const capture = (
       );
   });
 
-/** Run a git command in `cwd`; a non-zero exit is an error carrying git's stderr. */
 const git = (
   cwd: string,
   args: ReadonlyArray<string>,
 ): Effect.Effect<string, WorktreeError, ChildProcessSpawner.ChildProcessSpawner> =>
-  io(capture('git', args, { cwd }), FIX_VERIFY).pipe(
+  io(capture('git', args, { cwd }), FIX_LINE).pipe(
     Effect.flatMap((result) => {
       if (result.exitCode === 0) return Effect.succeed(result.stdout);
 
@@ -153,7 +147,6 @@ const git = (
     }),
   );
 
-/** Every regular file under `root/rel`, skipping the directories `SKIP_DIRS` names. */
 const walkFiles = (
   root: string,
   rel: string,
@@ -191,7 +184,6 @@ const walkFiles = (
     return found;
   });
 
-/** Worktree-relative files under `root` that match a declared glob. */
 const expandGlob = (
   root: string,
   pattern: string,
@@ -203,7 +195,6 @@ const expandGlob = (
     return files.filter((file) => matcher.test(file));
   });
 
-/** The committed config, or the empty config when the repo declares none. */
 const readConfig = (
   root: string,
 ): Effect.Effect<Config.WorktreeConfig, WorktreeError, FileSystem.FileSystem | Path.Path> =>
@@ -211,11 +202,11 @@ const readConfig = (
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const file = path.join(root, Config.CONFIG_FILE);
-    const present = yield* io(fs.exists(file), FIX_VERIFY);
+    const present = yield* io(fs.exists(file), FIX_LINE);
 
     if (!present) return {};
 
-    const text = yield* io(fs.readFileString(file), FIX_VERIFY);
+    const text = yield* io(fs.readFileString(file), FIX_LINE);
 
     return yield* Config.parseConfig(text).pipe(
       Effect.mapError(
@@ -228,10 +219,6 @@ const readConfig = (
     );
   });
 
-/**
- * Copy one file from the main worktree. An existing destination is kept, so a re-run never
- * overwrites local edits.
- */
 const copyOne = (
   main: string,
   top: string,
@@ -250,25 +237,25 @@ const copyOne = (
       detail,
     });
 
-    if (!(yield* io(fs.exists(source), FIX_VERIFY))) {
+    if (!(yield* io(fs.exists(source), FIX_LINE))) {
       return row('absent', 'not in the main worktree');
     }
 
-    const info = yield* io(fs.stat(source), FIX_VERIFY);
+    const info = yield* io(fs.stat(source), FIX_LINE);
 
     if (info.type !== 'File') return row('skipped', 'not a file');
 
-    if (yield* io(fs.exists(dest), FIX_VERIFY)) return row('kept', 'already present');
+    if (yield* io(fs.exists(dest), FIX_LINE)) return row('kept', 'already present');
 
-    yield* io(fs.makeDirectory(path.dirname(dest), { recursive: true }), FIX_VERIFY);
-    yield* io(fs.copyFile(source, dest), FIX_VERIFY);
+    yield* io(fs.makeDirectory(path.dirname(dest), { recursive: true }), FIX_LINE);
+    yield* io(fs.copyFile(source, dest), FIX_LINE);
 
     return row('copied', 'from the main worktree');
   });
 
 /**
  * Mark the worktree as trusted in Claude Code's `~/.claude.json`, so a new agent does not stop on
- * the folder-trust dialog. No other harness is handled: none has a verified trust file here.
+ * the folder-trust dialog.
  */
 const trustClaude = (
   top: string,
@@ -289,9 +276,9 @@ const trustClaude = (
 
     const file = path.join(home, '.claude.json');
 
-    if (!(yield* io(fs.exists(file), FIX_VERIFY))) return row('skipped', 'no ~/.claude.json');
+    if (!(yield* io(fs.exists(file), FIX_LINE))) return row('skipped', 'no ~/.claude.json');
 
-    const text = yield* io(fs.readFileString(file), FIX_VERIFY);
+    const text = yield* io(fs.readFileString(file), FIX_LINE);
     const whole = yield* Schema.decodeUnknownEffect(RawObject)(text).pipe(Effect.option);
     const parsed = yield* Schema.decodeUnknownEffect(ProjectsOf)(text).pipe(Effect.option);
 
@@ -310,18 +297,50 @@ const trustClaude = (
     };
 
     const encoded = yield* Schema.encodeUnknownEffect(PrettyObject)(next).pipe(
-      Effect.mapError((error) => new WorktreeError({ message: error.message, fix: FIX_VERIFY })),
+      Effect.mapError((error) => new WorktreeError({ message: error.message, fix: FIX_LINE })),
     );
 
-    yield* io(fs.writeFileString(file, `${encoded}\n`), FIX_VERIFY);
+    yield* io(fs.writeFileString(file, `${encoded}\n`), FIX_LINE);
 
     return row('trusted', 'Claude Code folder trust set for this worktree');
   });
 
+/** Mark the worktree trusted in Codex's `~/.codex/config.toml`, so a new Codex run does not stop on the trust prompt. */
+const trustCodex = (
+  top: string,
+  home: string | undefined,
+): Effect.Effect<SnatchRow, WorktreeError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    const row = (outcome: string, detail: string): SnatchRow => ({
+      step: 'trust',
+      target: top,
+      outcome,
+      detail,
+    });
+
+    if (home === undefined) return row('skipped', 'no home directory');
+
+    const file = path.join(home, '.codex', 'config.toml');
+
+    if (!(yield* io(fs.exists(file), FIX_LINE))) return row('skipped', 'no ~/.codex/config.toml');
+
+    const text = yield* io(fs.readFileString(file), FIX_LINE);
+    const next = Codex.withCodexTrust(text, top);
+
+    if (next === undefined) return row('kept', 'Codex folder trust already set');
+
+    yield* io(fs.writeFileString(file, next), FIX_LINE);
+
+    return row('trusted', 'Codex folder trust set for this worktree');
+  });
+
 /**
  * Hydrate a worktree from the main worktree: copy the built-in and declared git-ignored files, run
- * the environment bootstrap, and mark it trusted for Claude Code. The main worktree itself is a
- * no-op. A failed bootstrap step stops the run, so no agent starts half-initialized.
+ * the environment bootstrap, and mark it trusted for Claude Code and Codex. The main worktree itself is a
+ * no-op. A failed bootstrap step stops the run.
  * @param options - where to run, the home directory, and whether this run is nested
  * @returns one row per action, in the order taken
  */
@@ -389,7 +408,7 @@ export const snatch = (
       for (const rel of matches) rows.push(yield* copyOne(main, top, rel));
     }
 
-    if (yield* io(fs.exists(path.join(top, '.envrc')), FIX_VERIFY)) {
+    if (yield* io(fs.exists(path.join(top, '.envrc')), FIX_LINE)) {
       const direnv = yield* io(
         capture('direnv', ['allow'], { cwd: top }),
         `cd ${top} && direnv allow`,
@@ -406,8 +425,7 @@ export const snatch = (
     }
 
     for (const argv of config.setup ?? []) {
-      // parseConfig rejects an empty argv, so the first element is always the command.
-      const [command = '', ...args] = argv;
+      const [command, ...args] = argv;
       const line = argv.join(' ');
 
       const result = yield* io(
@@ -426,24 +444,23 @@ export const snatch = (
     }
 
     rows.push(yield* trustClaude(top, options.home));
+    rows.push(yield* trustCodex(top, options.home));
 
     return rows;
   });
 
-/** Read and decode the root manifest: its whole object and its scripts. */
 const readManifest = (root: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const file = path.join(root, 'package.json');
-    const text = yield* io(fs.readFileString(file), FIX_VERIFY);
+    const text = yield* io(fs.readFileString(file), FIX_LINE);
     const whole = yield* decodeFile(RawObject, 'package.json', text);
     const { scripts } = yield* decodeFile(ScriptsOf, 'package.json', text);
 
     return { file, whole, scripts };
   });
 
-/** Verify the root `postinstall` and any committed config. Read-only. */
 const checks = (root: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -452,7 +469,7 @@ const checks = (root: string) =>
     const postinstall = manifest.scripts?.postinstall;
     const wired = Postinstall.runsSnatch(postinstall);
     const configFile = path.join(root, Config.CONFIG_FILE);
-    const configPresent = yield* io(fs.exists(configFile), FIX_VERIFY);
+    const configPresent = yield* io(fs.exists(configFile), FIX_LINE);
 
     const configRow = configPresent
       ? yield* readConfig(root).pipe(
@@ -529,10 +546,10 @@ export const doctor = (
     };
 
     const encoded = yield* Schema.encodeUnknownEffect(PrettyObject)(next).pipe(
-      Effect.mapError((error) => new WorktreeError({ message: error.message, fix: FIX_VERIFY })),
+      Effect.mapError((error) => new WorktreeError({ message: error.message, fix: FIX_LINE })),
     );
 
-    yield* io(fs.writeFileString(manifest.file, `${encoded}\n`), FIX_VERIFY);
+    yield* io(fs.writeFileString(manifest.file, `${encoded}\n`), FIX_LINE);
 
     return [
       {

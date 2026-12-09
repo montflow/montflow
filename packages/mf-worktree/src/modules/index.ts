@@ -1,3 +1,5 @@
+export * as Codex from './codex/index.js';
+
 export * as Config from './config/index.js';
 
 export * as Glob from './glob/index.js';
