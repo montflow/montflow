@@ -44,7 +44,7 @@ mf prompts render <name> [key=value ...]      # text only, no agent
 mf prompts show | verify | create | modify | delete | help
 ```
 
-Output and exit codes follow the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Output and exit codes follow the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 Inside OpenCode the same command is spelled `/mf-prompts …`. An agent can also
 call `prompt_inspect` and `prompt_execute` directly; `prompt_execute` runs

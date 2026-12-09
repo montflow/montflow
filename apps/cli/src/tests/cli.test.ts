@@ -56,7 +56,7 @@ describe('mf CLI end-to-end', () => {
     );
 
     const parsed = Schema.decodeUnknownSync(VersionJson)(jsonVer.stdout.trim());
-    expect(parsed.name).toBe('@montflow/mf');
+    expect(parsed.name).toBe('@montflow/cli');
     expect(parsed.version).toBe(manifest.version);
   });
 

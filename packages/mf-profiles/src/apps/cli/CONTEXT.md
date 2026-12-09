@@ -16,7 +16,7 @@ can drive them mechanically (e.g. from a script or a tool call).
   [`SkillCheck`](../../modules/skill-check/CONTEXT.md)
 - `command.apps.module.ts` — the domain command tree loaded by `apps/cli`.
   Each command declares its fields with `defineOutput` and prints through
-  `respond`, so output follows the [output contract](../../../../mf-cli/CONTRACT.md):
+  `respond`, so output follows the [output contract](../../../../../apps/cli/CONTRACT.md):
   `key=value` records by default; `show` prints the profile document raw
 - `cli.apps.module.ts` — the `/mf-profiles-cli` parser, `run`, and `register`;
   a hand-rolled parser because the slash command passes one argument string, not an argv array

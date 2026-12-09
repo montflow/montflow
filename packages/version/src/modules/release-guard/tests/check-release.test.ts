@@ -163,7 +163,7 @@ Vitest.layer(NodeServices.layer)('release guard runtime', (it) => {
     Effect.gen(function* () {
       const root = yield* fixture();
 
-      yield* editManifest(root, '@montflow/mf', (manifest) => {
+      yield* editManifest(root, '@montflow/cli', (manifest) => {
         manifest.publishConfig = { access: 'restricted' };
       });
       const result = yield* runGuard(root);
@@ -192,11 +192,11 @@ Vitest.layer(NodeServices.layer)('release guard runtime', (it) => {
     }),
   );
 
-  it.effect('fails when @montflow/mf loses bin.mf', () =>
+  it.effect('fails when @montflow/cli loses bin.mf', () =>
     Effect.gen(function* () {
       const root = yield* fixture();
 
-      yield* editManifest(root, '@montflow/mf', (manifest) => {
+      yield* editManifest(root, '@montflow/cli', (manifest) => {
         manifest.bin = { mf: './dist/other.js' };
       });
       const result = yield* runGuard(root);
@@ -245,7 +245,7 @@ Vitest.layer(NodeServices.layer)('release guard drift branches runtime', (it) =>
       const root = yield* fixture();
 
       yield* editConfig(root, (config) => {
-        config.fixed = [['@montflow/mf', '@montflow/skills']];
+        config.fixed = [['@montflow/cli', '@montflow/skills']];
       });
       Vitest.expect((yield* runGuard(root)).status).toBe(1);
     }),

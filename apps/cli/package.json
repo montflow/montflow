@@ -1,12 +1,13 @@
 {
-  "name": "@montflow/mf",
+  "name": "@montflow/cli",
   "version": "0.1.0",
   "private": false,
-  "description": "Unified Montflow CLI (`mf`) with runtime lazy-loaded domain packages",
+  "description": "Unified Montflow CLI (`mf`) with runtime lazy-loaded domain packages, and the shared output contract and artifact payload library they build on",
   "keywords": [
     "cli",
     "effect",
-    "montflow"
+    "montflow",
+    "payload"
   ],
   "bugs": {
     "url": "https://github.com/montflow/montflow/issues"
@@ -28,7 +29,8 @@
   "type": "module",
   "exports": {
     "./package.json": "./package.json",
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -48,24 +50,14 @@
   },
   "dependencies": {
     "@effect/platform-node": "4.0.1",
-    "@montflow/cli": "workspace:*",
     "@montflow/version": "workspace:*",
     "effect": "4.0.1"
   },
   "devDependencies": {
     "@effect/vitest": "4.0.1",
-    "@montflow/mode": "workspace:*",
-    "@montflow/model-fallback": "workspace:*",
-    "@montflow/playbooks": "workspace:*",
-    "@montflow/principles": "workspace:*",
-    "@montflow/profiles": "workspace:*",
-    "@montflow/prompts": "workspace:*",
-    "@montflow/references": "workspace:*",
-    "@montflow/skills": "workspace:*",
-    "@montflow/worktree": "workspace:*",
     "@types/node": "^26.1.2",
     "oxfmt": "0.63.0",
-    "oxlint": "1.78.0",
+    "oxlint": "1.91.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.4"
   },

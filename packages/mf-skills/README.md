@@ -15,7 +15,7 @@ mf skills list --fields name,description   # the binary, scriptable
 /mf-skills <subcommand> …                 # the same command in the OpenCode host
 ```
 
-Output and exit codes follow the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Output and exit codes follow the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 
 Subcommands: `doctor`, `list`, `show`, `verify [name]`, `create`, `modify`,
 `delete`, `sync`. `list` accepts `--status valid|invalid` to keep only skills

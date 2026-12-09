@@ -1,29 +1,29 @@
 # Installation
 
-Montflow ships a single unified CLI, `mf` (`@montflow/mf`), with optional
+Montflow ships a single unified CLI, `mf` (`@montflow/cli`), with optional
 domain packages that load on demand. Install it globally via Bun or npm for
 normal use, or use a project-local git checkout for repo-internal and offline
 setups.
 
 ## Recommended: Bun or npm
 
-Install `@montflow/mf` globally with either package manager. Keep Bun on your
+Install `@montflow/cli` globally with either package manager. Keep Bun on your
 `PATH` to run the `mf` executable.
 
 ```bash
 # Bun
-bun add -g @montflow/mf
+bun add -g @montflow/cli
 
 # npm
-npm install -g @montflow/mf
+npm install -g @montflow/cli
 ```
 
 Or run one-off commands without a global install:
 
 ```bash
-bunx @montflow/mf --help
+bunx @montflow/cli --help
 # or
-npx @montflow/mf --help
+npx @montflow/cli --help
 ```
 
 Use the scoped package name for one-off commands. npm's unscoped `mf` belongs
@@ -93,5 +93,5 @@ bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli <domain>
 
 ## Updating
 
-See [guides/updating.md](updating.md) for updating `@montflow/mf`, refreshing
+See [guides/updating.md](updating.md) for updating `@montflow/cli`, refreshing
 domain packages, pulling a git checkout, and re-syncing installed stores.

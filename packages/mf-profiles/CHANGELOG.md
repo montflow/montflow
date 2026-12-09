@@ -17,7 +17,7 @@
 - Updated dependencies [[`f499e05`](https://github.com/montflow/montflow/commit/f499e05787abf1154d411836d68073c258ff8a49)]:
   - @montflow/skills@0.0.2
 
-Releases: published to npm via changesets in the fixed @montflow/mf release group.
+Releases: published to npm via changesets in the fixed @montflow/cli release group.
 
 ## Unreleased
 

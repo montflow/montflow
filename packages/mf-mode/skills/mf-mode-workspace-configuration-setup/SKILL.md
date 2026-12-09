@@ -87,7 +87,7 @@ Present the detected repo config and personal config concisely and ask **once** 
 
 ## 5. Verify and Prove Before Resuming Work
 
-Run all four checks ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) and fix every error they report:
+Run all four checks ([output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)) and fix every error they report:
 
 ```bash
 mf mode workspace verify

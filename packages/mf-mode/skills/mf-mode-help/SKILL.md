@@ -132,7 +132,7 @@ Playbooks are step lists inside `/mf-mode`, not skills, so they have no slash co
 - "full autopilot on this queue" runs Autopilot-full. "autopilot, don't merge" runs Autopilot-stack.
 - "run the eval playbook" runs Eval.
 
-Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf playbooks list --fields name,description` ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)) lists every playbook.
+Without `/mf-mode`, a phrase such as "babysit this pr" can start your harness's own skill for the same job instead. `mf playbooks list --fields name,description` ([output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)) lists every playbook.
 
 mfstack has no planning skill. Your harness's plan mode, if it has one, works alongside it. For work that spans phases or stacked PRs, asking `/mf-mode` for a plan runs the Multi-phase plan playbook (`mf playbooks show multi-phase-plan`), which writes the plan and doesn't implement it. For a design question, the Prototype playbook or `/mf-mode-architect` settles it in code first.
 

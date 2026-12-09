@@ -78,7 +78,11 @@ for (const { directory, manifest } of packages) {
       continue;
     }
     const source = typeof entry === 'string' ? entry : entry.types;
-    const output = typeof entry === 'string' ? './dist/index.js' : entry.import;
+    // A string export is named by its subpath: `.` -> index.js, `./testing` -> testing.js.
+    const output =
+      typeof entry === 'string'
+        ? `./dist/${name === '.' ? 'index' : basename(name)}.js`
+        : entry.import;
     const entryName = basename(output, '.js');
     exports[name] = { types: `./dist/${entryName}.d.ts`, import: output, default: output };
     declarationEntries[entryName] = join(directory, source);

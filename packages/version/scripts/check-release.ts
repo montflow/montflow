@@ -5,7 +5,7 @@ import { FileSystem } from 'effect/FileSystem';
 import { Path } from 'effect/Path';
 
 /**
- * Release guard: `@montflow/mf` and the seven domain packages must share one
+ * Release guard: `@montflow/cli` and the seven domain packages must share one
  * version, stay in one changesets fixed group, be publishable to npm, and keep
  * their release-model note.
  *
@@ -117,7 +117,7 @@ const checkRelease = (root: string) =>
         failures.push(`${name}: package.json "files" must include "dist"`);
       }
 
-      if (name === '@montflow/mf' && !Schema.is(Bin)(manifest.bin)) {
+      if (name === '@montflow/cli' && !Schema.is(Bin)(manifest.bin)) {
         failures.push(`${name}: package.json must set "bin": { "mf": "./dist/mf.js" }`);
       }
 

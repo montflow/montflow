@@ -1,4 +1,4 @@
-import { commandMetaOf, type FieldSpec } from '@montflow/cli';
+import { commandMetaOf, type FieldSpec } from '../modules/index.js';
 import { Effect, FileSystem, Option, Path } from 'effect';
 import type { Command, HelpDoc } from 'effect/cli';
 import { DOMAINS, type DomainId } from '../registry/domains.ts';

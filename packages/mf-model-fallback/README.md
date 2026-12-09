@@ -91,7 +91,7 @@ decode. Add `--check` when a missing chain should also fail (CI that expects a
 configured workspace). `verify` is the live check: shape plus every chain model
 resolving against the running catalog.
 
-Output follows the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 Sample of `status --check` in a workspace with no chain, with its exit codes
 (`0` ok, `1` a check failed or the store is invalid, `2` usage error):
 

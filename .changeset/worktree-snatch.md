@@ -1,5 +1,5 @@
 ---
-"@montflow/mf": minor
+"@montflow/cli": minor
 "@montflow/worktree": minor
 ---
 

@@ -1,7 +1,7 @@
 import type { NodeServices } from '@effect/platform-node/NodeServices';
 import { Console, Effect, Match, Stdio } from 'effect';
 import { CliError, Command } from 'effect/cli';
-import { type CommandFailure, runCli, writeResult } from '@montflow/cli';
+import { type CommandFailure, runCli, writeResult } from './modules/index.js';
 import { type BuildInfo } from '@montflow/version';
 import * as VersionCli from '@montflow/version/cli';
 import type * as ModePkg from '@montflow/mode';

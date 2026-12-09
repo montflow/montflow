@@ -61,7 +61,7 @@ bun run --cwd apps/cli cli references verify <slug> --dir $PWD
 ```
 
 `--dir` is the **workspace root**, not the store. Output and exit codes follow
-the [output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md).
+the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 Whole-store forms (`verify --all`, `sync --all`) belong to CI and explicit
 requests, not to a one-artifact edit.
 

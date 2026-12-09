@@ -137,7 +137,7 @@ Assign a custom `name` (slug) and `label` (display name surfaced by `mf mode wor
 
 ## 5. Verify and Smoke Test
 
-Validate schema, `extends` resolution, preset names, and binary/script permissions ([output contract](https://github.com/montflow/montflow/blob/main/packages/mf-cli/CONTRACT.md)):
+Validate schema, `extends` resolution, preset names, and binary/script permissions ([output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)):
 
 ```bash
 mf mode workspace verify

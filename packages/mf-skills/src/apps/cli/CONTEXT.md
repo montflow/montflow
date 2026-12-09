@@ -15,7 +15,7 @@ The interactive menu is a different command: `/mf-skills`,
   `list --status valid|invalid`. Structured in, data out: no argv, no output.
 - `rows.apps.module.ts` — the output schemas (`defineOutput`) and pure
   `data -> rows` builders; `respond` from `@montflow/cli` renders them under the
-  [output contract](../../../../mf-cli/CONTRACT.md) (`key=value` records by
+  [output contract](../../../../../apps/cli/CONTRACT.md) (`key=value` records by
   default, `--verbose` only adds fields, failures go to stderr with a `fix:` line)
 - `command.apps.module.ts` — the domain command tree loaded by `apps/cli`
 - `slash.apps.module.ts` — the `/mf-skills` parser, `run`, and `register`
