@@ -9,7 +9,10 @@
 #               `node_modules` into one artifact (`workspace-installed`).
 #   build    -> restore that artifact, run every package build once, repack
 #               the workspace *including* the build outputs (and Turbo's
-#               local cache) into one artifact (`workspace-built`).
+#               local cache) into one artifact (`workspace-built`). Also stages
+#               and packs the `@montflow/cli` npm tarball (`cli-tarball`).
+#   cli-windows  -> `CLI on Windows (no Bun)`: installs `cli-tarball` with npx on
+#                   windows-latest, with no Bun on PATH, and runs `mf --version`.
 #   verify-early -> matrix of checks that do not need a build (`Lint`, `Format`).
 #                   Runs off `workspace-installed` right after `install`.
 #   verify   -> matrix of built checks (`Typecheck`, `Montflow checks`).
@@ -148,6 +151,48 @@ jobs:
           path: ${{ runner.temp }}/workspace.tar
           retention-days: 1
           if-no-files-found: error
+
+      - name: Pack CLI npm tarball
+        run: |
+          bun run changeset:stage
+          mkdir -p "$RUNNER_TEMP/cli"
+          npm pack ./apps/cli/package --pack-destination "$RUNNER_TEMP/cli"
+
+      - name: Upload CLI npm tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-tarball
+          path: ${{ runner.temp }}/cli/*.tgz
+          retention-days: 1
+          if-no-files-found: error
+
+  cli-windows:
+    name: CLI on Windows (no Bun)
+    needs: [build]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Download CLI npm tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: cli-tarball
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Assert Bun is absent
+        shell: pwsh
+        run: if (Get-Command bun -ErrorAction SilentlyContinue) { throw "bun is on PATH" }
+
+      - name: npx mf --version
+        shell: pwsh
+        run: |
+          $tarball = (Get-ChildItem *.tgz).FullName
+          npx --yes --package $tarball -- mf --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   verify-early:
     name: ${{ matrix.label }}
