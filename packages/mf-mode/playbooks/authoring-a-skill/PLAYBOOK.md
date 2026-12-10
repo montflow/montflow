@@ -2,6 +2,9 @@
 name: authoring-a-skill
 kind: execution
 description: "Writing or editing a SKILL.md."
+skills:
+  - mf-skills-create
+  - mf-skills-modify
 principles:
   - encode-lessons-in-structure
 playbooks:
@@ -12,7 +15,7 @@ playbooks:
 
 **You own the skill's voice.**
 
-1. Use the **mf-skills-create** skill.
+1. Use the **mf-skills-create** skill for a new skill, or the **mf-skills-modify** skill to edit, extend, or audit an existing one.
 2. Validate the skill: frontmatter has `name` and `description`, referenced files exist, cross-skill links resolve.
 3. Test cases if structural. Skip if subjective.
 4. Run **Opening a PR**.

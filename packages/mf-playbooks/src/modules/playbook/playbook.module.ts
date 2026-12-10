@@ -329,47 +329,176 @@ export const sectionOfFile = (markdown: string, heading: string): string | undef
   return sectionOf(parsed.body.trim(), heading);
 };
 
+/** One requested playbook and the descendants it brings into the batch first. */
+export interface TreeRoot {
+  readonly name: string;
+  /** New descendants in preorder, missing ones included, requested playbooks excluded. */
+  readonly descendants: ReadonlyArray<string>;
+}
+
+/** The `playbooks:` tree under a batch of requested playbooks. */
+export interface Tree {
+  readonly roots: ReadonlyArray<TreeRoot>;
+  /** `skills:` across every node, first-seen order. */
+  readonly skills: ReadonlyArray<string>;
+  /** `principles:` across every node, first-seen order. */
+  readonly principles: ReadonlyArray<string>;
+  /** Descendants named in frontmatter but absent from the store. */
+  readonly missing: ReadonlyArray<string>;
+  /** Each cycle reachable from the batch, as `[a, ..., a]`. */
+  readonly cycles: ReadonlyArray<ReadonlyArray<string>>;
+}
+
 /**
- * Render one playbook for `show` / positional shorthand: strip YAML
- * frontmatter, print only the body, and append the required-context footer
- * whenever `principles`, `skills`, or `playbooks` is non-empty.
- * @param markdown - resolved PLAYBOOK.md contents
+ * Walk the `playbooks:` tree under `roots`: preorder DFS with one visited set
+ * across the batch, so each playbook appears once. A missing child is listed,
+ * never entered; a cycle is recorded, never followed.
+ * @param texts - resolved PLAYBOOK.md contents by name
+ * @param roots - requested playbook names, in order
+ * @returns the roots with their descendants, the unioned references, missing children, and cycles
+ */
+export const walkTree = (
+  texts: ReadonlyMap<string, string>,
+  roots: ReadonlyArray<string>,
+): Tree => {
+  const listOf = (name: string, key: ReferenceField): ReadonlyArray<string> =>
+    referenceList(parseMarkdown(texts.get(name) ?? '')?.fields ?? {}, key) ?? [];
+
+  const graph = new Map<string, ReadonlyArray<string>>(
+    Array.from(texts, ([name, text]) => [name, playbookRefsOf(text)]),
+  );
+
+  const requested = [...new Set(roots)];
+  const seen = new Set(requested);
+  const skills = new Set<string>();
+  const principles = new Set<string>();
+  const missing: Array<string> = [];
+  const cycles: Array<ReadonlyArray<string>> = [];
+
+  const visit = (name: string, descendants: Array<string>): void => {
+    for (const skill of listOf(name, 'skills')) skills.add(skill);
+
+    for (const principle of listOf(name, 'principles')) principles.add(principle);
+    const children = graph.get(name) ?? [];
+
+    if (!cycles.some((cycle) => cycle.includes(name))) {
+      const cycle = findCycle(name, children, graph);
+
+      if (cycle !== undefined) cycles.push(cycle);
+    }
+
+    for (const child of children) {
+      if (seen.has(child)) continue;
+      seen.add(child);
+      descendants.push(child);
+
+      if (texts.has(child)) visit(child, descendants);
+      else missing.push(child);
+    }
+  };
+
+  const treeRoots: Array<TreeRoot> = [];
+
+  for (const name of requested) {
+    const descendants: Array<string> = [];
+    visit(name, descendants);
+    treeRoots.push({ name, descendants });
+  }
+
+  return {
+    roots: treeRoots,
+    skills: [...skills],
+    principles: [...principles],
+    missing,
+    cycles,
+  };
+};
+
+/** How `formatForDisplay` renders a batch. */
+export interface DisplayOptions {
+  /** Print each requested playbook's new descendants right after it. */
+  readonly deep?: boolean | undefined;
+  /** Descendants whose body `deep` leaves out; the footer marks them skipped. */
+  readonly skip?: ReadonlyArray<string> | undefined;
+}
+
+/**
+ * Render a batch for `show` / positional shorthand: each requested body
+ * without YAML frontmatter (with `deep`, each followed by its new descendants'
+ * bodies), then one required-context footer for the whole `playbooks:` tree
+ * whenever it holds a principle, skill, descendant, or cycle.
+ * @param texts - resolved PLAYBOOK.md contents by name
+ * @param roots - requested playbook names, in order, each present in `texts`
+ * @param options - `deep` and `skip`
  * @returns body-only text with optional context footer, ending in `\n`
  */
-export const formatForDisplay = (markdown: string): string => {
-  const parsed = parseMarkdown(markdown);
+export const formatForDisplay = (
+  texts: ReadonlyMap<string, string>,
+  roots: ReadonlyArray<string>,
+  options: DisplayOptions = {},
+): string => {
+  const tree = walkTree(texts, roots);
+  const skip = new Set(options.skip ?? []);
+  const missing = new Set(tree.missing);
 
-  if (parsed === null) {
-    const trimmed = markdown.trim();
+  const printed = tree.roots.flatMap(({ name, descendants }) => [
+    name,
+    ...(options.deep === true
+      ? descendants.filter((child) => !skip.has(child) && !missing.has(child))
+      : []),
+  ]);
 
-    return trimmed === '' ? '' : `${trimmed}\n`;
-  }
-
-  const body = parsed.body.trim();
-  const principles = referenceList(parsed.fields, 'principles') ?? [];
-  const skills = referenceList(parsed.fields, 'skills') ?? [];
-  const playbooks = referenceList(parsed.fields, 'playbooks') ?? [];
+  const shown = new Set(printed);
+  const descendants = tree.roots.flatMap((root) => root.descendants);
   const bullets: Array<string> = [];
 
-  if (principles.length > 0) {
+  if (tree.principles.length > 0) {
     bullets.push(
-      `- principles: ${principles.join(', ')}\n  Run: mf principles ${principles.join(',')}`,
+      `- principles: ${tree.principles.join(', ')}\n  Run: mf principles ${tree.principles.join(',')}`,
     );
   }
 
-  if (skills.length > 0) {
-    bullets.push(`- skills: ${skills.join(', ')}`);
-  }
-
-  if (playbooks.length > 0) {
+  if (tree.skills.length > 0) {
     bullets.push(
-      `- playbooks: ${playbooks.join(', ')}\n  Run: mf playbooks ${playbooks.join(',')}`,
+      [
+        `- skills: ${tree.skills.join(', ')}`,
+        ...tree.skills.map((skill) => `  Run: mf skills show ${skill}`),
+      ].join('\n'),
     );
   }
 
-  if (bullets.length === 0) return `${body}\n`;
+  if (descendants.length > 0) {
+    const labels = descendants.map((name) =>
+      missing.has(name) ? `${name} (missing)` : skip.has(name) ? `${name} (skipped)` : name,
+    );
 
-  return `${body}\n\n---\nMake sure you have in context:\n${bullets.join('\n')}\n`;
+    const pending = descendants.filter(
+      (name) => !shown.has(name) && !skip.has(name) && !missing.has(name),
+    );
+
+    bullets.push(
+      [
+        `- playbooks: ${labels.join(', ')}`,
+        ...(pending.length === 0 ? [] : [`  Run: mf playbooks ${pending.join(',')}`]),
+      ].join('\n'),
+    );
+  }
+
+  for (const cycle of tree.cycles) bullets.push(`- warning: playbook cycle ${cycle.join(' -> ')}`);
+
+  const bodies = printed
+    .map((name) => {
+      const markdown = texts.get(name) ?? '';
+
+      return (parseMarkdown(markdown)?.body ?? markdown).trim();
+    })
+    .filter((body) => body !== '')
+    .map((body) => `${body}\n`)
+    .join('\n');
+
+  if (bullets.length === 0) return bodies;
+
+  return `${bodies}\n---\nMake sure you have in context:\n${bullets.join('\n')}\n`;
 };
 
 /** Where each reference list resolves, for the finding text. */

@@ -4,7 +4,6 @@ kind: execution
 description: "A behavior-preserving change to structure or shape."
 skills:
   - mf-mode-architect
-  - mf-mode-figure-it-out
 principles:
   - model-the-domain
   - subtract-before-you-add
@@ -17,6 +16,7 @@ principles:
   - prove-it-works
 playbooks:
   - issue-intake
+  - figure-it-out
   - opening-a-pr
 ---
 
@@ -24,7 +24,7 @@ playbooks:
 
 **You own the contract. The structure changes. The behavior does not.** Distinct from Feature, which adds behavior, and Bug fix, which corrects it.
 
-If the cleanup reveals a missing feature or a real bug, split it out and ship the structural change first against the pinned contract. A redesign is allowed, but name it and route to Feature. Large or cross-cutting structural work belongs to the **mf-mode-figure-it-out** skill. This playbook is the focused-to-medium change.
+If the cleanup reveals a missing feature or a real bug, split it out and ship the structural change first against the pinned contract. A redesign is allowed, but name it and route to Feature. Large or cross-cutting structural work belongs to the **Figure it out** playbook (`mf playbooks show figure-it-out`). This playbook is the focused-to-medium change.
 
 1. Run **Issue intake** (`mf playbooks show issue-intake`, [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)) unless this session was already handed a linked issue.
 2. Pin the behavior contract first. Trace the affected subsystem to learn the contract, then write a characterization test, snapshot, or equivalence harness that captures current behavior before any structure moves. If the area has no coverage, write the pin before touching structure. Type check and lint are not a pin.

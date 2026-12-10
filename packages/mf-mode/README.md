@@ -13,7 +13,7 @@ mechanical decisions and reads its principle and playbook stores:
 | `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                                 | `mf mode doctor`           |
 | `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                                 | `mf mode doctor`           |
 | 24 principles                                                       | `.agents/@montflow/principles/`                                               | `mf mode doctor`           |
-| 22 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                                | `mf mode doctor`           |
+| 26 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                                | `mf mode doctor`           |
 | Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored)                      | `mf mode roles set`        |
 | Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `.agents/@montflow/mode/workspace.json` | `mf mode workspace verify` |
 
@@ -39,7 +39,7 @@ flowchart TD
     start(["/mf-mode {task}"]) --> goal["States the goal and the<br/>smallest change that meets it"]
     goal --> match{"Which playbook fits?<br/>(mf playbooks list)"}
     match -- "bug-fix, feature, refactoring, …" --> steps["Copies the playbook's steps<br/>into its todo list"]
-    match -- "none, or a large job" --> figure["mf-mode-figure-it-out<br/>plans the work first"]
+    match -- "none, or a large job" --> figure["figure-it-out playbook<br/>plans the work first"]
     figure --> steps
     steps --> work["Works the steps"]
     work --> skills["Uses mf-mode-* skills<br/>when their trigger appears"]

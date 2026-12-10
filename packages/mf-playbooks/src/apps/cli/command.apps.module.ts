@@ -35,6 +35,16 @@ const namesOnlyFlag = optionalBoolean('names-only', 'Print only each name. Same 
 
 const sectionFlag = optionalString('section', 'Print only the section under this heading text.');
 
+const deepFlag = optionalBoolean(
+  'deep',
+  'Also print every descendant playbook body after the playbook that brings it in.',
+);
+
+const skipFlag = optionalString(
+  'skip',
+  'With --deep, leave out these comma-separated descendant bodies; the footer marks them skipped.',
+);
+
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
 const LIST_OUTPUT = defineOutput({
@@ -81,9 +91,9 @@ const verifyRows = (report: Engines.VerifyReport): ReadonlyArray<Row<typeof VERI
 
 /** Engine failures are plain strings; a `usage:` message is a usage error. */
 const failure =
-  (fix: string) =>
+  (fix: string, usageFix: string = fix) =>
   (message: string): CommandFailure =>
-    message.startsWith('usage:') ? usage(message, fix) : checkFailed(message, fix);
+    message.startsWith('usage:') ? usage(message, usageFix) : checkFailed(message, fix);
 
 const namesArgument = Argument.String('names').pipe(
   Argument.withDescription('Playbook name or comma-separated names (e.g. feature,opening-a-pr).'),
@@ -142,15 +152,34 @@ const refuseListFlags = (flags: ListFlags) =>
     }
   });
 
-/** Print the playbook body, or one heading section of a single playbook. */
-const runShow = (root: string, names: string, section: Option.Option<string>) =>
-  Option.match(section, {
+/** The show-only flags, shared by `show` and the positional shorthand. */
+interface ShowFlags {
+  readonly section: Option.Option<string>;
+  readonly deep: boolean;
+  readonly skip: Option.Option<string>;
+}
+
+/** Print the playbook tree, or one heading section of a single playbook. */
+const runShow = (root: string, names: string, flags: ShowFlags) =>
+  Option.match(flags.section, {
     onNone: () =>
-      Engines.show(root, names, INVOCATION).pipe(
-        Effect.mapError(failure('mf playbooks list')),
+      Engines.show(root, names, {
+        invocation: INVOCATION,
+        deep: flags.deep,
+        skip: Option.getOrUndefined(flags.skip),
+      }).pipe(
+        Effect.mapError(failure('mf playbooks list', `${INVOCATION} show --help`)),
         Effect.flatMap(writeRaw),
       ),
-    onSome: (heading) => runSection(root, names, heading),
+    onSome: (heading) =>
+      flags.deep || Option.isSome(flags.skip)
+        ? Effect.fail(
+            usage(
+              '--section prints one section; it cannot be combined with --deep or --skip',
+              `${INVOCATION} show --help`,
+            ),
+          )
+        : runSection(root, names, heading),
   });
 
 /** One heading section of one playbook, raw Markdown with a trailing newline. */
@@ -202,11 +231,17 @@ export const makeCommand = () => {
     'show',
     {
       description:
-        'Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist. With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count.',
+        'Print one or more playbooks (comma-separated) without YAML frontmatter, followed by one required-context footer for the whole playbooks: tree: principles and skills from every node, every descendant playbook, and cycle warnings. --deep also prints each descendant body; --skip <a,b> leaves those out (with --deep only). With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count.',
       output: SHOW_OUTPUT,
-      config: { names: namesArgument, section: sectionFlag, dir: dirFlag },
+      config: {
+        names: namesArgument,
+        section: sectionFlag,
+        deep: deepFlag,
+        skip: skipFlag,
+        dir: dirFlag,
+      },
     },
-    (input) => runShow(rootOf(input.dir), input.names, input.section),
+    (input) => runShow(rootOf(input.dir), input.names, input),
   );
 
   const verifyCommand = defineCommand(
@@ -259,23 +294,25 @@ export const makeCommand = () => {
         name: nameFlag,
         namesOnly: namesOnlyFlag,
         section: sectionFlag,
+        deep: deepFlag,
+        skip: skipFlag,
         dir: dirFlag,
       },
     },
     (input) =>
       Option.match(input.names, {
         onNone: () =>
-          Option.isSome(input.section)
+          Option.isSome(input.section) || input.deep || Option.isSome(input.skip)
             ? Effect.fail(
                 usage(
-                  `--section needs one playbook name (${INVOCATION} <name> --section "<heading>")`,
+                  `--section, --deep, and --skip need a playbook name (${INVOCATION} <name> --deep)`,
                   `${INVOCATION} show --help`,
                 ),
               )
             : runList(rootOf(input.dir), input, input.output),
         onSome: (names) =>
           refuseListFlags(input).pipe(
-            Effect.flatMap(() => runShow(rootOf(input.dir), names, input.section)),
+            Effect.flatMap(() => runShow(rootOf(input.dir), names, input)),
           ),
       }),
   ).pipe(

@@ -231,7 +231,9 @@ Vitest.describe('Playbook.verifyFile', () => {
 Vitest.describe('Playbook.formatForDisplay', () => {
   Vitest.it('strips frontmatter and omits footer when all reference lists are empty', () => {
     const text = file(GOOD_FM, '# Demo\n\n1. Step.\n');
-    Vitest.expect(Playbook.formatForDisplay(text)).toBe('# Demo\n\n1. Step.\n');
+    Vitest.expect(Playbook.formatForDisplay(new Map([['demo', text]]), ['demo'])).toBe(
+      '# Demo\n\n1. Step.\n',
+    );
   });
 
   Vitest.it('appends the required-context footer with only non-empty reference bullets', () => {
@@ -240,7 +242,13 @@ Vitest.describe('Playbook.formatForDisplay', () => {
       '# Demo\n\n1. Step.\n',
     );
 
-    Vitest.expect(Playbook.formatForDisplay(allRefs)).toBe(
+    const texts = new Map([
+      ['demo', allRefs],
+      ['pb1', file('name: pb1\ndescription: One.', '# One\n')],
+      ['pb2', file('name: pb2\ndescription: Two.', '# Two\n')],
+    ]);
+
+    Vitest.expect(Playbook.formatForDisplay(texts, ['demo'])).toBe(
       [
         '# Demo',
         '',
@@ -251,6 +259,8 @@ Vitest.describe('Playbook.formatForDisplay', () => {
         '- principles: p1, p2',
         '  Run: mf principles p1,p2',
         '- skills: s1, s2',
+        '  Run: mf skills show s1',
+        '  Run: mf skills show s2',
         '- playbooks: pb1, pb2',
         '  Run: mf playbooks pb1,pb2',
         '',
@@ -258,7 +268,7 @@ Vitest.describe('Playbook.formatForDisplay', () => {
     );
 
     const skillsOnly = file(`${GOOD_FM}\nskills:\n  - s1`, '# Demo\n\n1. Step.\n');
-    Vitest.expect(Playbook.formatForDisplay(skillsOnly)).toBe(
+    Vitest.expect(Playbook.formatForDisplay(new Map([['demo', skillsOnly]]), ['demo'])).toBe(
       [
         '# Demo',
         '',
@@ -267,6 +277,7 @@ Vitest.describe('Playbook.formatForDisplay', () => {
         '---',
         'Make sure you have in context:',
         '- skills: s1',
+        '  Run: mf skills show s1',
         '',
       ].join('\n'),
     );

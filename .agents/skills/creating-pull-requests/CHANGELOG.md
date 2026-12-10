@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] - 2026-12-10
+
+### Changed
+
+- A media-only commit runs the git hooks like any other. Dropped the `--no-verify` advice and the link to the removed `planning-git-commits` hook pre-flight.
+
 ## [1.0.0] - 2026-10-13
 
 ### Added

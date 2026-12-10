@@ -3,7 +3,7 @@ name: mf-mode
 description: "The mfstack agent style, from poteto's pstack: concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for /mf-mode, or requests to work in this style."
 id: 3485f20e817f18e0
 author: Lauren Tan
-version: 0.15.47
+version: 0.15.48
 license: MIT
 disable-model-invocation: true
 ---
@@ -119,8 +119,8 @@ Write short declarative sentences with no long dash and no colon as a connector.
 
 ## Playbooks
 
-Match the task to a playbook and get its steps with `mf playbooks show <name>` (or batch several with `mf playbooks show a,b`), the title in kebab case. `mf playbooks show` outputs the playbook body without frontmatter followed by a required-context footer naming the skills, principles, and child playbooks to load. Never open a playbook file by path: the CLI is the only reader, and a repo's own extension of a playbook wins over the shipped copy. `mf playbooks list --fields name,description` prints every playbook with what it is for. Copy its steps into the todo list first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **mf-mode-figure-it-out** skill.
+Match the task to a playbook and get its steps with `mf playbooks show <name>` (or batch several with `mf playbooks show a,b`), the title in kebab case. `mf playbooks show` outputs the playbook body without frontmatter followed by one required-context footer for the whole tree: every descendant playbook by name, and the skills and principles unioned across it, each with its `Run:` command. Add `--deep` to append the descendant bodies, and `--skip <a,b>` to leave out playbooks already in context. Never open a playbook file by path: the CLI is the only reader, and a repo's own extension of a playbook wins over the shipped copy. `mf playbooks list --fields name,description` prints every playbook with what it is for. Copy its steps into the todo list first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **Figure it out** playbook.
 
-**Entry:** Dispatch work, Handoff.
-**Execution:** Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Multi-phase plan.
+**Entry:** Dispatch work, Handoff, Session pickup.
+**Execution:** Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Multi-phase plan, Figure it out.
 **Primitives:** Issue intake, Worktree setup, Opening a PR, Worktree cleanup.

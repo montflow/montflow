@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0] - 2026-12-10
+
+### Removed
+
+- **Pre-flight Hook Check**: no more running the hooks once and then committing with `--no-verify`. A `commit-msg` hook needs the message, so the pre-flight skipped it on every commit.
+
+### Changed
+
+- Every commit runs the hooks. One rule forbids hook bypass: `--no-verify` / `-n` on `git commit`, `--no-verify` on `git push`, `LEFTHOOK=0`, and overriding `core.hooksPath`.
+- **Error Handling**: on a hook failure, fix the cause with the project's tooling, re-stage, and commit again. A hook that rewrites files gets its changes re-staged into the same commit.
+
 ## [1.3.0] - 2026-10-13
 
 ### Added

@@ -1,10 +1,11 @@
 # Playbooks
 
-A playbook is a step list for one kind of task. The agent running `/mf-mode <task>` matches the task to a playbook, copies its steps into its todo list, and works them in order. There are 24 playbooks across three layers (`entry`, `execution`, and `primitive`). Each lives at `packages/mf-mode/playbooks/<name>/PLAYBOOK.md` and is installed into `.agents/@montflow/playbooks/` by `mf mode doctor`.
+A playbook is a step list for one kind of task. The agent running `/mf-mode <task>` matches the task to a playbook, copies its steps into its todo list, and works them in order. There are 26 playbooks across three layers (`entry`, `execution`, and `primitive`). Each lives at `packages/mf-mode/playbooks/<name>/PLAYBOOK.md` and is installed into `.agents/@montflow/playbooks/` by `mf mode doctor`.
 
 ```bash
 mf playbooks list --fields name,description    # every playbook, one line each
 mf playbooks show <name>                       # the full steps (or batch: mf playbooks show a,b)
+mf playbooks show <name> --deep                # plus every descendant playbook's body
 mf playbooks verify --all                      # shape and references check
 ```
 
@@ -15,16 +16,17 @@ $ mf playbooks list --name bug-fix --fields name,source
 name=bug-fix source=shipped
 ```
 
-`playbooks show` prints the Markdown steps and ignores `--fields`. `verify` prints one row per finding. Warnings do not fail it. Any error exits `1`. A usage error exits `2`.
+`playbooks show` prints the Markdown steps and ignores `--fields`. Its footer covers the whole tree: every descendant playbook by name, and the skills and principles unioned across it, each with a `Run:` command. `--deep` appends the descendant bodies, and `--skip <a,b>` leaves out playbooks already in context. `verify` prints one row per finding. Warnings do not fail it. Any error exits `1`. A usage error exits `2`.
 
 ## Index
 
 ### Layer 3: Entry (`kind: entry`)
 
-| Playbook                        | Use it when                                                                                                                      |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| [dispatch-work](#dispatch-work) | Intake an issue, create and surface a clean worktree, and launch a fresh orchestrator session for any work type                  |
-| [handoff](#handoff)             | Package the current session's goal, findings, decisions, and branch context into a crisp brief and dispatch a fresh worktree run |
+| Playbook                          | Use it when                                                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [dispatch-work](#dispatch-work)   | Intake an issue, create and surface a clean worktree, and launch a fresh orchestrator session for any work type                  |
+| [handoff](#handoff)               | Package the current session's goal, findings, decisions, and branch context into a crisp brief and dispatch a fresh worktree run |
+| [session-pickup](#session-pickup) | Rebuild working context before work starts or resumes: take over a prior agent's run, or recall the user's own recent work       |
 
 ### Layer 2: Execution (`kind: execution`)
 
@@ -58,9 +60,10 @@ name=bug-fix source=shipped
 
 #### Run long or unattended
 
-| Playbook                          | Use it when                                      |
-| --------------------------------- | ------------------------------------------------ |
-| [autonomous-run](#autonomous-run) | Drive a long task to completion without stopping |
+| Playbook                          | Use it when                                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [autonomous-run](#autonomous-run) | Drive a long task to completion without stopping                                                                                                       |
+| [figure-it-out](#figure-it-out)   | Design an auditable playbook when no narrower one fits: a large migration, an ambitious multi-part change, or work a human reviews after stepping away |
 
 #### Get a PR merged
 
@@ -86,9 +89,10 @@ name=bug-fix source=shipped
 flowchart TD
     task(["A task arrives"]) --> q1{"Only a question,<br/>nothing to change?"}
     q1 -- yes --> inv["investigation"]
-    q1 -- no --> q2{"Handing off or<br/>dispatching a fresh session?"}
+    q1 -- no --> q2{"Handing off, resuming,<br/>or dispatching a fresh session?"}
     q2 -- "handoff current context" --> hand["handoff"]
     q2 -- "launch fresh worktree" --> disp["dispatch-work"]
+    q2 -- "resume or recall prior work" --> pick["session-pickup"]
     q2 -- no --> q3{"What is the work?"}
     q3 -- "a defect" --> bug["bug-fix"]
     q3 -- "new behavior" --> feat["feature"]
@@ -97,14 +101,14 @@ flowchart TD
     q3 -- "a metric to push" --> hill["hillclimb"]
     q3 -- "a design to decide" --> proto["prototype"]
     q3 -- "a PR to land" --> land["babysit / shipping / autopilot"]
-    q3 -- "none fit, or large" --> fig["mf-mode-figure-it-out"]
+    q3 -- "none fit, or large" --> fig["figure-it-out"]
 ```
 
 Almost every playbook that changes code starts with [issue-intake](#issue-intake) and ends with [opening-a-pr](#opening-a-pr).
 
 ## How they connect
 
-An arrow means the playbook's frontmatter lists the other under `playbooks:`. `mf playbooks verify` fails if a listed name does not exist.
+A solid arrow means the playbook's frontmatter lists the other under `playbooks:`. `mf playbooks verify` fails if a listed name does not exist.
 
 ```mermaid
 flowchart LR
@@ -123,6 +127,8 @@ flowchart LR
     prototype["prototype"] --> feature
     refactoring["refactoring"] --> issue_intake
     refactoring --> opening_a_pr
+    refactoring --> figure_it_out["figure-it-out"]
+    multi_phase_plan["multi-phase-plan"] --> prototype
     trace_forensics["trace-forensics"] --> runtime_forensics["runtime-forensics"]
     visual_parity["visual-parity"] --> issue_intake
     visual_parity --> opening_a_pr
@@ -130,6 +136,7 @@ flowchart LR
     autopilot_full --> babysit["babysit"]
     autopilot_full --> shipping["shipping"]
     autopilot_stack["autopilot-stack"] -. "runs, minus the merge" .-> autopilot_full
+    autopilot_stack --> opening_a_pr
 ```
 
 ## Getting a change merged
@@ -181,6 +188,18 @@ Uses: playbook [dispatch-work](#dispatch-work).
 
 Reply must contain: the handoff brief summary, any checkpoint branch and SHA, the tracking issue id, the new worktree path and branch, and the spawned session confirmation.
 
+### session-pickup
+
+**Rebuilding working context before work starts or resumes (`/mf-mode-recall`).** _You own the resume point. Rebuild the state from the record, don't redo the work._
+
+Classify and route → lock the scope (the prior trail for a pickup, a time window, topic and workspace for a recall) → read the trail, fanning out across chat history for a recall → sweep the shared record (source control, issue tracker, chat, docs, error tracking) whenever a topic is named → verify against live `git` and `gh` state → diff done vs pending → write the brief → for a pickup, route the rest to the matching playbook.
+
+The prior trail is authoritative input, not something to re-derive.
+
+Uses: skill `mf-mode-automate-me`, skill `mf-mode-unslop`, principle `guard-the-context-window`, principle `prove-it-works`.
+
+Reply must contain: the brief (capsule, threads, problems, next move). For a pickup, also what you inherited vs redid.
+
 ### feature
 
 **New or changed behavior.** _You own the design. Plan, review, verify._
@@ -197,11 +216,11 @@ Reply must contain: what you built, what you chose and why, the throughput check
 
 **A defect to reproduce, root-cause and fix.** _You own this task. Plan, review, verify._
 
-Run [issue-intake](#issue-intake) (unless already handed a linked issue) → reproduce it yourself on the matching surface → binary-search the cause with runtime evidence → plan the fix (`mf-mode-architect` if it crosses a function boundary) → delegate on the `bug-fix` role → verify on the same surface → stage the failing repro before the fix → Opening a PR.
+Run [issue-intake](#issue-intake) (unless already handed a linked issue) → reproduce it yourself on the matching surface → binary-search the cause with runtime evidence → plan the fix (`mf-mode-architect` if it crosses a function boundary) → delegate on the `bug-fix` role → verify on the same surface → stage the failing repro before the fix, test first when the bug has a cheap local test (the playbook's **Failing test first** section, also reached by `/mf-mode-tdd`) → Opening a PR.
 
 Every shipped line traces to runtime evidence. A change that "might help" is a hypothesis, not a fix.
 
-Uses: skill `mf-mode-architect`, skill `mf-mode-interrogate`, skill `mf-mode-tdd`, skill `mf-mode-why`, principle `sequence-verifiable-units`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
+Uses: skill `mf-mode-architect`, skill `mf-mode-interrogate`, skill `mf-mode-why`, principle `sequence-verifiable-units`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: what was broken, root cause, fix, how you verified. Paste failing-then-passing repro output verbatim.
 
@@ -213,7 +232,7 @@ Run [issue-intake](#issue-intake) (unless already handed a linked issue) → pin
 
 If the diff does not lower reader load somewhere, it does not ship.
 
-Uses: skill `mf-mode-architect`, skill `mf-mode-figure-it-out`, principle `model-the-domain`, principle `subtract-before-you-add`, principle `foundational-thinking`, principle `sequence-verifiable-units`, principle `redesign-from-first-principles`, principle `minimize-reader-load`, principle `migrate-callers-then-delete-legacy-apis`, principle `laziness-protocol`, principle `prove-it-works`, playbook [issue-intake](#issue-intake), playbook [opening-a-pr](#opening-a-pr).
+Uses: skill `mf-mode-architect`, principle `model-the-domain`, principle `subtract-before-you-add`, principle `foundational-thinking`, principle `sequence-verifiable-units`, principle `redesign-from-first-principles`, principle `minimize-reader-load`, principle `migrate-callers-then-delete-legacy-apis`, principle `laziness-protocol`, principle `prove-it-works`, playbook [issue-intake](#issue-intake), playbook [figure-it-out](#figure-it-out), playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: the structure that changed, the pin you held it against, the equivalence proof, the reader-load delta, what shipped and what got reverted. No new behavior.
 
@@ -245,11 +264,11 @@ Reply must contain: components migrated, the diff result for each, the baseline 
 
 **Writing or editing a `SKILL.md`.** _You own the skill's voice._
 
-Use `mf-skills-create` → validate frontmatter, referenced files and cross-skill links → add tests if structural → Opening a PR.
+Use `mf-skills-create` for a new skill or `mf-skills-modify` for an existing one → validate frontmatter, referenced files and cross-skill links → add tests if structural → Opening a PR.
 
 When in doubt, delete. Keep only prose that changes a decision.
 
-Uses: principle `encode-lessons-in-structure`, playbook [opening-a-pr](#opening-a-pr).
+Uses: skill `mf-skills-create`, skill `mf-skills-modify`, principle `encode-lessons-in-structure`, playbook [opening-a-pr](#opening-a-pr).
 
 Reply must contain: summary of the skill, key design decisions, validation notes.
 
@@ -309,7 +328,7 @@ Skip the plan if it is one or two files → settle open questions by prototype �
 
 Execution starts only on the operator's explicit go.
 
-Uses: principle `sequence-verifiable-units`.
+Uses: principle `sequence-verifiable-units`, playbook [prototype](#prototype).
 
 Reply must contain: the plan path, the PR ids with their dependencies and the review-gated set, and what stays unproven.
 
@@ -349,6 +368,18 @@ Uses: skill `mf-mode`, skill `mf-mode-show-me-your-work`, principle `sequence-ve
 
 Reply must contain: the exit condition, iterations run, what landed, what was discarded, final predicate state.
 
+### figure-it-out
+
+**A task no playbook fits, or large, cross-cutting, or unattended work (`/mf-mode-figure-it-out`).** _You own the workflow. Design it before any code._
+
+Frame done as a falsifiable predicate and pick the rigor level → design the workflow (atomic units, riskiest first, verification harness before the work, `mf-mode-architect` for one-way doors) → run each unit as an experiment against the predicate → keep the audit trail with `mf-mode-show-me-your-work` → verify the whole on the real product.
+
+Multi-phase plan stops at the plan. Figure it out executes it.
+
+Uses: skill `mf-mode-architect`, skill `mf-mode-arena`, skill `mf-mode-show-me-your-work`, principle `prove-it-works`, principle `never-block-on-the-human`, principle `foundational-thinking`, principle `laziness-protocol`, principle `separate-before-serializing-shared-state`, principle `sequence-verifiable-units`, principle `encode-lessons-in-structure`.
+
+Reply must contain: the playbook you designed, the rigor level and why, the decision-trail path, what's verified against the predicate, and what's still open.
+
 ### issue-intake
 
 **Inspecting or creating a tracking issue and classifying the task.** _You own the tracking record and task classification._
@@ -369,9 +400,11 @@ Reply must contain: the worktree path, branch name, base commit, bootstrap statu
 
 **The last step of nearly every other playbook.**
 
-Work from a worktree off trunk → rebase into small landable commits → run `/mf-mode-deslop` → conventional-commits title → a body from `mf mode pr template` (Summary, What changed, Decisions, Proof, Blast Radius, Verification, Follow-ups), proof attached with `gh pr edit --attach` (images and videos only, never an `assets/*` branch), no error from `mf mode pr check` → open the PR ready, not draft.
+Work from a worktree off trunk → rebase into small landable commits (stage by explicit path, scope from the path, never bypass a hook) → run `/mf-mode-deslop` → conventional-commits title → a body from `mf mode pr template` (Summary, What changed, Decisions, Proof, Blast Radius, Verification, Follow-ups), proof attached with `gh pr edit --attach` (images and videos only, never an `assets/*` branch), no error from `mf mode pr check` → open the PR ready, not draft.
 
 Opening a PR does not start a babysit.
+
+Uses: skill `mf-mode-deslop`.
 
 ### babysit
 
@@ -399,7 +432,7 @@ Honor the operator's gates → spawn one isolated owner per PR → run owners in
 
 You own the verdicts, never the PRs.
 
-Uses: skill `mf-mode-ketchup`, skill `mf-mode-no-comments`, skill `mf-mode-show-me-your-work`, skill `mf-mode-swarm`, playbook [opening-a-pr](#opening-a-pr), playbook [babysit](#babysit), playbook [shipping](#shipping).
+Uses: skill `mf-mode-deslop`, skill `mf-mode-ketchup`, skill `mf-mode-no-comments`, skill `mf-mode-show-me-your-work`, skill `mf-mode-swarm`, playbook [opening-a-pr](#opening-a-pr), playbook [babysit](#babysit), playbook [shipping](#shipping).
 
 Reply must contain: catch the operator up per the mf-mode-ketchup skill, covering each PR's state and verdict, what merged, countersigns and why, open operator gates, and parke.
 
@@ -411,6 +444,8 @@ Run `autopilot-full` with two changes: stop at verified instead of merging, and 
 
 After the handoff nobody pushes without the operator's go.
 
+Uses: playbook [opening-a-pr](#opening-a-pr).
+
 Reply must contain: list each PR with its verdict, in place of what merged.
 
 ### worktree-cleanup
@@ -420,6 +455,15 @@ Reply must contain: list each PR with its verdict, in place of what merged.
 Run `bash .agents/skills/mf-mode/scripts/worktree-audit.sh` and cross-check pinned and active chats before deleting anything. For post-merge cleanup, verify the PR and branch tips, then remove the worktree and its branches. Keep assets branches referenced by merged PR bodies. For a sweep, keep branch refs and reclaim only the confirmed worktrees, simulators, and caches in scope. Verify the cleanup before closing any matching workspace via `mf mode workspace close`.
 
 Reply must contain the scope, gates checked, verified removals, and the reason for every skipped step. For a sweep, include disk space before and after.
+
+## Skill or playbook
+
+Make a procedure a playbook when only mf-mode reaches it and only one workflow uses it. Keep it a skill when either of these holds:
+
+- A user reaches it outside mf-mode, from a plain request in any tool. Only `mf playbooks` reads playbooks, and standalone skills in `.agents/skills/` must work without any CLI.
+- Several playbooks or every mf-mode task use it.
+
+A slash command alone does not keep a procedure a skill. When the body moves to a playbook, the skill stays as a short entry that runs `mf playbooks show <name>`, as `/mf-mode-figure-it-out`, `/mf-mode-recall`, and `/mf-mode-tdd` do.
 
 ## Where playbooks come from
 

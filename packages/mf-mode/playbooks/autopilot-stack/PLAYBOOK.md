@@ -2,6 +2,8 @@
 name: autopilot-stack
 kind: execution
 description: "Autopilot-full without the merge. build and verify prs for the operator to review and land, stacking a pr only on a pr it builds on."
+playbooks:
+  - opening-a-pr
 ---
 
 # Autopilot-stack

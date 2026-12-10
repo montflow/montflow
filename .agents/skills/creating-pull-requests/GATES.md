@@ -1,6 +1,6 @@
 ## Phase 1: PR Metadata
 
-- [ ] The head branch was committed and pushed through [planning-git-commits](../planning-git-commits/SKILL.md) (Conventional Commit messages, user confirmation, hook pre-flight) and the repo's verification gate passed
+- [ ] The head branch was committed and pushed through [planning-git-commits](../planning-git-commits/SKILL.md) (Conventional Commit messages, user confirmation, every hook run) and the repo's verification gate passed
 - [ ] PR is opened against the intended base branch with the intended head branch
 - [ ] Title follows Conventional Commits
 - [ ] Body references the issue (`Closes #N`) where applicable
