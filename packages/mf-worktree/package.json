@@ -1,6 +1,6 @@
 {
   "name": "@montflow/worktree",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "description": "Hydrate new git worktrees: copy git-ignored local config and bootstrap the environment (the mf worktree command)",
   "keywords": [
