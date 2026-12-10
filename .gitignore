@@ -304,6 +304,7 @@ feat/
 /.agents/@montflow/playbooks/dispatch-work/
 /.agents/@montflow/playbooks/eval/
 /.agents/@montflow/playbooks/feature/
+/.agents/@montflow/playbooks/figure-it-out/
 /.agents/@montflow/playbooks/handoff/
 /.agents/@montflow/playbooks/hillclimb/
 /.agents/@montflow/playbooks/investigation/
@@ -314,6 +315,7 @@ feat/
 /.agents/@montflow/playbooks/prototype/
 /.agents/@montflow/playbooks/refactoring/
 /.agents/@montflow/playbooks/runtime-forensics/
+/.agents/@montflow/playbooks/session-pickup/
 /.agents/@montflow/playbooks/shipping/
 /.agents/@montflow/playbooks/trace-forensics/
 /.agents/@montflow/playbooks/visual-parity/

@@ -3,6 +3,7 @@ name: autopilot-full
 kind: execution
 description: "Run independent prs to merged with one owner per pr. a swarm verifies each code-ready head, and every later change to the patch gets a fresh check."
 skills:
+  - mf-mode-deslop
   - mf-mode-ketchup
   - mf-mode-no-comments
   - mf-mode-show-me-your-work

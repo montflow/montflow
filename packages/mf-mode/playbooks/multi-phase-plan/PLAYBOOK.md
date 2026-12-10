@@ -4,6 +4,8 @@ kind: execution
 description: "Work that spans phases or stacked PRs."
 principles:
   - sequence-verifiable-units
+playbooks:
+  - prototype
 ---
 
 # Multi-phase or multi-PR plan

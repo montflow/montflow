@@ -292,6 +292,12 @@
     },
     {
       "kind": "playbook",
+      "name": "figure-it-out",
+      "source": "playbooks/figure-it-out",
+      "target": ".agents/@montflow/playbooks/figure-it-out"
+    },
+    {
+      "kind": "playbook",
       "name": "handoff",
       "source": "playbooks/handoff",
       "target": ".agents/@montflow/playbooks/handoff"
@@ -349,6 +355,12 @@
       "name": "runtime-forensics",
       "source": "playbooks/runtime-forensics",
       "target": ".agents/@montflow/playbooks/runtime-forensics"
+    },
+    {
+      "kind": "playbook",
+      "name": "session-pickup",
+      "source": "playbooks/session-pickup",
+      "target": ".agents/@montflow/playbooks/session-pickup"
     },
     {
       "kind": "playbook",
