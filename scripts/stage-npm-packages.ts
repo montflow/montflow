@@ -102,7 +102,7 @@ for (const { directory, manifest } of packages) {
   for (const [source, output] of entries) {
     const result = await Bun.build({
       entrypoints: [join(directory, source)],
-      target: 'bun',
+      target: 'node',
       external,
     });
     const artifact = result.outputs[0];
