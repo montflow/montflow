@@ -5,7 +5,6 @@ id: 70daa7753dd3812e
 author: Lauren Tan
 version: 0.15.46
 license: MIT
-disable-model-invocation: true
 ---
 
 # Technical writing
