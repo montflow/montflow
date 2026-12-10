@@ -5,7 +5,6 @@ id: feba118e612f934b
 author: Lauren Tan
 version: 0.15.46
 license: MIT
-disable-model-invocation: true
 ---
 
 # TypeScript best practices

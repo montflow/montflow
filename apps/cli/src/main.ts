@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 import { NodeServices } from '@effect/platform-node';
 import { Cause, Effect } from 'effect';
 import { CliError } from 'effect/cli';
