@@ -1,6 +1,6 @@
 {
   "name": "@montflow/principles",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "description": "Effect-first principle primitives (principles, PRINCIPLE.md store) and the mf principles command",
   "keywords": [

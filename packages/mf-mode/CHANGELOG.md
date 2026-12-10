@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0
+
+### Minor Changes
+
+- [#107](https://github.com/montflow/montflow/pull/107) [`2a2ee7c`](https://github.com/montflow/montflow/commit/2a2ee7caaa930ac1f86c0d3449bb8db0946359ef) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - Skills and playbooks now point at each other correctly.
+
+  - New `figure-it-out` playbook holds the `/mf-mode-figure-it-out` procedure, and `refactoring` lists it under `playbooks:`.
+  - The restored `session-pickup` playbook holds the `/mf-mode-recall` procedure and its capsule, threads, problems, next move contract.
+  - `bug-fix` gains a **Failing test first** section with the `/mf-mode-tdd` procedure.
+  - The three skills stay as short entries that run the playbook, so the slash commands start the same procedures.
+  - `opening-a-pr` gains commit rules: stage by explicit path, derive the scope from the path, and never bypass a hook.
+  - Frontmatter now lists what the bodies already name: `mf-mode-deslop` on `opening-a-pr` and `autopilot-full`, `mf-skills-create` and `mf-skills-modify` on `authoring-a-skill`, `opening-a-pr` on `autopilot-stack`, and `prototype` on `multi-phase-plan`.
+
+### Patch Changes
+
+- [#104](https://github.com/montflow/montflow/pull/104) [`a3485f6`](https://github.com/montflow/montflow/commit/a3485f66c59034dd7128acda32f5093708dcd210) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - The model can now invoke `mf-mode-typescript-best-practices`, `mf-mode-no-comments`, `mf-mode-deslop`, and `mf-mode-technical-writing` on its own. They no longer set `disable-model-invocation`, so Claude Code stops rejecting a model-initiated call with "cannot be used with Skill tool due to disable-model-invocation". Workflow skills such as `mf-mode`, `mf-mode-swarm`, and `mf-mode-arena` stay gated.
+
+- Updated dependencies [[`6e0f9ad`](https://github.com/montflow/montflow/commit/6e0f9ada284aefc1d4bb123dadaab9fc53a7b1b3), [`41a6d6e`](https://github.com/montflow/montflow/commit/41a6d6ee96cfab5f19b32f02684d96e740dc3979)]:
+  - @montflow/cli@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

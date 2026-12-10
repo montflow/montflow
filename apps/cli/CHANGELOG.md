@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+### Minor Changes
+
+- [#103](https://github.com/montflow/montflow/pull/103) [`41a6d6e`](https://github.com/montflow/montflow/commit/41a6d6ee96cfab5f19b32f02684d96e740dc3979) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - New `mf wiki verify` mechanically checks wiki pages in the root `wiki/` and every `packages/*/wiki/`. It fails on a wiki with no `index.md`, an `index.md` that misses a page, a relative link that does not resolve, or a forbidden section such as Roadmap or Decisions. Read-only, non-zero on any finding.
+
+### Patch Changes
+
+- [#106](https://github.com/montflow/montflow/pull/106) [`6e0f9ad`](https://github.com/montflow/montflow/commit/6e0f9ada284aefc1d4bb123dadaab9fc53a7b1b3) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - `mf` now builds for Node and its bin starts with `#!/usr/bin/env node`, so `npx @montflow/cli` runs on Windows and other machines without Bun. `bunx @montflow/cli` still works.
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+### Minor Changes
+
+- [#107](https://github.com/montflow/montflow/pull/107) [`1162595`](https://github.com/montflow/montflow/commit/1162595b568e19ec7567ab2e4b979d4bebf42ad9) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - `mf playbooks show` now prints one required-context footer for the whole playbook tree. It names every descendant playbook, not only the direct children, and it unions `skills:` and `principles:` across the tree. Each skill gets a `Run: mf skills show <name>` line. The walk resolves each child through the extension store. A cycle that an extension creates prints a warning in the footer instead of looping. The new `--deep` flag appends each descendant body after its parent, and `--skip <a,b>` leaves out playbooks already in context and marks them skipped. Both flags also work on the `mf playbooks <names>` shorthand.
+
+### Patch Changes
+
+- Updated dependencies [[`6e0f9ad`](https://github.com/montflow/montflow/commit/6e0f9ada284aefc1d4bb123dadaab9fc53a7b1b3), [`41a6d6e`](https://github.com/montflow/montflow/commit/41a6d6ee96cfab5f19b32f02684d96e740dc3979)]:
+  - @montflow/cli@0.3.0
+
 ## 0.2.0
 
 ### Patch Changes
