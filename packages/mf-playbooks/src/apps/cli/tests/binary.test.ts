@@ -54,21 +54,23 @@ const put = (root: string, parts: ReadonlyArray<string>, file: string, text: str
     yield* fs.writeFileString(path.join(dir, file), text);
   });
 
-const EXPECTED_ALPHA = [
-  '# Alpha',
-  '',
-  '1. Do alpha.',
-  '',
+const ALPHA_FOOTER = [
   '---',
   'Make sure you have in context:',
   '- principles: p1, p2',
   '  Run: mf principles p1,p2',
   '- skills: s1',
+  '  Run: mf skills show s1',
   '',
 ].join('\n');
 
+const EXPECTED_ALPHA = ['# Alpha', '', '1. Do alpha.', '', ALPHA_FOOTER].join('\n');
+
 const EXPECTED_BATCH = [
-  EXPECTED_ALPHA,
+  '# Alpha',
+  '',
+  '1. Do alpha.',
+  '',
   '# Beta',
   '',
   '1. Do beta.',
@@ -81,11 +83,7 @@ const EXPECTED_BATCH = [
   '',
   '1. Do gamma.',
   '',
-  '---',
-  'Make sure you have in context:',
-  '- playbooks: alpha, beta',
-  '  Run: mf playbooks alpha,beta',
-  '',
+  ALPHA_FOOTER,
 ].join('\n');
 
 /** The three shipped playbooks plus a `beta` extension, written under `root`. */
@@ -345,6 +343,15 @@ Vitest.describe('mf playbooks through the CLI', () => {
         const several = yield* run(['show', 'alpha,beta', '--section', 'Rules', '--dir', root]);
         Vitest.expect(several.status).toBe(2);
         Vitest.expect(several.stderr).toContain('--section takes exactly one playbook');
+
+        // --deep prints whole bodies, so it never pairs with --section, in either form.
+        for (const args of [['show', 'guide'], ['guide']]) {
+          const deep = yield* run([...args, '--section', 'Rules', '--deep', '--dir', root]);
+          Vitest.expect(deep.status).toBe(2);
+          Vitest.expect(deep.stderr).toContain(
+            '--section prints one section; it cannot be combined with --deep or --skip',
+          );
+        }
       }),
     ),
   );

@@ -136,21 +136,33 @@ export const section = (
     return Playbook.sectionOfFile(entry.text, heading);
   });
 
+/** How `show` renders the batch. */
+export interface ShowOptions {
+  /** Caller form named in refusals (`mf playbooks`). */
+  readonly invocation?: string | undefined;
+  /** Print each playbook's descendant bodies after it. */
+  readonly deep?: boolean | undefined;
+  /** Comma-separated descendants `deep` leaves out. Refused without `deep`. */
+  readonly skip?: string | undefined;
+}
+
 /**
  * Read one or more playbooks (comma-separated slugs), stripping YAML
- * frontmatter and appending the required-context footer when `principles`,
- * `skills`, or `playbooks` are declared.
+ * frontmatter and appending one required-context footer for the whole
+ * `playbooks:` tree: principles and skills from every node, every
+ * descendant, and any cycle as a warning.
  * @param root - workspace root
  * @param namesInput - single slug or comma-separated slugs
- * @param invocation - caller form named in refusals
+ * @param options - the caller form, `deep`, and `skip`
  * @returns formatted body-only output, failing with a fix-it line when any name is unknown
  */
 export const show = (
   root: string,
   namesInput: string,
-  invocation: string = INVOCATION,
+  options: ShowOptions = {},
 ): Effect.Effect<string, string, PlaybookStore.PlaybookStore> =>
   Effect.gen(function* () {
+    const invocation = options.invocation ?? INVOCATION;
     const names = parseNames(namesInput);
 
     if (names.length === 0) {
@@ -159,24 +171,29 @@ export const show = (
       );
     }
 
-    const store = yield* PlaybookStore.PlaybookStore;
-    const { entries } = yield* store.resolve(root).pipe(Effect.mapError(storeMessage));
-    const byName = new Map(entries.map((entry) => [entry.name, entry]));
-    const rendered: Array<string> = [];
-
-    for (const name of names) {
-      const entry = byName.get(name);
-
-      if (entry === undefined || entry.text === '') {
-        return yield* Effect.fail(
-          `Unknown playbook '${name}'. Run \`${invocation} list\` to see the store.`,
-        );
-      }
-
-      rendered.push(Playbook.formatForDisplay(entry.text));
+    if (options.skip !== undefined && options.deep !== true) {
+      return yield* Effect.fail(
+        `usage: --skip only applies with --deep (${invocation} show <names> --deep --skip <name>[,<name>...]).`,
+      );
     }
 
-    return rendered.join('\n');
+    const skip = parseNames(options.skip ?? '');
+    const store = yield* PlaybookStore.PlaybookStore;
+    const { entries } = yield* store.resolve(root).pipe(Effect.mapError(storeMessage));
+
+    const texts = new Map(
+      entries.filter((entry) => entry.text !== '').map((entry) => [entry.name, entry.text]),
+    );
+
+    const unknown = [...names, ...skip].find((name) => !texts.has(name));
+
+    if (unknown !== undefined) {
+      return yield* Effect.fail(
+        `Unknown playbook '${unknown}'. Run \`${invocation} list\` to see the store.`,
+      );
+    }
+
+    return Playbook.formatForDisplay(texts, names, { deep: options.deep, skip });
   });
 
 /**

@@ -6,11 +6,11 @@ Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .ag
 
 ### Commands
 
-| Command  | Description                                                                                                                                                                                                                                                |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list`   | Print the index: one record per playbook. A row from the extension store names its source. Filter with --source, --name, --names-only.                                                                                                                     |
-| `show`   | Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist. With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count. |
-| `verify` | Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycles, and references. Non-zero on any error.                                                                                                                                 |
+| Command  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`   | Print the index: one record per playbook. A row from the extension store names its source. Filter with --source, --name, --names-only.                                                                                                                                                                                                                                                                                                                |
+| `show`   | Print one or more playbooks (comma-separated) without YAML frontmatter, followed by one required-context footer for the whole playbooks: tree: principles and skills from every node, every descendant playbook, and cycle warnings. --deep also prints each descendant body; --skip <a,b> leaves those out (with --deep only). With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count. |
+| `verify` | Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycles, and references. Non-zero on any error.                                                                                                                                                                                                                                                                                                                            |
 
 ### Arguments
 
@@ -20,18 +20,20 @@ Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .ag
 
 ### Flags
 
-| Flag           | Type    | Required | Description                                                           |
-| -------------- | ------- | -------- | --------------------------------------------------------------------- |
-| `--source`     | string  | no       | Keep one store only: shipped or extension.                            |
-| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character. |
-| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                          |
-| `--section`    | string  | no       | Print only the section under this heading text.                       |
-| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                    |
-| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                    |
-| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.        |
-| `--json`       | boolean | no       | Print the same fields as one JSON array.                              |
-| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.           |
-| `--count`      | boolean | no       | Print only the number of records.                                     |
+| Flag           | Type    | Required | Description                                                                                    |
+| -------------- | ------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `--source`     | string  | no       | Keep one store only: shipped or extension.                                                     |
+| `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character.                          |
+| `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                                   |
+| `--section`    | string  | no       | Print only the section under this heading text.                                                |
+| `--deep`       | boolean | no       | Also print every descendant playbook body after the playbook that brings it in.                |
+| `--skip`       | string  | no       | With --deep, leave out these comma-separated descendant bodies; the footer marks them skipped. |
+| `--dir`        | string  | no       | Workspace root. Defaults to the working directory.                                             |
+| `--human`      | boolean | no       | Render aligned tables, glyphs, and a summary line.                                             |
+| `--verbose`    | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                 |
+| `--json`       | boolean | no       | Print the same fields as one JSON array.                                                       |
+| `--fields`     | string  | no       | Comma-separated output fields to print, in the order given.                                    |
+| `--count`      | boolean | no       | Print only the number of records.                                                              |
 
 ### Output fields
 
@@ -71,7 +73,7 @@ Print the index: one record per playbook. A row from the extension store names i
 
 ## `mf playbooks show`
 
-Print one or more playbooks (comma-separated) without YAML frontmatter, followed by a required-context footer when references exist. With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count.
+Print one or more playbooks (comma-separated) without YAML frontmatter, followed by one required-context footer for the whole playbooks: tree: principles and skills from every node, every descendant playbook, and cycle warnings. --deep also prints each descendant body; --skip <a,b> leaves those out (with --deep only). With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count.
 
 ### Arguments
 
@@ -81,15 +83,17 @@ Print one or more playbooks (comma-separated) without YAML frontmatter, followed
 
 ### Flags
 
-| Flag        | Type    | Required | Description                                                    |
-| ----------- | ------- | -------- | -------------------------------------------------------------- |
-| `--section` | string  | no       | Print only the section under this heading text.                |
-| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
-| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
-| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
-| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
-| `--count`   | boolean | no       | Print only the number of records.                              |
+| Flag        | Type    | Required | Description                                                                                    |
+| ----------- | ------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `--section` | string  | no       | Print only the section under this heading text.                                                |
+| `--deep`    | boolean | no       | Also print every descendant playbook body after the playbook that brings it in.                |
+| `--skip`    | string  | no       | With --deep, leave out these comma-separated descendant bodies; the footer marks them skipped. |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.                                             |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.                                             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                 |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                                                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.                                    |
+| `--count`   | boolean | no       | Print only the number of records.                                                              |
 
 ## `mf playbooks verify`
 
