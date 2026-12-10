@@ -3,7 +3,7 @@ name: creating-pull-requests
 description: Creates and updates GitHub pull requests with correct base/head branches, Conventional Commit titles, and issue links, and publishes demo evidence (screenshots, video) as attachments instead of committing binaries. Use when opening a PR, writing or updating a PR title/body, or adding screenshots/recordings to a PR or comment.
 id: eaf9966028e44088
 author: Daniel Montilla
-version: 1.0.0
+version: 1.0.1
 license: MIT
 dependencies:
   - executing-skills
@@ -27,7 +27,7 @@ Use when opening a GitHub pull request, writing/updating a PR title or body, or 
    gh auth status
    git rev-parse --show-toplevel
    ```
-2. Make sure the head branch is committed and pushed, and note the base branch (`main` unless told otherwise). Commit only through [planning-git-commits](../planning-git-commits/SKILL.md) — it owns Conventional Commit messages, user confirmation, and the pre-flight hook check.
+2. Make sure the head branch is committed and pushed, and note the base branch (`main` unless told otherwise). Commit only through [planning-git-commits](../planning-git-commits/SKILL.md) — it owns Conventional Commit messages, user confirmation, and the rule that every commit runs the hooks.
 3. Confirm the working tree is clean (`git status --porcelain`) — don't ship stray scratch files.
 4. Run the repo's verification gate and note the result for the body (montflow: `bun run mf-gate`; the fast variant `bun run mf-gate:fast` drops tests).
 
@@ -104,7 +104,7 @@ For a **private** repo the raw attachment is access-controlled: `404` unauthenti
 
 - **A merged PR cannot be reopened.** GitHub only reopens PRs that were *closed without merging*. Comments still work on merged PRs.
 - Deleting a branch after merge leaves `refs/pull/<n>/head` — the commit may remain reachable until GitHub GCs it. Removing it entirely needs a GitHub Support request.
-- Pushing a media-only commit can trip git hooks that expect the full toolchain; if so, and the user approved, use `git commit --no-verify` / `git push --no-verify` (see [planning-git-commits](../planning-git-commits/SKILL.md) for the hook pre-flight pattern).
+- Pushing a media-only commit still runs the git hooks, and they may expect the full toolchain. Install it or fix what the hook reports; never bypass a hook (see the rules in [planning-git-commits](../planning-git-commits/SKILL.md)).
 - If the user later says "remove the media", close the PR, delete the branch (remote + local), and delete the bot comment:
   ```bash
   gh pr close <n> --delete-branch
@@ -113,7 +113,7 @@ For a **private** repo the raw attachment is access-controlled: `404` unauthenti
 
 # Reference
 
-- **[planning-git-commits](../planning-git-commits/SKILL.md)**: Committing and pushing the head branch — Conventional Commits, user confirmation, and hook pre-flight (MUST READ before opening a PR).
+- **[planning-git-commits](../planning-git-commits/SKILL.md)**: Committing and pushing the head branch — Conventional Commits, user confirmation, and hooks that are never bypassed (MUST READ before opening a PR).
 - **[documentation/recording-ui-demos.md](documentation/recording-ui-demos.md)**: How to produce the video/screenshots this skill publishes (browser automation, encoding, seeding) (MUST READ when evidence must be generated).
 - **[GATES.md](GATES.md)**: End-of-process validation (MUST READ).
 
