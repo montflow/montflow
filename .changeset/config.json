@@ -13,7 +13,8 @@
       "@montflow/principles",
       "@montflow/playbooks",
       "@montflow/mode",
-      "@montflow/worktree"
+      "@montflow/worktree",
+      "@montflow/wiki"
     ]
   ],
   "access": "public",

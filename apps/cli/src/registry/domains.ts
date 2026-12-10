@@ -7,7 +7,8 @@ export type DomainId =
   | 'playbooks'
   | 'mode'
   | 'model-fallback'
-  | 'worktree';
+  | 'worktree'
+  | 'wiki';
 
 export interface DomainSpec {
   readonly id: DomainId;
@@ -56,6 +57,11 @@ export const DOMAINS: ReadonlyArray<DomainSpec> = [
     id: 'worktree',
     packageName: '@montflow/worktree',
     description: 'Hydrate git worktrees: copy local config from the main worktree and bootstrap.',
+  },
+  {
+    id: 'wiki',
+    packageName: '@montflow/wiki',
+    description: 'Mechanically verify wiki pages in the root wiki/ and every packages/*/wiki/.',
   },
   {
     id: 'model-fallback',
