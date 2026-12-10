@@ -12,6 +12,7 @@ import type * as ProfilesPkg from '@montflow/profiles';
 import type * as PromptsPkg from '@montflow/prompts';
 import type * as ReferencesPkg from '@montflow/references';
 import type * as SkillsPkg from '@montflow/skills';
+import type * as WikiPkg from '@montflow/wiki';
 import type * as WorktreePkg from '@montflow/worktree';
 import manifest from '../package.json' with { type: 'json' };
 import {
@@ -178,6 +179,11 @@ const runDomainCommand = (
     Match.when('worktree', () =>
       resolveDomainPackage<typeof WorktreePkg>('@montflow/worktree', cwd, {
         importer: narrowImporter<typeof WorktreePkg>(importer),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
+    ),
+    Match.when('wiki', () =>
+      resolveDomainPackage<typeof WikiPkg>('@montflow/wiki', cwd, {
+        importer: narrowImporter<typeof WikiPkg>(importer),
       }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.when('model-fallback', () =>

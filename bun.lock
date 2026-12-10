@@ -18,6 +18,7 @@
         "@montflow/prompts": "workspace:*",
         "@montflow/references": "workspace:*",
         "@montflow/skills": "workspace:*",
+        "@montflow/wiki": "workspace:*",
         "@montflow/worktree": "workspace:*",
         "effect": "4.0.1",
         "lefthook": "2.1.10",
@@ -32,7 +33,7 @@
     },
     "apps/cli": {
       "name": "@montflow/cli",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "mf": "./dist/mf.js",
       },
@@ -110,7 +111,7 @@
     },
     "packages/mf-mode": {
       "name": "@montflow/mode",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -165,7 +166,7 @@
     },
     "packages/mf-playbooks": {
       "name": "@montflow/playbooks",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -186,7 +187,7 @@
     },
     "packages/mf-principles": {
       "name": "@montflow/principles",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -207,7 +208,7 @@
     },
     "packages/mf-profiles": {
       "name": "@montflow/profiles",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -230,7 +231,7 @@
     },
     "packages/mf-prompts": {
       "name": "@montflow/prompts",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -253,7 +254,7 @@
     },
     "packages/mf-references": {
       "name": "@montflow/references",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -276,7 +277,7 @@
     },
     "packages/mf-skills": {
       "name": "@montflow/skills",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -296,9 +297,30 @@
         "effect": "4.0.1",
       },
     },
+    "packages/mf-wiki": {
+      "name": "@montflow/wiki",
+      "version": "0.2.0",
+      "dependencies": {
+        "@effect/platform-node": "4.0.1",
+        "@montflow/cli": "workspace:*",
+        "@montflow/version": "workspace:*",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.0.1",
+        "@types/node": "^26.1.2",
+        "effect": "4.0.1",
+        "oxfmt": "0.63.0",
+        "oxlint": "1.91.0",
+        "typescript": "^7.0.2",
+        "vitest": "^5.0.4",
+      },
+      "peerDependencies": {
+        "effect": "4.0.1",
+      },
+    },
     "packages/mf-worktree": {
       "name": "@montflow/worktree",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -647,6 +669,8 @@
     "@montflow/tooling-typescript": ["@montflow/tooling-typescript@workspace:tooling/typescript"],
 
     "@montflow/version": ["@montflow/version@workspace:packages/version"],
+
+    "@montflow/wiki": ["@montflow/wiki@workspace:packages/mf-wiki"],
 
     "@montflow/worktree": ["@montflow/worktree@workspace:packages/mf-worktree"],
 

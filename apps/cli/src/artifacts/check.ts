@@ -8,6 +8,7 @@ import { Cli as ProfilesCli } from '@montflow/profiles';
 import { Cli as PromptsCli } from '@montflow/prompts';
 import { Cli as ReferencesCli } from '@montflow/references';
 import { Cli as SkillsCli } from '@montflow/skills';
+import { Cli as WikiCli } from '@montflow/wiki';
 import { Cli as WorktreeCli } from '@montflow/worktree';
 import { type DomainId } from '../registry/domains.ts';
 import { extractInvocations, type Invocation, isPlaceholder } from './extract.ts';
@@ -23,6 +24,7 @@ export const domainCommands = (): Record<DomainId, Command.Command.Any> => ({
   mode: ModeCli.makeCommand(),
   'model-fallback': ModelFallbackCli.makeCommand(),
   worktree: WorktreeCli.makeCommand(),
+  wiki: WikiCli.makeCommand(),
 });
 
 /** Artifact folders inside each `packages/mf-*` package. Every file in them is read. */
