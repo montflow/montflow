@@ -385,9 +385,7 @@ export const resolveDomainPackage = <P>(
       new MissingDomainPackageError({
         domain,
         packageName: canonicalPackage,
-        installHint: spec?.checkoutOnly
-          ? `Run \`mf ${domain}\` from a Montflow checkout with workspace dependencies installed.`
-          : `Install it with:\n  mf packages install ${domain}`,
+        installHint: `Install it with:\n  mf packages install ${domain}`,
       }),
     );
   });

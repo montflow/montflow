@@ -147,15 +147,17 @@ describe('packages/engines', () => {
     ]);
   });
 
-  it('refuses checkout-only targets even alongside all', async () => {
+  it('rejects the retired package even alongside all', async () => {
     const result = await Packages.resolveTargets(['all', '@montflow/model-fallback']).pipe(
       Effect.result,
       Effect.runPromise,
     );
 
-    expect(result).toEqual(
-      Result.fail("Montflow domain 'model-fallback' is only available in a Montflow checkout."),
-    );
+    expect(Result.isFailure(result)).toBe(true);
+
+    if (Result.isFailure(result)) {
+      expect(result.failure).toContain("Unknown Montflow package '@montflow/model-fallback'");
+    }
   });
 
   it('refuses unknown package names before invoking the package manager', async () => {
