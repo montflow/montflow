@@ -11,12 +11,13 @@ export const runsSnatch = (script: string | undefined): boolean =>
  * The `postinstall` value with `mf worktree snatch` appended. An existing script keeps its
  * commands, and the snatch runs after them.
  * @param script - the current `postinstall`, if any
+ * @param command - the hydration command to append
  * @returns the script that runs snatch
  */
-export const withSnatch = (script: string | undefined): string => {
-  if (runsSnatch(script)) return script ?? SNATCH_COMMAND;
+export const withSnatch = (script: string | undefined, command = SNATCH_COMMAND): string => {
+  if (runsSnatch(script)) return script ?? command;
 
   const current = script?.trim() ?? '';
 
-  return current === '' ? SNATCH_COMMAND : `${current} && ${SNATCH_COMMAND}`;
+  return current === '' ? command : `${current} && ${command}`;
 };

@@ -108,11 +108,15 @@ export const makeCommand = () => {
       output: CHECK_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report drift without writing anything.'),
+        localBin: optionalBoolean(
+          'local-bin',
+          'Use the local mf binary on the lifecycle script PATH.',
+        ),
         dir: dirFlag,
       },
     },
     (input) =>
-      Engines.doctor(rootOf(input.dir), input.check).pipe(
+      Engines.doctor(rootOf(input.dir), input.check, input.localBin).pipe(
         Effect.mapError((error) => checkFailed(error.message, error.fix)),
         Effect.flatMap((rows) =>
           respond(CHECK_OUTPUT, rows.map(checkRow), input.output).pipe(

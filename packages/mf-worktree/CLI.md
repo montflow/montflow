@@ -76,15 +76,16 @@ Repair the root postinstall so it runs mf worktree snatch, keeping every other s
 
 ### Flags
 
-| Flag        | Type    | Required | Description                                                    |
-| ----------- | ------- | -------- | -------------------------------------------------------------- |
-| `--check`   | boolean | no       | Report drift without writing anything.                         |
-| `--dir`     | string  | no       | Repository root. Defaults to the working directory.            |
-| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
-| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
-| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
-| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
-| `--count`   | boolean | no       | Print only the number of records.                              |
+| Flag          | Type    | Required | Description                                                    |
+| ------------- | ------- | -------- | -------------------------------------------------------------- |
+| `--check`     | boolean | no       | Report drift without writing anything.                         |
+| `--local-bin` | boolean | no       | Use the local mf binary on the lifecycle script PATH.          |
+| `--dir`       | string  | no       | Repository root. Defaults to the working directory.            |
+| `--human`     | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose`   | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`      | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`    | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`     | boolean | no       | Print only the number of records.                              |
 
 ### Output fields
 
