@@ -200,7 +200,7 @@ Vitest.layer(NodeServices.layer)('cli update notice runtime', (it) => {
 
         Vitest.expect(stale.status).toBe(0);
         Vitest.expect(stale.stderr).toContain(`mf ${VERSION} is behind 9.9.9 in ${root}`);
-        Vitest.expect(stale.stderr).toContain('guides/updating.md#mf');
+        Vitest.expect(stale.stderr).toContain('README.md#update-or-repair');
         Vitest.expect(stale.stderr.trim().split('\n')).toHaveLength(1);
       }),
     ),
@@ -346,14 +346,14 @@ Vitest.describe('Cli.checkLine runtime', () => {
 });
 
 Vitest.layer(NodeServices.layer)('notice anchors runtime', (it) => {
-  it.effect('mf anchor exists in guides/updating.md', () =>
+  it.effect('mf anchor exists in README.md', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path;
       const root = yield* repoRoot;
-      const guide = yield* fs.readFileString(path.join(root, 'guides/updating.md'));
+      const guide = yield* fs.readFileString(path.join(root, 'README.md'));
 
-      Vitest.expect(guide, 'mf').toMatch(/^## mf\s*$/m);
+      Vitest.expect(guide, 'mf').toMatch(/^### Update or repair\s*$/m);
     }),
   );
 });

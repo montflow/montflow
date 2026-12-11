@@ -84,8 +84,8 @@ const fixture = () =>
         to: path.join(root, '.changeset/config.json'),
       },
       {
-        from: path.join(pkgRoot, '../../guides/updating.md'),
-        to: path.join(root, 'guides/updating.md'),
+        from: path.join(pkgRoot, '../../README.md'),
+        to: path.join(root, 'README.md'),
       },
       ...sources,
     ];
@@ -326,12 +326,12 @@ Vitest.layer(NodeServices.layer)('release guard guide anchors runtime', (it) => 
       const path = yield* Path;
       const root = yield* fixture();
 
-      const guide = path.join(root, 'guides/updating.md');
+      const guide = path.join(root, 'README.md');
       const text = yield* fs.readFileString(guide);
-      yield* fs.writeFileString(guide, text.replace(/^## mf\s*$/m, '## cli-guide'));
+      yield* fs.writeFileString(guide, text.replace(/^### Update or repair\s*$/m, '## cli-guide'));
       const result = yield* runGuard(root);
       Vitest.expect(result.status).toBe(1);
-      Vitest.expect(result.stderr).toContain("no '## mf' heading");
+      Vitest.expect(result.stderr).toContain("no '### Update or repair' heading");
     }),
   );
 });

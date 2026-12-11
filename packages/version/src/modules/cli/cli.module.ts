@@ -131,7 +131,7 @@ export const noticeLine = (
   checkout: string,
   state: 'behind' | 'diverged' = 'behind',
 ) =>
-  `${cli} ${installed} ${state === 'behind' ? 'is behind' : 'has diverged from'} ${available} in ${checkout} — update: guides/updating.md#${cli.replaceAll(' ', '-')}`;
+  `${cli} ${installed} ${state === 'behind' ? 'is behind' : 'has diverged from'} ${available} in ${checkout} — update: README.md#update-or-repair`;
 
 /** Plain-language result for `version --check`. */
 export const checkLine = (verdict: Verdict) =>

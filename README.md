@@ -2,105 +2,85 @@
 
 Skills, stores and CLIs for agentic development, checked by machines.
 
-## Setup
+## Installation
 
-Install the unified `mf` CLI (`@montflow/cli`) via Bun or npm (recommended —
-see [guides/installation.md](guides/installation.md)):
+Run setup from the root of a Git repository. Install either Node.js 22 or newer
+with npm, or Bun. Setup adds the CLI and selected domain packages to the repository.
+
+### Manual
+
+Start the wizard with one of these commands.
 
 ```bash
-bun add -g @montflow/cli
-mf packages install skills mode
+npx @montflow/cli setup
+bunx @montflow/cli setup
+mf setup                  # if mf is already on PATH
 ```
 
-Or install project-locally from a git-ignored checkout at
-`.agents/@montflow/references/montflow/source` with stores under `.agents/` that
-you commit:
+The wizard shows available domains and existing configuration. Choose the
+domains and any optional wiring, then review the plan before applying it.
 
-### Prerequisites
+### Agentic
 
-- `git`
-- `bun` 1.3.13, the version montflow pins
-- Optional: Nix with flakes, for a dev shell that provides both. See
-  [guides/flake.md](guides/flake.md).
+Paste this prompt into your coding agent from the repository root.
 
-### Setup prompt
+```text
+Set up Montflow in this Git repository. Use npx --yes @montflow/cli setup
+or bunx @montflow/cli setup as the launcher for every step below.
 
-Paste this into your coding agent (Claude Code, Codex, OpenCode, Pi, Cursor)
-from the root of the repository you want to set up:
-
-````text
-Set up montflow in this repository. Run every command from the repository
-root. Stop at the first failure and show me its output; never work around it.
-
-1. Check that `git` and `bun` are installed and that this is a git
-   repository.
-2. If `.agents/@montflow/references/montflow/source` does not exist, clone montflow there:
-   git clone https://github.com/montflow/montflow.git .agents/@montflow/references/montflow/source
-3. Install its dependencies without its git hooks:
-   bun install --cwd .agents/@montflow/references/montflow/source --ignore-scripts
-4. Run the setup script. It registers the checkout (pinned at its commit),
-   git-ignores the clone, then installs and verifies every montflow
-   utility:
-   bun run .agents/@montflow/references/montflow/source/scripts/setup.ts
-   To install only some utilities, add --only with a comma-separated list
-   from: skills, mode, profiles, prompts, references. Without --only, install all of them.
-5. Read the summary line. It must say failed=0.
-6. Add this section to AGENTS.md (create the file if it has none):
-
-   ## montflow
-   - CLI: `mf <domain> <verb> --dir "$PWD"` (checkout fallback when `mf` is not on PATH: `bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli <domain> <verb> --dir "$PWD"`). Domains: `skills`, `mode`, `profiles`, `prompts`, `references`, `principles`, `playbooks`.
-   - Start rigorous work with `/mf-mode <task>`. Before spawning any subagent, run `mf mode roles resolve <role>` and follow each seat's `next=`.
-   - Re-run or repair the install with the `mf-setup` skill.
-
-7. Show me `git status`, then commit `.gitignore`, `AGENTS.md`,
-   `.claude/skills` and the new `.agents/` files in one commit:
-   "chore: set up montflow". Never commit the gitignored source clone.
-8. Tell me I can choose a harness and model per role with
-   `mf mode roles set` (see .agents/@montflow/references/montflow/source/packages/mf-mode/README.md),
-   or leave every role on its default.
-````
-
-After setup, the `mf-setup` skill re-runs the same script to add a utility,
-repair the stores after an update (`--check` reports without writing), or set
-up a fresh clone of your repository.
-
-### What the script does
-
-```mermaid
-flowchart TD
-    clone[".agents/@montflow/references/montflow/source<br/>(git-ignored clone)"] --> setup["scripts/setup.ts [--only …] [--check]"]
-    setup --> reg["mf references add montflow<br/>adopts the clone, pinned at HEAD<br/>mf references doctor: .gitignore"]
-    reg --> sync["mf skills sync<br/>standalone skills → .agents/skills"]
-    sync --> doctors["each utility's doctor<br/>mode, profiles, prompts,<br/>references"]
-    doctors --> link[".claude/skills → ../.agents/skills<br/>(one symlink, whatever --only picks)"]
-    link --> verify["each utility's verify"]
-    verify --> summary(["summary … failed=0"])
+1. Run the launcher with --help and with --list --json. Use the results to
+   identify available domains, prerequisites, and existing configuration.
+2. Ask me which domains and optional settings I want. Preserve my existing
+   configuration unless I request a change. Include choices for AGENTS.md
+   and the Claude Code skills link where relevant.
+3. Run --plan --domains <comma-separated domains> --json with the agreed
+   flags. Show me the plan, including dependencies and changes to repo files.
+4. Apply the same choices with --apply in place of --plan, keeping --json.
+   Use the returned records to report any failed steps and the verification
+   results. Show git status after setup and leave the changes for review.
 ```
 
-| Utility | Installs | Into |
-| --- | --- | --- |
-| `skills` | montflow's standalone skills (`mf skills sync`), plus `mf-skills-create`, `mf-skills-modify`, `mf-skills-sync` | `.agents/skills/` |
-| `mode` | the `mf-mode` and `mf-mode-*` skills, the `mf-mode-generic-worker` and `mf-mode-comment-sicko` profiles, 24 principles, 22 playbooks | `.agents/skills/`, `.agents/@montflow/profiles/`, `.agents/@montflow/principles/`, `.agents/@montflow/playbooks/` |
-| `profiles` | six reviewer profiles (`mf-profiles-bookkeeper`, `mf-profiles-effect-reviewer`, …), `mf-profiles-create`, `mf-profiles-modify` | `.agents/@montflow/profiles/`, `.agents/skills/` |
-| `prompts` | `mf-prompts-create`, `mf-prompts-execute` | `.agents/skills/` |
-| `references` | `mf-references-add`, `mf-references-find` (montflow itself is always registered) | `.agents/skills/` |
+### Domains and options
 
-The `.claude/skills` symlink lets Claude Code read every skill in
-`.agents/skills`. Commit it: it is one link, not a copy, so new skills need no
-upkeep.
+| Domain | Setup and verification |
+| --- | --- |
+| `skills` | Install and verify packaged skills in `.agents/skills/`. Use `--skills-source <checkout>` to sync standalone skills from a local Montflow checkout. Use `--claude-skills` to link Claude Code to the store. |
+| `prompts`, `profiles` | Install and verify the selected package's shipped artifacts and store. |
+| `mode` | Install Mode's skills, profiles, principles, and playbooks. Includes `skills`, `profiles`, `principles`, and `playbooks`. Use `--role feature=codex:gpt-5.5` to set a role, harness, and model. Use `--workspace herdr-app\|herdr-tui` and `--issue github\|linear` to set providers. Install the corresponding harness and provider binaries separately. Setup verifies the roles and merged provider configuration. |
+| `principles`, `playbooks` | Include Mode, which ships both stores. Verify their contents and playbook dependencies, including extension artifacts. |
+| `references` | Include `skills`, initialize the store, and add its clone ignore rule. Use `--reference <https-url> --reference-purpose <sentence>` to register and materialize a clone. Set `--reference-ref <ref>` to pin a commit, tag, or branch. A new entry defaults to the cloned HEAD. Use `--sync-references` to repair and verify all local clones. |
+| `worktree` | Add worktree hydration to `package.json` postinstall and verify the hook and worktree config. Use `--worktree-copy <glob>` for git-ignored local files and `--worktree-bootstrap '<JSON argv array>'` for commands run by hydration. |
+| `wiki` | Verify the root and package wikis. This domain does not generate pages. |
 
-**Windows:** Git checks the committed link out as a text file unless
-`core.symlinks` is true, which needs Developer Mode or an admin shell. Enable
-it with `git config core.symlinks true`, then replace the text file with the
-link: `rm .claude/skills && git checkout -- .claude/skills`.
+Use `--agents-md` to append Montflow instructions to `AGENTS.md`. Use
+`--pm npm` or `--pm bun` to override package manager detection. Setup installs
+packages without running lifecycle scripts. The worktree hook runs on future
+installs that enable those scripts.
 
-When `mf` is installed globally (`@montflow/cli`), run `mf <domain> <verb> --dir "$PWD"`.
-From a project-local checkout without `mf` on your `PATH`, run
-`bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli <domain> <verb> --dir "$PWD"`,
-and wrap the ones you use in `package.json` scripts. To install or update montflow, see
-[guides/installation.md](guides/installation.md) and [guides/updating.md](guides/updating.md).
+### Update or repair
 
-### Standalone and CLI-owned artifacts
+Update `@montflow/cli` and the selected `@montflow/*` dependencies with the
+repository's package manager. Rerun setup with the same choices to repair and
+verify the stores, or select more domains to add them. Setup preserves
+user-owned artifacts and repairs files owned by the installed packages.
+
+#### Detach the retired OpenCode model-fallback plugin
+
+If you use Montflow's model-fallback plugin, remove its OpenCode registration
+before upgrading to a version that drops the package.
+
+1. Open the `opencode.jsonc` or `opencode.json` where you registered the plugin.
+   See [OpenCode configuration locations](https://opencode.ai/docs/config/#locations).
+2. In the `plugins` list, remove the entry for `@montflow/model-fallback` or the
+   local path to `packages/mf-model-fallback`. If the entry is an object, save
+   any legacy `options` you want to keep before removing it.
+3. Restart OpenCode after updating Montflow.
+
+Your saved chain stays in `.agents/@montflow/model-fallback/config.json`.
+You can archive or remove it yourself. You can also remove the old
+`.agents/@montflow/prompts/mf-model-fallback-setup.json` if it is still present.
+
+## Standalone and CLI-owned artifacts
 
 Every artifact is one of two kinds:
 
@@ -113,7 +93,7 @@ Every artifact is one of two kinds:
   `mf-mode-arena`). Only that CLI's `doctor` installs them, so a repository
   gets them only when it installs that utility.
 
-### Start a task
+## Start a task
 
 ```text
 /mf-mode fix the flaky retry test in packages/api and open a PR
@@ -153,6 +133,7 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 
 | Command | Store | Verbs |
 | --- | --- | --- |
+| `mf setup` | repository setup | wizard, `--list`, `--plan`, `--apply` |
 | `mf packages` | optional domain packages | `list`, `status`, `install`, `remove` |
 | `mf version` | CLI build and `.agents/skills` sync manifest | `--check`, `--json`, `--dir` |
 | `mf skills` | `.agents/skills` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete`, `sync` |
