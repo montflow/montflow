@@ -82,11 +82,6 @@ const UTILITIES: Readonly<Record<string, Utility>> = {
     install: doctor,
     verify: (dir) => [['verify', '--dir', dir]],
   },
-  'model-fallback': {
-    domain: 'model-fallback',
-    install: doctor,
-    verify: () => [],
-  },
 };
 
 // ---------------------------------------------------------------------------
@@ -200,6 +195,9 @@ if (!link.ok) failures += 1;
 console.log(`step=link utility=skills status=${link.status} note="${link.note}"`);
 
 // 4. Verify each utility.
+if (!check && utilities.includes('prompts')) {
+  Fs.mkdirSync(Path.join(dir, '.agents', '@montflow', 'prompts'), { recursive: true });
+}
 for (const name of utilities) {
   const utility = UTILITIES[name];
   if (utility === undefined) continue;

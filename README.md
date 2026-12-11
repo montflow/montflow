@@ -43,12 +43,12 @@ root. Stop at the first failure and show me its output; never work around it.
    utility:
    bun run .agents/@montflow/references/montflow/source/scripts/setup.ts
    To install only some utilities, add --only with a comma-separated list
-   from: skills, mode, profiles, prompts, references, model-fallback. Without --only, install all of them.
+   from: skills, mode, profiles, prompts, references. Without --only, install all of them.
 5. Read the summary line. It must say failed=0.
 6. Add this section to AGENTS.md (create the file if it has none):
 
    ## montflow
-   - CLI: `mf <domain> <verb> --dir "$PWD"` (checkout fallback when `mf` is not on PATH: `bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli <domain> <verb> --dir "$PWD"`). Domains: `skills`, `mode`, `profiles`, `prompts`, `references`, `principles`, `playbooks`, `model-fallback`.
+   - CLI: `mf <domain> <verb> --dir "$PWD"` (checkout fallback when `mf` is not on PATH: `bun run --cwd .agents/@montflow/references/montflow/source/apps/cli cli <domain> <verb> --dir "$PWD"`). Domains: `skills`, `mode`, `profiles`, `prompts`, `references`, `principles`, `playbooks`.
    - Start rigorous work with `/mf-mode <task>`. Before spawning any subagent, run `mf mode roles resolve <role>` and follow each seat's `next=`.
    - Re-run or repair the install with the `mf-setup` skill.
 
@@ -71,7 +71,7 @@ flowchart TD
     clone[".agents/@montflow/references/montflow/source<br/>(git-ignored clone)"] --> setup["scripts/setup.ts [--only …] [--check]"]
     setup --> reg["mf references add montflow<br/>adopts the clone, pinned at HEAD<br/>mf references doctor: .gitignore"]
     reg --> sync["mf skills sync<br/>standalone skills → .agents/skills"]
-    sync --> doctors["each utility's doctor<br/>mode, profiles, prompts,<br/>references, model-fallback"]
+    sync --> doctors["each utility's doctor<br/>mode, profiles, prompts,<br/>references"]
     doctors --> link[".claude/skills → ../.agents/skills<br/>(one symlink, whatever --only picks)"]
     link --> verify["each utility's verify"]
     verify --> summary(["summary … failed=0"])
@@ -84,7 +84,6 @@ flowchart TD
 | `profiles` | six reviewer profiles (`mf-profiles-bookkeeper`, `mf-profiles-effect-reviewer`, …), `mf-profiles-create`, `mf-profiles-modify` | `.agents/@montflow/profiles/`, `.agents/skills/` |
 | `prompts` | `mf-prompts-create`, `mf-prompts-execute` | `.agents/skills/` |
 | `references` | `mf-references-add`, `mf-references-find` (montflow itself is always registered) | `.agents/skills/` |
-| `model-fallback` | the `mf-model-fallback-setup` prompt (the plugin itself is OpenCode-only) | `.agents/@montflow/prompts/` |
 
 The `.claude/skills` symlink lets Claude Code read every skill in
 `.agents/skills`. Commit it: it is one link, not a copy, so new skills need no
@@ -163,7 +162,6 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | `mf principles` | `.agents/@montflow/principles`, `.agents/@montflow/principles/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
 | `mf playbooks` | `.agents/@montflow/playbooks`, `.agents/@montflow/playbooks/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
 | `mf mode` | `.agents/@montflow/mode/roles.json` (per user, git-ignored), `.agents/@montflow/mode/workspace.json` | `doctor`, `verify`, `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `workspace` (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), `issue` (`create`, `view`, `resolve`), `dispatch`, `report`, `pr` (`template`, `check`) |
-| `mf model-fallback` | model fallback chains | `status`, `show`, `models`, `set`, `migrate`, `verify`, `doctor`, `remove` |
 
 Print top-level or domain usage with `mf --help` or `mf <domain> --help`
 (checkout fallback: `bun run --cwd apps/cli cli <domain> --help`).

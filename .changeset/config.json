@@ -22,7 +22,6 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "@montflow/linting",
-    "@montflow/model-fallback",
     "@montflow/tooling-pack",
     "@montflow/tooling-oxfmt",
     "@montflow/tooling-oxlint",

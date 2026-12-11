@@ -126,7 +126,7 @@ describe('cli-reference/run', () => {
 
         expect(written).toEqual({
           exitCode: 0,
-          stdout: 'cli-reference files=10 written\n',
+          stdout: 'cli-reference files=9 written\n',
           stderr: '',
         });
 
@@ -134,7 +134,7 @@ describe('cli-reference/run', () => {
 
         expect(checked).toEqual({
           exitCode: 0,
-          stdout: 'cli-reference files=10 stale=0\n',
+          stdout: 'cli-reference files=9 stale=0\n',
           stderr: '',
         });
       }),
