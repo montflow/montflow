@@ -65,10 +65,22 @@ const make = Effect.gen(function* () {
       new StoreError({ message: `Cannot write '${dir}': ${cause.message}` });
 
     yield* fs.makeDirectory(dir, { recursive: true }).pipe(Effect.mapError(fail));
-    yield* fs
-      .writeFileString(path.join(dir, '.gitignore'), `${Roles.FILE}\n`)
-      .pipe(Effect.mapError(fail));
-    yield* fs.writeFileString(fileOf(root), Roles.encode(file)).pipe(Effect.mapError(fail));
+    const ignore = path.join(dir, '.gitignore');
+    const exists = yield* fs.exists(ignore).pipe(Effect.mapError(fail));
+    const current = exists ? yield* fs.readFileString(ignore).pipe(Effect.mapError(fail)) : '';
+
+    if (!current.split(/\r?\n/).includes(Roles.FILE)) {
+      const separator = current === '' || current.endsWith('\n') ? '' : '\n';
+      yield* fs
+        .writeFileString(ignore, `${current}${separator}${Roles.FILE}\n`)
+        .pipe(Effect.mapError(fail));
+    }
+
+    const next = Roles.encode(file);
+    const previous = yield* readRaw(root);
+
+    if (!previous.exists || previous.raw !== next)
+      yield* fs.writeFileString(fileOf(root), next).pipe(Effect.mapError(fail));
   });
 
   /**

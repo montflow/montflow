@@ -19,6 +19,7 @@ import {
   type MissingDomainPackageError,
   resolveDomainPackage,
 } from './loader/lazy-load.ts';
+import { setupCommand } from './setup/command.ts';
 import { packagesCommand } from './packages/command.ts';
 import { DOMAINS, type DomainId } from './registry/domains.ts';
 
@@ -54,6 +55,7 @@ export const formatHelp = (): string => {
     '  mf --version | -v',
     '',
     'Core commands:',
+    `  ${'setup'.padEnd(16)}Install and verify Montflow in a Git repository.`,
     `  ${'packages'.padEnd(16)}Inspect, install, and remove optional Montflow domain packages.`,
     `  ${'version'.padEnd(16)}Print this CLI build identity and the installed store version.`,
     '',
@@ -219,6 +221,23 @@ export const dispatch = (
       return;
     }
 
+    if (first === 'setup') {
+      const result = yield* runCli(
+        setupCommand(PACKAGE_IDENTITY.version, options?.cwd),
+        args.slice(1),
+        {
+          version: PACKAGE_IDENTITY.version,
+          program: 'mf setup',
+        },
+      );
+
+      const code = writeResult(result);
+
+      if (code !== 0) process.exitCode = code;
+
+      return;
+    }
+
     if (first === 'packages') {
       yield* runCommandWithArgs(packagesCommand, args.slice(1));
 
@@ -239,7 +258,10 @@ export const dispatch = (
       return;
     }
 
-    const validCommands = ['packages', 'version', ...DOMAINS.map((spec) => spec.id)].join(', ');
+    const validCommands = ['packages', 'setup', 'version', ...DOMAINS.map((spec) => spec.id)].join(
+      ', ',
+    );
+
     yield* Console.error(
       `Unknown command '${first}'.\nValid commands: ${validCommands}\nRun \`mf --help\` for usage.`,
     );
