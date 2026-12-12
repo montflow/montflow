@@ -50,7 +50,6 @@ The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd ap
 | `mf principles` | Principle store truth: `list`, `show` (takes `<a,b>` to read several), and `verify`. |
 | `mf playbooks` | Playbook store truth: `list`, `show` (takes `<a,b>` to read several, with required-context footer), and `verify`. |
 | `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check]` (the PR body standard). |
-| `mf model-fallback` | Model fallback chains: `status`, `show`, `models`, `set`, `verify`, `migrate`, `remove`, and `doctor`. |
 | `mf worktree` | Hydrate git worktrees: `snatch` (copy git-ignored local config from the main worktree, run bootstrap), `verify`, and `doctor` (with `--check`) for the root `postinstall` wiring. |
 | `mf wiki` | Mechanically verify wiki pages in `wiki/` and `packages/*/wiki/`: `verify`. Read-only. |
 
@@ -116,7 +115,7 @@ Every `mf` command prints per the [output contract](https://github.com/montflow/
   pull request or merge group that holds one.
 - Utility verifies, each runnable alone: `mf-release:check`,
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
-  `mf-model-fallback:check`, `mf-references:check`,
+  `mf-references:check`,
   `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`.
   They verify release metadata (CLI versions, fixed group, tags, changelogs)
   and this repo's own artifacts (`.agents/skills`, `.agents/@montflow/prompts`,

@@ -36,7 +36,7 @@ bun run .agents/@montflow/references/montflow/source/scripts/setup.ts --only mod
 bun run .agents/@montflow/references/montflow/source/scripts/setup.ts --check    # write nothing; exit 1 when anything is missing or stale
 ```
 
-Utilities: `skills`, `mode`, `profiles`, `prompts`, `references`, `model-fallback`. Without `--only`, all of them. Re-running is safe: every step is idempotent.
+Utilities: `skills`, `mode`, `profiles`, `prompts`, `references`. Without `--only`, all of them. Re-running is safe: every step is idempotent.
 
 ## 3. Read the report
 

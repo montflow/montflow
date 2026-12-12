@@ -37,7 +37,7 @@ describe('mf CLI end-to-end', () => {
     expect(result.stdout).toContain('version');
     expect(result.stdout).toContain('skills');
     expect(result.stdout).toContain('playbooks');
-    expect(result.stdout).toContain('model-fallback');
+    expect(result.stdout).not.toContain('model-fallback');
   });
 
   it('prints version with --version and version --json', async () => {
@@ -96,9 +96,10 @@ describe('mf CLI end-to-end', () => {
     expect(template.stdout.length).toBeGreaterThan(0);
   });
 
-  it('runs `mf model-fallback status` against the repo', async () => {
+  it('rejects the retired `mf model-fallback` command', async () => {
     const result = await runCli(['model-fallback', 'status', '--dir', REPO_ROOT]);
-    expect(result.exitCode).toBe(0);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("Unknown command 'model-fallback'");
   });
 
   it('exits 1 with an actionable error for an unknown command', async () => {

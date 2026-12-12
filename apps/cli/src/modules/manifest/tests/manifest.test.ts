@@ -23,14 +23,7 @@ const repoPath = (...parts: ReadonlyArray<string>) =>
     return path.join(root, ...parts);
   });
 
-const PACKAGES = [
-  'mf-skills',
-  'mf-prompts',
-  'mf-profiles',
-  'mf-references',
-  'mf-model-fallback',
-  'mf-mode',
-] as const;
+const PACKAGES = ['mf-skills', 'mf-prompts', 'mf-profiles', 'mf-references', 'mf-mode'] as const;
 
 /** Read a package's `payload.json`, or undefined when it has none. */
 const manifestText = (pkg: string) =>

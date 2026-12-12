@@ -267,8 +267,6 @@ tmp/
 .agents/@montflow/.runtime/
 
 # --- machine-local plugin configuration ---
-# A worktree's own model-fallback chain names providers/models only this
-# machine has; the host config that registers the local checkout is local too.
 .agents/@montflow/model-fallback/
 /opencode.jsonc
 /opencode.json
@@ -384,8 +382,6 @@ feat/
 /.agents/skills/mf-mode-why/
 /.agents/skills/mf-mode-workspace-configuration-setup/
 /.agents/skills/mf-mode-workspace-provider/
-# mf-model-fallback
-/.agents/@montflow/prompts/mf-model-fallback-setup.json
 # mf-profiles
 /.agents/@montflow/profiles/mf-profiles-bookkeeper/
 /.agents/@montflow/profiles/mf-profiles-documentation-reviewer/

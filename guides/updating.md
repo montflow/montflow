@@ -20,6 +20,22 @@ line appears at most once per checkout per 24 hours.
 
 ## mf
 
+### Detach the retired OpenCode model-fallback plugin
+
+If you use Montflow's model-fallback plugin, remove its OpenCode registration
+before upgrading to a version that drops the package.
+
+1. Open the `opencode.jsonc` or `opencode.json` where you registered the plugin.
+   See [OpenCode configuration locations](https://opencode.ai/docs/config/#locations).
+2. In the `plugins` list, remove the entry for `@montflow/model-fallback` or the
+   local path to `packages/mf-model-fallback`. If the entry is an object, save
+   any legacy `options` you want to keep before removing it.
+3. Restart OpenCode after updating Montflow.
+
+Your saved chain stays in `.agents/@montflow/model-fallback/config.json`.
+You can archive or remove it yourself. You can also remove the old
+`.agents/@montflow/prompts/mf-model-fallback-setup.json` if it is still present.
+
 ### Update via npm or Bun (recommended)
 
 Update the global `@montflow/cli` binary:

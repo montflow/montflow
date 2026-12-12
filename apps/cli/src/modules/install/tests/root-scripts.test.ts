@@ -20,14 +20,7 @@ const scripts = Effect.gen(function* () {
   return (fromJson(text) as RootManifest).scripts;
 });
 
-const MANIFEST_PACKAGES = [
-  'skills',
-  'prompts',
-  'profiles',
-  'references',
-  'model-fallback',
-  'mode',
-] as const;
+const MANIFEST_PACKAGES = ['skills', 'prompts', 'profiles', 'references', 'mode'] as const;
 
 Vitest.describe('root scripts', () => {
   Vitest.it.effect('every check cell that runs doctor is report-only', () =>

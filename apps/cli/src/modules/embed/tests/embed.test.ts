@@ -16,14 +16,7 @@ const repoPath = (...parts: ReadonlyArray<string>) =>
     return path.join(root, ...parts);
   });
 
-const PACKAGES = [
-  'mf-skills',
-  'mf-prompts',
-  'mf-profiles',
-  'mf-references',
-  'mf-model-fallback',
-  'mf-mode',
-] as const;
+const PACKAGES = ['mf-skills', 'mf-prompts', 'mf-profiles', 'mf-references', 'mf-mode'] as const;
 
 /** Where a package's generated module lives, accepting both doctor layouts. */
 const generatedPath = (pkg: string) =>

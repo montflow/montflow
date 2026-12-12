@@ -5,7 +5,6 @@ import { type CommandFailure, runCli, writeResult } from './modules/index.js';
 import { type BuildInfo } from '@montflow/version';
 import * as VersionCli from '@montflow/version/cli';
 import type * as ModePkg from '@montflow/mode';
-import type * as ModelFallbackPkg from '@montflow/model-fallback';
 import type * as PlaybooksPkg from '@montflow/playbooks';
 import type * as PrinciplesPkg from '@montflow/principles';
 import type * as ProfilesPkg from '@montflow/profiles';
@@ -184,11 +183,6 @@ const runDomainCommand = (
     Match.when('wiki', () =>
       resolveDomainPackage<typeof WikiPkg>('@montflow/wiki', cwd, {
         importer: narrowImporter<typeof WikiPkg>(importer),
-      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
-    ),
-    Match.when('model-fallback', () =>
-      resolveDomainPackage<typeof ModelFallbackPkg>('@montflow/model-fallback', cwd, {
-        importer: narrowImporter<typeof ModelFallbackPkg>(importer),
       }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.exhaustive,

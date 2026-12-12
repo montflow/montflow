@@ -1,7 +1,6 @@
 import { Console, Effect, FileSystem, Path } from 'effect';
 import { CliError, Command } from 'effect/cli';
 import { Cli as ModeCli } from '@montflow/mode';
-import { Cli as ModelFallbackCli } from '@montflow/model-fallback';
 import { Cli as PlaybooksCli } from '@montflow/playbooks';
 import { Cli as PrinciplesCli } from '@montflow/principles';
 import { Cli as ProfilesCli } from '@montflow/profiles';
@@ -22,7 +21,6 @@ export const domainCommands = (): Record<DomainId, Command.Command.Any> => ({
   principles: PrinciplesCli.makeCommand(),
   playbooks: PlaybooksCli.makeCommand(),
   mode: ModeCli.makeCommand(),
-  'model-fallback': ModelFallbackCli.makeCommand(),
   worktree: WorktreeCli.makeCommand(),
   wiki: WikiCli.makeCommand(),
 });

@@ -6,7 +6,6 @@ export type DomainId =
   | 'principles'
   | 'playbooks'
   | 'mode'
-  | 'model-fallback'
   | 'worktree'
   | 'wiki';
 
@@ -14,7 +13,6 @@ export interface DomainSpec {
   readonly id: DomainId;
   readonly packageName: string;
   readonly description: string;
-  readonly checkoutOnly?: true;
 }
 
 export const DOMAINS: ReadonlyArray<DomainSpec> = [
@@ -63,15 +61,9 @@ export const DOMAINS: ReadonlyArray<DomainSpec> = [
     packageName: '@montflow/wiki',
     description: 'Mechanically verify wiki pages in the root wiki/ and every packages/*/wiki/.',
   },
-  {
-    id: 'model-fallback',
-    packageName: '@montflow/model-fallback',
-    checkoutOnly: true,
-    description: 'Show, set, and verify model fallback chains for this workspace.',
-  },
 ];
 
-export const INSTALLABLE_DOMAINS = DOMAINS.filter((spec) => !spec.checkoutOnly);
+export const INSTALLABLE_DOMAINS = DOMAINS;
 
 export const DOMAIN_BY_ID: ReadonlyMap<DomainId, DomainSpec> = new Map(
   DOMAINS.map((spec) => [spec.id, spec]),

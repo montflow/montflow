@@ -9,7 +9,7 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process';
  * each domain's payload cleanly without any `not usable` diagnostics.
  */
 
-const DOMAINS = ['skills', 'prompts', 'profiles', 'references', 'model-fallback', 'mode'] as const;
+const DOMAINS = ['skills', 'prompts', 'profiles', 'references', 'mode'] as const;
 
 /** Run a command and return its status and combined output. */
 const spawn = (command: string, args: ReadonlyArray<string>, cwd: string) =>

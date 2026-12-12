@@ -32,8 +32,8 @@ to a different package.
 ### Install domain packages
 
 `mf` lazy-loads domain packages (`skills`, `prompts`, `profiles`, `references`,
-`principles`, `playbooks`, `mode`). The `model-fallback` domain is available
-in the Montflow checkout. Inspect what is installed and add the domains you need.
+`principles`, `playbooks`, `mode`). Inspect what is installed and add the
+domains you need.
 
 ```bash
 mf packages list

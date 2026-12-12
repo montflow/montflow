@@ -6,12 +6,7 @@ import {
   npmGlobalRoot,
   resolvePackageManifest,
 } from '../loader/lazy-load.ts';
-import {
-  INSTALLABLE_DOMAINS,
-  type DomainId,
-  type DomainSpec,
-  resolveDomain,
-} from '../registry/domains.ts';
+import { DOMAINS, type DomainId, type DomainSpec, resolveDomain } from '../registry/domains.ts';
 
 export type PackageManager = 'bun' | 'npm';
 
@@ -101,7 +96,7 @@ export const resolveTargets = (
 
     if (tokens.length === 0) {
       return yield* Effect.fail(
-        `No packages specified. Pass one or more domains (${INSTALLABLE_DOMAINS.map((d) => d.id).join(', ')}) or 'all'.`,
+        `No packages specified. Pass one or more domains (${DOMAINS.map((d) => d.id).join(', ')}) or 'all'.`,
       );
     }
 
@@ -114,13 +109,7 @@ export const resolveTargets = (
 
       if (spec === undefined) {
         return yield* Effect.fail(
-          `Unknown Montflow package '${token}'. Valid packages: ${INSTALLABLE_DOMAINS.map((d) => d.id).join(', ')}, all.`,
-        );
-      }
-
-      if (spec.checkoutOnly) {
-        return yield* Effect.fail(
-          `Montflow domain '${spec.id}' is only available in a Montflow checkout.`,
+          `Unknown Montflow package '${token}'. Valid packages: ${DOMAINS.map((d) => d.id).join(', ')}, all.`,
         );
       }
 
@@ -130,7 +119,7 @@ export const resolveTargets = (
       }
     }
 
-    return tokens.includes('all') ? INSTALLABLE_DOMAINS : resolved;
+    return tokens.includes('all') ? DOMAINS : resolved;
   });
 
 const checkBinaryOnPath = (
@@ -324,7 +313,7 @@ export const listDomains = (
     const npmRoot = probe === undefined ? yield* npmGlobalRoot() : undefined;
 
     return yield* Effect.forEach(
-      INSTALLABLE_DOMAINS,
+      DOMAINS,
       (spec) => probe?.(spec, dir) ?? probeDomain(spec, dir, npmRoot),
     );
   });
