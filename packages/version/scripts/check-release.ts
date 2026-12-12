@@ -166,12 +166,12 @@ const checkRelease = (root: string) =>
       failures.push('.changeset/config.json: @montflow/core must not join the CLI fixed group');
     }
 
-    const guide = yield* readTextIfExists(path.join(root, 'guides', 'updating.md'));
+    const guide = yield* readTextIfExists(path.join(root, 'README.md'));
 
     if (guide === '') {
-      failures.push('guides/updating.md is missing');
-    } else if (!/^## mf\s*$/m.test(guide)) {
-      failures.push("guides/updating.md: no '## mf' heading for the notice anchor");
+      failures.push('README.md is missing');
+    } else if (!/^### Update or repair\s*$/m.test(guide)) {
+      failures.push("README.md: no '### Update or repair' heading for the notice anchor");
     }
 
     for (const name of CLIS) {

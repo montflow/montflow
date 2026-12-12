@@ -114,7 +114,7 @@ it by hand rather than expecting sync to overwrite it.
 
 Sync writes `.agents/skills/.montflow-sync.json` recording the source path,
 remote, commit, ref, version, and a version plus hash per skill. `mf version --dir <workspace>` reports it. The full update path, including
-re-syncing a store, is [guides/updating.md](../../../guides/updating.md).
+re-syncing a store, is [Update or repair](https://github.com/montflow/montflow#update-or-repair).
 
 ## 5. Report
 
@@ -126,7 +126,7 @@ If the target is a git repo, ask whether to commit the `.agents/skills/` changes
 # Reference
 
 - **Source repo**: `https://github.com/montflow/montflow`
-- **Install guide**: `guides/installation.md` in the repo
+- **Installation**: [Montflow README](https://github.com/montflow/montflow#installation)
 - **References**: `mf-references-add`,
   `mf-references-find`
 - **Skill authoring**: [authoring-skills](../authoring-skills/SKILL.md)

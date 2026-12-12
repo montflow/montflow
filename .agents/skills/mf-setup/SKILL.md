@@ -1,9 +1,9 @@
 ---
 name: mf-setup
-description: Installs, adds, repairs or checks montflow utilities in a repository with one script, `scripts/setup.ts` in the montflow checkout. Use when a repository needs montflow set up, a utility added, its installed stores repaired after an update, or a check that everything montflow installed is current.
+description: Set up Montflow, add domains, or repair an installation using the published mf setup command.
 id: 30125a047df1d374
 author: montflow
-version: 1.1.1
+version: 2.0.0
 license: MIT
 dependencies:
   - executing-skills
@@ -11,44 +11,25 @@ groups:
   - workflow
 ---
 
-# When To Use
+# Set up or repair Montflow
 
-Use when montflow must be installed in a repository, a utility added to one that has it, its stores repaired after updating the checkout, or the whole install checked. Never install a utility by copying files or running its CLIs one by one: the script runs them in the right order and verifies each.
+Run these steps from the target Git repository. Use `npx --yes @montflow/cli`
+or `bunx @montflow/cli` in place of `mf` if the CLI is unavailable.
 
-# Pipeline
+1. Run `mf setup --help` and `mf setup --list --json`. Read the current
+   repository state, available domains, and dependencies.
+2. Get the user's domain and configuration choices. Preserve existing settings
+   unless the user requests a change.
+3. Run `mf setup --plan --domains <a,b> --json` with the selected flags.
+   Show the plan, including package and file changes, before applying it.
+4. Replace `--plan` with `--apply` and pass the same choices. Read the
+   apply and verify records. Report any failed step and its diagnostic.
+5. Show the user the changed files. Rerun the same choices to repair an
+   installation or select additional domains to extend it.
 
-## 1. Find the checkout
-
-The checkout lives at `.agents/@montflow/references/montflow/source` under the repository root, git-ignored. If it is missing, clone it there and install its dependencies, then continue:
-
-```bash
-git clone https://github.com/montflow/montflow.git .agents/@montflow/references/montflow/source
-bun install --cwd .agents/@montflow/references/montflow/source --ignore-scripts
-```
-
-## 2. Run the script
-
-From the repository root:
-
-```bash
-bun run .agents/@montflow/references/montflow/source/scripts/setup.ts            # every utility
-bun run .agents/@montflow/references/montflow/source/scripts/setup.ts --only mode
-bun run .agents/@montflow/references/montflow/source/scripts/setup.ts --check    # write nothing; exit 1 when anything is missing or stale
-```
-
-Utilities: `skills`, `mode`, `profiles`, `prompts`, `references`. Without `--only`, all of them. Re-running is safe: every step is idempotent.
-
-## 3. Read the report
-
-One `step=… utility=… status=…` line per command, then `summary … failed=<n>`. A `failed` line prints the CLI's own output under it: fix what it names and run the script again. Do not work around a failed step.
-
-## 4. Finish
-
-- Commit `.gitignore`, the `.claude/skills` symlink and the `.agents/` files the run wrote. Never commit the gitignored `source/` clones.
-- Tell the user they can choose a harness and model per role with `mf mode roles set` (see the `mf-mode` package README), or leave every role on its default.
+For the interactive wizard, run `mf setup` in a terminal.
 
 # Reference
 
-- Skill execution: [executing-skills](../executing-skills/SKILL.md)
-- The script: `.agents/@montflow/references/montflow/source/scripts/setup.ts` (its header lists every step)
-- The setup prompt for a repository with no montflow yet: the montflow README, "Setup prompt"
+- [Installation](https://github.com/montflow/montflow#installation)
+- [CLI output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md)

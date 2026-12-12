@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.0] - 2026-12-11
+
+### Changed
+
+- Use the published `mf setup` command for discovery, planning, installation, and repair.
+
 ## [1.1.1] - 2026-12-07
 
 ### Changed

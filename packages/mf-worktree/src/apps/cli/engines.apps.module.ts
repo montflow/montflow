@@ -520,11 +520,13 @@ export const verify = (
  * added and every other script is kept. With `check`, nothing is written.
  * @param root - the repository root
  * @param check - report drift without writing
+ * @param localBin - use the package-manager-provided mf binary
  * @returns one row per check; a repaired entry reads `fixed`
  */
 export const doctor = (
   root: string,
   check: boolean,
+  localBin = false,
 ): Effect.Effect<ReadonlyArray<CheckRow>, WorktreeError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -537,11 +539,13 @@ export const doctor = (
 
     const manifest = yield* readManifest(root);
 
+    const command = localBin ? 'mf worktree snatch' : Postinstall.SNATCH_COMMAND;
+
     const next = {
       ...manifest.whole,
       scripts: {
         ...manifest.scripts,
-        postinstall: Postinstall.withSnatch(report.postinstall),
+        postinstall: Postinstall.withSnatch(report.postinstall, command),
       },
     };
 
@@ -556,7 +560,7 @@ export const doctor = (
         check: postinstallRow.check,
         status: 'fixed',
         target: postinstallRow.target,
-        detail: Postinstall.SNATCH_COMMAND,
+        detail: command,
       },
       ...rest,
     ];

@@ -229,9 +229,14 @@ export const defaultCommandRunner: CommandRunner = (invocation) =>
       stderr: 'pipe',
     });
 
-    const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
-    const stderr = yield* handle.stderr.pipe(Stream.decodeText(), Stream.mkString);
-    const exitCode = yield* handle.exitCode;
+    const [stdout, stderr, exitCode] = yield* Effect.all(
+      [
+        handle.stdout.pipe(Stream.decodeText(), Stream.mkString),
+        handle.stderr.pipe(Stream.decodeText(), Stream.mkString),
+        handle.exitCode,
+      ],
+      { concurrency: 'unbounded' },
+    );
 
     return { exitCode, stdout, stderr };
   }).pipe(
