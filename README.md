@@ -28,12 +28,13 @@ Paste this prompt into your coding agent from the repository root.
 Set up Montflow in this Git repository. Use npx --yes @montflow/cli setup
 or bunx @montflow/cli setup as the launcher for every step below.
 
-0. Check whether Montflow is already installed. It is installed if any of
-   these exist: .agents/@montflow/mode/workspace.json,
-   .agents/@montflow/mode/roles.json, .agents/@montflow/worktree.json,
-   the .agents/@montflow/ directory, or an @montflow/cli dependency older
+0. Check whether Montflow 0.x is installed. It is if any of these exist:
+   .agents/@montflow/mode/workspace.json, .agents/@montflow/mode/roles.json,
+   .agents/@montflow/worktree.json, or an @montflow/cli dependency older
    than 1.0.0 in package.json. If it is, follow every step in
    https://github.com/montflow/montflow#upgrading-to-10 before you continue.
+   If Montflow 1.0 or later is installed, keep .agents/@montflow/config.json
+   and continue with step 1.
 1. Run the launcher with --help and with --list --json. Use the results to
    identify available domains, prerequisites, and existing configuration.
 2. Ask me which domains and optional settings I want. Preserve my existing
@@ -122,7 +123,8 @@ Montflow 1.0 moves every repository setting into
 here while an old configuration file exists. There is no migration command.
 Do these steps in a repository that runs Montflow 0.x, then run setup.
 
-1. Create `.agents/@montflow/config.json` with this content:
+1. If `.agents/@montflow/config.json` does not exist, create it with this
+   content. If it exists, keep it and add the keys from the next steps.
 
    ```json
    {
