@@ -15,7 +15,7 @@
   },
   "scripts": {
     "changeset": "changeset",
-    "changeset:version": "changeset version",
+    "changeset:version": "changeset version && bun run mf-doctor >/dev/null",
     "changeset:stage": "bun run scripts/stage-npm-packages.ts",
     "changeset:publish": "bun run build && bun run changeset:stage && changeset publish",
     "mf": "bun run apps/cli/src/main.ts",
