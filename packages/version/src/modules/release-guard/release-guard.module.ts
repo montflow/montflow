@@ -10,6 +10,7 @@ export const CLIS = [
   '@montflow/mode',
   '@montflow/worktree',
   '@montflow/wiki',
+  '@montflow/traits',
 ] as const;
 
 /** Repo-relative directory for each package in the fixed release group. */

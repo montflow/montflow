@@ -520,6 +520,21 @@
       "kind": "skill",
       "package": "@montflow/skills",
       "hash": "sha256-4ddddfbfb7d45aeac21b1203e232b05e8de8e2774717d5b3dd4bf4b21aa080fd"
+    },
+    ".agents/skills/mf-traits-create": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-4adeced09d17b3f749463c585003324e978c9a75a04e1b751c7e573fc08fd8dc"
+    },
+    ".agents/skills/mf-traits-modify": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-5044034c9fef6cb837063123a9ca133b7a44d7771f2c01e186b6191e9ff56222"
+    },
+    ".agents/skills/mf-traits-scan": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-5d3c0a02499c216a2f5237b5cbbbb28e18516cd42ce1bd558019440ddc8888d9"
     }
   }
 }

@@ -401,4 +401,8 @@ feat/
 /.agents/skills/mf-skills-create/
 /.agents/skills/mf-skills-modify/
 /.agents/skills/mf-skills-sync/
+# mf-traits
+/.agents/skills/mf-traits-create/
+/.agents/skills/mf-traits-modify/
+/.agents/skills/mf-traits-scan/
 # <<< payload copies

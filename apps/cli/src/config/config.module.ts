@@ -170,6 +170,7 @@ export const DOMAIN_CONFIG = {
   profiles: NoConfig,
   references: NoConfig,
   principles: NoConfig,
+  traits: NoConfig,
   playbooks: NoConfig,
   mode: ModeConfig,
   worktree: WorktreeConfig,

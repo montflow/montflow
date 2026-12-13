@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "package": "@montflow/traits",
+  "payloads": [
+    {
+      "kind": "skill",
+      "name": "mf-traits-create",
+      "source": "skills/mf-traits-create",
+      "target": ".agents/skills/mf-traits-create"
+    },
+    {
+      "kind": "skill",
+      "name": "mf-traits-modify",
+      "source": "skills/mf-traits-modify",
+      "target": ".agents/skills/mf-traits-modify"
+    },
+    {
+      "kind": "skill",
+      "name": "mf-traits-scan",
+      "source": "skills/mf-traits-scan",
+      "target": ".agents/skills/mf-traits-scan"
+    }
+  ]
+}

@@ -37,6 +37,7 @@ const stores: Partial<Record<DomainId, string>> = {
   playbooks: '.agents/@montflow/playbooks',
   references: REFERENCES,
   wiki: 'wiki',
+  traits: '.agents/traits',
 };
 
 const setupDetails: Partial<Record<DomainId, string>> = {
@@ -49,6 +50,7 @@ const setupDetails: Partial<Record<DomainId, string>> = {
     'Initialize the store and ignore local clones. Registration and materialization require Git and network access.',
   worktree:
     'Wire package.json postinstall to run worktree hydration. Optionally declare files to copy and bootstrap commands.',
+  traits: 'Install the trait authoring and scan skills and verify repository traits.',
   wiki: 'Verify existing root and package wikis without writing pages.',
 };
 
@@ -452,7 +454,7 @@ export const planSetup = (dir: string, selection: SetupChoices, version: string)
     }
 
     const doctors = domains.filter(({ id }) =>
-      ['skills', 'prompts', 'profiles', 'references', 'mode'].includes(id),
+      ['skills', 'prompts', 'profiles', 'references', 'mode', 'traits'].includes(id),
     );
 
     for (const [index, { id }] of doctors.entries()) {
@@ -534,9 +536,10 @@ export const planSetup = (dir: string, selection: SetupChoices, version: string)
       }
     }
 
-    for (const { id } of domains) {
-      if (['skills', 'prompts', 'profiles', 'references', 'mode'].includes(id))
-        verify(id, 'doctor', '--check');
+    for (const domain of domains) {
+      const { id } = domain;
+
+      if (doctors.includes(domain)) verify(id, 'doctor', '--check');
       const flags = id === 'references' && selection.syncReferences ? ['--clones'] : [];
       verify(id, 'verify', ...flags);
     }

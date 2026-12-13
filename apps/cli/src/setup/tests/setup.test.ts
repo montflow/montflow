@@ -90,6 +90,7 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
       );
 
       Vitest.expect(plan.exitCode).toBe(0);
+      Vitest.expect(plan.stdout).not.toContain('traits');
       Vitest.expect(records(plan.stdout)).toEqual(
         Vitest.expect.arrayContaining([
           Vitest.expect.objectContaining({ target: 'mode', detail: 'mf mode doctor' }),
@@ -102,6 +103,20 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
         ]),
       );
       Vitest.expect(yield* fs.readDirectory(root)).toEqual(['.git']);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect('plans traits without Mode or other domains', () =>
+    Effect.gen(function* () {
+      const root = yield* repo;
+      const plan = yield* setup(root, '--plan', '--domains', 'traits', '--json');
+
+      Vitest.expect(plan.exitCode).toBe(0);
+      Vitest.expect(plan.stdout).toContain('@montflow/traits');
+      Vitest.expect(plan.stdout).not.toContain('@montflow/mode');
+      Vitest.expect(plan.stdout).not.toContain('@montflow/skills');
+      Vitest.expect(plan.stdout).toContain('mf traits doctor');
+      Vitest.expect(plan.stdout).toContain('mf traits verify');
     }).pipe(Effect.scoped),
   );
 
