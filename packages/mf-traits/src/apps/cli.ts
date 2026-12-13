@@ -28,6 +28,8 @@ const fields = defineOutput({
   purpose: { type: 'string', description: 'Why the criterion matters.' },
   applicability: { type: 'string', description: 'Scope and exceptions.' },
   body: { type: 'string', description: 'Supporting Markdown.' },
+  author: { type: 'string', description: 'Person or team credited for the trait.' },
+  source: { type: 'string', description: 'Reference documenting the trait’s origin.' },
 });
 
 const findings = defineOutput({
@@ -35,7 +37,12 @@ const findings = defineOutput({
   message: { type: 'string', description: 'Validation error.' },
 });
 
-const row = (trait: Trait) => ({ ...trait, applicability: trait.applicability ?? '' });
+const row = (trait: Trait) => ({
+  ...trait,
+  applicability: trait.applicability ?? '',
+  author: trait.author ?? '',
+  source: trait.source ?? '',
+});
 
 const failed = (error: Error) =>
   checkFailed(
@@ -46,6 +53,8 @@ const failed = (error: Error) =>
 const optional = {
   applicability: optionalString('applicability', fields.applicability.description),
   body: optionalString('body', fields.body.description),
+  author: optionalString('author', fields.author.description),
+  source: optionalString('source', fields.source.description),
 };
 
 export const makeCommand = () => {
@@ -132,7 +141,12 @@ export const makeCommand = () => {
           subject: input.subject,
           requirement: input.requirement,
           purpose: input.purpose,
-          ...Record.getSomes({ applicability: input.applicability, body: input.body }),
+          ...Record.getSomes({
+            applicability: input.applicability,
+            body: input.body,
+            author: input.author,
+            source: input.source,
+          }),
         }).pipe(Effect.mapError(failed));
 
         yield* respond(fields, [row(trait)], input.output);
@@ -163,6 +177,8 @@ export const makeCommand = () => {
           purpose: input.purpose,
           applicability: input.applicability,
           body: input.body,
+          author: input.author,
+          source: input.source,
         });
 
         if (!Object.keys(patch).length)

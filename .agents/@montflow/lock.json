@@ -521,20 +521,30 @@
       "package": "@montflow/skills",
       "hash": "sha256-4ddddfbfb7d45aeac21b1203e232b05e8de8e2774717d5b3dd4bf4b21aa080fd"
     },
+    ".agents/skills/mf-traits-apply": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-193a9090834311314ca5ad556cc4271f9b50c8779af02e9c37c14fef5401d6d3"
+    },
     ".agents/skills/mf-traits-create": {
       "kind": "skill",
       "package": "@montflow/traits",
-      "hash": "sha256-4adeced09d17b3f749463c585003324e978c9a75a04e1b751c7e573fc08fd8dc"
+      "hash": "sha256-9477344c00739a008d1a97ea6bae0db31febca4c100913101ab5513a86f9af0a"
     },
     ".agents/skills/mf-traits-modify": {
       "kind": "skill",
       "package": "@montflow/traits",
-      "hash": "sha256-5044034c9fef6cb837063123a9ca133b7a44d7771f2c01e186b6191e9ff56222"
+      "hash": "sha256-f287ae5fb182380057811c470c9a5cf106b4768740e8ddacef5c8930936f6b19"
+    },
+    ".agents/skills/mf-traits-review": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-465e9b1b3ad1c15eb940dd302fafcf759529dfd10f1d82110ea94e6aa46efac7"
     },
     ".agents/skills/mf-traits-scan": {
       "kind": "skill",
       "package": "@montflow/traits",
-      "hash": "sha256-5d3c0a02499c216a2f5237b5cbbbb28e18516cd42ce1bd558019440ddc8888d9"
+      "hash": "sha256-d66ba521577074c2928fe74f9b7580b28198746d9241e2feb1f11c1fc191952a"
     }
   }
 }

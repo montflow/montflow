@@ -9,9 +9,11 @@ license: MIT
 
 # Modify a trait
 
+A trait records one repository preference that requires judgment about the code in context. Criteria that a lint rule or another mechanical check can fully enforce belong in that check. Use [mf-traits-review](../mf-traits-review/SKILL.md) to evaluate changes to the criterion before saving them.
+
 1. Run `mf traits list --dir "$PWD"` at the repository root. Read the target and related traits with `mf traits show <name> --dir "$PWD"`. Compare requirements, scope, and exceptions. Identify any conflict before editing.
 2. Keep one standalone criterion in `requirement`. Use `subject` for what reviewers assess, `applicability` for scope and exceptions, and `purpose` for the reason. Route an independent criterion to `mf-traits-create` after checking for overlap.
-3. Pass only the fields that changed. Preserve unrelated examples and references when replacing the Markdown body with `--body`. Keep the name stable so playbooks can still resolve it.
+3. Pass only the fields that changed, including `--author` or `--source` when updating attribution. Preserve unrelated examples and references when replacing the Markdown body with `--body`. Keep the name stable so playbooks can still resolve it.
 
 ```sh
 mf traits modify retry-attempts --dir "$PWD" \

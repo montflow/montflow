@@ -3,6 +3,8 @@
 Use a trait for a concrete repository preference that takes judgment to apply.
 A principle might say to test observable behavior. A trait can specify where
 your team observes retries in a service test.
+Put criteria that a lint rule, type, test, or other mechanical check can fully
+enforce in that check.
 
 ## Install
 
@@ -14,7 +16,8 @@ mf traits doctor --dir "$PWD"
 mf traits doctor --check --dir "$PWD"
 ```
 
-Doctor installs `mf-traits-create`, `mf-traits-modify`, and `mf-traits-scan`.
+Doctor installs `mf-traits-create`, `mf-traits-modify`, `mf-traits-scan`,
+`mf-traits-review`, and `mf-traits-apply`.
 Commit the generated `.agents/@montflow/lock.json` and your
 `.agents/traits/*.md` files. Doctor manages only the skills. No config key,
 Mode installation, or separate skills package is required.
@@ -54,6 +57,11 @@ mf traits show retry-attempts --json --dir "$PWD"
 mf traits verify --dir "$PWD"
 ```
 
+Use `mf-traits-review` to review one trait, a list of traits, the whole store,
+or a draft for mechanical enforceability. Ask the agent to use
+`mf-traits-apply` with a trait name and a target such as a directory, package,
+or the entire repository.
+
 ## Reference a trait in a playbook
 
 Add this list to the frontmatter of a playbook or a local extension under
@@ -81,8 +89,10 @@ Each `.agents/traits/<name>.md` starts with YAML between two `---` lines.
 Use lowercase letters and digits separated by single hyphens, up to 80
 characters, without a `trait-` prefix. The filename stem must match `name`.
 Use nonblank strings for `subject`, `requirement`, `purpose`, and optional
-`applicability`. Keep one criterion in `requirement` and supporting Markdown
-after the closing delimiter.
+`applicability`, `author`, and `source`. Use `author` to credit a person or
+team and `source` for the origin, such as a path, link, or commit. On create or
+modify, pass them as `--author` and `--source`. Keep one criterion in
+`requirement` and supporting Markdown after the closing delimiter.
 
 Montflow rejects extra frontmatter keys and YAML aliases. It exposes the
 supporting Markdown as `body` in the [CLI](CLI.md). Modifying a trait

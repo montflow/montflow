@@ -42,14 +42,16 @@ List repository traits in name order.
 
 ### Output fields
 
-| Field           | Type   | Verbose only | Description                |
-| --------------- | ------ | ------------ | -------------------------- |
-| `name`          | string | no           | Trait name.                |
-| `subject`       | string | no           | What to assess.            |
-| `requirement`   | string | no           | One standalone criterion.  |
-| `purpose`       | string | no           | Why the criterion matters. |
-| `applicability` | string | no           | Scope and exceptions.      |
-| `body`          | string | no           | Supporting Markdown.       |
+| Field           | Type   | Verbose only | Description                               |
+| --------------- | ------ | ------------ | ----------------------------------------- |
+| `name`          | string | no           | Trait name.                               |
+| `subject`       | string | no           | What to assess.                           |
+| `requirement`   | string | no           | One standalone criterion.                 |
+| `purpose`       | string | no           | Why the criterion matters.                |
+| `applicability` | string | no           | Scope and exceptions.                     |
+| `body`          | string | no           | Supporting Markdown.                      |
+| `author`        | string | no           | Person or team credited for the trait.    |
+| `source`        | string | no           | Reference documenting the trait’s origin. |
 
 ## `mf traits show`
 
@@ -74,14 +76,16 @@ Read one trait or comma-separated trait names.
 
 ### Output fields
 
-| Field           | Type   | Verbose only | Description                |
-| --------------- | ------ | ------------ | -------------------------- |
-| `name`          | string | no           | Trait name.                |
-| `subject`       | string | no           | What to assess.            |
-| `requirement`   | string | no           | One standalone criterion.  |
-| `purpose`       | string | no           | Why the criterion matters. |
-| `applicability` | string | no           | Scope and exceptions.      |
-| `body`          | string | no           | Supporting Markdown.       |
+| Field           | Type   | Verbose only | Description                               |
+| --------------- | ------ | ------------ | ----------------------------------------- |
+| `name`          | string | no           | Trait name.                               |
+| `subject`       | string | no           | What to assess.                           |
+| `requirement`   | string | no           | One standalone criterion.                 |
+| `purpose`       | string | no           | Why the criterion matters.                |
+| `applicability` | string | no           | Scope and exceptions.                     |
+| `body`          | string | no           | Supporting Markdown.                      |
+| `author`        | string | no           | Person or team credited for the trait.    |
+| `source`        | string | no           | Reference documenting the trait’s origin. |
 
 ## `mf traits verify`
 
@@ -131,6 +135,8 @@ Create a trait without overwriting an existing file.
 | `--purpose`       | string  | yes      | Why the criterion matters.                                     |
 | `--applicability` | string  | no       | Scope and exceptions.                                          |
 | `--body`          | string  | no       | Supporting Markdown.                                           |
+| `--author`        | string  | no       | Person or team credited for the trait.                         |
+| `--source`        | string  | no       | Reference documenting the trait’s origin.                      |
 | `--human`         | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
 | `--verbose`       | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
 | `--json`          | boolean | no       | Print the same fields as one JSON array.                       |
@@ -139,14 +145,16 @@ Create a trait without overwriting an existing file.
 
 ### Output fields
 
-| Field           | Type   | Verbose only | Description                |
-| --------------- | ------ | ------------ | -------------------------- |
-| `name`          | string | no           | Trait name.                |
-| `subject`       | string | no           | What to assess.            |
-| `requirement`   | string | no           | One standalone criterion.  |
-| `purpose`       | string | no           | Why the criterion matters. |
-| `applicability` | string | no           | Scope and exceptions.      |
-| `body`          | string | no           | Supporting Markdown.       |
+| Field           | Type   | Verbose only | Description                               |
+| --------------- | ------ | ------------ | ----------------------------------------- |
+| `name`          | string | no           | Trait name.                               |
+| `subject`       | string | no           | What to assess.                           |
+| `requirement`   | string | no           | One standalone criterion.                 |
+| `purpose`       | string | no           | Why the criterion matters.                |
+| `applicability` | string | no           | Scope and exceptions.                     |
+| `body`          | string | no           | Supporting Markdown.                      |
+| `author`        | string | no           | Person or team credited for the trait.    |
+| `source`        | string | no           | Reference documenting the trait’s origin. |
 
 ## `mf traits modify`
 
@@ -168,6 +176,8 @@ Replace supplied fields and preserve omitted fields.
 | `--purpose`       | string  | no       | Why the criterion matters.                                     |
 | `--applicability` | string  | no       | Scope and exceptions.                                          |
 | `--body`          | string  | no       | Supporting Markdown.                                           |
+| `--author`        | string  | no       | Person or team credited for the trait.                         |
+| `--source`        | string  | no       | Reference documenting the trait’s origin.                      |
 | `--human`         | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
 | `--verbose`       | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
 | `--json`          | boolean | no       | Print the same fields as one JSON array.                       |
@@ -176,14 +186,16 @@ Replace supplied fields and preserve omitted fields.
 
 ### Output fields
 
-| Field           | Type   | Verbose only | Description                |
-| --------------- | ------ | ------------ | -------------------------- |
-| `name`          | string | no           | Trait name.                |
-| `subject`       | string | no           | What to assess.            |
-| `requirement`   | string | no           | One standalone criterion.  |
-| `purpose`       | string | no           | Why the criterion matters. |
-| `applicability` | string | no           | Scope and exceptions.      |
-| `body`          | string | no           | Supporting Markdown.       |
+| Field           | Type   | Verbose only | Description                               |
+| --------------- | ------ | ------------ | ----------------------------------------- |
+| `name`          | string | no           | Trait name.                               |
+| `subject`       | string | no           | What to assess.                           |
+| `requirement`   | string | no           | One standalone criterion.                 |
+| `purpose`       | string | no           | Why the criterion matters.                |
+| `applicability` | string | no           | Scope and exceptions.                     |
+| `body`          | string | no           | Supporting Markdown.                      |
+| `author`        | string | no           | Person or team credited for the trait.    |
+| `source`        | string | no           | Reference documenting the trait’s origin. |
 
 ## `mf traits doctor`
 

@@ -36,9 +36,19 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
       expect((yield* run('list', '--json')).stdout.trim()).toBe('[]');
       expect(yield* fs.readDirectory(root)).toEqual([]);
       const body = '## Example\n\nCount calls.\n---\n';
-      expect((yield* run('create', 'retries', ...fields, '--body', body)).exitCode).toBe(0);
       expect(
-        (yield* run('modify', 'retries', '--applicability', 'Exclude schedules.')).exitCode,
+        (yield* run('create', 'retries', ...fields, '--body', body, '--author', 'Platform'))
+          .exitCode,
+      ).toBe(0);
+      expect(
+        (yield* run(
+          'modify',
+          'retries',
+          '--applicability',
+          'Exclude schedules.',
+          '--source',
+          'docs/testing.md#retries',
+        )).exitCode,
       ).toBe(0);
       expect((yield* run('verify', 'retries', '--count')).stdout.trim()).toBe('0');
       expect((yield* run('list', '--fields', 'name')).stdout).toBe('name=retries\n');
@@ -50,6 +60,8 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
           purpose: 'Protect behavior: #1',
           applicability: 'Exclude schedules.',
           body,
+          author: 'Platform',
+          source: 'docs/testing.md#retries',
         },
       ]);
       expect((yield* fs.readFileString(file)).endsWith(body)).toBe(true);
@@ -74,6 +86,7 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
           'already exists',
         );
         expect((yield* run('modify', 'retries', '--subject', ' ')).stderr).toContain('subject');
+        expect((yield* run('modify', 'retries', '--source', ' ')).stderr).toContain('source');
         expect(
           (yield* run('modify', 'retries', '--purpose', 'new', '--human', '--json')).exitCode,
         ).toBe(2);
@@ -92,6 +105,9 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
       yield* fs.writeFileString(`${store}/bad.md`, '---\nname: [\n---\n');
       yield* fs.writeFileString(`${store}/short.md`, '---\nname: short\n---\n');
       expect((yield* run('verify', 'retries')).exitCode).toBe(0);
+      expect((yield* run('show', 'retries', '--fields', 'author,source')).stdout).toBe(
+        'author="" source=""\n',
+      );
       yield* fs.writeFileString(`${store}/copy.md`, yield* fs.readFileString(file));
       const report = yield* run('verify', '--json');
       expect(report.exitCode).toBe(1);
@@ -121,7 +137,7 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
     }),
   );
 
-  it.effect('doctor manages only its three skills and leaves repository Markdown alone', () =>
+  it.effect('doctor manages only its packaged skills and leaves repository Markdown alone', () =>
     Effect.gen(function* () {
       const { fs, run, root, file } = yield* workspace;
       yield* run('create', 'retries', ...fields);
@@ -132,7 +148,9 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
       expect((yield* run('doctor', '--check')).exitCode).toBe(0);
       const lock = yield* readLock(root);
       expect(Object.keys(lock?.artifacts ?? {}).toSorted()).toEqual(
-        ['create', 'modify', 'scan'].map((action) => `.agents/skills/mf-traits-${action}`),
+        ['apply', 'create', 'modify', 'review', 'scan'].map(
+          (action) => `.agents/skills/mf-traits-${action}`,
+        ),
       );
       expect(yield* fs.readFileString(file)).toBe(before);
     }),

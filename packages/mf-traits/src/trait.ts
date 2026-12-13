@@ -23,6 +23,8 @@ const Header = Schema.Struct({
   requirement: Nonblank,
   purpose: Nonblank,
   applicability: Schema.optionalKey(Nonblank),
+  author: Schema.optionalKey(Nonblank),
+  source: Schema.optionalKey(Nonblank),
 });
 
 export const Trait = Schema.Struct({ ...Header.fields, body: Schema.String });

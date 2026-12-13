@@ -4,6 +4,12 @@
   "payloads": [
     {
       "kind": "skill",
+      "name": "mf-traits-apply",
+      "source": "skills/mf-traits-apply",
+      "target": ".agents/skills/mf-traits-apply"
+    },
+    {
+      "kind": "skill",
       "name": "mf-traits-create",
       "source": "skills/mf-traits-create",
       "target": ".agents/skills/mf-traits-create"
@@ -13,6 +19,12 @@
       "name": "mf-traits-modify",
       "source": "skills/mf-traits-modify",
       "target": ".agents/skills/mf-traits-modify"
+    },
+    {
+      "kind": "skill",
+      "name": "mf-traits-review",
+      "source": "skills/mf-traits-review",
+      "target": ".agents/skills/mf-traits-review"
     },
     {
       "kind": "skill",

@@ -9,11 +9,13 @@ license: MIT
 
 # Scan for repository preferences
 
+A trait is one recurring, repository-specific review criterion that requires judgment about intent, context, or tradeoffs. A criterion a lint rule or another mechanical check could fully enforce belongs in that check.
+
 Keep the scan read-only. Return proposals in the reply. Never write files, install packages, run repairs, or execute project scripts during the scan.
 
 1. Read repository and package instructions, contributor guides, and review checklists. Record which directories each instruction covers.
 2. Inspect representative source files and tests. Look for repeated choices and counterexamples. Where history is available, use `git log -p -- <path>` to find corrections and their reasons. State any gaps in the evidence.
-3. Read relevant type definitions, lint rules, tests, and CI configuration. Drop preferences that mechanical checks already enforce. For partial coverage, isolate the decision that still needs judgment.
+3. Read relevant type definitions, lint rules, tests, and CI configuration. Use [mf-traits-review](../mf-traits-review/SKILL.md) on each draft to assess whether a current or feasible check can fully enforce it. For partial coverage, isolate the decision that still needs judgment.
 4. Run `mf traits list --dir "$PWD"` at the repository root. Compare each candidate with related entries via `mf traits show <name> --dir "$PWD"`. Drop duplicates. Flag conflicts and possible revisions.
 5. Return a shortlist in order of evidence strength. If no recurring preference remains, say so. Do not turn a single example into a team rule.
 
