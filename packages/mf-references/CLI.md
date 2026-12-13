@@ -8,7 +8,7 @@ Register, materialize, and verify third-party reference clones stored in .agents
 
 | Command  | Description                                                                                                                                                                |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doctor` | Verify the workspace scaffolding, registry, and packaged skills; repair what it can.                                                                                       |
+| `doctor` | Verify the workspace scaffolding, registry, and packaged skills; repair what it can. One record per check, then one per artifact, user artifacts last.                     |
 | `list`   | List every reference with its clone presence and purpose.                                                                                                                  |
 | `show`   | Print one entry’s REFERENCE.md bytes. With --section, print one heading section of it. Raw Markdown, not records: no output fields; ignores --json, --fields, and --count. |
 | `verify` | Verify committed store bytes, optionally with local clone state. Non-zero on any issue.                                                                                    |
@@ -20,7 +20,7 @@ Register, materialize, and verify third-party reference clones stored in .agents
 
 ## `mf references doctor`
 
-Verify the workspace scaffolding, registry, and packaged skills; repair what it can.
+Verify the workspace scaffolding, registry, and packaged skills; repair what it can. One record per check, then one per artifact, user artifacts last.
 
 ### Flags
 
@@ -36,11 +36,16 @@ Verify the workspace scaffolding, registry, and packaged skills; repair what it 
 
 ### Output fields
 
-| Field    | Type   | Verbose only | Description                                 |
-| -------- | ------ | ------------ | ------------------------------------------- |
-| `check`  | string | no           | Check id                                    |
-| `status` | string | no           | ok, repaired, failed, or warn               |
-| `detail` | string | no           | What was found, repaired, or is still wrong |
+| Field    | Type   | Verbose only | Description                                                                                                                           |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `check`  | string | no           | Check id, or artifact on an artifact record                                                                                           |
+| `status` | string | no           | ok, repaired, failed, or warn on a check; the artifact's doctor status otherwise                                                      |
+| `detail` | string | no           | What was found, repaired, or is still wrong                                                                                           |
+| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, or playbook.                                                                        |
+| `name`   | string | no           | Artifact name.                                                                                                                        |
+| `state`  | string | no           | managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched). |
+| `target` | string | no           | Where the artifact lives in the workspace.                                                                                            |
+| `source` | string | yes          | Where the payload came from.                                                                                                          |
 
 ## `mf references list`
 

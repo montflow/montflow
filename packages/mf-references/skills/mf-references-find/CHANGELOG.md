@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.2] - 2026-12-13
+
+### Changed
+
+- `doctor` also prints one `check=artifact` record per skill with its `state`; skills montflow did not install print last with `state=user`.
+
 ## [1.1.1] - 2026-12-07
 
 ### Changed

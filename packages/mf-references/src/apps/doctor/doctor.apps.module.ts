@@ -3,6 +3,7 @@ import {
   type LoadedManifest,
   type PayloadEntry,
   type PayloadFiles,
+  type PayloadInstall,
   loadManifest,
   nameAt,
   resolvePayload as resolveSharedPayload,
@@ -74,6 +75,10 @@ export interface DoctorResult {
   /** True when every check is ok or repaired. */
   readonly healthy: boolean;
   readonly checks: ReadonlyArray<DoctorCheck>;
+  /** Every shipped skill, then each one the package no longer ships. */
+  readonly payloads: ReadonlyArray<PayloadInstall>;
+  /** Skills in `.agents/skills/` montflow did not install: reported, never touched. */
+  readonly user: ReadonlyArray<PayloadInstall>;
 }
 
 /** How to run: repair what can be repaired, or only report. */
@@ -627,6 +632,8 @@ export const runDoctor = (
       status: drifted > 0 ? 'drifted' : repaired > 0 ? 'repaired' : 'ok',
       healthy: drifted === 0,
       checks,
+      payloads: payloadResult.payloads,
+      user: payloadResult.user,
     };
   });
 

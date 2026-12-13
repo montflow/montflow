@@ -128,7 +128,7 @@ export const makeCommand = () => {
     'doctor',
     {
       description:
-        'Verify the workspace scaffolding, registry, and packaged skills; repair what it can.',
+        'Verify the workspace scaffolding, registry, and packaged skills; repair what it can. One record per check, then one per artifact, user artifacts last.',
       output: Outputs.DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; write nothing. Non-zero when unhealthy.'),
