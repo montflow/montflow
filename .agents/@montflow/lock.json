@@ -1,0 +1,525 @@
+{
+  "montflow": "0.4.0",
+  "artifacts": {
+    ".agents/@montflow/playbooks/authoring-a-skill": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-0046a3307c8981453545e3bff12363c71a7ac00b166bf793f9f907f9992fdeb5"
+    },
+    ".agents/@montflow/playbooks/autonomous-run": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-d7d6bd1594d87a6a9508d1d980865c1d6674a04a83143dada75b1d9e1bab2981"
+    },
+    ".agents/@montflow/playbooks/autopilot-full": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-451a10b1ab5b6e3489aa220a3838fa16e7c62a4c388430e4f94b1a24310ed2ac"
+    },
+    ".agents/@montflow/playbooks/autopilot-stack": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-47fec1a2b08608457fcbe1b1b034256b874d3c7aef7748106292cb62c8f4fcbd"
+    },
+    ".agents/@montflow/playbooks/babysit": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-845f519211ec2c65560d430823e090ef34f564c3dd8331832584e845c0bd6eda"
+    },
+    ".agents/@montflow/playbooks/bug-fix": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-6b6f0163e745e0887d5cfc24339e13606d97fb77c0b817160e2948c5b5d88e0e"
+    },
+    ".agents/@montflow/playbooks/dispatch-work": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-c1f05727d99c30bfa4666f2b93dadba9ab2e6f6d2acc4b1162935bb7c4df0787"
+    },
+    ".agents/@montflow/playbooks/eval": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-494f05d10233417fae7ff7877e7c219dd9715e68de830afb190f7bb1c1561b2a"
+    },
+    ".agents/@montflow/playbooks/feature": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-ed2674f1eae421d8736cdc656aa2e2a80ca2293d1ad25593206a936dc81882da"
+    },
+    ".agents/@montflow/playbooks/figure-it-out": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-7d1b0dc86c2d22477687d38a1b96de7ed0642ba9e95fae1a57642bcb0af83823"
+    },
+    ".agents/@montflow/playbooks/handoff": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-08bcab9aee8d259fa1e04a1240d8a998b3b423f20f2c4d0d864802ca586f584b"
+    },
+    ".agents/@montflow/playbooks/hillclimb": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-b599f3113c541d70f2ce241839e59c7972f34b35e10e358ba9d8d49fa5641a39"
+    },
+    ".agents/@montflow/playbooks/investigation": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-98c198330d8dae072e47d1a8844049f08596bbf550f3fd25099907d1e94ed607"
+    },
+    ".agents/@montflow/playbooks/issue-intake": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-22e688ec6922a87c7b30fcf0c96e964018beb1e1eebc958cc745e75eb920f81d"
+    },
+    ".agents/@montflow/playbooks/multi-phase-plan": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-05d57fb914974fd01c6acc0275854f2763783f7f96b7620cd197d520ad14440a"
+    },
+    ".agents/@montflow/playbooks/opening-a-pr": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-2eaaf7d3d3eb4075158d6aff04406d153ae17cb28c062aa9badf88c147ee25e8"
+    },
+    ".agents/@montflow/playbooks/perf-issue": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-59d8a27e14104cf5d98ca0b365a8d3ac04c7fbe76018a2d84b3292392cb29e6c"
+    },
+    ".agents/@montflow/playbooks/prototype": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-573b7db50ff2ec5f2369edd09cc2f9a36f6849b777353a4825ed0bf682567efb"
+    },
+    ".agents/@montflow/playbooks/refactoring": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-56e649577038033f35f8681235967978f587fcb12ae3249b796765e780e996a8"
+    },
+    ".agents/@montflow/playbooks/runtime-forensics": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-38fc7b22e543d59d09a9d328843b3ef77667f23a4e7ba6175d77c19181a2fee7"
+    },
+    ".agents/@montflow/playbooks/session-pickup": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-d4c74ae587670db2029741ebaae26adb099112b38556837a379bbc8d30150d87"
+    },
+    ".agents/@montflow/playbooks/shipping": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-00b15cffe97950032f041aabcf5d9e3652980b16428a8f741832957a3f40f133"
+    },
+    ".agents/@montflow/playbooks/trace-forensics": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-71e4a1804aa302dbc3452518178c6ee844b40812690a5ee7f56272229752e231"
+    },
+    ".agents/@montflow/playbooks/visual-parity": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-711e82965bf980ab1fe5a1364a120f3b3697f58988569708312b7957fe3c6978"
+    },
+    ".agents/@montflow/playbooks/worktree-cleanup": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-d84f12c048837be19961dbef031edbe9d04ea717c2285747d66d5ff993a3426c"
+    },
+    ".agents/@montflow/playbooks/worktree-setup": {
+      "kind": "playbook",
+      "package": "@montflow/mode",
+      "hash": "sha256-d3411520fa74dd5ea5f7d043eced538b8cfcd19dff19ed9a4f462281f9f9905f"
+    },
+    ".agents/@montflow/principles/attack-the-premise": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-3adfae61e7e16bb727ef8576c71297fd07234b0aad14fba2c0c0989a7af1516e"
+    },
+    ".agents/@montflow/principles/boundary-discipline": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-459a76756d02bd810fbf6fd93015aae0aa8a4eb7be1e197ef8649edcf14e0119"
+    },
+    ".agents/@montflow/principles/build-the-lever": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-6e582d714e7e350bf2e5bf5d71a668d18a0c03ef8e9ee73068e3d82f37e73869"
+    },
+    ".agents/@montflow/principles/encode-lessons-in-structure": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-8bac1536e90e721cac0fc756422587dcdc3ee291dc23e529906dc46a10720791"
+    },
+    ".agents/@montflow/principles/exhaust-the-design-space": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-b3127dadd1c935ee65eb8403fe9c4787f6673f4a5f7dedc8ea7d2d66343e204c"
+    },
+    ".agents/@montflow/principles/experience-first": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-65f465c2949b58d60277603a69da985de618a535b3cf30bedfc718be40213c17"
+    },
+    ".agents/@montflow/principles/explain-the-number": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-bfbb62fab0a470339954a090c3e1934233a4521c98a1cb0dd026cfe68faa0fd8"
+    },
+    ".agents/@montflow/principles/fix-root-causes": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-7dbd291cd7b5b44abe42309ad930dcaab5955a04122bd9b0003e5577882252ec"
+    },
+    ".agents/@montflow/principles/foundational-thinking": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-cde7baa0de25f3678458750c0dd3c886a4796b9020dfa7c0b800eea3aa2ec83f"
+    },
+    ".agents/@montflow/principles/guard-the-context-window": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-80140262ddba65ab4685a914876d2ea71972253a461582cfb71364233c13bb50"
+    },
+    ".agents/@montflow/principles/laziness-protocol": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-741f690362e3db17bad135a2833b8d8c2fe977947f8c3b2786cb6430d4fca6b7"
+    },
+    ".agents/@montflow/principles/make-operations-idempotent": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-058ddc97b7b3ae309224eec525b040af2aac15e464d2243c31d1a752a1c3c69e"
+    },
+    ".agents/@montflow/principles/migrate-callers-then-delete-legacy-apis": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-383521806a87071505934fd637b668cae94b606a5d9334009bffc039a183f40d"
+    },
+    ".agents/@montflow/principles/minimize-reader-load": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-32730e3e05a3ea371374ebb19d4043c208f68851eda7b80e10300648dc27341b"
+    },
+    ".agents/@montflow/principles/model-the-domain": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-51539c16b66b9f3dc67ed2b23ddb999fee45ec7551984c922d8eed667daad324"
+    },
+    ".agents/@montflow/principles/never-block-on-the-human": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-c2149653d14a486322ce6d45109340fb564ca72f1402381b9a5ac4e7b08185c9"
+    },
+    ".agents/@montflow/principles/outcome-oriented-execution": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-198e6290b75addb6b01bd6d1973a52d85d6f68217c22580f12ab7abbdadd0c78"
+    },
+    ".agents/@montflow/principles/prove-it-works": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-0be821eb1ec4c6b5e1cb34cb39a8f280a2831de9e01c2fb9135b27166b2e10c5"
+    },
+    ".agents/@montflow/principles/redesign-from-first-principles": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-83518e0f735bdb51f3368895e91d37492e6abc84d93d13d7fc34223e2f3b3b77"
+    },
+    ".agents/@montflow/principles/separate-before-serializing-shared-state": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-7b1e2a2dd955773f16c02d6c7eeda078e957866d88e024adc2a3e42deb230e0a"
+    },
+    ".agents/@montflow/principles/sequence-verifiable-units": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-ff43ddc2124920d3e9c5f7e9e62e965de0ae9a6ed88633ae9f889cdd312493c0"
+    },
+    ".agents/@montflow/principles/subtract-before-you-add": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-62d3c1733d510f2e6d65a8a323aa6cba0fa7d69e4cd974aecbb91e51e381e72b"
+    },
+    ".agents/@montflow/principles/test-behavior-not-implementation": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-acd09105763111385515edf1ff59c6204bffaead20f3e0863f58549aa7f3dc55"
+    },
+    ".agents/@montflow/principles/type-system-discipline": {
+      "kind": "principle",
+      "package": "@montflow/mode",
+      "hash": "sha256-edd2c223e8e0e8a08e371cfb5c691f646d5d6035ea00e7952964a6b9a37dc15b"
+    },
+    ".agents/@montflow/profiles/mf-mode-comment-sicko": {
+      "kind": "profile",
+      "package": "@montflow/mode",
+      "hash": "sha256-305e98fbed067b2c59043c66a6ffde4f0dc4ee8dd27736c5b79346a1f9793810"
+    },
+    ".agents/@montflow/profiles/mf-mode-generic-worker": {
+      "kind": "profile",
+      "package": "@montflow/mode",
+      "hash": "sha256-94eed618e441dc98464aa878e5a5f25d88e0ba96a7c784903f19dd014623889e"
+    },
+    ".agents/@montflow/profiles/mf-profiles-bookkeeper": {
+      "kind": "profile",
+      "package": "@montflow/profiles",
+      "hash": "sha256-9382fd676fd6a74ef8c71a49fb5fe3430a0e006a3d44b216fe035c3b3a850476"
+    },
+    ".agents/@montflow/profiles/mf-profiles-documentation-reviewer": {
+      "kind": "profile",
+      "package": "@montflow/profiles",
+      "hash": "sha256-41eb808edf600878582db58d43e71df8a0957b69e5bfb4ba8096474fcce7dd85"
+    },
+    ".agents/@montflow/profiles/mf-profiles-effect-reviewer": {
+      "kind": "profile",
+      "package": "@montflow/profiles",
+      "hash": "sha256-0403c094be2855bfb74cc9f607ed935981a2a787016ab13e41cc48e7209ccc82"
+    },
+    ".agents/@montflow/profiles/mf-profiles-generic-reviewer": {
+      "kind": "profile",
+      "package": "@montflow/profiles",
+      "hash": "sha256-a2b8a6cd06841aefc656bb499692aab50792e288e6a83a59cd1aa37b7234be34"
+    },
+    ".agents/@montflow/profiles/mf-profiles-language-quality-reviewer": {
+      "kind": "profile",
+      "package": "@montflow/profiles",
+      "hash": "sha256-258d5ab32e49a68a0ff033251905f4231b59d41a99262ab858b12e533e267110"
+    },
+    ".agents/@montflow/profiles/mf-profiles-pattern-consistency-reviewer": {
+      "kind": "profile",
+      "package": "@montflow/profiles",
+      "hash": "sha256-31f2926d38e8021d9c24fc3b48707f664e7a6fcbccfc3d7ce46f0aed8e1af1ab"
+    },
+    ".agents/skills/mf-mode": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-7eeede81c42b3794186ecfc6641d6025d4a8a95eba0e13cc26c16807d8471976"
+    },
+    ".agents/skills/mf-mode-architect": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-fbd6d3549e462b782c79b1e21022d4e003872d634f16a218223b7f9f72b750ad"
+    },
+    ".agents/skills/mf-mode-arena": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-6e3f7f92af20d493edd17e313537dd89b223d26f60a20990b0ab6a45034fdf94"
+    },
+    ".agents/skills/mf-mode-automate-me": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-e68148f0e1847bb84153f609e00ce4e9e3d77bb431ef87a24c724a66f2a241c4"
+    },
+    ".agents/skills/mf-mode-benchmark-checklist": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-85795d0debfaff9d002f99e1f914873e063ae924273201c43d993f8e7cf5adb3"
+    },
+    ".agents/skills/mf-mode-blast-radius": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-6a27dfc903886e7a1e4024561e5a8623fcc1b23b3395c70bd1ea051054ef2f4f"
+    },
+    ".agents/skills/mf-mode-bro": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-64208fce39cede5d449688892ddc177f91f82e19fe15a271519ac59edd6566a0"
+    },
+    ".agents/skills/mf-mode-correct": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-28902df1f63f514789a0047d18f1629cb0689aa2eef8d59d4ce86c1fa7a64c02"
+    },
+    ".agents/skills/mf-mode-create-formal-verification-skill": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-953c0b10826689b9edf7567454407155a310b89de8ce018c7bf4f458d61c89c9"
+    },
+    ".agents/skills/mf-mode-create-verification-skill": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-36c170bcfc6153584460329677ab8523aa6510bd460ac602b311bc4d6d401b15"
+    },
+    ".agents/skills/mf-mode-deslop": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-03b8b1170e18e17f1337873a9c17761722b64ff7bfaaff42555d785c6ca421d9"
+    },
+    ".agents/skills/mf-mode-figure-it-out": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-5afc40885706da79c732af123d3f119f8f62c816333d0ba8eb206263734610ce"
+    },
+    ".agents/skills/mf-mode-help": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-1df88ada17d6b9e93a7dfa56fe4546ed09cc96a8bf4b2f0838ac03a7b5354557"
+    },
+    ".agents/skills/mf-mode-how": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-5dab01cfe2eb26d8f200345e6ed730def9c2b5ee528504b2a2531c7799d65a31"
+    },
+    ".agents/skills/mf-mode-in-your-own-words": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-f97afcc7513d6989bfdebef45d1b9be87f9b097a88ddffa7ca40b08dea30f3c3"
+    },
+    ".agents/skills/mf-mode-interrogate": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-f5b22b4c0758e869fe43e66607238f3d2e127c4f73a4bfbb5ea9cd618ec51842"
+    },
+    ".agents/skills/mf-mode-ketchup": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-aec2a1b949cd663a48c11b4044fe5d5c7a5231f9aa54f8edc4cb2d66f8afb34f"
+    },
+    ".agents/skills/mf-mode-ketchup-video": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-99d963a58bcc6540ec49a07536d12dbe5acc6d5f1ad75394e6c4b84caf6f1f73"
+    },
+    ".agents/skills/mf-mode-maintain-formal-verification-skill": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-516b76fe9240023fa6d0798823650462e522017a442b5b2ba35040de4669e073"
+    },
+    ".agents/skills/mf-mode-maintain-verification-skill": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-57663015d46b7abc57322256978de30eebed362fff463870f1425804604754a3"
+    },
+    ".agents/skills/mf-mode-no-comments": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-f09d4d29d6cfb991504d5ac07a47fe28d556458ee5ffe1a7d2e18c0d95c54590"
+    },
+    ".agents/skills/mf-mode-observe": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-cc565dbaed1ff4f355e50055adf9cdaa5ef1c1bfb27238f09e3535c7217f52eb"
+    },
+    ".agents/skills/mf-mode-recall": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-b33d539add6fff8bedfecf88b7adcf33d68098ce5e96dbca9c4536181c71a491"
+    },
+    ".agents/skills/mf-mode-reflect": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-08de1996bf0684a48ba07f54c77ef8be65b768fb9a598df4a489a96803edfeaa"
+    },
+    ".agents/skills/mf-mode-report": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-b433e6ca2404d22039f1c9ff67182d123194335b78e6d354c9c0b8dcd40e5c05"
+    },
+    ".agents/skills/mf-mode-sharpen": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-0d5bd42928d2fe9c0ccf7b8e10789aa8f94840fd0229c7bb1d498457a8e8cb5f"
+    },
+    ".agents/skills/mf-mode-show-me-your-work": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-7f255fcf278180d9ca701bcdd4ea2b8fa8ed64560f8c234d89aeabed91c9a070"
+    },
+    ".agents/skills/mf-mode-statechart": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-76ad23612169494a88f4e40f6c7e9c277166c0018909320dd8ff8849a4f25e3f"
+    },
+    ".agents/skills/mf-mode-swarm": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-7c02d759ab2ad4efc6b29468cc8a6f4ff8cc5e13754e1aa88b6ba5f4fc792186"
+    },
+    ".agents/skills/mf-mode-tdd": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-c64a26f51946ceed67df39632df33be55b35d3f7a9f7eaf1ec6d6b90c5a01bae"
+    },
+    ".agents/skills/mf-mode-teach": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-f9a178a95be5a70b21880965e266711f84d1706dfecc90d8ecefe5a3c4ab0de2"
+    },
+    ".agents/skills/mf-mode-technical-writing": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-14b294207512cb7fae4bfbe01ba4a163313687934a865a66d3525313db61b2ab"
+    },
+    ".agents/skills/mf-mode-typescript-best-practices": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-46d0346d605b8ee453bee38efd895e56b904654147d49146a4b401e2ca456a1b"
+    },
+    ".agents/skills/mf-mode-unslop": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-176ae8188340b676cef4ae9a14a8ae032a72b7b2f3ad130f85a2106d6ec2fc3c"
+    },
+    ".agents/skills/mf-mode-why": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-808a08bda2dc5937a98c4f07b300a634e05b4f1afe2f571d435103496cbc8212"
+    },
+    ".agents/skills/mf-mode-workspace-configuration-setup": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-ffd15adb510bc2fe6083751dc37a7d10ab900b542632464a81ac7aa5fb7bc999"
+    },
+    ".agents/skills/mf-mode-workspace-provider": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-e38bff9feb3ee4097b48f1a392eec677e9706fe9730fbbbe7ed1d8eb44bf46ee"
+    },
+    ".agents/skills/mf-profiles-create": {
+      "kind": "skill",
+      "package": "@montflow/profiles",
+      "hash": "sha256-2e857b8a562028719beeeeaeb3b85c1a9b2f1a99302e427c9c5fde0ad31b3aa7"
+    },
+    ".agents/skills/mf-profiles-modify": {
+      "kind": "skill",
+      "package": "@montflow/profiles",
+      "hash": "sha256-f2d6da3edd232fbdd1b41afc47eacaf5c9afdbaf8c2fce650eda163babf8eb9d"
+    },
+    ".agents/skills/mf-prompts-create": {
+      "kind": "skill",
+      "package": "@montflow/prompts",
+      "hash": "sha256-41eae61dcfbc6bd6bb7b3c3df0c081db896afd630a47174d92bd66040d7e04a5"
+    },
+    ".agents/skills/mf-prompts-execute": {
+      "kind": "skill",
+      "package": "@montflow/prompts",
+      "hash": "sha256-ad2a1faa2f91039d783705d24991963db465fa60121b4eb8ca6adb3f63301bc2"
+    },
+    ".agents/skills/mf-references-add": {
+      "kind": "skill",
+      "package": "@montflow/references",
+      "hash": "sha256-9930714f1ab43aefad94c979aee0702dc11609a51fe302ac9885eba7efc2806e"
+    },
+    ".agents/skills/mf-references-find": {
+      "kind": "skill",
+      "package": "@montflow/references",
+      "hash": "sha256-bdb10680c7415d2da91cce0c7f308417044d52055f816ae68b23fc8dbe151925"
+    },
+    ".agents/skills/mf-skills-create": {
+      "kind": "skill",
+      "package": "@montflow/skills",
+      "hash": "sha256-8c7a6a38a0166f5d817b195b1e3292843eeebf5add208fb854fe0e60c2fd29b5"
+    },
+    ".agents/skills/mf-skills-modify": {
+      "kind": "skill",
+      "package": "@montflow/skills",
+      "hash": "sha256-a151cdd62cd540f638541dee2ba00fee599278795e0dd29dec157aed646fa44e"
+    },
+    ".agents/skills/mf-skills-sync": {
+      "kind": "skill",
+      "package": "@montflow/skills",
+      "hash": "sha256-4ddddfbfb7d45aeac21b1203e232b05e8de8e2774717d5b3dd4bf4b21aa080fd"
+    }
+  }
+}

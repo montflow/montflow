@@ -1,5 +1,6 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { CONFIG_FILE, readConfig } from '@montflow/cli';
 import { Cause, Effect, Exit, Layer, Path, Schema } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import type * as Dispatch from '../../../modules/dispatch/index.js';
@@ -26,8 +27,6 @@ const failure = <A>(exit: Exit.Exit<A, string>): string =>
 Vitest.describe('roles engines', () => {
   Vitest.it.effect('show lists every role as default until one is set', () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem;
-      const path = yield* Path.Path;
       const root = yield* freshRoot();
       const before = yield* Engines.show(root);
       Vitest.expect(Records.roleRows(before)).toContainEqual({ role: 'bug-fix', seats: 'default' });
@@ -38,9 +37,7 @@ Vitest.describe('roles engines', () => {
         role: 'bug-fix',
         seats: 'claude-code:opus:xhigh,codex:gpt-5.5:high',
       });
-      Vitest.expect(
-        yield* fs.readFileString(path.join(root, '.agents/@montflow/mode/.gitignore')),
-      ).toBe('roles.json\n');
+      Vitest.expect((yield* readConfig(root)).mode?.roles?.['bug-fix']).toHaveLength(1);
 
       yield* Engines.unset(root, 'bug-fix');
       Vitest.expect(Records.roleRows(yield* Engines.show(root))).toContainEqual({
@@ -57,9 +54,7 @@ Vitest.describe('roles engines', () => {
       const root = yield* freshRoot();
       const exit = yield* Effect.exit(Engines.set(root, 'feature', ['codex:fable']));
       Vitest.expect(failure(exit)).toContain('codex runs OpenAI models only');
-      Vitest.expect(yield* fs.exists(path.join(root, '.agents/@montflow/mode/roles.json'))).toBe(
-        false,
-      );
+      Vitest.expect(yield* fs.exists(path.join(root, CONFIG_FILE))).toBe(false);
       Vitest.expect(
         failure(yield* Effect.exit(Engines.set(root, 'nope', ['codex:gpt-5.5']))),
       ).toContain("Unknown role 'nope'");
@@ -71,7 +66,7 @@ Vitest.describe('roles engines', () => {
     }).pipe(Effect.provide(layer({}))),
   );
 
-  Vitest.it.effect('verify reports a hand-edited file, and nothing resolves from it', () =>
+  Vitest.it.effect('verify reports hand-edited roles, and nothing resolves from them', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path.Path;
@@ -81,24 +76,20 @@ Vitest.describe('roles engines', () => {
         {
           level: 'info',
           path: empty.path,
-          message: 'No roles file: every role uses its defaults.',
+          message: 'No mode.roles in the config: every role uses its defaults.',
           fix: '',
         },
       ]);
 
-      const dir = path.join(root, '.agents/@montflow/mode');
-      yield* fs.makeDirectory(dir, { recursive: true });
+      yield* fs.makeDirectory(path.join(root, '.agents/@montflow'), { recursive: true });
       yield* fs.writeFileString(
-        path.join(dir, 'roles.json'),
-        toJson({
-          version: 1,
-          roles: { feature: [[{ harness: 'codex', model: 'fable' }]] },
-        }),
+        path.join(root, CONFIG_FILE),
+        toJson({ mode: { roles: { feature: [[{ harness: 'codex', model: 'fable' }]] } } }),
       );
       const report = yield* Engines.verify(root);
       Vitest.expect(report.errorCount).toBe(1);
       Vitest.expect(Records.rolesVerifyRows(report)).toContainEqual(
-        Vitest.expect.objectContaining({ level: 'error', path: 'roles.feature[1][1].model' }),
+        Vitest.expect.objectContaining({ level: 'error', path: 'mode.roles.feature[1][1].model' }),
       );
       Vitest.expect(
         failure(yield* Effect.exit(Engines.resolve(root, 'feature', 'claude-code'))),

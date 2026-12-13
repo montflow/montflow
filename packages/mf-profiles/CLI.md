@@ -11,7 +11,7 @@ Inspect, verify, and manage agent profiles in .agents/@montflow/profiles.
 | `list`   | List stored profile names.                                                                                                                                                                      |
 | `show`   | Print a profile: description, model, skills, instructions, checklist. With --section, prints one Markdown heading section of the profile file. Raw text: ignores --json, --fields, and --count. |
 | `verify` | Mechanically verify profile files and declared skills. Non-zero on failure.                                                                                                                     |
-| `doctor` | Install or verify the packaged profiles in .agents/@montflow/profiles.                                                                                                                          |
+| `doctor` | Install or verify the packaged profiles in .agents/@montflow/profiles and their skills in .agents/skills. User artifacts print last.                                                            |
 | `create` | Create a profile file.                                                                                                                                                                          |
 | `modify` | Update a profile file in place.                                                                                                                                                                 |
 | `delete` | Delete a profile directory.                                                                                                                                                                     |
@@ -99,7 +99,7 @@ Mechanically verify profile files and declared skills. Non-zero on failure.
 
 ## `mf profiles doctor`
 
-Install or verify the packaged profiles in .agents/@montflow/profiles.
+Install or verify the packaged profiles in .agents/@montflow/profiles and their skills in .agents/skills. User artifacts print last.
 
 ### Flags
 
@@ -118,13 +118,15 @@ Install or verify the packaged profiles in .agents/@montflow/profiles.
 
 ### Output fields
 
-| Field    | Type   | Verbose only | Description                                                          |
-| -------- | ------ | ------------ | -------------------------------------------------------------------- |
-| `name`   | string | no           | Packaged profile name                                                |
-| `status` | string | no           | present, installed, repaired, missing, stale, mismatched, or blocked |
-| `detail` | string | no           | What differed or what doctor did                                     |
-| `source` | string | yes          | Where the payload came from                                          |
-| `target` | string | yes          | Where the payload lives in the workspace                             |
+| Field    | Type   | Verbose only | Description                                                                                                                           |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, or playbook.                                                                        |
+| `name`   | string | no           | Artifact name.                                                                                                                        |
+| `status` | string | no           | ok, missing, stale, mismatched, or blocked with --check; present, installed, repaired, removed, or blocked otherwise.                 |
+| `state`  | string | no           | managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched). |
+| `detail` | string | no           | What differed or what doctor did.                                                                                                     |
+| `target` | string | no           | Where the artifact lives in the workspace.                                                                                            |
+| `source` | string | yes          | Where the payload came from.                                                                                                          |
 
 ## `mf profiles create`
 

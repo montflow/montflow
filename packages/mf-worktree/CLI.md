@@ -2,15 +2,15 @@
 
 # `mf worktree`
 
-Hydrate git worktrees: copy git-ignored local config from the main worktree and bootstrap the environment, wired through the root postinstall.
+Hydrate git worktrees: copy git-ignored local files from the main worktree and bootstrap the environment, wired through the root postinstall.
 
 ### Commands
 
-| Command  | Description                                                                                                                                                                                                                                                                                                           |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `snatch` | Hydrate this worktree from the main one: copy git-ignored local config (the built-in mode roles and workspace files plus any declared in .agents/@montflow/worktree.json), run direnv allow and the declared setup steps, and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree. |
-| `verify` | Check that the root postinstall runs mf worktree snatch and that the committed worktree.json is valid. Read-only. Non-zero on any missing or invalid check.                                                                                                                                                           |
-| `doctor` | Repair the root postinstall so it runs mf worktree snatch, keeping every other script. With --check, report drift without writing.                                                                                                                                                                                    |
+| Command  | Description                                                                                                                                                                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `snatch` | Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree. |
+| `verify` | Check that the root postinstall runs mf worktree snatch and that the worktree key of .agents/@montflow/config.json is valid. Read-only. Non-zero on any missing or invalid check.                                                                                                          |
+| `doctor` | Repair the root postinstall so it runs mf worktree snatch, keeping every other script. With --check, report drift without writing.                                                                                                                                                         |
 
 ### Flags
 
@@ -24,7 +24,7 @@ Hydrate git worktrees: copy git-ignored local config from the main worktree and 
 
 ## `mf worktree snatch`
 
-Hydrate this worktree from the main one: copy git-ignored local config (the built-in mode roles and workspace files plus any declared in .agents/@montflow/worktree.json), run direnv allow and the declared setup steps, and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree.
+Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree.
 
 ### Flags
 
@@ -48,7 +48,7 @@ Hydrate this worktree from the main one: copy git-ignored local config (the buil
 
 ## `mf worktree verify`
 
-Check that the root postinstall runs mf worktree snatch and that the committed worktree.json is valid. Read-only. Non-zero on any missing or invalid check.
+Check that the root postinstall runs mf worktree snatch and that the worktree key of .agents/@montflow/config.json is valid. Read-only. Non-zero on any missing or invalid check.
 
 ### Flags
 
@@ -65,7 +65,7 @@ Check that the root postinstall runs mf worktree snatch and that the committed w
 
 | Field    | Type   | Verbose only | Description                          |
 | -------- | ------ | ------------ | ------------------------------------ |
-| `check`  | string | no           | postinstall or worktree.json.        |
+| `check`  | string | no           | postinstall or config.               |
 | `status` | string | no           | ok, missing, invalid, or fixed.      |
 | `target` | string | no           | The file the check reads or repairs. |
 | `detail` | string | no           | What is wrong, or what to add.       |
@@ -91,7 +91,7 @@ Repair the root postinstall so it runs mf worktree snatch, keeping every other s
 
 | Field    | Type   | Verbose only | Description                          |
 | -------- | ------ | ------------ | ------------------------------------ |
-| `check`  | string | no           | postinstall or worktree.json.        |
+| `check`  | string | no           | postinstall or config.               |
 | `status` | string | no           | ok, missing, invalid, or fixed.      |
 | `target` | string | no           | The file the check reads or repairs. |
 | `detail` | string | no           | What is wrong, or what to add.       |

@@ -21,7 +21,7 @@
       "--verbose"
     ],
     "exitCode": 0,
-    "stdout": "domain=issue provider=github label=\"GitHub Issues (gh)\" scope=repo slot=issue.view kind=builtin preset=github script=\"\" target=gh status=missing-binary detail=\"gh not on PATH\" source=\"preset:github (node_modules/.cache/mf-mode-conformance/issue-name/.agents/@montflow/mode/workspace.json)\"\n",
+    "stdout": "domain=issue provider=github label=\"GitHub Issues (gh)\" scope=repo slot=issue.view kind=builtin preset=github script=\"\" target=gh status=missing-binary detail=\"gh not on PATH\" source=\"preset:github (node_modules/.cache/mf-mode-conformance/issue-name/.agents/@montflow/config.json)\"\n",
     "stderr": ""
   },
   "json": {

@@ -8,7 +8,7 @@ Inspect, verify, and execute reusable prompt templates stored in .agents/@montfl
 
 | Command   | Description                                                                                                                             |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `doctor`  | Install or verify the packaged prompt skills.                                                                                           |
+| `doctor`  | Install or verify the packaged prompt skills. User skills print last.                                                                   |
 | `list`    | List stored prompt names.                                                                                                               |
 | `inspect` | Show a prompt: one record per variable, with its type, default, and value.                                                              |
 | `execute` | Validate and render a prompt for execution. Prints the rendered text raw; use /mf-prompts execute or the prompt_execute tool to run it. |
@@ -21,7 +21,7 @@ Inspect, verify, and execute reusable prompt templates stored in .agents/@montfl
 
 ## `mf prompts doctor`
 
-Install or verify the packaged prompt skills.
+Install or verify the packaged prompt skills. User skills print last.
 
 ### Flags
 
@@ -40,11 +40,15 @@ Install or verify the packaged prompt skills.
 
 ### Output fields
 
-| Field    | Type   | Verbose only | Description                                             |
-| -------- | ------ | ------------ | ------------------------------------------------------- |
-| `skill`  | string | no           | Shipped skill name.                                     |
-| `status` | string | no           | ok, stale, mismatched, missing, installed, or repaired. |
-| `detail` | string | no           | Why the skill is in that status; empty when none.       |
+| Field    | Type   | Verbose only | Description                                                                                                                           |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, or playbook.                                                                        |
+| `name`   | string | no           | Artifact name.                                                                                                                        |
+| `status` | string | no           | ok, missing, stale, mismatched, or blocked with --check; present, installed, repaired, removed, or blocked otherwise.                 |
+| `state`  | string | no           | managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched). |
+| `detail` | string | no           | What differed or what doctor did.                                                                                                     |
+| `target` | string | no           | Where the artifact lives in the workspace.                                                                                            |
+| `source` | string | yes          | Where the payload came from.                                                                                                          |
 
 ## `mf prompts list`
 

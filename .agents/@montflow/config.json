@@ -1,0 +1,30 @@
+{
+  "$schema": "../../node_modules/@montflow/cli/config.schema.json",
+  "mode": {
+    "workspace": {
+      "extends": "github",
+      "worktree": {
+        "bootstrap": [
+          [
+            "direnv",
+            "allow"
+          ],
+          [
+            "direnv",
+            "exec",
+            ".",
+            "bun",
+            "install",
+            "--frozen-lockfile"
+          ]
+        ]
+      }
+    }
+  },
+  "worktree": {
+    "copy": [
+      ".env",
+      ".env.*"
+    ]
+  }
+}

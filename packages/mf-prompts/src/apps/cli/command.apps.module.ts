@@ -1,10 +1,12 @@
 import { Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 import {
+  PAYLOAD_DOCTOR_OUTPUT,
   checkFailed,
   defineCommand,
   defineOutput,
   matchesGlob,
+  payloadDoctorRows,
   respond,
   usage,
   type CommandFailure,
@@ -80,15 +82,6 @@ const raw = (text: string) =>
   });
 
 const failed = (fix: string) => (message: string) => checkFailed(message, fix);
-
-const DOCTOR_OUTPUT = defineOutput({
-  skill: { type: 'string', description: 'Shipped skill name.' },
-  status: {
-    type: 'string',
-    description: 'ok, stale, mismatched, missing, installed, or repaired.',
-  },
-  detail: { type: 'string', description: 'Why the skill is in that status; empty when none.' },
-});
 
 const LIST_OUTPUT = defineOutput({
   name: { type: 'string', description: 'Prompt name (the file slug).' },
@@ -168,8 +161,8 @@ export const makeCommand = () => {
   const doctorCommand = defineCommand(
     'doctor',
     {
-      description: 'Install or verify the packaged prompt skills.',
-      output: DOCTOR_OUTPUT,
+      description: 'Install or verify the packaged prompt skills. User skills print last.',
+      output: PAYLOAD_DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean(
           'check',
@@ -189,7 +182,7 @@ export const makeCommand = () => {
         const root = Option.getOrUndefined(input.dir) ?? process.cwd();
         const name = Option.getOrUndefined(input.name);
         const status = Option.getOrUndefined(input.status);
-        const output = yield* namesOnlyOutput(input.namesOnly, input.output, 'skill');
+        const output = yield* namesOnlyOutput(input.namesOnly, input.output, 'name');
 
         if (status !== undefined && !isDoctorStatus(status)) {
           return yield* usage(
@@ -203,15 +196,12 @@ export const makeCommand = () => {
         );
 
         yield* respond(
-          DOCTOR_OUTPUT,
-          result.skills
-            .filter((skill) => name === undefined || matchesGlob(name, skill.name))
-            .filter((skill) => status === undefined || skill.status === status)
-            .map((skill) => ({
-              skill: skill.name,
-              status: skill.status,
-              detail: skill.detail ?? '',
-            })),
+          PAYLOAD_DOCTOR_OUTPUT,
+          payloadDoctorRows(result).filter(
+            (row) =>
+              (name === undefined || matchesGlob(name, row.name)) &&
+              (status === undefined || row.status === status),
+          ),
           output,
         );
 

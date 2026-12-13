@@ -79,6 +79,15 @@ export const INSTALL_ROOT = {
   playbook: '.agents/@montflow/playbooks',
 } satisfies Record<PayloadKind, string>;
 
+/** The repo-owned extension store inside a kind's install root: never an artifact. */
+export const EXTENSION_STORE = {
+  skill: undefined,
+  profile: undefined,
+  prompt: undefined,
+  principle: 'extensions',
+  playbook: 'extensions',
+} satisfies Record<PayloadKind, string | undefined>;
+
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** The JSON shape a package manifest must decode as. */

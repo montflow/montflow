@@ -4,9 +4,11 @@ import { FileSystem } from 'effect/FileSystem';
 import { Path } from 'effect/Path';
 import { ChildProcessSpawner } from 'effect/process';
 import {
+  PAYLOAD_DOCTOR_OUTPUT,
   checkFailed,
   defineCommand,
   defineOutput,
+  payloadDoctorRows,
   respond,
   usage,
   type CommandFailure,
@@ -48,7 +50,7 @@ const writeRaw = (text: string): Effect.Effect<void> =>
   });
 
 const ROLES_DESCRIPTION =
-  'Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`.';
+  'Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.';
 
 /** The role list: `roles` and `roles show`. */
 const showRoles = (
@@ -175,7 +177,7 @@ export const makeCommand = () => {
         );
 
         yield* respond(Records.VERIFY_OUTPUT, Records.rolesVerifyRows(report), input.output);
-        yield* failIfErrors(report.errorCount, 'the roles file', 'mf mode roles verify');
+        yield* failIfErrors(report.errorCount, 'mode.roles', 'mf mode roles verify');
       }),
   );
 
@@ -214,8 +216,8 @@ export const makeCommand = () => {
     'doctor',
     {
       description:
-        'Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact.',
-      output: Records.DOCTOR_OUTPUT,
+        'Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact, user artifacts last.',
+      output: PAYLOAD_DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; write nothing. Non-zero when unhealthy.'),
         status: optionalString(
@@ -242,18 +244,18 @@ export const makeCommand = () => {
 
         const result = yield* Engines.doctor(rootOf(input.dir), input.check);
 
-        const rows = Records.doctorRows(result).filter(
+        const rows = payloadDoctorRows(result).filter(
           (row) => status === undefined || row.status === status,
         );
 
         yield* respond(
-          Records.DOCTOR_OUTPUT,
+          PAYLOAD_DOCTOR_OUTPUT,
           byName(rows, input.name, (row) => row.name),
           printed,
         );
 
         if (!result.healthy) {
-          const blocked = result.installs.find((install) => install.failure !== undefined);
+          const blocked = result.payloads.find((payload) => payload.failure !== undefined);
 
           return yield* Effect.fail(
             checkFailed(
@@ -510,7 +512,7 @@ export const makeCommand = () => {
     'verify',
     {
       description:
-        'Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured.',
+        'Verify the merged workspace config (personal workspace.json + repo mode.workspace in .agents/@montflow/config.json): schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured.',
       output: Records.VERIFY_OUTPUT,
       config: { dir: dirFlag },
     },
@@ -686,7 +688,7 @@ export const makeCommand = () => {
     'workspace',
     {
       description:
-        'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json. Bare `workspace` is `workspace resolve`.',
+        'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.',
       output: Records.SLOTS_OUTPUT,
       config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },
@@ -802,7 +804,7 @@ export const makeCommand = () => {
     'issue',
     {
       description:
-        'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json. Bare `issue` is `issue resolve`.',
+        'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.',
       output: Records.SLOTS_OUTPUT,
       config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },

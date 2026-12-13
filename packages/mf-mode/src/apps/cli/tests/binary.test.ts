@@ -1,5 +1,6 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { CONFIG_FILE } from '@montflow/cli';
 import { Effect, Path, Schema, Stream } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
@@ -318,9 +319,12 @@ Vitest.describe('mf mode through the CLI', () => {
         Vitest.expect(dryIssue.stdout).toContain('gh issue create');
 
         // Broken repo config causes `mf mode verify` to fail loudly in section=workspace.
-        const repoConfig = path.join(root, '.agents/@montflow/mode/workspace.json');
+        const repoConfig = path.join(root, CONFIG_FILE);
         yield* fs.makeDirectory(path.dirname(repoConfig), { recursive: true });
-        yield* fs.writeFileString(repoConfig, toJson({ version: 1, extends: 'unknown-backend' }));
+        yield* fs.writeFileString(
+          repoConfig,
+          toJson({ mode: { workspace: { extends: 'unknown-backend' } } }),
+        );
         Vitest.expect((yield* run(['doctor', '--dir', root], env)).status).toBe(0);
         const badVerify = yield* run(['verify', '--dir', root], env);
         Vitest.expect(badVerify.status).toBe(1);

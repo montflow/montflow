@@ -10,6 +10,7 @@
     "build",
     "**/build/**",
     "**/*.generated.ts",
+    "apps/cli/config.schema.json",
     "**/scripts/**",
     "tooling/oxlint/anti-slop",
     "packages/mf-mode/principles",

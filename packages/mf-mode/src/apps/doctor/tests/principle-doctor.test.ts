@@ -49,7 +49,7 @@ Vitest.describe('principles doctor', () => {
       Vitest.expect(first?.healthy).toBe(true);
       Vitest.expect(first?.status).toBe('installed');
       Vitest.expect(
-        first?.installs.filter((entry) => entry.kind === 'principle').map((entry) => entry.name),
+        first?.payloads.filter((entry) => entry.kind === 'principle').map((entry) => entry.name),
       ).toStrictEqual([...PRINCIPLE_NAMES]);
     });
 
@@ -83,7 +83,7 @@ Vitest.describe('principles doctor', () => {
       Vitest.expect(checked.healthy).toBe(false);
       Vitest.expect(checked.status).toBe('drifted');
       Vitest.expect(
-        checked.installs
+        checked.payloads
           .filter((entry) => entry.kind === 'principle')
           .every((entry) => entry.status === 'missing'),
       ).toBe(true);
@@ -106,7 +106,7 @@ Vitest.describe('principles doctor', () => {
       yield* fs.writeFileString(file, 'hand edited\n');
       const checked = yield* runDoctor(root, { check: true });
       Vitest.expect(
-        checked.installs
+        checked.payloads
           .filter((entry) => entry.kind === 'principle')
           .find((entry) => entry.name === name)?.status,
       ).toBe('stale');

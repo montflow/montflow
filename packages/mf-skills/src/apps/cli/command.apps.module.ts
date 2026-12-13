@@ -1,10 +1,12 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 import {
+  PAYLOAD_DOCTOR_OUTPUT,
   checkFailed,
   defineCommand,
   defineOutput,
   matchesGlob,
+  payloadDoctorRows,
   respond,
   sectionOf,
   usage,
@@ -106,14 +108,11 @@ export const makeCommand = () => {
     'doctor',
     {
       description:
-        'Install or verify the packaged skill-authoring skills. One record per shipped skill; exits 1 when any is not usable.',
-      output: Rows.DOCTOR_OUTPUT,
+        'Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill, user skills last; exits 1 when any is not usable.',
+      output: PAYLOAD_DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; never write.'),
-        status: optionalString(
-          'status',
-          'Keep only shipped skills in this state: ok, stale, or missing.',
-        ),
+        status: optionalString('status', 'Keep only skills in this status: ok, stale, or missing.'),
         name: nameFlag,
         namesOnly: namesOnlyFlag,
         dir: dirFlag,
@@ -144,23 +143,20 @@ export const makeCommand = () => {
 
         const pattern = Option.getOrUndefined(input.name);
 
-        const kept = {
-          ...result,
-          skills: result.skills.filter(
-            (skill) =>
-              (pattern === undefined || matchesGlob(pattern, skill.name)) &&
-              (wanted === undefined || doctorStateOf(skill.status) === wanted),
-          ),
-        };
+        const kept = payloadDoctorRows(result).filter(
+          (row) =>
+            (pattern === undefined || matchesGlob(pattern, row.name)) &&
+            (wanted === undefined || doctorStateOf(row.status) === wanted),
+        );
 
         const output = input.namesOnly ? { ...input.output, fields: ['name'] } : input.output;
 
-        yield* respond(Rows.DOCTOR_OUTPUT, Rows.doctorRows(kept), output);
+        yield* respond(PAYLOAD_DOCTOR_OUTPUT, kept, output);
 
         if (result.healthy) return;
 
         const unhealthy = result.skills.filter(
-          (skill) => !['ok', 'present', 'installed', 'repaired'].includes(skill.status),
+          (skill) => !['ok', 'present', 'installed', 'repaired', 'removed'].includes(skill.status),
         );
 
         const blockedFix = result.skills.find((skill) => skill.failure?.fix !== undefined)?.failure
@@ -391,7 +387,7 @@ export const makeCommand = () => {
     'sync',
     {
       description:
-        'Copy a checkout public skills into a workspace .agents/skills store: one record per skill. With --check, exits 1 when the target is behind.',
+        'Copy the checkout public skills config.json selects into a workspace .agents/skills store and record them in lock.json: one record per skill. With --check, exits 1 when the target is behind.',
       output: Rows.SYNC_OUTPUT,
       config: {
         source: sourceFlag,
@@ -441,6 +437,8 @@ export const makeCommand = () => {
         );
 
         yield* respond(Rows.SYNC_OUTPUT, Rows.syncRows(result), input.output);
+
+        for (const warning of result.warnings) yield* Console.error(`warning: ${warning}`);
 
         if (result.check && result.drifted) {
           const count = result.changed.length;

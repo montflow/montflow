@@ -68,6 +68,7 @@ export const runStep = (step: Step, dir: string, version: string) =>
           return;
         }),
       mkdir: ({ file }) => fs.makeDirectory(path.resolve(dir, file), { recursive: true }),
+      warn: () => Effect.void,
       link: (operation) =>
         Effect.gen(function* () {
           const file = path.resolve(dir, operation.file);

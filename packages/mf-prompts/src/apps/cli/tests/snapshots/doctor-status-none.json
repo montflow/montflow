@@ -51,7 +51,7 @@
       "--human"
     ],
     "exitCode": 1,
-    "stdout": "SKILL  STATUS  DETAIL\n-----  ------  ------\n0 rows\n",
+    "stdout": "KIND  NAME  STATUS  STATE  DETAIL  TARGET\n----  ----  ------  -----  ------  ------\n0 rows\n",
     "stderr": "error: prompts skills are not usable (drifted)\nfix: mf prompts doctor\n"
   },
   "count": {

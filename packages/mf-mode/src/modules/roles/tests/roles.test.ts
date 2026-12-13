@@ -1,29 +1,15 @@
 import * as Vitest from '@effect/vitest';
 import * as Roles from '../index.js';
-import { Schema } from 'effect';
 
-const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
-
-/** Plain JSON, for hand-built (and deliberately invalid) files. */
-type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | ReadonlyArray<Json>
-  | { readonly [key: string]: Json };
-
-const FILE = (roles: { readonly [role: string]: Json }): string => toJson({ version: 1, roles });
-
-const paths = (raw: string): ReadonlyArray<string> =>
-  Roles.decode(raw)
-    .issues.filter((issue) => issue.severity === 'error')
+const paths = (roles: Roles.Roles): ReadonlyArray<string> =>
+  Roles.check(roles)
+    .filter((issue) => issue.severity === 'error')
     .map((issue) => issue.path);
 
-Vitest.describe('decode', () => {
-  Vitest.it('accepts a valid file', () => {
-    const decoded = Roles.decode(
-      FILE({
+Vitest.describe('check', () => {
+  Vitest.it('accepts valid roles', () => {
+    Vitest.expect(
+      Roles.check({
         'bug-fix': [
           [
             { harness: 'claude-code', model: 'opus', effort: 'xhigh' },
@@ -36,98 +22,80 @@ Vitest.describe('decode', () => {
           [{ harness: 'pi', model: 'anthropic/claude-sonnet-5', effort: 'high' }],
         ],
       }),
-    );
-
-    Vitest.expect(decoded.issues).toEqual([]);
-    Vitest.expect(decoded.file?.roles['bug-fix']?.[0]?.[1]?.model).toBe('gpt-5.5');
-  });
-
-  Vitest.it('reports every structural issue with a 1-based path', () => {
-    Vitest.expect(paths(FILE({ feature: [[{ harness: 'cursor', model: '', extra: 1 }]] }))).toEqual(
-      ['roles.feature[1][1].extra', 'roles.feature[1][1].harness', 'roles.feature[1][1].model'],
-    );
-    Vitest.expect(paths('{')).toEqual(['$']);
-    Vitest.expect(paths(toJson({ version: 2, roles: {} }))).toEqual(['version']);
+    ).toEqual([]);
   });
 
   Vitest.it('rejects a model its harness does not run', () => {
-    Vitest.expect(paths(FILE({ feature: [[{ harness: 'codex', model: 'fable' }]] }))).toEqual([
-      'roles.feature[1][1].model',
+    Vitest.expect(paths({ feature: [[{ harness: 'codex', model: 'fable' }]] })).toEqual([
+      'mode.roles.feature[1][1].model',
+    ]);
+    Vitest.expect(paths({ feature: [[{ harness: 'claude-code', model: 'gpt-5.5' }]] })).toEqual([
+      'mode.roles.feature[1][1].model',
+    ]);
+    Vitest.expect(paths({ feature: [[{ harness: 'opencode', model: 'gpt-5.5' }]] })).toEqual([
+      'mode.roles.feature[1][1].model',
     ]);
     Vitest.expect(
-      paths(FILE({ feature: [[{ harness: 'claude-code', model: 'gpt-5.5' }]] })),
-    ).toEqual(['roles.feature[1][1].model']);
-    Vitest.expect(paths(FILE({ feature: [[{ harness: 'opencode', model: 'gpt-5.5' }]] }))).toEqual([
-      'roles.feature[1][1].model',
+      paths({ feature: [[{ harness: 'claude-code', model: 'claude-opus-5-5[1m]' }]] }),
+    ).toEqual([]);
+    Vitest.expect(
+      paths({ feature: [[{ harness: 'antigravity', model: 'gemini-4-neon' }]] }),
+    ).toEqual([]);
+    Vitest.expect(
+      paths({ feature: [[{ harness: 'antigravity', model: 'claude-opus-5-5-high' }]] }),
+    ).toEqual([]);
+    Vitest.expect(paths({ feature: [[{ harness: 'antigravity', model: 'gpt-5.5' }]] })).toEqual([
+      'mode.roles.feature[1][1].model',
     ]);
     Vitest.expect(
-      paths(FILE({ feature: [[{ harness: 'claude-code', model: 'claude-opus-5-5[1m]' }]] })),
-    ).toEqual([]);
-    Vitest.expect(
-      paths(FILE({ feature: [[{ harness: 'antigravity', model: 'gemini-4-neon' }]] })),
-    ).toEqual([]);
-    Vitest.expect(
-      paths(FILE({ feature: [[{ harness: 'antigravity', model: 'claude-opus-5-5-high' }]] })),
-    ).toEqual([]);
-    Vitest.expect(
-      paths(FILE({ feature: [[{ harness: 'antigravity', model: 'gpt-5.5' }]] })),
-    ).toEqual(['roles.feature[1][1].model']);
-    Vitest.expect(
-      paths(FILE({ feature: [[{ harness: 'antigravity', model: 'google/gemini-4-neon' }]] })),
-    ).toEqual(['roles.feature[1][1].model']);
-    Vitest.expect(paths(FILE({ feature: [[{ harness: 'antigravity', model: 'opus' }]] }))).toEqual([
-      'roles.feature[1][1].model',
+      paths({ feature: [[{ harness: 'antigravity', model: 'google/gemini-4-neon' }]] }),
+    ).toEqual(['mode.roles.feature[1][1].model']);
+    Vitest.expect(paths({ feature: [[{ harness: 'antigravity', model: 'opus' }]] })).toEqual([
+      'mode.roles.feature[1][1].model',
     ]);
   });
 
   Vitest.it('rejects an effort its harness does not take', () => {
     Vitest.expect(
-      paths(FILE({ feature: [[{ harness: 'codex', model: 'gpt-5.5', effort: 'max' }]] })),
-    ).toEqual(['roles.feature[1][1].effort']);
+      paths({ feature: [[{ harness: 'codex', model: 'gpt-5.5', effort: 'max' }]] }),
+    ).toEqual(['mode.roles.feature[1][1].effort']);
     Vitest.expect(
-      paths(FILE({ feature: [[{ harness: 'claude-code', model: 'opus', effort: 'minimal' }]] })),
-    ).toEqual(['roles.feature[1][1].effort']);
+      paths({ feature: [[{ harness: 'claude-code', model: 'opus', effort: 'minimal' }]] }),
+    ).toEqual(['mode.roles.feature[1][1].effort']);
     Vitest.expect(
-      paths(
-        FILE({
-          feature: [[{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'minimal' }]],
-        }),
-      ),
-    ).toEqual(['roles.feature[1][1].effort']);
+      paths({
+        feature: [[{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'minimal' }]],
+      }),
+    ).toEqual(['mode.roles.feature[1][1].effort']);
     Vitest.expect(
-      paths(
-        FILE({
-          feature: [[{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh' }]],
-        }),
-      ),
+      paths({
+        feature: [[{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'xhigh' }]],
+      }),
     ).toEqual([]);
   });
 
   Vitest.it('rejects unknown roles, empty seats, and several seats outside a panel', () => {
-    Vitest.expect(paths(FILE({ nope: [[{ harness: 'codex', model: 'gpt-5.5' }]] }))).toEqual([
-      'roles.nope',
+    Vitest.expect(paths({ nope: [[{ harness: 'codex', model: 'gpt-5.5' }]] })).toEqual([
+      'mode.roles.nope',
     ]);
-    Vitest.expect(paths(FILE({ feature: [] }))).toEqual(['roles.feature']);
-    Vitest.expect(paths(FILE({ feature: [[]] }))).toEqual(['roles.feature[1]']);
-    const seat = [{ harness: 'codex', model: 'gpt-5.5' }];
-    Vitest.expect(paths(FILE({ feature: [seat, seat] }))).toEqual(['roles.feature']);
-    Vitest.expect(paths(FILE({ 'arena-runners': [seat, seat] }))).toEqual([]);
+    Vitest.expect(paths({ feature: [] })).toEqual(['mode.roles.feature']);
+    Vitest.expect(paths({ feature: [[]] })).toEqual(['mode.roles.feature[1]']);
+    const seat: Roles.Seat = [{ harness: 'codex', model: 'gpt-5.5' }];
+    Vitest.expect(paths({ feature: [seat, seat] })).toEqual(['mode.roles.feature']);
+    Vitest.expect(paths({ 'arena-runners': [seat, seat] })).toEqual([]);
   });
 
   Vitest.it('warns on a harness repeated within one seat', () => {
-    const decoded = Roles.decode(
-      FILE({
-        feature: [
-          [
-            { harness: 'codex', model: 'gpt-5.5' },
-            { harness: 'codex', model: 'gpt-5.4' },
-          ],
+    const issues = Roles.check({
+      feature: [
+        [
+          { harness: 'codex', model: 'gpt-5.5' },
+          { harness: 'codex', model: 'gpt-5.4' },
         ],
-      }),
-    );
+      ],
+    });
 
-    Vitest.expect(decoded.file).toBeDefined();
-    Vitest.expect(decoded.issues.map((issue) => issue.severity)).toEqual(['warning']);
+    Vitest.expect(issues.map((issue) => issue.severity)).toEqual(['warning']);
   });
 });
 
@@ -157,14 +125,14 @@ Vitest.describe('specs', () => {
 
   Vitest.it('sets and unsets a role', () => {
     const seat = [{ harness: 'codex' as const, model: 'gpt-5.5' }];
-    const file = Roles.setRole(Roles.EMPTY, 'feature', [seat]);
-    Vitest.expect(file.roles['feature']).toEqual([seat]);
-    Vitest.expect(Roles.unsetRole(file, 'feature').roles).toEqual({});
+    const roles = Roles.setRole({}, 'feature', [seat]);
+    Vitest.expect(roles['feature']).toEqual([seat]);
+    Vitest.expect(Roles.unsetRole(roles, 'feature')).toEqual({});
   });
 });
 
 Vitest.describe('resolve', () => {
-  const file = Roles.setRole(Roles.EMPTY, 'interrogate-reviewers', [
+  const file = Roles.setRole({}, 'interrogate-reviewers', [
     [{ harness: 'claude-code', model: 'fable', effort: 'high' }],
     [
       { harness: 'pi', model: 'openai/gpt-5.5' },
@@ -211,7 +179,7 @@ Vitest.describe('resolve', () => {
   });
 
   Vitest.it('resolves antigravity natively inside Antigravity and via dispatch elsewhere', () => {
-    const agyFile = Roles.setRole(Roles.EMPTY, 'feature', [
+    const agyFile = Roles.setRole({}, 'feature', [
       [{ harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' }],
     ]);
 

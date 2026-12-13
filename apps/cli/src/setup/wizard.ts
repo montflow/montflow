@@ -14,7 +14,11 @@ const optional = (message: string) => ask(message).pipe(Effect.map((value) => va
 
 const yes = (message: string) => Prompt.Confirm({ message, initial: false }).pipe(Prompt.run);
 
-export const wizard = (dir: string, discovery: Effect.Success<ReturnType<typeof discover>>) =>
+export const wizard = (
+  dir: string,
+  discovery: Effect.Success<ReturnType<typeof discover>>,
+  version: string,
+) =>
   Effect.gen(function* () {
     const terminal = yield* Terminal.Terminal;
     const state = discovery.rows.map((row) => `  ${row.target} [${row.status}] ${row.detail}`);
@@ -115,7 +119,7 @@ export const wizard = (dir: string, discovery: Effect.Success<ReturnType<typeof 
       dir,
     );
 
-    const steps = yield* planSetup(dir, selection);
+    const steps = yield* planSetup(dir, selection, version);
 
     const preview = steps.map((step) => {
       const row = stepRow(step, 'planned');

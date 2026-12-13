@@ -10,7 +10,8 @@ const JsonStringList = Schema.fromJsonString(Schema.Array(Schema.String));
 /**
  * Headless engines for `mf mode workspace` and `mf mode issue`.
  *
- * Loads merged global + repo `workspace.json` configs with `extends` resolution,
+ * Loads the global `workspace.json` and the repo's `mode.workspace` config,
+ * merged, with `extends` resolution,
  * validates schemas, presets, and binary/script availability, enforces the
  * fail-loudly halt contract when unconfigured, and executes built-in presets or
  * custom provider scripts through `Host`.
@@ -89,7 +90,6 @@ const loadFileRecursive = (
 ): Effect.Effect<Workspace.ResolvedConfig, string, WorkspaceStore.WorkspaceStore | Host.Host> =>
   Effect.gen(function* () {
     const store = yield* WorkspaceStore.WorkspaceStore;
-    const host = yield* Host.Host;
 
     if (stack.includes(filePath)) {
       issues.push(
@@ -122,10 +122,28 @@ const loadFileRecursive = (
 
     if (decoded.file === undefined) return {};
 
-    let merged: Workspace.ResolvedConfig = {};
-    const nextStack = [...stack, filePath];
+    return yield* resolveDecoded(decoded.file, filePath, [...stack, filePath], issues);
+  });
 
-    for (const spec of Workspace.normalizeExtends(decoded.file.extends)) {
+/**
+ * Resolve a decoded config's `extends` chain, then merge its own blocks over it.
+ * @param file - the decoded config
+ * @param filePath - where it was read from; relative paths resolve against it
+ * @param stack - the files already being resolved, for cycle detection
+ * @param issues - collects every finding
+ */
+const resolveDecoded = (
+  file: Workspace.RepoWorkspace,
+  filePath: string,
+  stack: ReadonlyArray<string>,
+  issues: Array<Workspace.Issue>,
+): Effect.Effect<Workspace.ResolvedConfig, string, WorkspaceStore.WorkspaceStore | Host.Host> =>
+  Effect.gen(function* () {
+    const store = yield* WorkspaceStore.WorkspaceStore;
+    const host = yield* Host.Host;
+    let merged: Workspace.ResolvedConfig = {};
+
+    for (const spec of Workspace.normalizeExtends(file.extends)) {
       const target = Workspace.classifyExtends(spec);
 
       if (target.kind === 'preset') {
@@ -156,12 +174,12 @@ const loadFileRecursive = (
           continue;
         }
 
-        const parent = yield* loadFileRecursive(resolved, nextStack, issues);
+        const parent = yield* loadFileRecursive(resolved, stack, issues);
         merged = Workspace.mergeConfig(merged, parent);
       }
     }
 
-    const own = Workspace.resolveOwnConfig(decoded.file, filePath, (script) =>
+    const own = Workspace.resolveOwnConfig(file, filePath, (script) =>
       Workspace.isPathScript(script)
         ? store.resolveRelative(script, filePath, host.env)
         : undefined,
@@ -171,8 +189,8 @@ const loadFileRecursive = (
   });
 
 /**
- * Load global + repo `workspace.json` files, resolve `extends` chains, and merge
- * repo overrides over global defaults.
+ * Load the global `workspace.json` and the repo's `mode.workspace`, resolve
+ * `extends` chains, and merge repo overrides over global defaults.
  * @param root - workspace root
  */
 export const loadConfig = (
@@ -186,7 +204,8 @@ export const loadConfig = (
     const paths: Workspace.ConfigPaths = { globalPath, repoPath };
 
     const hasGlobal = globalPath !== undefined ? yield* store.exists(globalPath) : false;
-    const hasRepo = yield* store.exists(repoPath);
+    const repo = yield* store.readRepo(root).pipe(Effect.mapError(storeMessage));
+    const hasRepo = repo !== undefined;
 
     const issues: Array<Workspace.Issue> = [];
     let merged: Workspace.ResolvedConfig = {};
@@ -195,9 +214,14 @@ export const loadConfig = (
       merged = yield* loadFileRecursive(globalPath, [], issues);
     }
 
-    if (hasRepo) {
-      const repoConfig = yield* loadFileRecursive(repoPath, [], issues);
-      merged = Workspace.mergeConfig(merged, repoConfig);
+    if (repo !== undefined) {
+      const invalid = Workspace.presetIssues(repo, `${repoPath}:mode.workspace.`);
+      issues.push(...invalid);
+
+      if (invalid.length === 0) {
+        const repoConfig = yield* resolveDecoded(repo, repoPath, [repoPath], issues);
+        merged = Workspace.mergeConfig(merged, repoConfig);
+      }
     }
 
     const scope: SourceScope =

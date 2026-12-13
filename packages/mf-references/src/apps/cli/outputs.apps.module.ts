@@ -1,4 +1,4 @@
-import { defineOutput, type Row } from '@montflow/cli';
+import { PAYLOAD_DOCTOR_OUTPUT, defineOutput, payloadDoctorRows, type Row } from '@montflow/cli';
 import type * as Doctor from '../doctor/index.js';
 import type * as Git from '../../modules/git/index.js';
 import * as Reference from '../../modules/reference/index.js';
@@ -11,11 +11,19 @@ import * as Engines from './engines.apps.module.js';
  * slash command both print through these, so the two surfaces cannot drift.
  */
 
-/** `doctor`: one record per check. */
+/** `doctor`: one record per check, then one per artifact with the shared doctor fields. */
 export const DOCTOR_OUTPUT = defineOutput({
-  check: { type: 'string', description: 'Check id' },
-  status: { type: 'string', description: 'ok, repaired, failed, or warn' },
+  check: { type: 'string', description: 'Check id, or artifact on an artifact record' },
+  status: {
+    type: 'string',
+    description: "ok, repaired, failed, or warn on a check; the artifact's doctor status otherwise",
+  },
   detail: { type: 'string', description: 'What was found, repaired, or is still wrong' },
+  kind: PAYLOAD_DOCTOR_OUTPUT.kind,
+  name: PAYLOAD_DOCTOR_OUTPUT.name,
+  state: PAYLOAD_DOCTOR_OUTPUT.state,
+  target: PAYLOAD_DOCTOR_OUTPUT.target,
+  source: PAYLOAD_DOCTOR_OUTPUT.source,
 });
 
 /** `list`: one record per store entry. */
@@ -112,16 +120,26 @@ const branchFromUpstream = (upstream: string): string =>
     : upstream.replace(/^origin\//, '');
 
 /**
- * One record per doctor check. A retired-skill warning prints as `warn`.
+ * One record per doctor check, then one per artifact, user artifacts last. A
+ * retired-skill warning prints as `warn`.
  * @param result - result from `Engines.doctor`
- * @returns the records, in check order
+ * @returns the records, checks in check order
  */
-export const doctorRows = (result: Doctor.DoctorResult): ReadonlyArray<Row<typeof DOCTOR_OUTPUT>> =>
-  result.checks.map((entry) => ({
+export const doctorRows = (
+  result: Doctor.DoctorResult,
+): ReadonlyArray<Row<typeof DOCTOR_OUTPUT>> => [
+  ...result.checks.map((entry) => ({
     check: entry.name,
+    kind: '',
+    name: '',
     status: entry.warning === true ? 'warn' : entry.status === 'drifted' ? 'failed' : entry.status,
+    state: '',
     detail: entry.detail,
-  }));
+    target: '',
+    source: '',
+  })),
+  ...payloadDoctorRows(result).map((row) => ({ check: 'artifact', ...row })),
+];
 
 /**
  * One record per store entry.

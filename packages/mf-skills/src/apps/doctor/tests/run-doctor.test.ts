@@ -1,6 +1,8 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path } from 'effect';
+import { readLock, writeConfig } from '@montflow/cli';
+import * as Sync from '../../sync/index.js';
 import * as Doctor from '../index.js';
 
 /** A throwaway repo root, removed when the test's scope closes. */
@@ -126,6 +128,90 @@ Vitest.describe('Doctor.runDoctor', () => {
       Vitest.expect(entry?.status).toBe('ok');
       Vitest.expect(entry?.extras).toStrictEqual(['stray.md']);
       Vitest.expect(checked.healthy).toBe(true);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
+/** A checkout whose store holds one skill per entry, each with its `groups:`. */
+const checkoutWith = (skills: Readonly<Record<string, ReadonlyArray<string>>>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const checkout = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-skills-checkout-' });
+
+    for (const [name, groups] of Object.entries(skills)) {
+      const frontmatter = groups.map((group) => `  - ${group}\n`).join('');
+      yield* install(checkout, name, `---\nname: ${name}\ngroups:\n${frontmatter}---\n\nBody.\n`);
+    }
+
+    return checkout;
+  });
+
+const installedAt = (root: string, name: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    return yield* fs.exists(path.join(root, '.agents', 'skills', name));
+  });
+
+Vitest.describe('Doctor.runDoctor with config.json skills', () => {
+  Vitest.it.effect('removes a synced skill an excluded group deselects, unless edited', () =>
+    Effect.gen(function* () {
+      const checkout = yield* checkoutWith({
+        'effect-patterns': ['effect', 'typescript'],
+        'effect-edited': ['effect'],
+        'effect-ejected': ['effect'],
+        'git-commits': ['git'],
+      });
+
+      const root = yield* freshRoot;
+      yield* Sync.runSync({ from: checkout, dir: root });
+      yield* Doctor.runDoctor(root);
+      const edited = '---\nname: effect-edited\ngroups:\n  - effect\n---\n\nMine now.\n';
+      yield* install(root, 'effect-edited', edited);
+      yield* writeConfig(root, {
+        skills: { exclude: ['group:effect'], eject: ['effect-ejected'] },
+      });
+
+      const checked = yield* Doctor.runDoctor(root, { check: true });
+      Vitest.expect(checked.healthy).toBe(false);
+      Vitest.expect(checked.skills.slice(Doctor.SKILL_NAMES.length)).toMatchObject([
+        { name: 'effect-edited', state: 'orphan', status: 'ok' },
+        { name: 'effect-patterns', state: 'orphan', status: 'stale' },
+      ]);
+      Vitest.expect(yield* installedAt(root, 'effect-patterns')).toBe(true);
+
+      const repaired = yield* Doctor.runDoctor(root);
+      Vitest.expect(repaired.healthy).toBe(true);
+      Vitest.expect(repaired.skills.find((skill) => skill.name === 'effect-patterns')?.status).toBe(
+        'removed',
+      );
+      Vitest.expect(yield* installedAt(root, 'effect-patterns')).toBe(false);
+      Vitest.expect(yield* readInstalled(root, 'effect-edited')).toBe(edited);
+      Vitest.expect(yield* installedAt(root, 'effect-ejected')).toBe(true);
+      Vitest.expect(yield* installedAt(root, 'git-commits')).toBe(true);
+
+      const lock = yield* readLock(root);
+      Vitest.expect(Object.keys(lock?.artifacts ?? {})).toStrictEqual([
+        '.agents/skills/effect-edited',
+        '.agents/skills/effect-ejected',
+        '.agents/skills/git-commits',
+        ...Doctor.SKILL_NAMES.map((name) => `.agents/skills/${name}`),
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect('never installs a domain skill a config include names', () =>
+    Effect.gen(function* () {
+      const root = yield* freshRoot;
+      yield* writeConfig(root, { skills: { include: ['mf-mode'] } });
+
+      const result = yield* Doctor.runDoctor(root);
+      Vitest.expect(result.healthy).toBe(true);
+      Vitest.expect(result.skills.map((skill) => skill.name)).toStrictEqual([
+        ...Doctor.SKILL_NAMES,
+      ]);
+      Vitest.expect(yield* installedAt(root, 'mf-mode')).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

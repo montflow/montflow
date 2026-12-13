@@ -1,5 +1,5 @@
 import { NodeServices } from '@effect/platform-node';
-import { Effect, Result } from 'effect';
+import { Effect, FileSystem, Result } from 'effect';
 import { describe, expect, it } from 'vitest';
 import * as Packages from '../packages/engines.ts';
 import * as Renderers from '../packages/renderers.ts';
@@ -19,6 +19,16 @@ const fakeProbe =
       scope: installedIds.has(spec.id) ? 'local' : undefined,
       location: installedIds.has(spec.id) ? `/fake/node_modules/${spec.packageName}` : undefined,
     });
+
+/** The package manager detected in a temp dir holding only `manifest` as its package.json. */
+const detect = (manifest: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-packages-pm-' });
+    yield* fs.writeFileString(`${dir}/package.json`, manifest);
+
+    return yield* Packages.detectPackageManager(dir, undefined, () => Effect.succeed(true));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
 
 describe('packages/engines', () => {
   it('lists all 9 published domains with install status', async () => {
@@ -49,6 +59,12 @@ describe('packages/engines', () => {
     const rendered = Renderers.status(report);
     expect(rendered).toContain('package-manager  bun');
     expect(rendered).toContain('installed        3/9');
+  });
+
+  it('detects the package manager from the packageManager field when no lockfile names one', async () => {
+    expect(await detect('{ "packageManager": "npm@10.9.0" }')).toBe('npm');
+    expect(await detect('{ "packageManager": "bun@1.3.13" }')).toBe('bun');
+    expect(await detect('{ "packageManager": "pnpm@9.0.0" }')).toBe('bun');
   });
 
   it('installs local and global packages with bun and npm without hitting the network', async () => {

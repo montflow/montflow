@@ -3,7 +3,7 @@ name: mf-references-find
 description: Finds registered third-party source code in the reference store and reports its slug, clone path, purpose, URL, and pinned ref. Use when the user asks where a library's source lives, whether a reference is cloned, or which registered reference covers a topic. Resolves through the store, offers `sync` for a missing clone, and never claims git state it did not read.
 id: 02784d07a0e2c73f
 author: Daniel Montilla
-version: 1.1.1
+version: 1.1.2
 license: MIT
 groups:
   - references
@@ -30,7 +30,7 @@ mf references doctor --dir "$PWD"
 /mf-references doctor --dir "$PWD"
 ```
 
-Idempotent: it installs `mf-references-add` and `mf-references-find` into `.agents/skills/` when missing and repairs stale copies. It also repairs the store root and the ignore rule. It prints one `check=<id> status=<ok|repaired|failed|warn> detail=<text>` record per check. `--check` reports without writing and exits 1 on drift.
+Idempotent: it installs `mf-references-add` and `mf-references-find` into `.agents/skills/` when missing and repairs stale copies. It also repairs the store root and the ignore rule. It prints one `check=<id> status=<ok|repaired|failed|warn> detail=<text>` record per check, then one `check=artifact` record per skill with its `kind`, `name`, and `state` (`managed`, `edited`, `orphan`, or `user`; doctor never touches a `user` skill). `--check` reports without writing and exits 1 on drift.
 
 ## 2. List what exists
 

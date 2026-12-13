@@ -8,7 +8,7 @@
       "node_modules/.tmp/mf-profiles-conformance-doctor-names-only"
     ],
     "exitCode": 1,
-    "stdout": "name=mf-profiles-bookkeeper\nname=mf-profiles-documentation-reviewer\nname=mf-profiles-effect-reviewer\nname=mf-profiles-generic-reviewer\nname=mf-profiles-language-quality-reviewer\nname=mf-profiles-pattern-consistency-reviewer\n",
+    "stdout": "name=mf-profiles-bookkeeper\nname=mf-profiles-documentation-reviewer\nname=mf-profiles-effect-reviewer\nname=mf-profiles-generic-reviewer\nname=mf-profiles-language-quality-reviewer\nname=mf-profiles-pattern-consistency-reviewer\nname=mf-profiles-create\nname=mf-profiles-modify\nname=bad\nname=good\n",
     "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
   },
   "json": {
@@ -21,7 +21,7 @@
       "--json"
     ],
     "exitCode": 1,
-    "stdout": "[{\"name\":\"mf-profiles-bookkeeper\"},{\"name\":\"mf-profiles-documentation-reviewer\"},{\"name\":\"mf-profiles-effect-reviewer\"},{\"name\":\"mf-profiles-generic-reviewer\"},{\"name\":\"mf-profiles-language-quality-reviewer\"},{\"name\":\"mf-profiles-pattern-consistency-reviewer\"}]\n",
+    "stdout": "[{\"name\":\"mf-profiles-bookkeeper\"},{\"name\":\"mf-profiles-documentation-reviewer\"},{\"name\":\"mf-profiles-effect-reviewer\"},{\"name\":\"mf-profiles-generic-reviewer\"},{\"name\":\"mf-profiles-language-quality-reviewer\"},{\"name\":\"mf-profiles-pattern-consistency-reviewer\"},{\"name\":\"mf-profiles-create\"},{\"name\":\"mf-profiles-modify\"},{\"name\":\"bad\"},{\"name\":\"good\"}]\n",
     "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
   },
   "human": {
@@ -34,7 +34,7 @@
       "--human"
     ],
     "exitCode": 1,
-    "stdout": "NAME\n----------------------------------------\nmf-profiles-bookkeeper\nmf-profiles-documentation-reviewer\nmf-profiles-effect-reviewer\nmf-profiles-generic-reviewer\nmf-profiles-language-quality-reviewer\nmf-profiles-pattern-consistency-reviewer\n6 rows\n",
+    "stdout": "NAME\n----------------------------------------\nmf-profiles-bookkeeper\nmf-profiles-documentation-reviewer\nmf-profiles-effect-reviewer\nmf-profiles-generic-reviewer\nmf-profiles-language-quality-reviewer\nmf-profiles-pattern-consistency-reviewer\nmf-profiles-create\nmf-profiles-modify\nbad\ngood\n10 rows\n",
     "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
   },
   "count": {
@@ -47,7 +47,7 @@
       "--count"
     ],
     "exitCode": 1,
-    "stdout": "6\n",
+    "stdout": "10\n",
     "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
   }
 }

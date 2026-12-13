@@ -53,6 +53,18 @@ mf skills sync --source <checkout> --target <workspace-root> [--check]
 - Public means the `SKILL.md` frontmatter does not carry
   `metadata.internal: true`. Internal skills (e.g. `mf-skills-sync`) are
   skipped, reported, and never copied.
+- The workspace's `.agents/@montflow/config.json` `skills` key selects what
+  lands. `include` (absent means every skill) then `exclude` take names, `*`/`?`
+  globs, or `group:<name>` matching the `groups:` frontmatter; a skill both
+  match is excluded (`reason=excluded` or `reason=not-included`). `eject` names
+  skills the repo owns: never written (`reason=ejected`). A selector that
+  matches nothing prints a `warning:` line. A skill a domain package ships
+  (`reason=cli-owned`) comes only from that package's `doctor`, whatever
+  `include` says.
+- Every skill sync writes or finds current is recorded in
+  `.agents/@montflow/lock.json` as owned by `montflow`. Sync never deletes:
+  `mf skills doctor` removes a synced skill the config deselects, unless it was
+  edited.
 - A target skill carrying `metadata.diverged: true` is the workspace's own
   copy: sync leaves it alone (reported `outcome=skipped reason=diverged`) and never counts
   it as drift. It stops receiving upstream updates until the flag is removed.

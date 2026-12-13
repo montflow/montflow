@@ -1,10 +1,13 @@
 import { Effect, FileSystem, Path } from 'effect';
 import {
+  type InstalledState,
   type LoadedManifest,
   type PayloadEntry,
   type PayloadFiles,
   type PayloadInstall,
   type PayloadDoctorResult,
+  type RetiredArtifact,
+  STANDALONE_OWNER,
   loadManifest,
   nameAt,
   resolvePayload as resolveSharedPayload,
@@ -12,6 +15,7 @@ import {
   runPayloadDoctor,
   type EmbeddedPayload,
 } from '@montflow/cli';
+import * as Selection from '../../modules/selection/index.js';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
 import manifestJson from '../../../payload.json' with { type: 'json' };
 
@@ -21,7 +25,8 @@ import manifestJson from '../../../payload.json' with { type: 'json' };
  * ships, and repair what it can.
  *
  * The manifest owns the skill list and the shared engine owns compare/install;
- * this module only names the package's roots and invocation.
+ * this module names the package's roots and invocation, and which standalone
+ * skills `mf skills sync` installed the config no longer selects.
  */
 
 /** The validated manifest this package ships. */
@@ -51,6 +56,10 @@ export interface DoctorResult {
   readonly status: PayloadDoctorResult['status'];
   readonly healthy: boolean;
   readonly skills: ReadonlyArray<PayloadInstall>;
+  /** Every shipped skill, then each skill doctor retires. */
+  readonly payloads: ReadonlyArray<PayloadInstall>;
+  /** Skills in `.agents/skills/` montflow did not install: reported, never touched. */
+  readonly user: ReadonlyArray<PayloadInstall>;
   readonly message: string;
 }
 
@@ -101,9 +110,52 @@ export const readPayload = (
 > => resolveSharedPayload(fs, path, path.dirname(shippedDir), entryOf(name), EMBEDDED_PAYLOAD);
 
 /**
+ * The standalone skills (lock owner `montflow`) the config deselects. An
+ * ejected skill is the repo's and is never retired.
+ * @param root - repo root that owns `.agents/skills/`
+ * @param installed - the config and lock doctor read
+ * @returns one retired artifact per deselected skill, with the key that ruled it out
+ */
+const deselectedSkills = (
+  root: string,
+  { config, lock }: InstalledState,
+): Effect.Effect<ReadonlyArray<RetiredArtifact>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const selection = config.skills ?? {};
+
+    const standalone = Object.entries(lock?.artifacts ?? {}).filter(
+      ([, entry]) => entry.package === STANDALONE_OWNER && entry.kind === 'skill',
+    );
+
+    const judged = yield* Effect.forEach(standalone, ([key]) =>
+      Effect.gen(function* () {
+        const name = path.basename(key);
+
+        if (Selection.isEjected(selection, name)) return [];
+
+        const markdown = yield* fs
+          .readFileString(path.join(root, key, 'SKILL.md'))
+          .pipe(Effect.orElseSucceed(() => undefined));
+
+        const verdict = Selection.verdictOf(selection, Selection.candidateOf(name, markdown));
+
+        return verdict === 'selected'
+          ? []
+          : [{ path: key, reason: Selection.DESELECTED_REASON[verdict] }];
+      }),
+    );
+
+    return judged.flat();
+  });
+
+/**
  * Check every shipped skill under `<root>/.agents/skills/` and, unless `check`
  * is set, rewrite the copies that are missing, stale, or holding a different
- * file set. Idempotent: a current skill is never rewritten.
+ * file set. Idempotent: a current skill is never rewritten. A standalone skill
+ * the config deselects is deleted unless it was edited, which keeps it with a
+ * warning.
  * @param root - repo root that owns `.agents/skills/`
  * @param options - set `check` to report without writing
  * @returns per-skill outcomes, the aggregate status, and a one-line message
@@ -115,6 +167,7 @@ export const runDoctor = (root: string, options: DoctorOptions = {}): Effect.Eff
     embedded: EMBEDDED_PAYLOAD,
     invocation: options.invocation ?? DEFAULT_DOCTOR_INVOCATION,
     subject: 'skills',
+    retire: (installed) => deselectedSkills(root, installed),
   });
 
 /**

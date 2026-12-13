@@ -119,7 +119,7 @@ Vitest.describe('extension store and doctor', () => {
         const checked = yield* runDoctor(root, { check: true });
         Vitest.expect(checked.healthy).toBe(false);
         Vitest.expect(
-          checked.installs.find((entry) => entry.kind === 'playbook' && entry.name === 'feature')
+          checked.payloads.find((entry) => entry.kind === 'playbook' && entry.name === 'feature')
             ?.status,
         ).toBe('stale');
         Vitest.expect((yield* runDoctor(root)).healthy).toBe(true);

@@ -283,6 +283,8 @@ Vitest.describe('Doctor.doctorGateMessage', () => {
           detail: 'missing .agents/@montflow/references',
         },
       ],
+      payloads: [],
+      user: [],
     });
 
     Vitest.expect(message.split('\n').length).toBe(2);

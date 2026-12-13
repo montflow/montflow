@@ -1,4 +1,15 @@
 import { Result, Schema } from 'effect';
+import {
+  BootstrapStepConfig,
+  CommandArgv,
+  EnvMap,
+  ExtendsValue,
+  IssueDomainConfig,
+  RepoWorkspace,
+  SlotConfig,
+  WorkspaceDomainConfig,
+  WorkspaceWorktreeConfig,
+} from '@montflow/cli';
 import type * as Roles from '../roles/index.js';
 
 /**
@@ -6,15 +17,13 @@ import type * as Roles from '../roles/index.js';
  *
  * Pure: no IO. Global personal defaults live at `~/.config/montflow/workspace.json`
  * (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`);
- * git-tracked repo config lives at `<root>/.agents/@montflow/mode/workspace.json`.
- * Repo fields merge over global defaults. Both files support `extends` pointing to
+ * git-tracked repo config is the `mode.workspace` key of `<root>/.agents/@montflow/config.json`.
+ * Repo fields merge over global defaults. Both support `extends` pointing to
  * built-in presets or another config file path, custom script overrides for any
  * slot, and `worktree` (`shell` + `bootstrap`) setup commands.
  */
 
 export const VERSION = 1;
-
-export const REPO_STORE_DIR = ['.agents', '@montflow', 'mode'] as const;
 
 export const GLOBAL_CONFIG_SUBDIR = ['montflow'] as const;
 
@@ -179,75 +188,21 @@ export const isBuiltinPreset = (value: string): value is BuiltinPreset =>
 // Config file schema
 // ---------------------------------------------------------------------------
 
-export const EnvMap = Schema.Record(Schema.String, Schema.String);
-
-export type EnvMap = typeof EnvMap.Type;
-
-export const SlotConfig = Schema.Struct({
-  script: Schema.NonEmptyString,
-  args: Schema.optional(Schema.Array(Schema.String)),
-  env: Schema.optional(EnvMap),
-});
-
-export type SlotConfig = typeof SlotConfig.Type;
-
-export const WorkspaceDomainConfig = Schema.Struct({
-  preset: Schema.optional(Schema.NonEmptyString),
-  name: Schema.optional(Schema.NonEmptyString),
-  label: Schema.optional(Schema.NonEmptyString),
-  open: Schema.optional(SlotConfig),
-  spawn: Schema.optional(SlotConfig),
-  close: Schema.optional(SlotConfig),
-  env: Schema.optional(EnvMap),
-});
-
-export type WorkspaceDomainConfig = typeof WorkspaceDomainConfig.Type;
-
-export const IssueDomainConfig = Schema.Struct({
-  preset: Schema.optional(Schema.NonEmptyString),
-  name: Schema.optional(Schema.NonEmptyString),
-  label: Schema.optional(Schema.NonEmptyString),
-  create: Schema.optional(SlotConfig),
-  view: Schema.optional(SlotConfig),
-  env: Schema.optional(EnvMap),
-});
-
-export type IssueDomainConfig = typeof IssueDomainConfig.Type;
-
-export const CommandArgv = Schema.NonEmptyArray(Schema.NonEmptyString);
-
-export type CommandArgv = typeof CommandArgv.Type;
-
-export const BootstrapStepConfig = Schema.Union([
+export {
+  BootstrapStepConfig,
   CommandArgv,
-  Schema.Struct({
-    name: Schema.optional(Schema.NonEmptyString),
-    cmd: CommandArgv,
-  }),
-]);
-
-export type BootstrapStepConfig = typeof BootstrapStepConfig.Type;
-
-export const WorktreeConfig = Schema.Struct({
-  shell: Schema.optional(CommandArgv),
-  bootstrap: Schema.optional(Schema.Array(BootstrapStepConfig)),
-});
-
-export type WorktreeConfig = typeof WorktreeConfig.Type;
-
-export const ExtendsValue = Schema.Union([
-  Schema.NonEmptyString,
-  Schema.Array(Schema.NonEmptyString),
-]);
-
-export type ExtendsValue = typeof ExtendsValue.Type;
+  EnvMap,
+  ExtendsValue,
+  IssueDomainConfig,
+  RepoWorkspace,
+  SlotConfig,
+  WorkspaceDomainConfig,
+  WorkspaceWorktreeConfig as WorktreeConfig,
+};
 
 export const WorkspaceConfigFile = Schema.Struct({
   version: Schema.Literal(VERSION),
-  extends: Schema.optional(ExtendsValue),
-  workspace: Schema.optional(WorkspaceDomainConfig),
-  issue: Schema.optional(IssueDomainConfig),
-  worktree: Schema.optional(WorktreeConfig),
+  ...RepoWorkspace.fields,
 });
 
 export type WorkspaceConfigFile = typeof WorkspaceConfigFile.Type;
@@ -331,6 +286,32 @@ export interface DecodedConfig {
 }
 
 /**
+ * One error per `preset` that names no built-in preset of its domain.
+ * @param config - decoded workspace config
+ * @param at - prefix of each finding's path, such as `<file>:`
+ */
+export const presetIssues = (config: RepoWorkspace, at: string): ReadonlyArray<Issue> => [
+  ...(config.workspace?.preset !== undefined && !isWorkspacePreset(config.workspace.preset)
+    ? [
+        errorIssue(
+          `${at}workspace.preset`,
+          `Unknown workspace preset '${config.workspace.preset}'.`,
+          `Use one of: ${WORKSPACE_PRESETS.join(', ')}.`,
+        ),
+      ]
+    : []),
+  ...(config.issue?.preset !== undefined && !isIssuePreset(config.issue.preset)
+    ? [
+        errorIssue(
+          `${at}issue.preset`,
+          `Unknown issue preset '${config.issue.preset}'.`,
+          `Use one of: ${ISSUE_PRESETS.join(', ')}.`,
+        ),
+      ]
+    : []),
+];
+
+/**
  * Decode raw JSON text for one `workspace.json` file with strict schema checks
  * (unknown fields rejected, all issues reported).
  * @param raw - file text
@@ -346,30 +327,9 @@ export const decode = (raw: string, sourceLabel = FILE): DecodedConfig => {
     return { file: undefined, issues: schemaIssues(result.failure.message, sourceLabel) };
   }
 
-  const file = result.success;
-  const issues: Array<Issue> = [];
+  const issues = presetIssues(result.success, `${sourceLabel}:`);
 
-  if (file.workspace?.preset !== undefined && !isWorkspacePreset(file.workspace.preset)) {
-    issues.push(
-      errorIssue(
-        `${sourceLabel}:workspace.preset`,
-        `Unknown workspace preset '${file.workspace.preset}'.`,
-        `Use one of: ${WORKSPACE_PRESETS.join(', ')}.`,
-      ),
-    );
-  }
-
-  if (file.issue?.preset !== undefined && !isIssuePreset(file.issue.preset)) {
-    issues.push(
-      errorIssue(
-        `${sourceLabel}:issue.preset`,
-        `Unknown issue preset '${file.issue.preset}'.`,
-        `Use one of: ${ISSUE_PRESETS.join(', ')}.`,
-      ),
-    );
-  }
-
-  return { file: errorCount(issues) === 0 ? file : undefined, issues };
+  return { file: issues.length === 0 ? result.success : undefined, issues };
 };
 
 const FromJsonPretty = Schema.fromJsonString(WorkspaceConfigFile, { space: 2 });
@@ -656,15 +616,15 @@ export const mergeConfig = (base: ResolvedConfig, override: ResolvedConfig): Res
 });
 
 /**
- * Convert a decoded file's own `workspace` and `issue` blocks into a
+ * Convert a decoded config's own `workspace` and `issue` blocks into a
  * `ResolvedConfig` fragment (resolving any domain-level `preset` first, then
  * applying custom scripts, names, labels, and env).
- * @param file - decoded file
+ * @param file - decoded config
  * @param source - file path or scope label
  * @param resolveScriptPath - turns a path-based script into an absolute path
  */
 export const resolveOwnConfig = (
-  file: WorkspaceConfigFile,
+  file: RepoWorkspace,
   source: string,
   resolveScriptPath: (script: string) => string | undefined,
 ): ResolvedConfig => {
@@ -814,15 +774,16 @@ export const haltMessage = (
     'Stop immediately and tell the user to set up the workspace configuration before continuing. Do not guess a backend or run terminal/tracker CLIs directly.',
     '',
     `Recommended next step: read the \`${SETUP_SKILL}\` skill to analyze this repository and walk the user through configuring:`,
-    `  - Repo config (git-tracked, project-specific): ${paths.repoPath}`,
+    `  - Repo config (git-tracked, project-specific): the mode.workspace key of ${paths.repoPath}`,
     `  - Global personal default (per developer): ${globalDisplay}`,
     '',
     'Available built-in presets:',
     `  - Workspace: ${WORKSPACE_PRESETS.join(', ')}`,
     `  - Issue tracker: ${ISSUE_PRESETS.join(', ')}`,
     '',
-    'Minimal example:',
-    '  { "version": 1, "extends": ["herdr-app", "github"] }',
+    'Minimal examples:',
+    '  Repo: { "mode": { "workspace": { "extends": ["herdr-app", "github"] } } }',
+    '  Personal: { "version": 1, "extends": ["herdr-app", "github"] }',
     '',
     `For custom provider scripts, also see the \`${AUTHORING_SKILL}\` skill, then verify with \`mf mode workspace verify\`.`,
   ].join('\n');

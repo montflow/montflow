@@ -37,7 +37,7 @@
       "--human"
     ],
     "exitCode": 1,
-    "stdout": "NAME  STATUS  DETAIL\n----  ------  ------\n0 rows\n",
+    "stdout": "KIND  NAME  STATUS  STATE  DETAIL  TARGET\n----  ----  ------  -----  ------  ------\n0 rows\n",
     "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
   },
   "count": {

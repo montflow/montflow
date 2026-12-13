@@ -1,19 +1,25 @@
 import { Data, Effect, FileSystem, Option, Path, Predicate, Schema, Stream } from 'effect';
 import { ChildProcess } from 'effect/process';
+import type { Mutable } from 'effect/Types';
+import {
+  CONFIG_FILE,
+  Config,
+  LOCK_FILE,
+  type RepoWorkspace,
+  SCHEMA_REF,
+  type SkillsConfig,
+  type WorktreeConfig,
+  readConfig,
+} from '../config/index.js';
 import { resolvePackageManifest } from '../loader/lazy-load.ts';
 import {
   buildInstallCommand,
   detectPackageManager,
   type CommandInvocation,
+  type PackageManager,
 } from '../packages/engines.ts';
 import { INSTALLABLE_DOMAINS, type DomainId } from '../registry/domains.ts';
 import { dependencies, type SetupChoices } from './options.ts';
-
-const WORKSPACE = '.agents/@montflow/mode/workspace.json';
-
-const ROLES = '.agents/@montflow/mode/roles.json';
-
-const WORKTREE = '.agents/@montflow/worktree.json';
 
 const REFERENCES = '.agents/@montflow/references';
 
@@ -27,11 +33,9 @@ const stores: Partial<Record<DomainId, string>> = {
   skills: '.agents/skills',
   profiles: '.agents/@montflow/profiles',
   prompts: '.agents/@montflow/prompts',
-  mode: WORKSPACE,
   principles: '.agents/@montflow/principles',
   playbooks: '.agents/@montflow/playbooks',
   references: REFERENCES,
-  worktree: WORKTREE,
   wiki: 'wiki',
 };
 
@@ -61,7 +65,7 @@ export type Step = Data.TaggedEnum<{
     readonly domain: DomainId;
     readonly args: ReadonlyArray<string>;
     readonly verify?: true;
-    readonly description?: string;
+    readonly description?: string | undefined;
   };
   write: {
     readonly file: string;
@@ -70,11 +74,14 @@ export type Step = Data.TaggedEnum<{
   };
   mkdir: { readonly file: string };
   link: { readonly file: string; readonly to: string };
+  warn: { readonly target: string; readonly detail: string };
 }>;
 
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
-const encodePretty = Schema.encodeSync(Schema.fromJsonString(Schema.Json, { space: 2 }));
+const encodeUnknown = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Json));
+
+const encodeConfig = Schema.encodeSync(Schema.fromJsonString(Config, { space: 2 }));
 
 export const Step = Data.taggedEnum<Step>();
 
@@ -92,6 +99,7 @@ const detailOf = Step.$match({
   },
   mkdir: ({ file }) => `Create ${file}`,
   link: ({ file, to }) => `${file} -> ${to}`,
+  warn: ({ detail }) => detail,
 });
 
 const targetOf = Step.$match({
@@ -100,12 +108,18 @@ const targetOf = Step.$match({
   link: ({ file }) => file,
   mkdir: ({ file }) => file,
   write: ({ file }) => file,
+  warn: ({ target }) => target,
 });
 
+/** A warning step reads `warning` whatever the run's status; it never fails. */
 export const stepRow = (step: Step, status: string): SetupRow => ({
-  phase: Step.$is('run')(step) && step.verify ? 'verify' : 'apply',
+  phase: Step.$is('warn')(step)
+    ? 'state'
+    : Step.$is('run')(step) && step.verify
+      ? 'verify'
+      : 'apply',
   target: targetOf(step),
-  status,
+  status: Step.$is('warn')(step) ? 'warning' : status,
   detail: detailOf(step),
 });
 
@@ -165,11 +179,27 @@ const readObject = (dir: string, file: string) =>
     return { before, value };
   });
 
-const appendUnique = (old: Schema.Json | undefined, values: ReadonlyArray<Schema.Json>) => [
-  ...new Map(
-    [...(Array.isArray(old) ? old : []), ...values].map((entry) => [encode(entry), entry]),
-  ).values(),
+const appendUnique = <A>(old: ReadonlyArray<A> | undefined, values: ReadonlyArray<A>) => [
+  ...new Map([...(old ?? []), ...values].map((entry) => [encodeUnknown(entry), entry])).values(),
 ];
+
+const FLAKE_MF = /writeShellScriptBin\s+"mf"|writeShellApplication\s*\{[^}]*name\s*=\s*"mf"/;
+
+/** The flake.nix warning: no mf command, so `mf` may resolve to a global install. */
+const flakeWarning = (pm: PackageManager) =>
+  [
+    'flake.nix exposes no mf command, so mf can run a global install instead of the version package.json pins.',
+    'Add this to the flake and put mf in the dev shell packages:',
+    '',
+    '  mf = pkgs.writeShellScriptBin "mf" \'\'',
+    '    repo_root="$(git rev-parse --show-toplevel)" || exit 1',
+    '    if [ ! -x "$repo_root/node_modules/.bin/mf" ]; then',
+    `      echo "mf is not installed in $repo_root. Run: ${pm} install" >&2`,
+    '      exit 1',
+    '    fi',
+    '    exec "$repo_root/node_modules/.bin/mf" "$@"',
+    "  '';",
+  ].join('\n');
 
 export const repoRoot = (dir: string) =>
   Effect.gen(function* () {
@@ -223,9 +253,8 @@ export const discover = (dir: string) =>
     const files = Object.entries({
       'agent instructions': 'AGENTS.md',
       'Claude Code': CLAUDE_LINK,
-      'Mode roles': ROLES,
-      'workspace and issue providers': WORKSPACE,
-      'worktree settings': WORKTREE,
+      'montflow config': CONFIG_FILE,
+      'montflow lock': LOCK_FILE,
       'package manifest': 'package.json',
     });
 
@@ -292,7 +321,48 @@ export const discover = (dir: string) =>
     };
   });
 
-export const planSetup = (dir: string, selection: SetupChoices) =>
+/**
+ * The repo's config with the selection's settings applied. Keys the selection
+ * does not set are kept as they are.
+ */
+const configWith = (current: Config, selection: SetupChoices): Config => {
+  const next: Mutable<Config> = { ...current };
+
+  if (selection.skillsInclude !== undefined || selection.skillsExclude !== undefined) {
+    const skills: Mutable<SkillsConfig> = { ...current.skills };
+
+    if (selection.skillsInclude !== undefined) skills.include = selection.skillsInclude;
+
+    if (selection.skillsExclude !== undefined) skills.exclude = selection.skillsExclude;
+    next.skills = skills;
+  }
+
+  if (selection.workspace !== undefined || selection.issue !== undefined) {
+    const workspace: Mutable<RepoWorkspace> = { ...current.mode?.workspace };
+
+    if (selection.workspace !== undefined)
+      workspace.workspace = { ...workspace.workspace, preset: selection.workspace };
+
+    if (selection.issue !== undefined)
+      workspace.issue = { ...workspace.issue, preset: selection.issue };
+    next.mode = { ...current.mode, workspace };
+  }
+
+  if (selection.worktreeCopy.length + selection.worktreeBootstrap.length > 0) {
+    const worktree: Mutable<WorktreeConfig> = { ...current.worktree };
+
+    if (selection.worktreeCopy.length > 0)
+      worktree.copy = appendUnique(worktree.copy, selection.worktreeCopy);
+
+    if (selection.worktreeBootstrap.length > 0)
+      worktree.setup = appendUnique(worktree.setup, selection.worktreeBootstrap);
+    next.worktree = worktree;
+  }
+
+  return next;
+};
+
+export const planSetup = (dir: string, selection: SetupChoices, version: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const steps: Array<Step> = [];
@@ -305,18 +375,30 @@ export const planSetup = (dir: string, selection: SetupChoices) =>
       steps.push(Step.run({ domain, args, verify: true }));
     };
 
-    const writeJson = (file: string, before: string | undefined, value: JsonObject) => {
-      const text = `${encodePretty(value)}\n`;
+    const flake = yield* readText(path.resolve(dir, 'flake.nix'));
 
-      if (text !== before) steps.push(Step.write({ file, before, text }));
-    };
+    if (flake !== undefined && !FLAKE_MF.test(flake))
+      steps.push(Step.warn({ target: 'flake.nix', detail: flakeWarning(selection.pm) }));
 
     const domains = INSTALLABLE_DOMAINS.filter((spec) => selection.domains.includes(spec.id));
     const { value: project } = yield* readObject(dir, 'package.json');
     const declared = { ...asObject(project.dependencies), ...asObject(project.devDependencies) };
     const packages = [CLI_PACKAGE, ...domains.map((spec) => spec.packageName)];
+    const pinCli = !(CLI_PACKAGE in declared);
+    const pending = domains.map((spec) => spec.packageName).filter((name) => !(name in declared));
 
-    const pending = packages.filter((name) => !(name in declared));
+    if (pinCli) {
+      const [add, dev] = selection.pm === 'bun' ? ['add', '-d'] : ['install', '-D'];
+      steps.push(
+        Step.install({
+          invocation: {
+            command: selection.pm,
+            cwd: dir,
+            args: [add, dev, `${CLI_PACKAGE}@${version}`, '--ignore-scripts'],
+          },
+        }),
+      );
+    }
 
     if (pending.length > 0) {
       const invocation = buildInstallCommand(selection.pm, 'local', pending, dir);
@@ -325,7 +407,9 @@ export const planSetup = (dir: string, selection: SetupChoices) =>
           invocation: { ...invocation, args: [...invocation.args, '--ignore-scripts'] },
         }),
       );
-    } else {
+    }
+
+    if (!pinCli && pending.length === 0) {
       const missing = yield* Effect.findFirst(packages, (name) =>
         resolvePackageManifest(path.resolve(dir, 'package.json'), name).pipe(
           Effect.map((installed) => installed === undefined),
@@ -353,14 +437,32 @@ export const planSetup = (dir: string, selection: SetupChoices) =>
       );
     }
 
+    const config = yield* readConfig(dir).pipe(Effect.mapError((error) => error.message));
+    const configBefore = yield* readText(path.resolve(dir, CONFIG_FILE));
+    const configText = `${encodeConfig({ ...configWith(config, selection), $schema: SCHEMA_REF })}\n`;
+
+    // Before the doctors, which read the skills selection from it.
+    if (configText !== configBefore)
+      steps.push(Step.write({ file: CONFIG_FILE, before: configBefore, text: configText }));
+
     if (selection.domains.includes('prompts')) {
       const file = '.agents/@montflow/prompts';
 
       if ((yield* info(path.resolve(dir, file))) === undefined) steps.push(Step.mkdir({ file }));
     }
 
-    for (const { id } of domains) {
-      if (['skills', 'prompts', 'profiles', 'references', 'mode'].includes(id)) apply(id, 'doctor');
+    const doctors = domains.filter(({ id }) =>
+      ['skills', 'prompts', 'profiles', 'references', 'mode'].includes(id),
+    );
+
+    for (const [index, { id }] of doctors.entries()) {
+      steps.push(
+        Step.run({
+          domain: id,
+          args: ['doctor'],
+          description: index === 0 ? `mf ${id} doctor (writes ${LOCK_FILE})` : undefined,
+        }),
+      );
     }
 
     if (selection.skillsSource !== undefined)
@@ -368,19 +470,6 @@ export const planSetup = (dir: string, selection: SetupChoices) =>
 
     for (const [role, seats] of selection.roles)
       apply('mode', 'roles', 'set', role, ...seats.flatMap((seat) => ['--seat', seat]));
-
-    if (selection.workspace !== undefined || selection.issue !== undefined) {
-      const { before, value } = yield* readObject(dir, WORKSPACE);
-      const next = { ...value };
-      next.version ??= 1;
-
-      if (selection.workspace !== undefined)
-        next.workspace = { ...asObject(value.workspace), preset: selection.workspace };
-
-      if (selection.issue !== undefined)
-        next.issue = { ...asObject(value.issue), preset: selection.issue };
-      writeJson(WORKSPACE, before, next);
-    }
 
     if (selection.reference !== undefined) {
       apply(
@@ -397,18 +486,6 @@ export const planSetup = (dir: string, selection: SetupChoices) =>
     if (selection.syncReferences) apply('references', 'sync', '--all');
 
     if (selection.domains.includes('worktree')) {
-      if (selection.worktreeCopy.length + selection.worktreeBootstrap.length > 0) {
-        const { before, value } = yield* readObject(dir, WORKTREE);
-        const next = { ...value };
-
-        if (selection.worktreeCopy.length > 0)
-          next.copy = appendUnique(value.copy, selection.worktreeCopy);
-
-        if (selection.worktreeBootstrap.length > 0)
-          next.setup = appendUnique(value.setup, selection.worktreeBootstrap);
-        writeJson(WORKTREE, before, next);
-      }
-
       const postinstall = asObject(project.scripts).postinstall;
 
       if (postinstall !== undefined && !Predicate.isString(postinstall)) {

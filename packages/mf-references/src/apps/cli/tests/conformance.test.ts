@@ -65,7 +65,8 @@ Vitest.afterAll(() =>
 Vitest.describe('mf references output contract', () => {
   Vitest.it('doctor --check conforms on a repaired workspace', async () => {
     await prepare('doctor', (root) => Engines.doctor(root, { invocation: 'mf references' }));
-    await run('doctor', ['doctor', '--check']);
+    // `target` and `source` are absolute: doctor resolves `--dir` against the working directory.
+    await run('doctor', ['doctor', '--check', '--fields', 'check,status,detail,kind,name,state']);
   });
 
   Vitest.it('list conforms', async () => {

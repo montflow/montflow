@@ -9,7 +9,7 @@
       "node_modules/.cache/mf-skills-conformance/doctor-status-ok"
     ],
     "exitCode": 0,
-    "stdout": "name=mf-skills-create status=ok detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-create\nname=mf-skills-modify status=ok detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-modify\nname=mf-skills-sync status=ok detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-sync\n",
+    "stdout": "kind=skill name=mf-skills-create status=ok state=managed detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-create\nkind=skill name=mf-skills-modify status=ok state=managed detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-modify\nkind=skill name=mf-skills-sync status=ok state=managed detail=\"up to date\" target=node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-sync\n",
     "stderr": ""
   },
   "json": {
@@ -23,7 +23,7 @@
       "--json"
     ],
     "exitCode": 0,
-    "stdout": "[{\"name\":\"mf-skills-create\",\"status\":\"ok\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-create\"},{\"name\":\"mf-skills-modify\",\"status\":\"ok\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-modify\"},{\"name\":\"mf-skills-sync\",\"status\":\"ok\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-sync\"}]\n",
+    "stdout": "[{\"kind\":\"skill\",\"name\":\"mf-skills-create\",\"status\":\"ok\",\"state\":\"managed\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-create\"},{\"kind\":\"skill\",\"name\":\"mf-skills-modify\",\"status\":\"ok\",\"state\":\"managed\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-modify\"},{\"kind\":\"skill\",\"name\":\"mf-skills-sync\",\"status\":\"ok\",\"state\":\"managed\",\"detail\":\"up to date\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor-status-ok/.agents/skills/mf-skills-sync\"}]\n",
     "stderr": ""
   },
   "count": {

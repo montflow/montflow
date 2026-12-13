@@ -1,6 +1,5 @@
 import { defineOutput, type Row } from '@montflow/cli';
 import type { Skill } from '../../modules/index.js';
-import type * as Doctor from '../doctor/index.js';
 import type * as Sync from '../sync/index.js';
 import type { VerifyReport } from './engines.apps.module.js';
 
@@ -29,23 +28,15 @@ export const VERIFY_OUTPUT = defineOutput({
   message: { type: 'string', description: 'What is wrong.' },
 });
 
-/** `doctor`: one record per shipped skill. */
-export const DOCTOR_OUTPUT = defineOutput({
-  name: { type: 'string', description: 'Shipped skill name.' },
-  status: {
-    type: 'string',
-    description: 'ok, missing, stale, mismatched, blocked, present, installed, or repaired.',
-  },
-  detail: { type: 'string', description: 'What differed or what doctor did.' },
-  target: { type: 'string', description: 'Where the skill lives in the workspace.' },
-  source: { type: 'string', description: 'Where the payload came from.', verbose: true },
-});
-
 /** `sync`: one record per skill in the source store. */
 export const SYNC_OUTPUT = defineOutput({
   name: { type: 'string', description: 'Skill directory name.' },
   outcome: { type: 'string', description: 'added, updated, unchanged, or skipped.' },
-  reason: { type: 'string', description: 'Why a skill was skipped; empty otherwise.' },
+  reason: {
+    type: 'string',
+    description:
+      'Why a skill was skipped (internal, cli-owned, ejected, excluded, not-included, diverged); empty otherwise.',
+  },
   files: {
     type: 'string',
     description: 'Comma-separated file:outcome pairs.',
@@ -83,15 +74,6 @@ export const verifyRows = (report: VerifyReport): ReadonlyArray<Row<typeof VERIF
       message: issue.message,
     })),
   );
-
-export const doctorRows = (result: Doctor.DoctorResult): ReadonlyArray<Row<typeof DOCTOR_OUTPUT>> =>
-  result.skills.map((skill) => ({
-    name: skill.name,
-    status: skill.status,
-    detail: skill.detail ?? '',
-    target: skill.target,
-    source: skill.source,
-  }));
 
 export const syncRows = (result: Sync.SyncResult): ReadonlyArray<Row<typeof SYNC_OUTPUT>> =>
   result.skills.map((skill) => ({

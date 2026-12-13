@@ -1,56 +1,71 @@
 {
   "agent": {
-    "args": ["doctor", "--check", "--dir", "node_modules/.cache/mf-references-conformance/doctor"],
+    "args": [
+      "doctor",
+      "--check",
+      "--fields",
+      "check,status,detail,kind,name,state",
+      "--dir",
+      "node_modules/.cache/mf-references-conformance/doctor"
+    ],
     "exitCode": 0,
-    "stdout": "check=store-root status=ok detail=\"present .agents/@montflow/references\"\ncheck=registry status=ok detail=\"issues=0\"\ncheck=gitignore status=ok detail=\"present .agents/@montflow/references/*/source\"\ncheck=skills-installed status=ok detail=\"installed=2 origin=package\"\ncheck=skills-current status=ok detail=\"skills=2 origin=package\"\ncheck=retired-skills status=ok detail=none\n",
+    "stdout": "check=store-root status=ok detail=\"present .agents/@montflow/references\" kind=\"\" name=\"\" state=\"\"\ncheck=registry status=ok detail=\"issues=0\" kind=\"\" name=\"\" state=\"\"\ncheck=gitignore status=ok detail=\"present .agents/@montflow/references/*/source\" kind=\"\" name=\"\" state=\"\"\ncheck=skills-installed status=ok detail=\"installed=2 origin=package\" kind=\"\" name=\"\" state=\"\"\ncheck=skills-current status=ok detail=\"skills=2 origin=package\" kind=\"\" name=\"\" state=\"\"\ncheck=retired-skills status=ok detail=none kind=\"\" name=\"\" state=\"\"\ncheck=artifact status=ok detail=\"up to date\" kind=skill name=mf-references-add state=managed\ncheck=artifact status=ok detail=\"up to date\" kind=skill name=mf-references-find state=managed\n",
     "stderr": ""
   },
   "verbose": {
     "args": [
       "doctor",
       "--check",
+      "--fields",
+      "check,status,detail,kind,name,state",
       "--dir",
       "node_modules/.cache/mf-references-conformance/doctor",
       "--verbose"
     ],
     "exitCode": 0,
-    "stdout": "check=store-root status=ok detail=\"present .agents/@montflow/references\"\ncheck=registry status=ok detail=\"issues=0\"\ncheck=gitignore status=ok detail=\"present .agents/@montflow/references/*/source\"\ncheck=skills-installed status=ok detail=\"installed=2 origin=package\"\ncheck=skills-current status=ok detail=\"skills=2 origin=package\"\ncheck=retired-skills status=ok detail=none\n",
+    "stdout": "check=store-root status=ok detail=\"present .agents/@montflow/references\" kind=\"\" name=\"\" state=\"\"\ncheck=registry status=ok detail=\"issues=0\" kind=\"\" name=\"\" state=\"\"\ncheck=gitignore status=ok detail=\"present .agents/@montflow/references/*/source\" kind=\"\" name=\"\" state=\"\"\ncheck=skills-installed status=ok detail=\"installed=2 origin=package\" kind=\"\" name=\"\" state=\"\"\ncheck=skills-current status=ok detail=\"skills=2 origin=package\" kind=\"\" name=\"\" state=\"\"\ncheck=retired-skills status=ok detail=none kind=\"\" name=\"\" state=\"\"\ncheck=artifact status=ok detail=\"up to date\" kind=skill name=mf-references-add state=managed\ncheck=artifact status=ok detail=\"up to date\" kind=skill name=mf-references-find state=managed\n",
     "stderr": ""
   },
   "json": {
     "args": [
       "doctor",
       "--check",
+      "--fields",
+      "check,status,detail,kind,name,state",
       "--dir",
       "node_modules/.cache/mf-references-conformance/doctor",
       "--json"
     ],
     "exitCode": 0,
-    "stdout": "[{\"check\":\"store-root\",\"status\":\"ok\",\"detail\":\"present .agents/@montflow/references\"},{\"check\":\"registry\",\"status\":\"ok\",\"detail\":\"issues=0\"},{\"check\":\"gitignore\",\"status\":\"ok\",\"detail\":\"present .agents/@montflow/references/*/source\"},{\"check\":\"skills-installed\",\"status\":\"ok\",\"detail\":\"installed=2 origin=package\"},{\"check\":\"skills-current\",\"status\":\"ok\",\"detail\":\"skills=2 origin=package\"},{\"check\":\"retired-skills\",\"status\":\"ok\",\"detail\":\"none\"}]\n",
+    "stdout": "[{\"check\":\"store-root\",\"status\":\"ok\",\"detail\":\"present .agents/@montflow/references\",\"kind\":\"\",\"name\":\"\",\"state\":\"\"},{\"check\":\"registry\",\"status\":\"ok\",\"detail\":\"issues=0\",\"kind\":\"\",\"name\":\"\",\"state\":\"\"},{\"check\":\"gitignore\",\"status\":\"ok\",\"detail\":\"present .agents/@montflow/references/*/source\",\"kind\":\"\",\"name\":\"\",\"state\":\"\"},{\"check\":\"skills-installed\",\"status\":\"ok\",\"detail\":\"installed=2 origin=package\",\"kind\":\"\",\"name\":\"\",\"state\":\"\"},{\"check\":\"skills-current\",\"status\":\"ok\",\"detail\":\"skills=2 origin=package\",\"kind\":\"\",\"name\":\"\",\"state\":\"\"},{\"check\":\"retired-skills\",\"status\":\"ok\",\"detail\":\"none\",\"kind\":\"\",\"name\":\"\",\"state\":\"\"},{\"check\":\"artifact\",\"status\":\"ok\",\"detail\":\"up to date\",\"kind\":\"skill\",\"name\":\"mf-references-add\",\"state\":\"managed\"},{\"check\":\"artifact\",\"status\":\"ok\",\"detail\":\"up to date\",\"kind\":\"skill\",\"name\":\"mf-references-find\",\"state\":\"managed\"}]\n",
     "stderr": ""
   },
   "human": {
     "args": [
       "doctor",
       "--check",
+      "--fields",
+      "check,status,detail,kind,name,state",
       "--dir",
       "node_modules/.cache/mf-references-conformance/doctor",
       "--human"
     ],
     "exitCode": 0,
-    "stdout": "CHECK             STATUS  DETAIL\n----------------  ------  ---------------------------------------------\nstore-root        ok      present .agents/@montflow/references\nregistry          ok      issues=0\ngitignore         ok      present .agents/@montflow/references/*/source\nskills-installed  ok      installed=2 origin=package\nskills-current    ok      skills=2 origin=package\nretired-skills    ok      none\n6 rows\n",
+    "stdout": "CHECK             STATUS  DETAIL              KIND   NAME                STATE\n----------------  ------  ------------------  -----  ------------------  -------\nstore-root        ok      present .agents/@…\nregistry          ok      issues=0\ngitignore         ok      present .agents/@…\nskills-installed  ok      installed=2 origi…\nskills-current    ok      skills=2 origin=p…\nretired-skills    ok      none\nartifact          ok      up to date          skill  mf-references-add   managed\nartifact          ok      up to date          skill  mf-references-find  managed\n8 rows\n",
     "stderr": ""
   },
   "count": {
     "args": [
       "doctor",
       "--check",
+      "--fields",
+      "check,status,detail,kind,name,state",
       "--dir",
       "node_modules/.cache/mf-references-conformance/doctor",
       "--count"
     ],
     "exitCode": 0,
-    "stdout": "6\n",
+    "stdout": "8\n",
     "stderr": ""
   }
 }

@@ -49,6 +49,9 @@ const freshRoot = (label: string, prompts: ReadonlyArray<{ readonly name: string
 
 const snapshot = (name: string): string => `${import.meta.dirname}/snapshots/${name}.json`;
 
+/** `--verbose` adds doctor's `source`, the absolute payload path on this machine. */
+const DOCTOR_MODES = ['agent', 'json', 'human', 'count'] as const;
+
 const command = Cli.makeCommand();
 
 Vitest.describe('mf prompts conformance', () => {
@@ -60,6 +63,7 @@ Vitest.describe('mf prompts conformance', () => {
       args: ['doctor', '--check', '--dir', root],
       snapshot: snapshot('doctor'),
       program: 'mf prompts',
+      modes: DOCTOR_MODES,
     });
   });
 
@@ -137,6 +141,7 @@ Vitest.describe('mf prompts conformance', () => {
       args: ['doctor', '--check', '--status', 'missing', '--dir', root],
       snapshot: snapshot('doctor-status'),
       program: 'mf prompts',
+      modes: DOCTOR_MODES,
     });
   });
 
@@ -170,6 +175,7 @@ Vitest.describe('mf prompts conformance', () => {
       args: ['doctor', '--check', '--name', 'mf-prompts-c*', '--dir', root],
       snapshot: snapshot('doctor-name'),
       program: 'mf prompts',
+      modes: DOCTOR_MODES,
     });
   });
 

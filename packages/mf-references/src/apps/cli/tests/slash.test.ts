@@ -297,7 +297,8 @@ Vitest.describe('/mf-references run', () => {
       Vitest.expect(output).toContain(
         'check=store-root status=failed detail="missing .agents/@montflow/references"',
       );
-      Vitest.expect(output.split('\n').filter((line) => line.startsWith('check='))).toHaveLength(6);
+      const checks = output.split('\n').filter((line) => line.startsWith('check='));
+      Vitest.expect(checks.filter((line) => !line.startsWith('check=artifact'))).toHaveLength(6);
 
       const after: Array<string> = [];
 

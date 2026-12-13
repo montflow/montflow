@@ -21,7 +21,7 @@ const SNATCH_OUTPUT = defineOutput({
 });
 
 const CHECK_OUTPUT = defineOutput({
-  check: { type: 'string', description: 'postinstall or worktree.json.' },
+  check: { type: 'string', description: 'postinstall or config.' },
   status: { type: 'string', description: 'ok, missing, invalid, or fixed.' },
   target: { type: 'string', description: 'The file the check reads or repairs.' },
   detail: { type: 'string', description: 'What is wrong, or what to add.' },
@@ -62,7 +62,7 @@ export const makeCommand = () => {
     'snatch',
     {
       description:
-        'Hydrate this worktree from the main one: copy git-ignored local config (the built-in mode roles and workspace files plus any declared in .agents/@montflow/worktree.json), run direnv allow and the declared setup steps, and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree.',
+        'Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree.',
       output: SNATCH_OUTPUT,
       config: { dir: dirFlag },
     },
@@ -85,7 +85,7 @@ export const makeCommand = () => {
     'verify',
     {
       description:
-        'Check that the root postinstall runs mf worktree snatch and that the committed worktree.json is valid. Read-only. Non-zero on any missing or invalid check.',
+        'Check that the root postinstall runs mf worktree snatch and that the worktree key of .agents/@montflow/config.json is valid. Read-only. Non-zero on any missing or invalid check.',
       output: CHECK_OUTPUT,
       config: { dir: dirFlag },
     },
@@ -130,7 +130,7 @@ export const makeCommand = () => {
     'worktree',
     {
       description:
-        'Hydrate git worktrees: copy git-ignored local config from the main worktree and bootstrap the environment, wired through the root postinstall.',
+        'Hydrate git worktrees: copy git-ignored local files from the main worktree and bootstrap the environment, wired through the root postinstall.',
       output: USAGE_OUTPUT,
       config: {},
     },

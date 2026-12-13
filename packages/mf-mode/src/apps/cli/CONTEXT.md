@@ -7,7 +7,7 @@ checks roles and workspace configuration.
 ## Belongs here
 
 - `engines.apps.module.ts` — every decision: the current harness, the loaded
-  and verified file, the resolution, the dispatch plan. Structured in, data
+  and verified roles, the resolution, the dispatch plan. Structured in, data
   out, failures as a displayable string naming the fix
 - `records.apps.module.ts` — each command's output schema (`defineOutput`) and
   pure `data -> rows` builders; `respond` from `@montflow/cli` prints them as
@@ -20,7 +20,7 @@ checks roles and workspace configuration.
   shipped instructions.
 - **Never guess the harness.** No `--harness`, no `MF_MODE_HARNESS`, and not
   exactly one harness's markers is a refusal.
-- **Nothing resolves from a file with errors.** `resolve`, `show`, `set` and
+- **Nothing resolves from roles with errors.** `resolve`, `show`, `set` and
   `dispatch` refuse and point at `roles verify`.
 - **`dispatch` never runs a native or dropped seat.** It refuses and says what
   to do instead.

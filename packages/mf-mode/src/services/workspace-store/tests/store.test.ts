@@ -1,10 +1,9 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect, Layer, Path, Schema } from 'effect';
+import { CONFIG_FILE } from '@montflow/cli';
+import { Effect, Layer, Path } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import { WorkspaceStore } from '../index.js';
-
-const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
 
 const StoreLayer = WorkspaceStore.Default.pipe(Layer.provideMerge(NodeServices.layer));
 
@@ -29,30 +28,23 @@ Vitest.describe('WorkspaceStore', () => {
     }).pipe(Effect.provide(StoreLayer)),
   );
 
-  Vitest.it.effect('writes git-tracked repo config without git-ignoring it and reads it back', () =>
+  Vitest.it.effect('reads the repo config from the mode.workspace key of config.json', () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: 'mf-mode-ws-store-' });
-
       const store = yield* WorkspaceStore.WorkspaceStore;
-      const before = yield* store.readFile(store.repoFileOf(root));
-      Vitest.expect(before.exists).toBe(false);
 
-      yield* store.writeRepo(root, { version: 1, extends: ['herdr-app', 'github'] });
-      Vitest.expect(yield* fs.exists(path.join(root, '.agents/@montflow/mode/.gitignore'))).toBe(
-        false,
+      Vitest.expect(store.repoFileOf(root)).toBe(path.join(root, CONFIG_FILE));
+      Vitest.expect(yield* store.readRepo(root)).toBeUndefined();
+
+      yield* fs.makeDirectory(path.dirname(store.repoFileOf(root)), { recursive: true });
+      yield* fs.writeFileString(
+        store.repoFileOf(root),
+        '{ "mode": { "workspace": { "extends": ["herdr-app", "github"] } } }',
       );
 
-      const after = yield* store.readFile(store.repoFileOf(root));
-      Vitest.expect(after.exists).toBe(true);
-
-      if (after.exists) {
-        Vitest.expect(fromJson(after.raw)).toEqual({
-          version: 1,
-          extends: ['herdr-app', 'github'],
-        });
-      }
-    }).pipe(Effect.provide(StoreLayer)),
+      Vitest.expect(yield* store.readRepo(root)).toEqual({ extends: ['herdr-app', 'github'] });
+    }).pipe(Effect.scoped, Effect.provide(StoreLayer)),
   );
 });

@@ -1,5 +1,7 @@
 export * from './modules/index.js';
 
+export * from './config/index.js';
+
 export * from './registry/domains.ts';
 
 export * from './loader/lazy-load.ts';

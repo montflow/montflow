@@ -40,7 +40,10 @@ export const DEFAULT_DOCTOR_INVOCATION = 'mf mode doctor';
 export interface DoctorResult {
   readonly status: PayloadDoctorResult['status'];
   readonly healthy: boolean;
-  readonly installs: ReadonlyArray<PayloadInstall>;
+  /** Every shipped artifact, then each one the package no longer ships. */
+  readonly payloads: ReadonlyArray<PayloadInstall>;
+  /** Artifacts in the stores montflow did not install: reported, never touched. */
+  readonly user: ReadonlyArray<PayloadInstall>;
   readonly message: string;
 }
 
@@ -65,11 +68,4 @@ export const runDoctor = (root: string, options: DoctorOptions = {}): Effect.Eff
     embedded: EMBEDDED_PAYLOAD,
     invocation: options.invocation ?? DEFAULT_DOCTOR_INVOCATION,
     subject: 'mf-mode skills, profiles, principles and playbooks',
-  }).pipe(
-    Effect.map((result) => ({
-      status: result.status,
-      healthy: result.healthy,
-      installs: result.payloads,
-      message: result.message,
-    })),
-  );
+  });

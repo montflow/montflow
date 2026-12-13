@@ -28,13 +28,24 @@ Paste this prompt into your coding agent from the repository root.
 Set up Montflow in this Git repository. Use npx --yes @montflow/cli setup
 or bunx @montflow/cli setup as the launcher for every step below.
 
+0. Check whether Montflow 0.x is installed. It is if any of these exist:
+   .agents/@montflow/mode/workspace.json, .agents/@montflow/mode/roles.json,
+   .agents/@montflow/worktree.json, or an @montflow/cli dependency older
+   than 1.0.0 in package.json. If it is, follow every step in
+   https://github.com/montflow/montflow#upgrading-to-10 before you continue.
+   If Montflow 1.0 or later is installed, keep .agents/@montflow/config.json
+   and continue with step 1.
 1. Run the launcher with --help and with --list --json. Use the results to
    identify available domains, prerequisites, and existing configuration.
 2. Ask me which domains and optional settings I want. Preserve my existing
    configuration unless I request a change. Include choices for AGENTS.md
-   and the Claude Code skills link where relevant.
+   and the Claude Code skills link where relevant. If you sync standalone
+   skills and .agents/@montflow/config.json has no "skills" key, list the
+   skill groups that exist and ask me which groups to leave out. Pass my
+   answer as --skills-exclude group:<name>,group:<name>.
 3. Run --plan --domains <comma-separated domains> --json with the agreed
    flags. Show me the plan, including dependencies and changes to repo files.
+   Report every warning record, such as a flake.nix without an mf command.
 4. Apply the same choices with --apply in place of --plan, keeping --json.
    Use the returned records to report any failed steps and the verification
    results. Show git status after setup and leave the changes for review.
@@ -57,12 +68,92 @@ Use `--agents-md` to append Montflow instructions to `AGENTS.md`. Use
 packages without running lifecycle scripts. The worktree hook runs on future
 installs that enable those scripts.
 
+Use `--skills-include` and `--skills-exclude` to choose the standalone skills
+that `--skills-source` syncs. Each takes a comma-separated list of skill names,
+globs such as `mf-typescript-*`, and `group:<name>` selectors that match the
+`groups:` frontmatter of a skill. For example, `--skills-exclude group:effect`
+leaves out every Effect skill. Setup writes the selection to the `skills` key
+of `config.json`. A later run without these flags keeps that key.
+
+Setup adds `@montflow/cli` to the `devDependencies` of the root `package.json`
+when no dependency names it. The repository then runs the `mf` version that it
+pins. A global `mf` started inside the repository runs the local
+`node_modules/@montflow/cli` instead. If the repository has a `flake.nix`
+without an `mf` command, setup prints a warning with a snippet to paste.
+
+### Configuration and lock files
+
+Setup and the CLI keep two files under `.agents/@montflow/`. Commit both.
+
+| File | Written by | Holds |
+| --- | --- | --- |
+| `config.json` | You, `mf setup`, and `mf … set` commands | One key for each domain: `skills` (`include`, `exclude`, `eject`), `mode` (`roles`, `workspace`), `worktree` (`copy`, `setup`). |
+| `lock.json` | `doctor` and `mf skills sync` only | The version that wrote the installed artifacts, and the owner and hash of each one. |
+
+`config.json` never repeats what `package.json` says. The Montflow version and
+the installed domain packages come from `package.json` and its lockfile. Its
+`$schema` points into `node_modules/@montflow/cli`, so editor completion
+matches the installed version. An unknown key is an error. A key for a domain
+package that is not installed is a warning that names the install command.
+
+`doctor` reports one state for each installed artifact:
+
+- `managed`: the artifact matches its hash in the lock.
+- `edited`: the artifact differs from the lock. Repair overwrites it, unless
+  its name is in `skills.eject`.
+- `orphan`: the lock lists the artifact, but no installed package ships it.
+  Repair deletes it if it is unedited.
+- `user`: the lock does not list the artifact. `doctor` never touches it.
+
+Your personal workspace provider settings stay in
+`~/.config/montflow/workspace.json`.
+
 ### Update or repair
 
 Update `@montflow/cli` and the selected `@montflow/*` dependencies with the
 repository's package manager. Rerun setup with the same choices to repair and
 verify the stores, or select more domains to add them. Setup preserves
 user-owned artifacts and repairs files owned by the installed packages.
+
+## Upgrading to 1.0
+
+Montflow 1.0 moves every repository setting into
+`.agents/@montflow/config.json` and records installed artifacts in
+`.agents/@montflow/lock.json`. Montflow 1.0 stops with an error that links
+here while an old configuration file exists. There is no migration command.
+Do these steps in a repository that runs Montflow 0.x, then run setup.
+
+1. If `.agents/@montflow/config.json` does not exist, create it with this
+   content. If it exists, keep it and add the keys from the next steps.
+
+   ```json
+   {
+   	"$schema": "../../node_modules/@montflow/cli/config.schema.json"
+   }
+   ```
+
+2. If `.agents/@montflow/mode/workspace.json` exists, copy its contents
+   into `config.json` as `mode.workspace`. Leave out its `version` field.
+   Relative `extends` and `script` paths now resolve from
+   `.agents/@montflow/`, not from `.agents/@montflow/mode/`. Update each one.
+3. If `.agents/@montflow/mode/roles.json` exists, copy the value of its
+   `roles` field into `config.json` as `mode.roles`.
+4. If `.agents/@montflow/worktree.json` exists, copy its contents into
+   `config.json` as `worktree`.
+5. Delete the three old files. Delete
+   `.agents/@montflow/mode/.gitignore` if it only ignores `roles.json`.
+6. Delete the copies that Montflow installed. Each installed
+   `node_modules/@montflow/<domain>/payload.json` lists them as `target`
+   paths. Also delete the standalone skills that `mf skills sync` copied,
+   unless you edited them. The first 1.0 `doctor` then builds `lock.json`
+   from a clean store.
+7. Keep your own skills in `.agents/skills/`. Keep the repository-owned
+   `.agents/@montflow/playbooks/extensions/` and
+   `.agents/@montflow/principles/extensions/` stores.
+8. Update `@montflow/cli` and every `@montflow/*` dependency in the root
+   `package.json` to `^1.0.0`, then install with the package manager of the
+   repository.
+9. Rerun setup with the same choices. Commit `config.json` and `lock.json`.
 
 ## Standalone and CLI-owned artifacts
 
@@ -126,7 +217,7 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | `mf references` | `.agents/@montflow/references` | `doctor`, `list`, `show`, `verify`, `add`, `update`, `sync`, `status`, `remove` |
 | `mf principles` | `.agents/@montflow/principles`, `.agents/@montflow/principles/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
 | `mf playbooks` | `.agents/@montflow/playbooks`, `.agents/@montflow/playbooks/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
-| `mf mode` | `.agents/@montflow/mode/roles.json` (per user, git-ignored), `.agents/@montflow/mode/workspace.json` | `doctor`, `verify`, `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `workspace` (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), `issue` (`create`, `view`, `resolve`), `dispatch`, `report`, `pr` (`template`, `check`) |
+| `mf mode` | `.agents/@montflow/config.json` (`mode.roles`, `mode.workspace`) | `doctor`, `verify`, `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `workspace` (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), `issue` (`create`, `view`, `resolve`), `dispatch`, `report`, `pr` (`template`, `check`) |
 
 Print top-level or domain usage with `mf --help` or `mf <domain> --help`.
 From the Montflow repository root, run `bun run --cwd apps/cli cli <domain> --help`.
