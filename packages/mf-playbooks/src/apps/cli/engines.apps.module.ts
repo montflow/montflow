@@ -1,4 +1,11 @@
-import { matchesGlob } from '@montflow/cli';
+import type * as Traits from '@montflow/traits';
+import {
+  type LoaderServices,
+  matchesGlob,
+  Packages,
+  resolveDomain,
+  resolveDomainPackage,
+} from '@montflow/cli';
 import { Effect } from 'effect';
 import * as Extension from '../../modules/extension/index.js';
 import * as Playbook from '../../modules/playbook/index.js';
@@ -149,7 +156,7 @@ export interface ShowOptions {
 /**
  * Read one or more playbooks (comma-separated slugs), stripping YAML
  * frontmatter and appending one required-context footer for the whole
- * `playbooks:` tree: principles and skills from every node, every
+ * `playbooks:` tree: principles, optional traits, and skills from every node, every
  * descendant, and any cycle as a warning.
  * @param root - workspace root
  * @param namesInput - single slug or comma-separated slugs
@@ -223,11 +230,27 @@ const verifyExtension = (
   return { valid: !issues.some(Playbook.isError), issues };
 };
 
+const hasTraits = (markdown: string) => Playbook.playbookRefsOf(markdown, 'traits').length > 0;
+
+const installedTraits = Effect.fn('installedTraits')(function* (root: string) {
+  const spec = resolveDomain('traits');
+
+  if (spec === undefined || !(yield* Packages.defaultDomainProbe(spec, root)).installed) {
+    return undefined;
+  }
+
+  const traits = yield* resolveDomainPackage<typeof Traits>(spec.packageName, root).pipe(
+    Effect.mapError((error) => error.message),
+  );
+
+  return yield* traits.traitNames(root);
+});
+
 /**
  * Mechanically verify one playbook or the whole store, reading raw files so
  * a file the store cannot decode is reported rather than skipped. Checks
  * `kind`, DAG cycles across `playbooks:`, and resolves `skills`, `principles`
- * (lazily — warning when the principles store is not installed), and
+ * (lazily — warning when the principles store is not installed), `traits` when installed, and
  * `playbooks` under the same workspace root. Each extension is reported as
  * `extension/<name>`, verified as the document it resolves to.
  * @param root - workspace root
@@ -237,7 +260,7 @@ const verifyExtension = (
 export const verify = (
   root: string,
   options: VerifyOptions = {},
-): Effect.Effect<VerifyReport, string, PlaybookStore.PlaybookStore> =>
+): Effect.Effect<VerifyReport, string, PlaybookStore.PlaybookStore | LoaderServices> =>
   Effect.gen(function* () {
     const invocation = options.invocation ?? INVOCATION;
 
@@ -261,17 +284,29 @@ export const verify = (
       resolution.entries.map(({ name, text }) => [name, Playbook.playbookRefsOf(text)]),
     );
 
-    const references: Playbook.References = { ...baseReferences, playbookGraph };
+    const matches = ({ name }: { readonly name: string }) =>
+      options.name === undefined || options.name === name;
 
-    const picked = (raws: ReadonlyArray<PlaybookStore.RawEntry>) =>
-      options.name === undefined ? raws : raws.filter((entry) => entry.name === options.name);
+    const selectedShipped = shipped.filter(matches);
+
+    const usesTraits =
+      selectedShipped.some(({ raw }) => hasTraits(raw)) ||
+      resolution.entries.some(
+        (entry) => matches(entry) && entry.source.kind === 'extension' && hasTraits(entry.text),
+      );
+
+    const references: Playbook.References = {
+      ...baseReferences,
+      playbookGraph,
+      traits: usesTraits ? yield* installedTraits(root) : undefined,
+    };
 
     const selected: ReadonlyArray<VerifyEntry> = [
-      ...picked(shipped).map(({ name, raw }) => ({
+      ...selectedShipped.map(({ name, raw }) => ({
         name,
         result: Playbook.verifyFile(name, raw, references),
       })),
-      ...picked(extensions).map(({ name }) => ({
+      ...extensions.filter(matches).map(({ name }) => ({
         name: `extension/${name}`,
         result: verifyExtension(resolution, name, references),
       })),

@@ -1,12 +1,9 @@
-import { NodeFileSystem, NodePath as PlatformPath } from '@effect/platform-node';
+import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Layer, Path } from 'effect';
 import { Engines } from '../index.js';
 
-const TestLive = Layer.provideMerge(
-  Engines.Live,
-  Layer.mergeAll(NodeFileSystem.layer, PlatformPath.layer),
-);
+const TestLive = Layer.provideMerge(Engines.Live, NodeServices.layer);
 
 /** A fresh temp root, removed when the test's scope closes. */
 const freshRoot = Effect.gen(function* () {

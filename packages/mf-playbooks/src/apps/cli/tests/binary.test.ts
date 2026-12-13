@@ -11,7 +11,7 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process';
  */
 
 /** Spawn `mf playbooks <args>`; the spawned process inherits the runner's env plus the update-check opt-out. */
-const run = (args: ReadonlyArray<string>) =>
+const run = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const path = yield* Path.Path;
@@ -19,7 +19,7 @@ const run = (args: ReadonlyArray<string>) =>
 
     const command = ChildProcess.make('bun', ['run', main, 'playbooks', ...args], {
       extendEnv: true,
-      env: { MONTFLOW_NO_UPDATE_CHECK: '1' },
+      env: { MONTFLOW_NO_UPDATE_CHECK: '1', ...env },
     });
 
     const handle = yield* spawner.spawn(command);
@@ -191,6 +191,68 @@ Vitest.describe('mf playbooks through the CLI', () => {
 
         Vitest.expect((yield* run(['nope', '--dir', root])).status).toBe(1);
         Vitest.expect((yield* run(['show', 'alpha,nope', '--dir', root])).status).toBe(1);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('a local extension only requires its traits when the package is installed', () =>
+    withRoot('mf-playbooks-traits-', (root) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const store = ['.agents', '@montflow', 'playbooks'];
+        yield* put(
+          root,
+          [...store, 'base'],
+          'PLAYBOOK.md',
+          '---\nname: base\ndescription: Base.\ntraits:\n  - service-retries\n---\n\n# Base\n\n1. Test.\n',
+        );
+        yield* put(
+          root,
+          [...store, 'extensions', 'local'],
+          'PLAYBOOK.md',
+          '---\nname: local\nextends: base\ntraits:\n  - service-retries\n  - child-errors\n---\n',
+        );
+        yield* put(
+          root,
+          [...store, 'parent'],
+          'PLAYBOOK.md',
+          '---\nname: parent\ndescription: Parent.\nplaybooks:\n  - local\n---\n\n# Parent\n\n1. Run local.\n',
+        );
+
+        const env = { HOME: root, npm_config_prefix: root };
+        const show = yield* run(['show', 'parent', '--dir', root], env);
+        Vitest.expect(show.status).toBe(0);
+        Vitest.expect(show.stdout).toContain('- traits: service-retries, child-errors\n');
+        Vitest.expect(show.stdout).toContain('mf packages list --json --dir "$PWD"');
+        Vitest.expect(show.stdout).toContain('mf traits show service-retries,child-errors');
+
+        const verify = () => run(['verify', 'local', '--dir', root], env);
+        Vitest.expect((yield* verify()).status).toBe(0);
+
+        const packages = path.join(root, 'node_modules', '@montflow');
+        yield* fs.makeDirectory(packages, { recursive: true });
+        yield* fs.symlink(
+          path.resolve(import.meta.dirname, '../../../../../mf-traits'),
+          path.join(packages, 'traits'),
+        );
+
+        const trait = (name: string) =>
+          put(
+            root,
+            ['.agents', 'traits'],
+            `${name}.md`,
+            `---\nname: ${name}\nsubject: Service tests\nrequirement: Check calls.\npurpose: Document retries.\n---\n`,
+          );
+
+        yield* trait('service-retries');
+        const missing = yield* verify();
+        Vitest.expect(missing.status).toBe(1);
+        Vitest.expect(missing.stdout).toContain('name=extension/local field=traits');
+        Vitest.expect(missing.stdout).toContain("Trait 'child-errors'");
+        Vitest.expect(missing.stdout).not.toContain('service-retries');
+        yield* trait('child-errors');
+        Vitest.expect((yield* verify()).status).toBe(0);
       }),
     ),
   );
