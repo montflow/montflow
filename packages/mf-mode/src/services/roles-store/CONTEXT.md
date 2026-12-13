@@ -1,5 +1,6 @@
 # Roles store service
 
-Reads and writes `.agents/@montflow/mode/roles.json`, writing the directory's
-`.gitignore` (`*`) with the first save. Also reads the installed profile a
-dispatched worker runs as, and the brief file.
+Reads and writes the roles: the `mode.roles` key of the committed
+`.agents/@montflow/config.json`, through `readConfig` and `updateConfig` from
+`@montflow/cli`. Also reads the installed profile a dispatched worker runs as,
+and the brief file.

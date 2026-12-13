@@ -2,7 +2,8 @@
 import { NodeServices } from '@effect/platform-node';
 import { Cause, Effect } from 'effect';
 import { CliError } from 'effect/cli';
-import { dispatch } from './dispatch.ts';
+import { PACKAGE_ROOT, dispatch } from './dispatch.ts';
+import { runLocalCli } from './loader/local-cli.ts';
 
 const reportFailure = (cause: unknown): void => {
   if (!CliError.isCliError(cause)) {
@@ -12,7 +13,14 @@ const reportFailure = (cause: unknown): void => {
   process.exitCode = 1;
 };
 
-dispatch(process.argv.slice(2)).pipe(
+const args = process.argv.slice(2);
+
+Effect.gen(function* () {
+  const code = yield* runLocalCli(args, process.cwd(), PACKAGE_ROOT);
+
+  if (code === undefined) yield* dispatch(args);
+  else process.exitCode = code;
+}).pipe(
   Effect.provide(NodeServices.layer),
   Effect.catchCause((cause) => Effect.sync(() => reportFailure(Cause.squash(cause)))),
   Effect.runPromise,

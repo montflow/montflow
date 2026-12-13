@@ -66,6 +66,8 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
             input.claudeSkills ||
             input.agentsMd ||
             Option.isSome(input.skillsSource) ||
+            Option.isSome(input.skillsInclude) ||
+            Option.isSome(input.skillsExclude) ||
             input.role.length > 0 ||
             Option.isSome(input.workspace) ||
             Option.isSome(input.issue) ||
@@ -117,7 +119,7 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
 
           if (input.list) return yield* print(discovery.rows);
 
-          const confirmed = yield* wizard(dir, discovery).pipe(
+          const confirmed = yield* wizard(dir, discovery, version).pipe(
             Effect.mapError((error) => usage(error, fix)),
           );
 
@@ -145,6 +147,8 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
               claudeSkills: input.claudeSkills,
               agentsMd: input.agentsMd,
               skillsSource: opt(input.skillsSource),
+              skillsInclude: opt(input.skillsInclude),
+              skillsExclude: opt(input.skillsExclude),
               role: input.role,
               workspace: opt(input.workspace),
               issue: opt(input.issue),
@@ -158,7 +162,7 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
             dir,
           ).pipe(Effect.mapError((error) => usage(error, fix)));
 
-          steps = yield* planSetup(dir, selection).pipe(
+          steps = yield* planSetup(dir, selection, version).pipe(
             Effect.mapError((error) => checkFailed(error, fix)),
           );
         }

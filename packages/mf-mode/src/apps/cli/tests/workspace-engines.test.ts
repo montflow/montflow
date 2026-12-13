@@ -1,5 +1,6 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { CONFIG_FILE, Config, type RepoWorkspace } from '@montflow/cli';
 import { Cause, Effect, Exit, Layer, Path, Schema } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
 import * as Workspace from '../../../modules/workspace/index.js';
@@ -27,6 +28,16 @@ const writeJson = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   yield* fs.makeDirectory(path.dirname(filePath), { recursive: true });
   yield* fs.writeFileString(filePath, Workspace.encode(data));
+});
+
+const encodeConfig = Schema.encodeSync(Schema.fromJsonString(Config));
+
+/** Write the repo config: `mode.workspace` of a config.json. */
+const writeRepo = Effect.fnUntraced(function* (filePath: string, workspace: RepoWorkspace) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.makeDirectory(path.dirname(filePath), { recursive: true });
+  yield* fs.writeFileString(filePath, encodeConfig({ mode: { workspace } }));
 });
 
 const failure = <A>(exit: Exit.Exit<A, string>): string =>
@@ -63,7 +74,7 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(msg).toContain('herdr-app, herdr-tui');
         Vitest.expect(msg).toContain('github, linear');
         Vitest.expect(msg).toContain(path.join(home, '.config/montflow/workspace.json'));
-        Vitest.expect(msg).toContain(path.join(root, '.agents/@montflow/mode/workspace.json'));
+        Vitest.expect(msg).toContain(path.join(root, CONFIG_FILE));
       }
 
       // Aggregate `mf mode verify` allows unconfigured repos without failing CI.
@@ -88,8 +99,8 @@ Vitest.describe('workspace and issue engines', () => {
         const root = yield* freshDir();
         const home = yield* freshDir('mf-mode-home-');
         const globalPath = path.join(home, '.config/montflow/workspace.json');
-        const repoPath = path.join(root, '.agents/@montflow/mode/workspace.json');
-        const customSpawn = path.join(root, '.agents/@montflow/mode/custom-spawn.sh');
+        const repoPath = path.join(root, CONFIG_FILE);
+        const customSpawn = path.join(root, '.agents/@montflow/custom-spawn.sh');
 
         yield* writeJson(globalPath, { version: 1, extends: ['herdr-app', 'github'] });
 
@@ -115,8 +126,7 @@ Vitest.describe('workspace and issue engines', () => {
         // Add repo override: switches issue to linear and overrides only workspace.spawn.
         yield* fs.makeDirectory(path.dirname(customSpawn), { recursive: true });
         yield* fs.writeFileString(customSpawn, '#!/usr/bin/env bash\necho ok\n');
-        yield* writeJson(repoPath, {
-          version: 1,
+        yield* writeRepo(repoPath, {
           extends: 'linear',
           workspace: {
             spawn: { script: './custom-spawn.sh', args: ['--fast'] },
@@ -152,14 +162,14 @@ Vitest.describe('workspace and issue engines', () => {
         const path = yield* Path.Path;
         const root = yield* freshDir();
         const home = yield* freshDir('mf-mode-home-');
-        const repoPath = path.join(root, '.agents/@montflow/mode/workspace.json');
+        const repoPath = path.join(root, CONFIG_FILE);
 
         // 1. Cycle detection: A extends B, B extends A.
-        const fileA = path.join(root, '.agents/@montflow/mode/a.json');
-        const fileB = path.join(root, '.agents/@montflow/mode/b.json');
+        const fileA = path.join(root, '.agents/@montflow/a.json');
+        const fileB = path.join(root, '.agents/@montflow/b.json');
         yield* writeJson(fileA, { version: 1, extends: './b.json' });
         yield* writeJson(fileB, { version: 1, extends: './a.json' });
-        yield* writeJson(repoPath, { version: 1, extends: './a.json' });
+        yield* writeRepo(repoPath, { extends: './a.json' });
 
         const cycleReport = yield* WorkspaceEngines.verify(root).pipe(
           Effect.provide(layer({ env: { HOME: home } })),
@@ -169,7 +179,7 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(messagesOf(cycleReport)).toContain('Cycle detected');
 
         // 2. Missing file target + unknown preset.
-        yield* writeJson(repoPath, { version: 1, extends: ['./missing.json', 'bogus-preset'] });
+        yield* writeRepo(repoPath, { extends: ['./missing.json', 'bogus-preset'] });
 
         const brokenExtends = yield* WorkspaceEngines.verify(root).pipe(
           Effect.provide(layer({ env: { HOME: home } })),
@@ -181,10 +191,9 @@ Vitest.describe('workspace and issue engines', () => {
         Vitest.expect(renderedBroken).toContain("Unknown preset 'bogus-preset'");
 
         // 3. Missing binary, missing script, and non-executable script.
-        const nonExecScript = path.join(root, '.agents/@montflow/mode/no-exec.sh');
+        const nonExecScript = path.join(root, '.agents/@montflow/no-exec.sh');
         yield* fs.writeFileString(nonExecScript, '#!/usr/bin/env bash\n');
-        yield* writeJson(repoPath, {
-          version: 1,
+        yield* writeRepo(repoPath, {
           extends: 'github',
           workspace: {
             name: 'custom-ws',
@@ -324,8 +333,7 @@ Vitest.describe('workspace and issue engines', () => {
           version: 1,
           extends: 'herdr-app',
         });
-        yield* writeJson(path.join(mainCheckout, '.agents/@montflow/mode/workspace.json'), {
-          version: 1,
+        yield* writeRepo(path.join(mainCheckout, CONFIG_FILE), {
           worktree: {
             shell: ['nix', 'develop', '--command'],
             bootstrap: [['bun', 'install'], { name: 'doctor', cmd: ['bun', 'run', 'mf-doctor'] }],
@@ -680,10 +688,10 @@ Vitest.describe('workspace and issue engines', () => {
       const path = yield* Path.Path;
       const root = yield* freshDir();
       const home = yield* freshDir('mf-mode-home-');
-      const repoPath = path.join(root, '.agents/@montflow/mode/workspace.json');
+      const repoPath = path.join(root, CONFIG_FILE);
 
       // GitHub preset
-      yield* writeJson(repoPath, { version: 1, extends: 'github' });
+      yield* writeRepo(repoPath, { extends: 'github' });
 
       const ghLayer = layer({
         env: { HOME: home },
@@ -735,8 +743,7 @@ Vitest.describe('workspace and issue engines', () => {
       Vitest.expect(ghViewed.issue?.title).toBe('Track work');
 
       // Linear preset
-      yield* writeJson(repoPath, {
-        version: 1,
+      yield* writeRepo(repoPath, {
         extends: 'linear',
         issue: { env: { LINEAR_TEAM: 'CORE' } },
       });
@@ -784,10 +791,9 @@ Vitest.describe('workspace and issue engines', () => {
       Vitest.expect(linViewed.issue?.state).toBe('Todo');
 
       // Custom script provider with custom name + label
-      const scriptPath = path.join(root, '.agents/@montflow/mode/custom-issue.sh');
+      const scriptPath = path.join(root, '.agents/@montflow/custom-issue.sh');
       yield* fs.writeFileString(scriptPath, '#!/usr/bin/env bash\n');
-      yield* writeJson(repoPath, {
-        version: 1,
+      yield* writeRepo(repoPath, {
         issue: {
           name: 'jira-team',
           label: 'Team Jira',

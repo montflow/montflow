@@ -1,4 +1,3 @@
-import { Result, Schema } from 'effect';
 import { Candidate, HARNESSES, type Harness, Roles, Seat } from '@montflow/cli';
 
 /**
@@ -6,11 +5,11 @@ import { Candidate, HARNESSES, type Harness, Roles, Seat } from '@montflow/cli';
  *
  * Pure: no IO. A role is a list of seats; a seat is an ordered list of
  * candidates; a candidate is a harness, a model, and an optional effort. The
- * first candidate whose harness is available wins its seat. The file lives at
- * `<root>/.agents/@montflow/mode/roles.json` and is per user (git-ignored).
+ * first candidate whose harness is available wins its seat. The roles live in
+ * the repo's committed `.agents/@montflow/config.json`, under `mode.roles`.
  */
 
-export { Candidate, HARNESSES, Seat };
+export { Candidate, HARNESSES, Roles, Seat };
 
 export type { Harness };
 
@@ -46,13 +45,6 @@ export const PANELS: ReadonlyArray<Role> = [
   'interrogate-reviewers',
 ];
 
-/** Store location under the workspace root. */
-export const STORE_DIR = ['.agents', '@montflow', 'mode'] as const;
-
-export const FILE = 'roles.json';
-
-export const VERSION = 1;
-
 /** Effort levels each harness accepts; `variant` means provider-defined (OpenCode's `#variant`). */
 export const EFFORTS = {
   'claude-code': ['low', 'medium', 'high', 'xhigh', 'max'],
@@ -71,18 +63,6 @@ const EFFORT_WORDS: ReadonlySet<string> = new Set(
   }),
 );
 
-export const RolesFile = Schema.Struct({
-  version: Schema.Literal(VERSION),
-  roles: Roles,
-});
-
-export type RolesFile = typeof RolesFile.Type;
-
-/** The file's JSON text, decoded with every structural issue reported. */
-export const FromJson = Schema.fromJsonString(RolesFile);
-
-export const EMPTY: RolesFile = { version: VERSION, roles: {} };
-
 export const isHarness = (value: string): value is Harness =>
   HARNESSES.some((harness) => harness === value);
 
@@ -97,7 +77,7 @@ export const isPanel = (role: Role): boolean => PANELS.includes(role);
 export type Severity = 'error' | 'warning';
 
 export interface Issue {
-  /** Where in the file: `roles.bug-fix[1][2].model` (seats and candidates count from 1). */
+  /** Where in the config: `mode.roles.bug-fix[1][2].model` (seats and candidates count from 1). */
   readonly path: string;
   readonly message: string;
   readonly severity: Severity;
@@ -206,14 +186,14 @@ const checkSeat = (path: string, seat: Seat): ReadonlyArray<Issue> => {
 };
 
 /**
- * The semantic checks a decoded file must pass: known roles, one seat for a
- * non-panel role, and every model and effort accepted by its harness.
- * @param file - a structurally valid roles file
+ * The checks decoded roles must pass: known roles, one seat for a non-panel
+ * role, and every model and effort accepted by its harness.
+ * @param roles - the decoded `mode.roles`
  * @returns every issue, errors and warnings
  */
-export const check = (file: RolesFile): ReadonlyArray<Issue> =>
-  Object.entries(file.roles).flatMap(([role, seats]): ReadonlyArray<Issue> => {
-    const path = `roles.${role}`;
+export const check = (roles: Roles): ReadonlyArray<Issue> =>
+  Object.entries(roles).flatMap(([role, seats]): ReadonlyArray<Issue> => {
+    const path = `mode.roles.${role}`;
 
     if (!isRole(role)) return [error(path, `Unknown role. Roles are ${ROLES.join(', ')}.`)];
 
@@ -229,65 +209,6 @@ export const check = (file: RolesFile): ReadonlyArray<Issue> =>
       ...seats.flatMap((seat, index) => checkSeat(`${path}[${index + 1}]`, seat)),
     ];
   });
-
-/** `["roles"]["x"][0][1]["model"]` as `roles.x[1][2].model`. */
-const pathOf = (schemaPath: string): string =>
-  schemaPath
-    .replaceAll(/\["([^"]*)"\]/g, '.$1')
-    .replaceAll(/\[(\d+)\]/g, (_match, index: string) => `[${Number(index) + 1}]`)
-    .replace(/^\./, '');
-
-/** Split a schema error message into one issue per `Expected …` / `at …` block. */
-const schemaIssues = (message: string): ReadonlyArray<Issue> => {
-  const issues: Array<Issue> = [];
-  const lines = message.split('\n');
-
-  for (let index = 0; index < lines.length; index += 1) {
-    const text = (lines[index] ?? '').trim();
-
-    if (text.length === 0) continue;
-    const next = (lines[index + 1] ?? '').trim();
-
-    if (next.startsWith('at ')) {
-      issues.push(error(pathOf(next.slice(3)), `${text}.`));
-      index += 1;
-    } else {
-      issues.push(error('$', `${text}.`));
-    }
-  }
-
-  return issues;
-};
-
-/** A decoded file (undefined when it has any error) and every issue found. */
-export interface Decoded {
-  readonly file: RolesFile | undefined;
-  readonly issues: ReadonlyArray<Issue>;
-}
-
-/**
- * Decode raw file text: structure first (Schema, every issue, no unknown
- * fields), then the semantic checks.
- * @param raw - the file's bytes
- * @returns the file when it has no error, plus every issue
- */
-export const decode = (raw: string): Decoded => {
-  const result = Schema.decodeUnknownResult(FromJson)(raw, {
-    onExcessProperty: 'error',
-    errors: 'all',
-  });
-
-  if (Result.isFailure(result))
-    return { file: undefined, issues: schemaIssues(result.failure.message) };
-  const issues = check(result.success);
-
-  return { file: errorCount(issues) === 0 ? result.success : undefined, issues };
-};
-
-/** The file's bytes: two-space JSON plus a trailing newline. */
-const FromJsonPretty = Schema.fromJsonString(RolesFile, { space: 2 });
-
-export const encode = (file: RolesFile): string => `${Schema.encodeSync(FromJsonPretty)(file)}\n`;
 
 // ---------------------------------------------------------------------------
 // Specs: `harness:model[:effort]`, the one-line form `set` reads and `show` prints
@@ -356,26 +277,24 @@ export const formatSeat = (seat: Seat): string => seat.map(formatCandidate).join
 
 /**
  * Replace one role's seats.
- * @param file - the current file
+ * @param roles - the current roles
  * @param role - the role to set
  * @param seats - its seats, in order
- * @returns the new file
+ * @returns the new roles
  */
-export const setRole = (file: RolesFile, role: Role, seats: ReadonlyArray<Seat>): RolesFile => ({
-  version: VERSION,
-  roles: { ...file.roles, [role]: seats },
+export const setRole = (roles: Roles, role: Role, seats: ReadonlyArray<Seat>): Roles => ({
+  ...roles,
+  [role]: seats,
 });
 
 /**
  * Remove one role, so it falls back to mf-mode's defaults.
- * @param file - the current file
+ * @param roles - the current roles
  * @param role - the role to remove
- * @returns the new file
+ * @returns the new roles
  */
-export const unsetRole = (file: RolesFile, role: Role): RolesFile => ({
-  version: VERSION,
-  roles: Object.fromEntries(Object.entries(file.roles).filter(([name]) => name !== role)),
-});
+export const unsetRole = (roles: Roles, role: Role): Roles =>
+  Object.fromEntries(Object.entries(roles).filter(([name]) => name !== role));
 
 // ---------------------------------------------------------------------------
 // Resolution
@@ -401,7 +320,7 @@ export interface ResolvedSeat {
 
 export interface Resolution {
   readonly role: Role;
-  /** `set` from the roles file; `default` falls back to mf-mode's Subagents defaults. */
+  /** `set` in the config; `default` falls back to mf-mode's Subagents defaults. */
   readonly source: 'set' | 'default';
   readonly current: Harness;
   readonly seats: ReadonlyArray<ResolvedSeat>;
@@ -410,19 +329,19 @@ export interface Resolution {
 /**
  * Resolve every seat of a role from the current harness. The current harness
  * is always available; another is available when its CLI is installed.
- * @param file - the roles file (verified)
+ * @param roles - the verified roles
  * @param role - the role to resolve
  * @param current - the harness the caller runs in
  * @param installed - which harness CLIs are on `PATH`
- * @returns one resolved seat per seat in the file, or one native default seat
+ * @returns one resolved seat per configured seat, or one native default seat
  */
 export const resolve = (
-  file: RolesFile,
+  roles: Roles,
   role: Role,
   current: Harness,
   installed: (harness: Harness) => boolean,
 ): Resolution => {
-  const seats = file.roles[role];
+  const seats = roles[role];
 
   if (seats === undefined) {
     return { role, source: 'default', current, seats: [{ seat: 1, run: 'native', skipped: [] }] };

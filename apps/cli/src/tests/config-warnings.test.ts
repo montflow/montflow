@@ -3,7 +3,7 @@ import * as Vitest from '@effect/vitest';
 import { Console, Effect, FileSystem, Path } from 'effect';
 import { Command } from 'effect/cli';
 import { optionalString } from '@montflow/version/cli';
-import { CONFIG_FILE } from '../config/index.js';
+import { CONFIG_FILE, LEGACY_FILES } from '../config/index.js';
 import { dispatch } from '../dispatch.ts';
 import { defineCommand, defineOutput } from '../modules/index.js';
 
@@ -138,6 +138,26 @@ Vitest.describe('dispatch config warnings', () => {
       Vitest.expect(verify.stderr).toContain(CONFIG_FILE);
       Vitest.expect(verify.stderr).toContain('["skills"]["pick"]');
       Vitest.expect(ran).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('refuses a repo still on montflow 0.x config before importing any domain', () =>
+    Effect.gen(function* () {
+      const { attempted, importer } = makeSkillsOnly();
+      const root = yield* repoWith({ '.agents/@montflow/mode/workspace.json': '{ "version": 1 }' });
+
+      for (const args of [
+        ['skills', 'list'],
+        ['setup', '--list'],
+      ]) {
+        const result = yield* run(root, args, importer);
+
+        Vitest.expect(result.exitCode).toBe(1);
+        Vitest.expect(result.stderr).toContain(LEGACY_FILES[0]);
+        Vitest.expect(result.stderr).toContain('Upgrading to 1.0');
+      }
+
+      Vitest.expect(attempted).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(TestLive)),
   );
 });

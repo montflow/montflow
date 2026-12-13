@@ -2,7 +2,14 @@ import type { NodeServices } from '@effect/platform-node/NodeServices';
 import { Console, Effect, Match, Path, Predicate, Stdio } from 'effect';
 import { CliError, Command } from 'effect/cli';
 import { type CommandFailure, runCli, writeResult } from './modules/index.js';
-import { type ConfigFileError, readConfig, readLock, undeclaredWarnings } from './config/index.js';
+import {
+  type ConfigFileError,
+  type LegacyConfigError,
+  checkLegacy,
+  readConfig,
+  readLock,
+  undeclaredWarnings,
+} from './config/index.js';
 import { type BuildInfo } from '@montflow/version';
 import * as VersionCli from '@montflow/version/cli';
 import type * as ModePkg from '@montflow/mode';
@@ -47,23 +54,31 @@ const exitFailed = Effect.sync(() => {
   process.exitCode = 1;
 });
 
+/** The `--dir` value, the repository every domain command and setup act on. */
+const dirFlag = (args: ReadonlyArray<string>): string | undefined => {
+  const at = args.findIndex((arg) => arg === '--dir' || arg.startsWith('--dir='));
+  const flag = args[at];
+
+  if (flag === undefined) return undefined;
+
+  return flag === '--dir' ? args[at + 1] : flag.slice('--dir='.length);
+};
+
 /**
- * On `doctor` and `verify`, prints one stderr warning per package the config
- * or lock names that the repo (`--dir`, else `cwd`) does not have installed.
- * Reads no domain package.
+ * Runs before setup or a domain command: refuses a repo still on montflow 0.x
+ * config, and on `doctor` and `verify` warns about each package the config or
+ * lock names that the repo does not have installed. Reads no domain package.
  */
-const warnUndeclared = (
+const preflight = (
   args: ReadonlyArray<string>,
-  cwd: string,
-): Effect.Effect<void, ConfigFileError, NodeServices> =>
+  root: string,
+): Effect.Effect<void, LegacyConfigError | ConfigFileError, NodeServices> =>
   Effect.gen(function* () {
+    yield* checkLegacy(root);
+
     if (args[1] !== 'doctor' && args[1] !== 'verify') return;
 
     const path = yield* Path.Path;
-    const at = args.findIndex((arg) => arg === '--dir' || arg.startsWith('--dir='));
-    const flag = args[at];
-    const dir = flag === '--dir' ? args[at + 1] : flag?.slice('--dir='.length);
-    const root = path.resolve(cwd, dir ?? '.');
     const anchor = path.join(root, 'package.json');
     const config = yield* readConfig(root);
     const lock = yield* readLock(root);
@@ -257,6 +272,22 @@ export const dispatch = (
       return;
     }
 
+    const cwd = options?.cwd ?? process.cwd();
+
+    if (first === 'setup' || isDomainId(first)) {
+      const path = yield* Path.Path;
+
+      const refuse = (err: LegacyConfigError | ConfigFileError) =>
+        Console.error(err.message).pipe(Effect.andThen(exitFailed), Effect.as(false));
+
+      const proceed = yield* preflight(args, path.resolve(cwd, dirFlag(args) ?? '.')).pipe(
+        Effect.as(true),
+        Effect.catchTags({ LegacyConfigError: refuse, ConfigFileError: refuse }),
+      );
+
+      if (!proceed) return;
+    }
+
     if (first === 'setup') {
       const result = yield* runCli(
         setupCommand(PACKAGE_IDENTITY.version, options?.cwd),
@@ -281,17 +312,6 @@ export const dispatch = (
     }
 
     if (isDomainId(first)) {
-      const cwd = options?.cwd ?? process.cwd();
-
-      const warned = yield* warnUndeclared(args, cwd).pipe(
-        Effect.as(true),
-        Effect.catchTag('ConfigFileError', (err) =>
-          Console.error(err.message).pipe(Effect.andThen(exitFailed), Effect.as(false)),
-        ),
-      );
-
-      if (!warned) return;
-
       yield* runDomainCommand(first, args.slice(1), cwd, options?.importer).pipe(
         Effect.catchTags({
           MissingDomainPackageError: (err) =>

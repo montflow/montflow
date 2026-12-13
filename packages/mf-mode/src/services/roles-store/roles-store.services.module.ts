@@ -1,86 +1,53 @@
 import { Context, Effect, FileSystem, Layer, Path, Schema } from 'effect';
-import * as Roles from '../../modules/roles/index.js';
+import { CONFIG_FILE, readConfig, updateConfig } from '@montflow/cli';
+import type * as Roles from '../../modules/roles/index.js';
 
 /**
- * The per-user roles file, `<root>/.agents/@montflow/mode/roles.json`.
- *
- * The store directory carries a `.gitignore` ignoring `roles.json` (written
- * with the first save) so personal roles never reach a commit while sibling
- * project-tracked configs such as `workspace.json` stay tracked.
+ * The repo's roles: the `mode.roles` key of the committed
+ * `<root>/.agents/@montflow/config.json`, read and written through
+ * `@montflow/cli`.
  */
 
 export class StoreError extends Schema.TaggedError<StoreError>()('RolesStore.StoreError', {
   message: Schema.String,
 }) {}
 
-/** What is on disk: nothing yet, or the raw bytes. */
-export type Raw = { readonly exists: false } | { readonly exists: true; readonly raw: string };
-
-const ABSENT: Raw = { exists: false };
-
-const present = (raw: string): Raw => ({ exists: true, raw });
+const fail = (cause: { readonly message: string }) => new StoreError({ message: cause.message });
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-
-  const dirOf = (root: string): string => path.join(root, ...Roles.STORE_DIR);
-
-  /**
-   * Path of the roles file under a workspace root.
-   * @param root - workspace root
-   */
-  const fileOf = (root: string): string => path.join(dirOf(root), Roles.FILE);
+  const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
 
   /**
-   * The file's bytes, or that there is no file.
+   * Path of the config file the roles live in.
    * @param root - workspace root
    */
-  const readRaw = Effect.fn('RolesStore.readRaw')(function* (root: string) {
-    const file = fileOf(root);
-    const exists = yield* fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+  const fileOf = (root: string): string => path.join(root, CONFIG_FILE);
 
-    if (!exists) return ABSENT;
+  /**
+   * The configured roles, or undefined when the config sets none.
+   * @param root - workspace root
+   */
+  const read = Effect.fn('RolesStore.read')(function* (root: string) {
+    const config = yield* readConfig(root).pipe(
+      Effect.provideContext(platform),
+      Effect.mapError(fail),
+    );
 
-    const raw = yield* fs
-      .readFileString(file)
-      .pipe(
-        Effect.mapError(
-          (cause) => new StoreError({ message: `Cannot read '${file}': ${cause.message}` }),
-        ),
-      );
-
-    return present(raw);
+    return config.mode?.roles;
   });
 
   /**
-   * Write the file, creating the git-ignored store directory first.
+   * Replace the configured roles, keeping every other key of the config.
    * @param root - workspace root
-   * @param file - the verified roles file
+   * @param roles - the verified roles
    */
-  const write = Effect.fn('RolesStore.write')(function* (root: string, file: Roles.RolesFile) {
-    const dir = dirOf(root);
-
-    const fail = (cause: { readonly message: string }) =>
-      new StoreError({ message: `Cannot write '${dir}': ${cause.message}` });
-
-    yield* fs.makeDirectory(dir, { recursive: true }).pipe(Effect.mapError(fail));
-    const ignore = path.join(dir, '.gitignore');
-    const exists = yield* fs.exists(ignore).pipe(Effect.mapError(fail));
-    const current = exists ? yield* fs.readFileString(ignore).pipe(Effect.mapError(fail)) : '';
-
-    if (!current.split(/\r?\n/).includes(Roles.FILE)) {
-      const separator = current === '' || current.endsWith('\n') ? '' : '\n';
-      yield* fs
-        .writeFileString(ignore, `${current}${separator}${Roles.FILE}\n`)
-        .pipe(Effect.mapError(fail));
-    }
-
-    const next = Roles.encode(file);
-    const previous = yield* readRaw(root);
-
-    if (!previous.exists || previous.raw !== next)
-      yield* fs.writeFileString(fileOf(root), next).pipe(Effect.mapError(fail));
+  const write = Effect.fn('RolesStore.write')(function* (root: string, roles: Roles.Roles) {
+    yield* updateConfig(root, (config) => ({ ...config, mode: { ...config.mode, roles } })).pipe(
+      Effect.provideContext(platform),
+      Effect.mapError(fail),
+    );
   });
 
   /**
@@ -111,7 +78,7 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(() => new StoreError({ message: `Cannot read brief '${file}'.` })));
   });
 
-  return { fileOf, readRaw, write, readProfile, readBrief } as const;
+  return { fileOf, read, write, readProfile, readBrief } as const;
 });
 
 export const Id = '@montflow/RolesStore';

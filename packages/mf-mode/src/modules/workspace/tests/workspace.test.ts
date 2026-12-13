@@ -98,7 +98,6 @@ Vitest.describe('workspace module', () => {
         Workspace.expandPreset('linear', 'repo'),
         Workspace.resolveOwnConfig(
           {
-            version: 1,
             workspace: {
               spawn: { script: './spawn.sh', env: { CUSTOM: '1' } },
               env: { WS_TAG: 'montflow' },
@@ -133,12 +132,12 @@ Vitest.describe('workspace module', () => {
   Vitest.it('builds fail-loudly halt messages naming both config paths and all presets', () => {
     const message = Workspace.haltMessage('all', {
       globalPath: '/home/dev/.config/montflow/workspace.json',
-      repoPath: '/repo/.agents/@montflow/mode/workspace.json',
+      repoPath: '/repo/.agents/@montflow/config.json',
     });
 
     Vitest.expect(message).toContain('HALT:');
     Vitest.expect(message).toContain('/home/dev/.config/montflow/workspace.json');
-    Vitest.expect(message).toContain('/repo/.agents/@montflow/mode/workspace.json');
+    Vitest.expect(message).toContain('/repo/.agents/@montflow/config.json');
     Vitest.expect(message).toContain('herdr-app, herdr-tui');
     Vitest.expect(message).toContain('github, linear');
     Vitest.expect(message).toContain('mf-mode-workspace-configuration-setup');
@@ -519,7 +518,7 @@ Vitest.describe('workspace module', () => {
           resolvedPath: '/repo/scripts/jira.sh',
           args: ['--project', 'MF'],
           env: { JIRA_BASE: 'https://jira.example.com' },
-          source: '/repo/.agents/@montflow/mode/workspace.json',
+          source: '/repo/.agents/@montflow/config.json',
         },
         {
           domain: 'issue',

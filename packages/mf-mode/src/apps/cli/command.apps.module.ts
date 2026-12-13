@@ -48,7 +48,7 @@ const writeRaw = (text: string): Effect.Effect<void> =>
   });
 
 const ROLES_DESCRIPTION =
-  'Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`.';
+  'Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.';
 
 /** The role list: `roles` and `roles show`. */
 const showRoles = (
@@ -175,7 +175,7 @@ export const makeCommand = () => {
         );
 
         yield* respond(Records.VERIFY_OUTPUT, Records.rolesVerifyRows(report), input.output);
-        yield* failIfErrors(report.errorCount, 'the roles file', 'mf mode roles verify');
+        yield* failIfErrors(report.errorCount, 'mode.roles', 'mf mode roles verify');
       }),
   );
 
@@ -510,7 +510,7 @@ export const makeCommand = () => {
     'verify',
     {
       description:
-        'Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured.',
+        'Verify the merged workspace config (personal workspace.json + repo mode.workspace in .agents/@montflow/config.json): schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured.',
       output: Records.VERIFY_OUTPUT,
       config: { dir: dirFlag },
     },
@@ -686,7 +686,7 @@ export const makeCommand = () => {
     'workspace',
     {
       description:
-        'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json. Bare `workspace` is `workspace resolve`.',
+        'Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.',
       output: Records.SLOTS_OUTPUT,
       config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },
@@ -802,7 +802,7 @@ export const makeCommand = () => {
     'issue',
     {
       description:
-        'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json. Bare `issue` is `issue resolve`.',
+        'Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.',
       output: Records.SLOTS_OUTPUT,
       config: { name: nameFlag, namesOnly: namesOnlyFlag, dir: dirFlag },
     },

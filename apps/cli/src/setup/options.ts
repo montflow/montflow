@@ -1,6 +1,7 @@
 import { Effect, Option, Path, Schema } from 'effect';
 import { Flag } from 'effect/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
+import { Selector } from '../config/index.js';
 import { type PackageManager, resolveTargets } from '../packages/engines.ts';
 import type { DomainId } from '../registry/domains.ts';
 
@@ -21,6 +22,14 @@ export const choices = {
   skillsSource: optionalString(
     'skills-source',
     'Also sync standalone skills from a local Montflow checkout.',
+  ),
+  skillsInclude: optionalString(
+    'skills-include',
+    'Comma-separated standalone skills to install: names, globs, or group:<name>. Writes skills.include in config.json.',
+  ),
+  skillsExclude: optionalString(
+    'skills-exclude',
+    'Comma-separated standalone skills to leave out: names, globs, or group:<name>. Writes skills.exclude in config.json.',
   ),
   role: repeat(
     'role',
@@ -60,6 +69,8 @@ export interface SetupChoices {
   readonly claudeSkills: boolean;
   readonly agentsMd: boolean;
   readonly skillsSource?: string | undefined;
+  readonly skillsInclude?: ReadonlyArray<string> | undefined;
+  readonly skillsExclude?: ReadonlyArray<string> | undefined;
   readonly roles: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
   readonly workspace?: string | undefined;
   readonly issue?: string | undefined;
@@ -68,7 +79,7 @@ export interface SetupChoices {
   readonly referencePurpose?: string | undefined;
   readonly syncReferences: boolean;
   readonly worktreeCopy: ReadonlyArray<string>;
-  readonly worktreeBootstrap: ReadonlyArray<ReadonlyArray<string>>;
+  readonly worktreeBootstrap: ReadonlyArray<readonly [string, ...Array<string>]>;
 }
 
 export const dependencies: Partial<Record<DomainId, ReadonlyArray<DomainId>>> = {
@@ -92,6 +103,28 @@ const argv = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.NonEmptyArray(Schema.NonEmptyString)),
 );
 
+const isSelector = Schema.is(Selector);
+
+/** A comma-separated selector list, or why one entry is not a selector. */
+const selectors = (flag: string, value: string | undefined) =>
+  Effect.gen(function* () {
+    if (value === undefined) return undefined;
+
+    const list = value
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry !== '');
+
+    const bad = list.find((entry) => !isSelector(entry));
+
+    if (bad !== undefined)
+      return yield* Effect.fail(
+        `--${flag} expects skill names, globs, or group:<name>, not '${bad}'.`,
+      );
+
+    return list;
+  });
+
 export const parseChoices = (
   input: {
     readonly domains: string;
@@ -99,6 +132,8 @@ export const parseChoices = (
     readonly claudeSkills?: boolean;
     readonly agentsMd?: boolean;
     readonly skillsSource?: string | undefined;
+    readonly skillsInclude?: string | undefined;
+    readonly skillsExclude?: string | undefined;
     readonly role?: ReadonlyArray<string>;
     readonly workspace?: string | undefined;
     readonly issue?: string | undefined;
@@ -119,8 +154,18 @@ export const parseChoices = (
     const needs = (domain: DomainId, used: string | boolean | number | undefined) =>
       !domains.includes(domain) && Boolean(used);
 
-    if (needs('skills', input.claudeSkills || input.skillsSource))
-      return yield* Effect.fail('--claude-skills and --skills-source require the skills domain.');
+    if (
+      needs(
+        'skills',
+        input.claudeSkills || input.skillsSource || input.skillsInclude || input.skillsExclude,
+      )
+    )
+      return yield* Effect.fail(
+        '--claude-skills, --skills-source, --skills-include, and --skills-exclude require the skills domain.',
+      );
+
+    const skillsInclude = yield* selectors('skills-include', input.skillsInclude);
+    const skillsExclude = yield* selectors('skills-exclude', input.skillsExclude);
 
     if (needs('mode', input.role?.length || input.workspace || input.issue))
       return yield* Effect.fail('--role, --workspace, and --issue require the mode domain.');
@@ -181,7 +226,7 @@ export const parseChoices = (
         '--worktree-copy expects a repository-relative path or glob outside .git.',
       );
 
-    const worktreeBootstrap: Array<ReadonlyArray<string>> = [];
+    const worktreeBootstrap: Array<readonly [string, ...Array<string>]> = [];
 
     for (const value of input.worktreeBootstrap ?? []) {
       const command = argv(value);
@@ -200,6 +245,8 @@ export const parseChoices = (
       agentsMd: input.agentsMd ?? false,
       skillsSource:
         input.skillsSource === undefined ? undefined : path.resolve(dir, input.skillsSource),
+      skillsInclude,
+      skillsExclude,
       roles,
       syncReferences: input.syncReferences ?? false,
       worktreeCopy,

@@ -1,8 +1,5 @@
 import * as Vitest from '@effect/vitest';
-import { Effect, Exit } from 'effect';
 import * as Config from '../index.js';
-
-const parse = (raw: string) => Effect.exit(Config.parseConfig(raw)).pipe(Effect.runSync);
 
 Vitest.describe('Config.pathProblem', () => {
   Vitest.it('accepts worktree-relative paths and globs', () => {
@@ -18,21 +15,17 @@ Vitest.describe('Config.pathProblem', () => {
   });
 });
 
-Vitest.describe('Config.parseConfig', () => {
-  Vitest.it('decodes copy and setup', () => {
-    const exit = parse('{"copy":[".env"],"setup":[["bun","install"]]}');
-
-    Vitest.expect(Exit.isSuccess(exit)).toBe(true);
+Vitest.describe('Config.copyProblem', () => {
+  Vitest.it('accepts safe copy entries and a config without copy', () => {
+    Vitest.expect(
+      Config.copyProblem({ copy: ['.env'], setup: [['bun', 'install']] }),
+    ).toBeUndefined();
+    Vitest.expect(Config.copyProblem({})).toBeUndefined();
   });
 
-  Vitest.it('fails with the first unsafe copy entry', () => {
-    const exit = parse('{"copy":[".env","../x"]}');
-
-    Vitest.expect(Exit.isFailure(exit)).toBe(true);
-    Vitest.expect(String(exit)).toContain('path escapes the worktree');
-  });
-
-  Vitest.it('fails on an empty setup argv', () => {
-    Vitest.expect(Exit.isFailure(parse('{"setup":[[]]}'))).toBe(true);
+  Vitest.it('names the first unsafe copy entry', () => {
+    Vitest.expect(Config.copyProblem({ copy: ['.env', '../x', '/etc'] })).toBe(
+      'copy entry "../x": path escapes the worktree',
+    );
   });
 });

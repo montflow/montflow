@@ -5,9 +5,9 @@ The roles model, its checks, and resolution. Pure: no IO.
 ## Belongs here
 
 - `HARNESSES`, `ROLES`, `PANELS`, `BINARIES`, `EFFORTS`
-- The `RolesFile` schema and `decode` (structure via Schema with every issue,
-  excess fields refused, then `check`: known roles, one seat outside a panel,
-  each model and effort accepted by its harness)
+- `check` on the decoded `mode.roles` (its structure is the `Roles` schema
+  from `@montflow/cli`): known roles, one seat outside a panel, each model and
+  effort accepted by its harness
 - Seat specs (`harness:model[:effort],…`): `parseSeat`, `formatSeat`
 - `resolve` — first available candidate per seat; the current harness is
   `native`, an installed one is `dispatch`, none is `dropped`
@@ -15,5 +15,5 @@ The roles model, its checks, and resolution. Pure: no IO.
 
 ## Does not belong here
 
-- Reading or writing the file — `../../services/roles-store/`
+- Reading or writing the config — `../../services/roles-store/`
 - Probing `PATH` or the environment — `../../services/host/`

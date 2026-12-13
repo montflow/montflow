@@ -1,14 +1,4 @@
-import { Effect, Schema } from 'effect';
 import { WorktreeConfig } from '@montflow/cli';
-
-/** Committed, repo-declared worktree config. Read from the worktree that snatches. */
-export const CONFIG_FILE = '.agents/@montflow/worktree.json';
-
-/** Git-ignored local config every worktree needs, copied from the main worktree. */
-export const BUILT_IN_COPY: ReadonlyArray<string> = [
-  '.agents/@montflow/mode/roles.json',
-  '.agents/@montflow/mode/workspace.json',
-];
 
 /** Directories never walked when a glob is expanded. Build output and dependencies are never copied. */
 export const SKIP_DIRS: ReadonlySet<string> = new Set([
@@ -45,19 +35,16 @@ export const pathProblem = (entry: string): string | undefined => {
 };
 
 /**
- * Decode and validate the committed config. Every `copy` entry must be a safe relative path.
- * @param raw - the file's JSON text
- * @returns the validated config, or a message naming the first problem
+ * The first unsafe `copy` entry of the config's `worktree` slice.
+ * @param config - the decoded slice
+ * @returns the entry and why it is unsafe, or undefined when every entry is safe
  */
-export const parseConfig = (raw: string): Effect.Effect<WorktreeConfig, string> =>
-  Schema.decodeUnknownEffect(Schema.fromJsonString(WorktreeConfig))(raw).pipe(
-    Effect.mapError((error) => error.message),
-    Effect.flatMap((config) => {
-      const badCopy = (config.copy ?? []).map((entry) => [entry, pathProblem(entry)] as const);
-      const bad = badCopy.find(([, problem]) => problem !== undefined);
+export const copyProblem = (config: WorktreeConfig): string | undefined => {
+  for (const entry of config.copy ?? []) {
+    const problem = pathProblem(entry);
 
-      if (bad !== undefined) return Effect.fail(`copy entry "${bad[0]}": ${bad[1]}`);
+    if (problem !== undefined) return `copy entry "${entry}": ${problem}`;
+  }
 
-      return Effect.succeed(config);
-    }),
-  );
+  return undefined;
+};

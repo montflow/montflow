@@ -108,7 +108,7 @@ export const rolesVerifyRows = (report: Engines.VerifyReport): ReadonlyArray<Fin
             {
               level: 'info',
               path: report.path,
-              message: 'No roles file: every role uses its defaults.',
+              message: 'No mode.roles in the config: every role uses its defaults.',
               fix: '',
             },
           ]),
@@ -133,7 +133,7 @@ export const workspaceVerifyRows = (
             {
               level: 'info',
               path: report.paths.repoPath,
-              message: `No workspace config at ${report.paths.repoPath} or ${report.paths.globalPath ?? '~/.config/montflow/workspace.json'}.`,
+              message: `No workspace config: no mode.workspace in ${report.paths.repoPath} and no ${report.paths.globalPath ?? '~/.config/montflow/workspace.json'}.`,
               fix: '',
             },
           ]),
@@ -153,7 +153,7 @@ export const workspaceVerifyRows = (
 
 export const RESOLVE_OUTPUT = defineOutput({
   role: { type: 'string', description: 'Role name.' },
-  source: { type: 'string', description: 'set (roles file) or default (mf-mode defaults).' },
+  source: { type: 'string', description: 'set (mode.roles) or default (mf-mode defaults).' },
   current: { type: 'string', description: 'The harness this resolution runs from.' },
   seat: { type: 'number', description: 'Seat number, from 1.' },
   run: { type: 'string', description: 'native, dispatch, or dropped.' },

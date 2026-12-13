@@ -1,5 +1,6 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
+import { CONFIG_FILE } from '@montflow/cli';
 import { conform } from '@montflow/cli/testing';
 import { Effect, Layer, Path, Schema } from 'effect';
 import { FileSystem } from 'effect/FileSystem';
@@ -171,8 +172,8 @@ Vitest.describe('mf mode conformance', () => {
     withRoot('workspace-name', (root) =>
       Effect.gen(function* () {
         yield* writeFile(
-          `${root}/.agents/@montflow/mode/workspace.json`,
-          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
+          `${root}/${CONFIG_FILE}`,
+          toJson({ mode: { workspace: { extends: ['herdr-tui', 'github'] } } }),
         );
         yield* conforms('workspace-name', [
           'workspace',
@@ -191,8 +192,8 @@ Vitest.describe('mf mode conformance', () => {
     withRoot('issue-name', (root) =>
       Effect.gen(function* () {
         yield* writeFile(
-          `${root}/.agents/@montflow/mode/workspace.json`,
-          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
+          `${root}/${CONFIG_FILE}`,
+          toJson({ mode: { workspace: { extends: ['herdr-tui', 'github'] } } }),
         );
         yield* conforms('issue-name', ['issue', '--name', 'issue.v*', '--dir', root]);
       }),
@@ -203,8 +204,8 @@ Vitest.describe('mf mode conformance', () => {
     withRoot('verify', (root) =>
       Effect.gen(function* () {
         yield* writeFile(
-          `${root}/.agents/@montflow/mode/roles.json`,
-          toJson({ version: 1, roles: { feature: [[{ harness: 'codex', model: 'fable' }]] } }),
+          `${root}/${CONFIG_FILE}`,
+          toJson({ mode: { roles: { feature: [[{ harness: 'codex', model: 'fable' }]] } } }),
         );
         yield* conforms('verify', ['verify', '--dir', root]);
       }),
@@ -274,8 +275,8 @@ Vitest.describe('mf mode conformance', () => {
     withRoot('workspace', (root) =>
       Effect.gen(function* () {
         yield* writeFile(
-          `${root}/.agents/@montflow/mode/workspace.json`,
-          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
+          `${root}/${CONFIG_FILE}`,
+          toJson({ mode: { workspace: { extends: ['herdr-tui', 'github'] } } }),
         );
         yield* conforms('workspace', ['workspace', '--dir', root]);
       }),
@@ -286,8 +287,8 @@ Vitest.describe('mf mode conformance', () => {
     withRoot('issue', (root) =>
       Effect.gen(function* () {
         yield* writeFile(
-          `${root}/.agents/@montflow/mode/workspace.json`,
-          toJson({ version: 1, extends: ['herdr-tui', 'github'] }),
+          `${root}/${CONFIG_FILE}`,
+          toJson({ mode: { workspace: { extends: ['herdr-tui', 'github'] } } }),
         );
         yield* conforms('issue', ['issue', '--dir', root]);
       }),

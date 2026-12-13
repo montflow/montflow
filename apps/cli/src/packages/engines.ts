@@ -139,13 +139,18 @@ const checkBinaryOnPath = (
     Effect.orElseSucceed(() => false),
   );
 
+const PackageManagerField = Schema.fromJsonString(
+  Schema.Struct({ packageManager: Schema.optionalKey(Schema.String) }),
+);
+
 /**
  * Auto-detect package manager:
  * 1. Explicit `--pm`
  * 2. `bun.lock` or `bun.lockb` in `dir` -> `bun`
  * 3. `package-lock.json` in `dir` -> `npm`
- * 4. `bun` available on PATH -> `bun`
- * 5. Fallback -> `npm`
+ * 4. `packageManager` in `dir/package.json` naming bun or npm
+ * 5. `bun` available on PATH -> `bun`
+ * 6. Fallback -> `npm`
  */
 export const detectPackageManager = (
   dir: string,
@@ -178,6 +183,15 @@ export const detectPackageManager = (
       .pipe(Effect.orElseSucceed(() => false));
 
     if (hasNpmLock) return 'npm';
+
+    const { packageManager } = yield* fs.readFileString(path.join(dir, 'package.json')).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(PackageManagerField)),
+      Effect.orElseSucceed(() => ({ packageManager: undefined })),
+    );
+
+    const named = packageManager?.split('@')[0];
+
+    if (named === 'bun' || named === 'npm') return named;
 
     const probeBun = isBunAvailable ?? (() => checkBinaryOnPath('bun'));
     const bunOnPath = yield* probeBun();

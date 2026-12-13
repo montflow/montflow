@@ -9,13 +9,13 @@ mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run
 | Command     | Description                                                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `doctor`    | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact.                                        |
-| `roles`     | Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`.                                                                                                                               |
+| `roles`     | Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.                                                                                                                               |
 | `dispatch`  | Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat. |
 | `verify`    | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.                                                                                                                         |
 | `report`    | Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0.                        |
 | `pr`        | The PR body standard: `template` prints the skeleton, `check` holds a body to it.                                                                                                                                                                                  |
-| `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json. Bare `workspace` is `workspace resolve`.                                                                               |
-| `issue`     | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json. Bare `issue` is `issue resolve`.                                                                                                                            |
+| `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.                                             |
+| `issue`     | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.                                                                                          |
 
 ## `mf mode doctor`
 
@@ -48,7 +48,7 @@ Install or verify everything mf mode ships: skills (.agents/skills), profiles (.
 
 ## `mf mode roles`
 
-Which harness and model run each role, from .agents/@montflow/mode/roles.json (git-ignored, per user). Bare `roles` is `roles show`.
+Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.
 
 ### Commands
 
@@ -214,7 +214,7 @@ Resolve a role’s seats from this harness: each is `native` (spawn it here), `d
 | Field     | Type   | Verbose only | Description                                             |
 | --------- | ------ | ------------ | ------------------------------------------------------- |
 | `role`    | string | no           | Role name.                                              |
-| `source`  | string | no           | set (roles file) or default (mf-mode defaults).         |
+| `source`  | string | no           | set (mode.roles) or default (mf-mode defaults).         |
 | `current` | string | no           | The harness this resolution runs from.                  |
 | `seat`    | number | no           | Seat number, from 1.                                    |
 | `run`     | string | no           | native, dispatch, or dropped.                           |
@@ -377,18 +377,18 @@ Hold a PR body to the standard before publishing: one record per error (non-zero
 
 ## `mf mode workspace`
 
-Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by global + repo workspace.json. Bare `workspace` is `workspace resolve`.
+Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.
 
 ### Commands
 
-| Command     | Description                                                                                                                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open`      | Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.     |
-| `spawn`     | Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.     |
-| `close`     | Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).                                                                                        |
-| `bootstrap` | Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree: one record per step; no steps prints nothing.                                     |
-| `resolve`   | Show the active workspace provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.                                                        |
-| `verify`    | Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured. |
+| Command     | Description                                                                                                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`      | Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.                                                                       |
+| `spawn`     | Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.                                                                       |
+| `close`     | Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).                                                                                                                                                          |
+| `bootstrap` | Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree: one record per step; no steps prints nothing.                                                                                                       |
+| `resolve`   | Show the active workspace provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.                                                                                                                          |
+| `verify`    | Verify the merged workspace config (personal workspace.json + repo mode.workspace in .agents/@montflow/config.json): schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured. |
 
 ### Flags
 
@@ -608,7 +608,7 @@ Show the active workspace provider, label, source scope, and slot readiness: one
 
 ## `mf mode workspace verify`
 
-Verify merged global + repo workspace.json config: schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured.
+Verify the merged workspace config (personal workspace.json + repo mode.workspace in .agents/@montflow/config.json): schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured.
 
 ### Flags
 
@@ -632,7 +632,7 @@ Verify merged global + repo workspace.json config: schema, extends chains, prese
 
 ## `mf mode issue`
 
-Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by global + repo workspace.json. Bare `issue` is `issue resolve`.
+Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.
 
 ### Commands
 

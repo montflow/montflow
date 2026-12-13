@@ -32,33 +32,33 @@ const roleOf = (value: string): Effect.Effect<Roles.Role, string> =>
     ? Effect.succeed(value)
     : Effect.fail(`Unknown role '${value}'. Roles: ${Roles.ROLES.join(', ')}.`);
 
-/** The file on disk, decoded; no file is the empty file. */
+/** The configured roles and their issues; none configured is no roles. */
 interface Loaded {
   readonly exists: boolean;
-  readonly file: Roles.RolesFile | undefined;
+  readonly roles: Roles.Roles;
   readonly issues: ReadonlyArray<Roles.Issue>;
 }
 
 const load = (root: string): Effect.Effect<Loaded, string, RolesStore.RolesStore> =>
   Effect.gen(function* () {
     const store = yield* RolesStore.RolesStore;
-    const raw = yield* store.readRaw(root).pipe(Effect.mapError(storeMessage));
+    const roles = yield* store.read(root).pipe(Effect.mapError(storeMessage));
 
-    if (!raw.exists) return { exists: false, file: Roles.EMPTY, issues: [] };
+    if (roles === undefined) return { exists: false, roles: {}, issues: [] };
 
-    return { exists: true, ...Roles.decode(raw.raw) };
+    return { exists: true, roles, issues: Roles.check(roles) };
   });
 
-/** The file, refused when it has any error: nothing resolves from a bad file. */
-const loadValid = (root: string): Effect.Effect<Roles.RolesFile, string, RolesStore.RolesStore> =>
+/** The roles, refused when they have any error: nothing resolves from bad roles. */
+const loadValid = (root: string): Effect.Effect<Roles.Roles, string, RolesStore.RolesStore> =>
   Effect.gen(function* () {
     const loaded = yield* load(root);
-
-    if (loaded.file !== undefined) return loaded.file;
     const count = Roles.errorCount(loaded.issues);
 
+    if (count === 0) return loaded.roles;
+
     return yield* Effect.fail(
-      `The roles file has ${count} error${count === 1 ? '' : 's'}. Run \`${INVOCATION} roles verify\` and fix it.`,
+      `mode.roles has ${count} error${count === 1 ? '' : 's'}. Run \`${INVOCATION} roles verify\` and fix it.`,
     );
   });
 
@@ -115,7 +115,7 @@ export const show = (
   root: string,
 ): Effect.Effect<ReadonlyArray<ShowRow>, string, RolesStore.RolesStore> =>
   loadValid(root).pipe(
-    Effect.map((file) => Roles.ROLES.map((role) => ({ role, seats: file.roles[role] }))),
+    Effect.map((roles) => Roles.ROLES.map((role) => ({ role, seats: roles[role] }))),
   );
 
 export interface VerifyReport {
@@ -126,7 +126,7 @@ export interface VerifyReport {
 }
 
 /**
- * Mechanically verify the roles file. No file is valid: every role is unset.
+ * Mechanically verify the configured roles. None configured is valid: every role is unset.
  * @param root - workspace root
  */
 export const verify = (root: string): Effect.Effect<VerifyReport, string, RolesStore.RolesStore> =>
@@ -194,11 +194,11 @@ export const unset = (
 ): Effect.Effect<ShowRow, string, RolesStore.RolesStore> =>
   Effect.gen(function* () {
     const checked = yield* roleOf(role);
-    const file = yield* loadValid(root);
+    const roles = yield* loadValid(root);
 
-    if (file.roles[checked] !== undefined) {
+    if (roles[checked] !== undefined) {
       const store = yield* RolesStore.RolesStore;
-      yield* store.write(root, Roles.unsetRole(file, checked)).pipe(Effect.mapError(storeMessage));
+      yield* store.write(root, Roles.unsetRole(roles, checked)).pipe(Effect.mapError(storeMessage));
     }
 
     return { role: checked, seats: undefined };
@@ -222,7 +222,7 @@ export const resolve = (
   Effect.gen(function* () {
     const checked = yield* roleOf(role);
     const current = yield* currentHarness(harness);
-    const file = yield* loadValid(root);
+    const roles = yield* loadValid(root);
     const host = yield* Host.Host;
     const installed = new Set<Roles.Harness>();
 
@@ -230,7 +230,7 @@ export const resolve = (
       if (yield* host.installed(Roles.BINARIES[candidate])) installed.add(candidate);
     }
 
-    return Roles.resolve(file, checked, current, (candidate) => installed.has(candidate));
+    return Roles.resolve(roles, checked, current, (candidate) => installed.has(candidate));
   });
 
 /** The candidates a seat passed over, with why. */

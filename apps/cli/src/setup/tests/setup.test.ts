@@ -2,9 +2,13 @@ import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path, Schema, Stream } from 'effect';
 import { ChildProcess } from 'effect/process';
+import manifest from '../../../package.json' with { type: 'json' };
+import { CONFIG_FILE, LOCK_FILE, SCHEMA_REF, readConfig } from '../../config/index.js';
 import { INSTALLABLE_DOMAINS } from '../../registry/domains.ts';
 
 const cli = `${import.meta.dirname}/../../main.ts`;
+
+const checkout = `${import.meta.dirname}/../../../../..`;
 
 const command = (cwd: string, program: string, args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -34,6 +38,18 @@ const repo = Effect.gen(function* () {
 
   return root;
 });
+
+/** Write each repo-relative file under `root`. */
+const writeFiles = (root: string, files: Readonly<Record<string, string>>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    for (const [file, text] of Object.entries(files)) {
+      yield* fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true });
+      yield* fs.writeFileString(path.join(root, file), text);
+    }
+  });
 
 const records = Schema.decodeUnknownSync(
   Schema.fromJsonString(
@@ -128,6 +144,122 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
         'project skill',
       );
       Vitest.expect(yield* fs.exists(path.join(root, 'package.json'))).toBe(false);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    'plans the flake warning, the pinned CLI, config.json, and lock.json without writing',
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = yield* repo;
+
+        yield* writeFiles(root, {
+          'flake.nix': '{ outputs = { self }: { }; }\n',
+          'package.json': '{}\n',
+        });
+
+        const plan = yield* setup(root, '--plan', '--domains', 'skills', '--pm', 'bun', '--json');
+        const rows = records(plan.stdout);
+
+        Vitest.expect(plan.exitCode).toBe(0);
+        Vitest.expect(rows).toEqual(
+          Vitest.expect.arrayContaining([
+            Vitest.expect.objectContaining({
+              target: 'flake.nix',
+              status: 'warning',
+              detail: Vitest.expect.stringContaining('exec "$repo_root/node_modules/.bin/mf" "$@"'),
+            }),
+            Vitest.expect.objectContaining({
+              target: 'packages',
+              detail: `bun add -d @montflow/cli@${manifest.version} --ignore-scripts`,
+            }),
+            Vitest.expect.objectContaining({
+              target: CONFIG_FILE,
+              detail: Vitest.expect.stringContaining(SCHEMA_REF),
+            }),
+            Vitest.expect.objectContaining({
+              target: 'skills',
+              detail: `mf skills doctor (writes ${LOCK_FILE})`,
+            }),
+          ]),
+        );
+        Vitest.expect((yield* fs.readDirectory(root)).toSorted()).toEqual([
+          '.git',
+          'flake.nix',
+          'package.json',
+        ]);
+
+        yield* writeFiles(root, {
+          'flake.nix': '{ mf = pkgs.writeShellScriptBin "mf" "exec mf"; }\n',
+          'package.json': '{ "devDependencies": { "@montflow/cli": "1.0.0" } }\n',
+        });
+
+        const pinned = yield* setup(root, '--plan', '--domains', 'skills', '--pm', 'npm', '--json');
+        const details = records(pinned.stdout).map((row) => row.detail);
+
+        Vitest.expect(details).not.toContainEqual(Vitest.expect.stringContaining('flake.nix'));
+        Vitest.expect(details).not.toContainEqual(Vitest.expect.stringContaining('@montflow/cli@'));
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect('writes --skills-exclude into config.json, and a rerun without it keeps it', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* repo;
+
+      yield* writeFiles(root, {
+        '.gitignore': '/node_modules/\n',
+        'package.json':
+          '{ "devDependencies": { "@montflow/cli": "workspace:*", "@montflow/skills": "workspace:*" } }\n',
+      });
+      yield* fs.makeDirectory(path.join(root, 'node_modules/@montflow'), { recursive: true });
+
+      for (const [name, source] of [
+        ['cli', 'apps/cli'],
+        ['skills', 'packages/mf-skills'],
+      ] as const) {
+        yield* fs.symlink(
+          path.resolve(checkout, source),
+          path.join(root, 'node_modules/@montflow', name),
+        );
+      }
+
+      const first = yield* setup(
+        root,
+        '--apply',
+        '--domains',
+        'skills',
+        '--skills-exclude',
+        'group:effect',
+        '--json',
+      );
+
+      Vitest.expect(first.stderr).toBe('');
+      Vitest.expect(yield* readConfig(root)).toEqual({
+        $schema: SCHEMA_REF,
+        skills: { exclude: ['group:effect'] },
+      });
+
+      const written = yield* fs.readFileString(path.join(root, CONFIG_FILE));
+      const rerun = yield* setup(root, '--apply', '--domains', 'skills', '--json');
+
+      Vitest.expect(rerun.stderr).toBe('');
+      Vitest.expect(yield* fs.readFileString(path.join(root, CONFIG_FILE))).toBe(written);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect('refuses a repo still on montflow 0.x config', () =>
+    Effect.gen(function* () {
+      const root = yield* repo;
+
+      yield* writeFiles(root, { '.agents/@montflow/worktree.json': '{}\n' });
+
+      const result = yield* setup(root, '--plan', '--domains', 'skills');
+
+      Vitest.expect(result.exitCode).toBe(1);
+      Vitest.expect(result.stderr).toContain('Upgrading to 1.0');
     }).pipe(Effect.scoped),
   );
 });

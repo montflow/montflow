@@ -5,8 +5,9 @@ No IO.
 
 ## Belongs here
 
-- Config schema (`WorkspaceConfigFile`, `SlotConfig`, `WorkspaceDomainConfig`,
-  `IssueDomainConfig`) and strict `decode` / `encode`
+- The personal file schema (`WorkspaceConfigFile`: `version` plus the
+  `RepoWorkspace` fields from `@montflow/cli`), its strict `decode` / `encode`,
+  and `presetIssues`, which also checks the repo's `mode.workspace`
 - Built-in preset registry (`herdr-app`, `herdr-tui`, `github`, `linear`)
 - `extends` target classification (built-in preset vs config file path)
 - Config merging (base + override, global + repo)

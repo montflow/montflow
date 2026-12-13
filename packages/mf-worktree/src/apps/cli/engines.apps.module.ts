@@ -1,5 +1,6 @@
 import { Data, Effect, FileSystem, Option, Path, Predicate, Schema, Stream } from 'effect';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
+import { CONFIG_FILE, readConfig as readRepoConfig } from '@montflow/cli';
 import * as Codex from '../../modules/codex/index.js';
 import * as Config from '../../modules/config/index.js';
 import * as Glob from '../../modules/glob/index.js';
@@ -195,28 +196,26 @@ const expandGlob = (
     return files.filter((file) => matcher.test(file));
   });
 
+const configError = (message: string) => new WorktreeError({ message, fix: `edit ${CONFIG_FILE}` });
+
+/** The `worktree` slice of the repo's config, undefined when it declares none. */
 const readConfig = (
   root: string,
-): Effect.Effect<Config.WorktreeConfig, WorktreeError, FileSystem.FileSystem | Path.Path> =>
+): Effect.Effect<
+  Config.WorktreeConfig | undefined,
+  WorktreeError,
+  FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const file = path.join(root, Config.CONFIG_FILE);
-    const present = yield* io(fs.exists(file), FIX_LINE);
-
-    if (!present) return {};
-
-    const text = yield* io(fs.readFileString(file), FIX_LINE);
-
-    return yield* Config.parseConfig(text).pipe(
-      Effect.mapError(
-        (message) =>
-          new WorktreeError({
-            message: `${Config.CONFIG_FILE}: ${message}`,
-            fix: `edit ${Config.CONFIG_FILE}`,
-          }),
-      ),
+    const { worktree } = yield* readRepoConfig(root).pipe(
+      Effect.mapError((error) => configError(error.message)),
     );
+
+    const problem = worktree === undefined ? undefined : Config.copyProblem(worktree);
+
+    if (problem !== undefined) return yield* configError(`${CONFIG_FILE}: ${problem}`);
+
+    return worktree;
   });
 
 const copyOne = (
@@ -338,7 +337,7 @@ const trustCodex = (
   });
 
 /**
- * Hydrate a worktree from the main worktree: copy the built-in and declared git-ignored files, run
+ * Hydrate a worktree from the main worktree: copy the declared git-ignored files, run
  * the environment bootstrap, and mark it trusted for Claude Code and Codex. The main worktree itself is a
  * no-op. A failed bootstrap step stops the run.
  * @param options - where to run, the home directory, and whether this run is nested
@@ -383,9 +382,9 @@ export const snatch = (
       ];
     }
 
-    const config = yield* readConfig(top);
+    const config = (yield* readConfig(top)) ?? {};
     const rows: Array<SnatchRow> = [];
-    const declared = [...new Set([...Config.BUILT_IN_COPY, ...(config.copy ?? [])])];
+    const declared = [...new Set(config.copy ?? [])];
 
     for (const pattern of declared) {
       if (!Glob.isGlob(pattern)) {
@@ -463,37 +462,26 @@ const readManifest = (root: string) =>
 
 const checks = (root: string) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
     const manifest = yield* readManifest(root);
     const postinstall = manifest.scripts?.postinstall;
     const wired = Postinstall.runsSnatch(postinstall);
-    const configFile = path.join(root, Config.CONFIG_FILE);
-    const configPresent = yield* io(fs.exists(configFile), FIX_LINE);
 
-    const configRow = configPresent
-      ? yield* readConfig(root).pipe(
-          Effect.match({
-            onFailure: (error): CheckRow => ({
-              check: 'worktree.json',
-              status: 'invalid',
-              target: Config.CONFIG_FILE,
-              detail: error.message,
-            }),
-            onSuccess: (): CheckRow => ({
-              check: 'worktree.json',
-              status: 'ok',
-              target: Config.CONFIG_FILE,
-              detail: 'valid',
-            }),
-          }),
-        )
-      : {
-          check: 'worktree.json',
+    const configRow = yield* readConfig(root).pipe(
+      Effect.match({
+        onFailure: (error): CheckRow => ({
+          check: 'config',
+          status: 'invalid',
+          target: CONFIG_FILE,
+          detail: error.message,
+        }),
+        onSuccess: (worktree): CheckRow => ({
+          check: 'config',
           status: 'ok',
-          target: Config.CONFIG_FILE,
-          detail: 'none declared; built-in defaults only',
-        };
+          target: CONFIG_FILE,
+          detail: worktree === undefined ? 'no worktree key; nothing to copy or set up' : 'valid',
+        }),
+      }),
+    );
 
     const postinstallRow: CheckRow = {
       check: 'postinstall',
