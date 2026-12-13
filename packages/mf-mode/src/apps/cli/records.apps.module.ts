@@ -1,5 +1,4 @@
 import { defineOutput, type Row } from '@montflow/cli';
-import type * as Doctor from '../doctor/index.js';
 import * as Roles from '../../modules/roles/index.js';
 import type * as Pr from '../../modules/pr/index.js';
 import type * as Workspace from '../../modules/workspace/index.js';
@@ -12,27 +11,6 @@ import type * as WorkspaceEngines from './workspace-engines.apps.module.js';
  * behind them. Every command prints through `respond` from
  * `@montflow/cli`; nothing here formats text.
  */
-
-// ---------------------------------------------------------------------------
-// doctor
-// ---------------------------------------------------------------------------
-
-export const DOCTOR_OUTPUT = defineOutput({
-  kind: { type: 'string', description: 'Artifact kind: skill, profile, principle, or playbook.' },
-  name: { type: 'string', description: 'Artifact name.' },
-  status: { type: 'string', description: 'What doctor found or did for this artifact.' },
-  target: { type: 'string', description: 'Where the artifact lives in the workspace.' },
-  detail: { type: 'string', description: 'What differed or what doctor did.' },
-});
-
-export const doctorRows = (result: Doctor.DoctorResult): ReadonlyArray<Row<typeof DOCTOR_OUTPUT>> =>
-  result.installs.map((install) => ({
-    kind: install.kind ?? '',
-    name: install.name,
-    status: install.status,
-    target: install.target,
-    detail: install.detail ?? '',
-  }));
 
 // ---------------------------------------------------------------------------
 // roles show / set / unset

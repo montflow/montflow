@@ -4,9 +4,11 @@ import { FileSystem } from 'effect/FileSystem';
 import { Path } from 'effect/Path';
 import { ChildProcessSpawner } from 'effect/process';
 import {
+  PAYLOAD_DOCTOR_OUTPUT,
   checkFailed,
   defineCommand,
   defineOutput,
+  payloadDoctorRows,
   respond,
   usage,
   type CommandFailure,
@@ -214,8 +216,8 @@ export const makeCommand = () => {
     'doctor',
     {
       description:
-        'Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact.',
-      output: Records.DOCTOR_OUTPUT,
+        'Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact, user artifacts last.',
+      output: PAYLOAD_DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; write nothing. Non-zero when unhealthy.'),
         status: optionalString(
@@ -242,18 +244,18 @@ export const makeCommand = () => {
 
         const result = yield* Engines.doctor(rootOf(input.dir), input.check);
 
-        const rows = Records.doctorRows(result).filter(
+        const rows = payloadDoctorRows(result).filter(
           (row) => status === undefined || row.status === status,
         );
 
         yield* respond(
-          Records.DOCTOR_OUTPUT,
+          PAYLOAD_DOCTOR_OUTPUT,
           byName(rows, input.name, (row) => row.name),
           printed,
         );
 
         if (!result.healthy) {
-          const blocked = result.installs.find((install) => install.failure !== undefined);
+          const blocked = result.payloads.find((payload) => payload.failure !== undefined);
 
           return yield* Effect.fail(
             checkFailed(

@@ -8,7 +8,7 @@ mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run
 
 | Command     | Description                                                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `doctor`    | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact.                                        |
+| `doctor`    | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact, user artifacts last.                   |
 | `roles`     | Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.                                                                                                                               |
 | `dispatch`  | Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat. |
 | `verify`    | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.                                                                                                                         |
@@ -19,7 +19,7 @@ mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run
 
 ## `mf mode doctor`
 
-Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact.
+Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact, user artifacts last.
 
 ### Flags
 
@@ -38,13 +38,15 @@ Install or verify everything mf mode ships: skills (.agents/skills), profiles (.
 
 ### Output fields
 
-| Field    | Type   | Verbose only | Description                                            |
-| -------- | ------ | ------------ | ------------------------------------------------------ |
-| `kind`   | string | no           | Artifact kind: skill, profile, principle, or playbook. |
-| `name`   | string | no           | Artifact name.                                         |
-| `status` | string | no           | What doctor found or did for this artifact.            |
-| `target` | string | no           | Where the artifact lives in the workspace.             |
-| `detail` | string | no           | What differed or what doctor did.                      |
+| Field    | Type   | Verbose only | Description                                                                                                                           |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, or playbook.                                                                        |
+| `name`   | string | no           | Artifact name.                                                                                                                        |
+| `status` | string | no           | ok, missing, stale, mismatched, or blocked with --check; present, installed, repaired, removed, or blocked otherwise.                 |
+| `state`  | string | no           | managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched). |
+| `detail` | string | no           | What differed or what doctor did.                                                                                                     |
+| `target` | string | no           | Where the artifact lives in the workspace.                                                                                            |
+| `source` | string | yes          | Where the payload came from.                                                                                                          |
 
 ## `mf mode roles`
 

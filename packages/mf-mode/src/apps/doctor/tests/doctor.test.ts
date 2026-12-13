@@ -95,7 +95,7 @@ Vitest.describe('mode doctor', () => {
       yield* fs.writeFileString(mine, 'mine\n');
 
       const checked = yield* runDoctor(root, { check: true });
-      Vitest.expect(checked.installs.find((entry) => entry.name === 'mf-mode')?.status).toBe(
+      Vitest.expect(checked.payloads.find((entry) => entry.name === 'mf-mode')?.status).toBe(
         'stale',
       );
       Vitest.expect((yield* runDoctor(root)).healthy).toBe(true);
