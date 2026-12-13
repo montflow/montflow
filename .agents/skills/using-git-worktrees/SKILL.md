@@ -6,7 +6,7 @@ description: >-
   or before executing implementation plans.
 id: f0a3ce02dd486fc5
 author: montflow
-version: 1.7.1
+version: 1.7.2
 license: MIT
 dependencies:
   - executing-skills
@@ -222,7 +222,7 @@ mf mode workspace open --name "$WORKSPACE_NAME" --cwd "$path"
 ```
 
 - When `--cwd` is omitted, `mf mode workspace open --name "$WORKSPACE_NAME" --type "$PREFIX"` (and `mf mode workspace spawn`) automatically creates the git worktree at `<repo>/<type>/<issue>-<slug>` (or `.worktrees/<type>/<issue>-<slug>` in plain repos) off `origin/main` and runs configured `worktree.bootstrap` steps before opening the workspace, so worktree checkouts stay inside the repository instead of external tool directories.
-- `mf mode workspace` validates `--name` at the CLI boundary via Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`) and resolves the active workspace provider from the merged global personal (`~/.config/montflow/workspace.json`) and git-tracked repo (`.agents/@montflow/mode/workspace.json`) configs. Never hardcode a terminal manager CLI (`herdr`, `hc`, `tmux`) here.
+- `mf mode workspace` validates `--name` at the CLI boundary via Effect Schema (`^[a-z0-9]+(-[a-z0-9]+)*$` or `^[0-9]+/[a-z0-9]+(-[a-z0-9]+)*$`) and resolves the active workspace provider from the merged global personal (`~/.config/montflow/workspace.json`) and git-tracked repo (`mode.workspace` in `.agents/@montflow/config.json`) configs. Never hardcode a terminal manager CLI (`herdr`, `hc`, `tmux`) here.
 - To launch an interactive agent inside a new dedicated workspace in one step, use `mf mode workspace spawn --name "$WORKSPACE_NAME" --type "$PREFIX" --command <agent>` (or pass `--cwd "$path"` for an existing worktree).
 - If `mf mode workspace open` halts because neither global nor repo config exists, stop and follow the halt prompt to guide the user through `mf-mode-workspace-configuration-setup` before retrying. If the command fails for a configured provider, run `mf mode workspace verify`, report the error, and continue — the worktree exists either way.
 - By default `mf mode workspace open` keeps focus on the current agent; pass `--focus` only when the user wants to switch to the new workspace.

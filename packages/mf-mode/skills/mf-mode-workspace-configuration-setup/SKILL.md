@@ -1,9 +1,9 @@
 ---
 name: mf-mode-workspace-configuration-setup
-description: "Analyze a repository and walk the user through setting up git-tracked `.agents/@montflow/mode/workspace.json` (worktree shell, bootstrap commands, issue tracker) and personal `~/.config/montflow/workspace.json` (workspace/terminal provider). Use when `mf-mode` halts on missing workspace config or when onboarding a repository."
+description: "Analyze a repository and walk the user through setting up the git-tracked `mode.workspace` key of `.agents/@montflow/config.json` (worktree shell, bootstrap commands, issue tracker) and personal `~/.config/montflow/workspace.json` (workspace/terminal provider). Use when `mf-mode` halts on missing workspace config or when onboarding a repository."
 id: 9a69724b2ba4edc6
 author: montflow
-version: 1.0.1
+version: 1.1.0
 license: MIT
 ---
 
@@ -13,7 +13,7 @@ Use when:
 
 - `mf mode workspace resolve` or `mf mode issue resolve` halts with `HALT:` because no workspace configuration exists (or a required domain is missing).
 - Onboarding a repository so new worktrees are automatically created at `<repo>/<type>/<issue>-<slug>` and fully bootstrapped (shell environment, dependency install, codegen, CLI sync) before any agent starts.
-- Auditing or updating an existing `.agents/@montflow/mode/workspace.json` or `~/.config/montflow/workspace.json`.
+- Auditing or updating an existing `mode.workspace` in `.agents/@montflow/config.json` or `~/.config/montflow/workspace.json`.
 
 # Pipeline
 
@@ -21,10 +21,10 @@ Use when:
 
 `mf mode` merges two files (repo config overrides global defaults):
 
-1. **Git-tracked repo config** (`.agents/@montflow/mode/workspace.json`): committed to the repository. Holds project-specific settings shared by every developer and agent — `worktree.shell`, `worktree.bootstrap`, repo `issue` tracker config, and any repo-shared custom scripts. Never git-ignore this file.
+1. **Git-tracked repo config** (`mode.workspace` in `.agents/@montflow/config.json`): committed to the repository. Holds project-specific settings shared by every developer and agent — `worktree.shell`, `worktree.bootstrap`, repo `issue` tracker config, and any repo-shared custom scripts. Never git-ignore `config.json`.
 2. **Global personal default** (`~/.config/montflow/workspace.json`, or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`): stays on the developer's machine. Holds personal terminal/workspace provider preferences (`herdr-app`, `herdr-tui`, or custom scripts) and default issue tracker.
 
-Do not commit personal terminal preferences into `.agents/@montflow/mode/workspace.json`, and do not put project-specific build/install commands into `~/.config/montflow/workspace.json`.
+Do not commit personal terminal preferences into `mode.workspace`, and do not put project-specific build/install commands into `~/.config/montflow/workspace.json`.
 
 ## 2. Inspect the Repository First
 
@@ -56,18 +56,24 @@ Present the detected repo config and personal config concisely and ask **once** 
 
 ## 4. Write the Config Files
 
-### Repo config (`.agents/@montflow/mode/workspace.json`, git-tracked)
+### Repo config (`mode.workspace` in `.agents/@montflow/config.json`, git-tracked)
+
+Add the `mode.workspace` key and keep every other key of `config.json`. The repo slice has no `version` field. Relative `extends` and `script` paths resolve from `.agents/@montflow/`.
 
 ```json
 {
-  "version": 1,
-  "extends": "github",
-  "worktree": {
-    "shell": ["nix", "develop", "--command"],
-    "bootstrap": [
-      ["bun", "install"],
-      { "name": "sync mf artifacts", "cmd": ["bun", "run", "mf-doctor"] }
-    ]
+  "$schema": "../../node_modules/@montflow/cli/config.schema.json",
+  "mode": {
+    "workspace": {
+      "extends": "github",
+      "worktree": {
+        "shell": ["nix", "develop", "--command"],
+        "bootstrap": [
+          ["bun", "install"],
+          { "name": "sync mf artifacts", "cmd": ["bun", "run", "mf-doctor"] }
+        ]
+      }
+    }
   }
 }
 ```

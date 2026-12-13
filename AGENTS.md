@@ -94,6 +94,12 @@ Every `mf` command prints per the [output contract](https://github.com/montflow/
   `.agents/` are git-ignored (generated block in `.gitignore`: `bun run
   mf-ignore`, checked by `mf-ignore:check`) and filled by `postinstall`
   (`mf-doctor`). Edit the package source, never the copy.
+- Repo config lives in `.agents/@montflow/config.json` (one key per domain:
+  `skills`, `mode.roles`, `mode.workspace`, `worktree`), typed by the Effect
+  Schemas in `apps/cli/src/config/`. `.agents/@montflow/lock.json` records
+  what doctor and `mf skills sync` installed (`managed | edited | orphan |
+  user`). Commit both; only doctor and sync write the lock. Regenerate
+  `apps/cli/config.schema.json` with `bun run --cwd apps/cli config-schema`.
 - Name every CLI-owned artifact after its CLI: `mf-<cli>-<name>`
   (`mf-skills-create`, `mf-profiles-bookkeeper`). Standalone skills in
   `.agents/skills/` must work without any CLI.

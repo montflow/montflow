@@ -3,7 +3,7 @@ name: mf-mode-workspace-provider
 description: "Author, register, and verify custom workspace/terminal providers (`workspace.open`, `agent.spawn`, `workspace.close`) and issue-tracker providers (`issue.create`, `issue.view`) for `mf-mode`. Use when setting up `workspace.json`, overriding a built-in preset, or adding a custom backend script."
 id: 4b13dc169b13100e
 author: montflow
-version: 1.0.1
+version: 1.1.0
 license: MIT
 ---
 
@@ -22,7 +22,7 @@ Use when:
 `mf mode` merges two files (repo wins over global):
 
 - **Global personal default**: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`).
-- **Repo config (git-tracked, project-specific)**: `.agents/@montflow/mode/workspace.json`.
+- **Repo config (git-tracked, project-specific)**: `mode.workspace` in `.agents/@montflow/config.json`. It takes the same fields as the global file without `version`, and its relative paths resolve from `.agents/@montflow/`.
 
 Put personal terminal preferences in the global file and repo-specific tracker, `worktree.shell` / `worktree.bootstrap`, and shared team scripts in the git-tracked repo file. For guided repository onboarding, use the `mf-mode-workspace-configuration-setup` skill first.
 

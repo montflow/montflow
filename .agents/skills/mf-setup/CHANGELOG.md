@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.0] - 2026-12-12
+
+### Changed
+
+- Check for Montflow 0.x and upgrade first, ask which skill groups to leave out, and report setup warnings.
+
 ## [2.0.0] - 2026-12-11
 
 ### Changed

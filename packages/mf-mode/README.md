@@ -7,15 +7,15 @@ subagents, checks its own work, and replies in a fixed format.
 This package ships everything mf-mode needs, and the `mf mode` commands that makes its
 mechanical decisions and reads its principle and playbook stores:
 
-| What                                                                | Where it is installed                                                         | Installed by               |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------- |
-| The `mf-mode` skill and 36 `mf-mode-*` skills                       | `.agents/skills/`                                                             | `mf mode doctor`           |
-| `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                                 | `mf mode doctor`           |
-| `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                                 | `mf mode doctor`           |
-| 24 principles                                                       | `.agents/@montflow/principles/`                                               | `mf mode doctor`           |
-| 26 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                                | `mf mode doctor`           |
-| Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored)                      | `mf mode roles set`        |
-| Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `.agents/@montflow/mode/workspace.json` | `mf mode workspace verify` |
+| What                                                                | Where it is installed                                                   | Installed by               |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------- |
+| The `mf-mode` skill and 36 `mf-mode-*` skills                       | `.agents/skills/`                                                       | `mf mode doctor`           |
+| `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
+| `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
+| 24 principles                                                       | `.agents/@montflow/principles/`                                         | `mf mode doctor`           |
+| 26 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                          | `mf mode doctor`           |
+| Your roles: which harness and model run each kind of subagent       | `mode.roles` in `.agents/@montflow/config.json`                         | `mf mode roles set`        |
+| Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `mode.workspace` in `config.json` | `mf mode workspace verify` |
 
 Installing montflow with the [setup prompt](../../README.md#agentic) installs
 all of it with one `mf mode doctor`.
@@ -203,8 +203,8 @@ run, such as `fable` under `codex`, and writes nothing:
 | `pi`          | `provider/model`                               | `off` `minimal` `low` `medium` `high` `xhigh` |
 | `antigravity` | `gemini-*`, `claude-*` (from `agy models`)     | `low` `medium` `high` `xhigh` `max`           |
 
-Roles are personal: the file is git-ignored, so each person picks for the
-harnesses and subscriptions they have.
+Roles are committed with the repository in `config.json`, so every agent in
+the repository resolves the same seats.
 
 ## Reference
 
@@ -344,7 +344,7 @@ Exit codes: `0` ok, `1` a check failed or the store drifted, `2` usage error.
 Playbooks stay 100% tool-agnostic by delegating workspace management (`mf mode workspace open|spawn|close|resolve`) and issue tracking (`mf mode issue create|view|resolve`) to a merged config:
 
 - Global personal default: `~/.config/montflow/workspace.json` (or `$XDG_CONFIG_HOME/montflow/workspace.json`, or `$MF_MODE_WORKSPACE_CONFIG`)
-- Repo config (git-tracked, project-specific): `.agents/@montflow/mode/workspace.json`
+- Repo config (git-tracked, project-specific): `mode.workspace` in `.agents/@montflow/config.json`
 
 Repo fields merge over global defaults. Both files support `extends` (built-in presets `herdr-app`, `herdr-tui`, `github`, `linear`, or another JSON file path), per-slot custom script overrides, and `worktree` (`shell` + `bootstrap` commands that run automatically inside newly created worktrees before any workspace opens or agent starts). `workspace open` and `workspace spawn` validate `--name` at the CLI boundary with Effect Schema (`<slug>` or `<issue-number>/<slug>`); adapters stay format-agnostic. The `herdr-app` preset creates a dedicated new space in both topologies: `herdr-app do space.new --name <name> --folder <cwd>` when local `herdr-app.sock` exists, or `hc run --label herdr.space=<fresh-id>` over SSH (never reusing the caller's `main` space; in remote SSH mode, Herdr App derives the adopted space's display name from the terminal folder because `herdr-core 0.1.23` has no remote space-name label). When neither file exists (or a required domain is missing), `mf-mode` exits non-zero with a `HALT:` instruction pointing to the `mf-mode-workspace-configuration-setup` skill. See `mf-mode-workspace-provider` to author custom provider scripts.
 

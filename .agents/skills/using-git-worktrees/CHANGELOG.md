@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.2] - 2026-12-12
+
+### Changed
+
+- Name `mode.workspace` in `.agents/@montflow/config.json` as the repo workspace config.
+
 ## [1.7.1] - 2026-12-07
 
 ### Changed

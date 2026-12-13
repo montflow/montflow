@@ -3,7 +3,7 @@ name: mf-mode
 description: "The mfstack agent style, from poteto's pstack: concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for /mf-mode, or requests to work in this style."
 id: 3485f20e817f18e0
 author: Lauren Tan
-version: 0.15.48
+version: 0.15.49
 license: MIT
 disable-model-invocation: true
 ---
