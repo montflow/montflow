@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+### Minor Changes
+
+- [#111](https://github.com/montflow/montflow/pull/111) [`8d3fe85`](https://github.com/montflow/montflow/commit/8d3fe8522b2cb4b0a313405ae68e98f159e9973a) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - Add `mf setup` to install, configure, and verify Montflow from a Git repository. Use the terminal wizard or the noninteractive discovery, plan, and apply commands.
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [[`8d3fe85`](https://github.com/montflow/montflow/commit/8d3fe8522b2cb4b0a313405ae68e98f159e9973a)]:
+  - @montflow/cli@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
