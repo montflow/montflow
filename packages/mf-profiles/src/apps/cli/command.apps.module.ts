@@ -1,10 +1,12 @@
 import { Effect, Option } from 'effect';
 import { Argument, Command } from 'effect/cli';
 import {
+  PAYLOAD_DOCTOR_OUTPUT,
   checkFailed,
   defineCommand,
   defineOutput,
   matchesGlob,
+  payloadDoctorRows,
   respond,
   usage,
   type CommandFailure,
@@ -79,21 +81,6 @@ const VERIFY_OUTPUT = defineOutput({
   severity: { type: 'string', description: 'error or warning' },
   field: { type: 'string', description: 'Field the finding is about' },
   message: { type: 'string', description: 'What is wrong' },
-});
-
-const DOCTOR_OUTPUT = defineOutput({
-  name: { type: 'string', description: 'Packaged profile name' },
-  status: {
-    type: 'string',
-    description: 'present, installed, repaired, missing, stale, mismatched, or blocked',
-  },
-  detail: { type: 'string', description: 'What differed or what doctor did' },
-  source: { type: 'string', description: 'Where the payload came from', verbose: true },
-  target: {
-    type: 'string',
-    description: 'Where the payload lives in the workspace',
-    verbose: true,
-  },
 });
 
 const SAVED_OUTPUT = defineOutput({
@@ -292,8 +279,9 @@ const makeDoctor = () =>
   defineCommand(
     'doctor',
     {
-      description: 'Install or verify the packaged profiles in .agents/@montflow/profiles.',
-      output: DOCTOR_OUTPUT,
+      description:
+        'Install or verify the packaged profiles in .agents/@montflow/profiles and their skills in .agents/skills. User artifacts print last.',
+      output: PAYLOAD_DOCTOR_OUTPUT,
       config: {
         dir: dirFlag,
         pattern: nameFlag,
@@ -322,17 +310,12 @@ const makeDoctor = () =>
         const result = yield* Engines.doctor(scope(input.dir), input.check);
 
         yield* respond(
-          DOCTOR_OUTPUT,
-          result.profiles
-            .filter((profile) => nameMatches(input.pattern, profile.name))
-            .filter((profile) => status === undefined || statusGroupOf(profile.status) === status)
-            .map((profile) => ({
-              name: profile.name,
-              status: profile.status,
-              detail: profile.detail ?? '',
-              source: profile.source,
-              target: profile.target,
-            })),
+          PAYLOAD_DOCTOR_OUTPUT,
+          payloadDoctorRows(result).filter(
+            (row) =>
+              nameMatches(input.pattern, row.name) &&
+              (status === undefined || statusGroupOf(row.status) === status),
+          ),
           input.namesOnly ? { ...input.output, fields: ['name'] } : input.output,
         );
 

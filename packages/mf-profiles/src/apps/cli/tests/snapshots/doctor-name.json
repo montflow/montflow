@@ -9,7 +9,7 @@
       "node_modules/.tmp/mf-profiles-conformance-doctor-name"
     ],
     "exitCode": 1,
-    "stdout": "name=mf-profiles-bookkeeper status=missing detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-name/.agents/@montflow/profiles/mf-profiles-bookkeeper'\"\n",
+    "stdout": "kind=profile name=mf-profiles-bookkeeper status=missing state=managed detail=\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-name/.agents/@montflow/profiles/mf-profiles-bookkeeper'\" target=node_modules/.tmp/mf-profiles-conformance-doctor-name/.agents/@montflow/profiles/mf-profiles-bookkeeper\n",
     "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
   },
   "json": {
@@ -23,7 +23,7 @@
       "--json"
     ],
     "exitCode": 1,
-    "stdout": "[{\"name\":\"mf-profiles-bookkeeper\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-name/.agents/@montflow/profiles/mf-profiles-bookkeeper'\"}]\n",
+    "stdout": "[{\"kind\":\"profile\",\"name\":\"mf-profiles-bookkeeper\",\"status\":\"missing\",\"state\":\"managed\",\"detail\":\"not installed at 'node_modules/.tmp/mf-profiles-conformance-doctor-name/.agents/@montflow/profiles/mf-profiles-bookkeeper'\",\"target\":\"node_modules/.tmp/mf-profiles-conformance-doctor-name/.agents/@montflow/profiles/mf-profiles-bookkeeper\"}]\n",
     "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
   },
   "human": {
@@ -37,7 +37,7 @@
       "--human"
     ],
     "exitCode": 1,
-    "stdout": "NAME                    STATUS   DETAIL\n----------------------  -------  -----------------------------------------------\nmf-profiles-bookkeeper  missing  not installed at 'node_modules/.tmp/mf-profile…\n1 row\n",
+    "stdout": "KIND     NAME              STATUS   STATE    DETAIL            TARGET\n-------  ----------------  -------  -------  ----------------  -----------------\nprofile  mf-profiles-boo…  missing  managed  not installed a…  node_modules/.tm…\n1 row\n",
     "stderr": "error: profiles are drifted\nfix: mf profiles doctor\n"
   },
   "count": {
