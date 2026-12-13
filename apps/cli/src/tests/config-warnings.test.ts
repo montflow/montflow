@@ -65,9 +65,9 @@ const repoWith = (files: Readonly<Record<string, string>>) =>
     return root;
   });
 
-/** Run `mf <args> --dir <root>` and collect what it printed to stderr and its exit code. */
-const run = (
-  root: string,
+/** Run `mf <args>` from `cwd` and collect what it printed to stderr and its exit code. */
+const runFrom = (
+  cwd: string,
   args: ReadonlyArray<string>,
   importer: ReturnType<typeof makeSkillsOnly>['importer'],
 ) =>
@@ -82,7 +82,7 @@ const run = (
       },
     };
 
-    yield* dispatch(['--no-update-check', ...args, '--dir', root], { cwd: root, importer }).pipe(
+    yield* dispatch(['--no-update-check', ...args], { cwd, importer }).pipe(
       Effect.provideService(Console.Console, console),
     );
 
@@ -91,6 +91,13 @@ const run = (
 
     return { stderr: stderr.join('\n'), exitCode };
   });
+
+/** Run `mf <args> --dir <root>` from `root`. */
+const run = (
+  root: string,
+  args: ReadonlyArray<string>,
+  importer: ReturnType<typeof makeSkillsOnly>['importer'],
+) => runFrom(root, [...args, '--dir', root], importer);
 
 Vitest.describe('dispatch config warnings', () => {
   Vitest.it.effect(
@@ -158,6 +165,31 @@ Vitest.describe('dispatch config warnings', () => {
       }
 
       Vitest.expect(attempted).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('reads the git root from a subdirectory run without --dir', () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { importer } = makeSkillsOnly();
+      const git = { '.git/HEAD': 'ref: refs/heads/main\n', 'src/index.ts': '' };
+      const declared = yield* repoWith({ ...git, [CONFIG_FILE]: '{ "prompts": {} }' });
+
+      const legacy = yield* repoWith({
+        ...git,
+        '.agents/@montflow/mode/workspace.json': '{ "version": 1 }',
+      });
+
+      const warned = yield* runFrom(path.join(declared, 'src'), ['skills', 'verify'], importer);
+
+      Vitest.expect(warned.stderr).toContain(
+        'warning: config.json declares "prompts" but @montflow/prompts is not installed.',
+      );
+
+      const refused = yield* runFrom(path.join(legacy, 'src'), ['skills', 'list'], importer);
+
+      Vitest.expect(refused.exitCode).toBe(1);
+      Vitest.expect(refused.stderr).toContain(LEGACY_FILES[0]);
     }).pipe(Effect.scoped, Effect.provide(TestLive)),
   );
 });

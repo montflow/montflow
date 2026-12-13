@@ -1,7 +1,7 @@
 import type { NodeServices } from '@effect/platform-node/NodeServices';
 import { Console, Effect, Match, Path, Predicate, Stdio } from 'effect';
 import { CliError, Command } from 'effect/cli';
-import { type CommandFailure, runCli, writeResult } from './modules/index.js';
+import { type CommandFailure, resolveRepoRoot, runCli, writeResult } from './modules/index.js';
 import {
   type ConfigFileError,
   type LegacyConfigError,
@@ -68,6 +68,7 @@ const dirFlag = (args: ReadonlyArray<string>): string | undefined => {
  * Runs before setup or a domain command: refuses a repo still on montflow 0.x
  * config, and on `doctor` and `verify` warns about each package the config or
  * lock names that the repo does not have installed. Reads no domain package.
+ * `root` is the git root above `--dir` or the working directory.
  */
 const preflight = (
   args: ReadonlyArray<string>,
@@ -280,7 +281,9 @@ export const dispatch = (
       const refuse = (err: LegacyConfigError | ConfigFileError) =>
         Console.error(err.message).pipe(Effect.andThen(exitFailed), Effect.as(false));
 
-      const proceed = yield* preflight(args, path.resolve(cwd, dirFlag(args) ?? '.')).pipe(
+      const root = yield* resolveRepoRoot(path.resolve(cwd, dirFlag(args) ?? '.'));
+
+      const proceed = yield* preflight(args, root).pipe(
         Effect.as(true),
         Effect.catchTags({ LegacyConfigError: refuse, ConfigFileError: refuse }),
       );
