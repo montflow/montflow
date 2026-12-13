@@ -1,5 +1,18 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Clock, Data, Effect, FileSystem, Layer, Path, Result, Schema } from 'effect';
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node';
+import { Clock, Data, Effect, Equal, FileSystem, Layer, Path, Result, Schema } from 'effect';
+import {
+  type Lock,
+  type LockEntry,
+  MONTFLOW_VERSION,
+  STANDALONE_OWNER,
+  type SkillsConfig,
+  expectedTarget,
+  hashArtifact,
+  readConfig,
+  readLock,
+  writeLock,
+} from '@montflow/cli';
+import * as Selection from '../../modules/selection/index.js';
 import * as Skill from '../../modules/skill/index.js';
 
 /**
@@ -14,10 +27,12 @@ import * as Skill from '../../modules/skill/index.js';
  * Internal skills are reported as `skipped` and never copied. So are
  * CLI-owned skills: any skill a package lists in its `payload.json` ships
  * through that CLI's `doctor`, never through sync, so a workspace only gets
- * it when it installs that CLI.
+ * it when it installs that CLI. So are the skills the workspace's
+ * `config.json → skills` ejects or deselects. Every skill sync writes is
+ * recorded in the workspace's `lock.json` as owned by `montflow`.
  */
 
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeCrypto.layer);
 
 /** The default way a caller reaches `sync` when it does not say. */
 export const DEFAULT_SYNC_INVOCATION = '/mf-skills sync';
@@ -113,7 +128,10 @@ export interface SyncSkillStatus {
   readonly source: string;
   /** The skill's directory in the workspace store. */
   readonly target: string;
-  /** Why a skill was skipped; absent for every outcome but `skipped`. */
+  /**
+   * Why a skill was skipped: `internal`, `cli-owned`, `ejected`, `excluded`,
+   * `not-included`, or `diverged`; absent for every outcome but `skipped`.
+   */
   readonly reason?: string | undefined;
   /** One entry per source file; empty for an internal (`skipped`) skill. */
   readonly files: ReadonlyArray<SyncFileStatus>;
@@ -138,6 +156,8 @@ export interface SyncResult {
   readonly changed: ReadonlyArray<string>;
   /** True when the target is behind the source. */
   readonly drifted: boolean;
+  /** One line per `skills.include`/`exclude` selector that matches no standalone skill. */
+  readonly warnings: ReadonlyArray<string>;
 }
 
 /** How to run: where to read, where to write, and whether to write. */
@@ -701,35 +721,32 @@ const syncSkill = (
   store: StoreRoot,
   check: boolean,
   owned: ReadonlySet<string>,
+  selection: SkillsConfig,
 ): Effect.Effect<SyncSkillStatus | undefined, string> =>
   Effect.gen(function* () {
     const source = path.join(sourceRoot, name);
     const target = path.join(targetRoot, name);
     const markdown = yield* readTextIfPresent(fs, path.join(source, 'SKILL.md'));
 
+    const skipped = (reason: string): SyncSkillStatus => ({
+      name,
+      outcome: 'skipped',
+      source,
+      target,
+      reason,
+      files: [],
+    });
+
     if (markdown === undefined) return undefined;
 
-    if (isInternalSkill(markdown)) {
-      return {
-        name,
-        outcome: 'skipped' as const,
-        source,
-        target,
-        reason: 'internal',
-        files: [],
-      };
-    }
+    if (isInternalSkill(markdown)) return skipped('internal');
 
-    if (owned.has(name)) {
-      return {
-        name,
-        outcome: 'skipped' as const,
-        source,
-        target,
-        reason: 'cli-owned',
-        files: [],
-      };
-    }
+    if (owned.has(name)) return skipped('cli-owned');
+
+    if (Selection.isEjected(selection, name)) return skipped('ejected');
+    const verdict = Selection.verdictOf(selection, Selection.candidateOf(name, markdown));
+
+    if (verdict !== 'selected') return skipped(verdict);
 
     // A diverged target is the workspace's own copy: it carries
     // `metadata.diverged: true` and is edited locally, so sync leaves it alone
@@ -739,14 +756,7 @@ const syncSkill = (
     const targetMarkdown = yield* readTextIfPresent(fs, path.join(target, 'SKILL.md'));
 
     if (targetMarkdown !== undefined && Skill.hasMetadataFlag(targetMarkdown, 'diverged')) {
-      return {
-        name,
-        outcome: 'skipped' as const,
-        source,
-        target,
-        reason: 'diverged',
-        files: [],
-      };
+      return skipped('diverged');
     }
 
     const files = yield* filesUnder(fs, path, source);
@@ -811,6 +821,8 @@ const failureReport = (
  * Idempotent: only files whose bytes differ are written, and target skills or
  * files absent from the source are never deleted. `check` computes the same
  * outcomes without writing; `drifted` reports whether anything would change.
+ * Otherwise every skill sync copied or found current is recorded in the
+ * target's `lock.json`, which is written once at the end.
  *
  * Skills are published sequentially so a mid-run failure can name the skills
  * already applied, and each skill is staged in full before anything is
@@ -842,6 +854,11 @@ export const runSync = (options: SyncOptions = {}): Effect.Effect<SyncResult, st
       );
     }
 
+    const [config, lock] = yield* Effect.all([readConfig(targetRoot), readLock(targetRoot)]).pipe(
+      Effect.mapError((error) => `sync: ${error.message}`),
+    );
+
+    const selection = config.skills ?? {};
     const names = yield* directoryNames(fs, path, source);
     const store = yield* storeRootOf(fs, path, target);
     const owned = yield* cliOwnedSkills(fs, path, sourceRoot);
@@ -849,9 +866,17 @@ export const runSync = (options: SyncOptions = {}): Effect.Effect<SyncResult, st
     const applied: Array<SyncSkillStatus> = [];
 
     for (const name of names) {
-      const status = yield* syncSkill(fs, path, name, source, target, store, check, owned).pipe(
-        Effect.mapError((message) => failureReport(message, applied, name)),
-      );
+      const status = yield* syncSkill(
+        fs,
+        path,
+        name,
+        source,
+        target,
+        store,
+        check,
+        owned,
+        selection,
+      ).pipe(Effect.mapError((message) => failureReport(message, applied, name)));
 
       if (status === undefined) continue;
       skills.push(status);
@@ -872,6 +897,44 @@ export const runSync = (options: SyncOptions = {}): Effect.Effect<SyncResult, st
       skill.outcome === 'added' || skill.outcome === 'updated' ? [skill.name] : [],
     );
 
+    if (!check) {
+      const recorded = yield* Effect.forEach(
+        skills.filter((skill) => skill.outcome !== 'skipped'),
+        (skill) => {
+          const key = expectedTarget('skill', skill.name);
+
+          return hashArtifact(targetRoot, key, 'tree').pipe(
+            Effect.map((hash): readonly [string, LockEntry] => [
+              key,
+              { kind: 'skill', package: STANDALONE_OWNER, hash },
+            ]),
+            Effect.mapError((cause) => `sync: cannot hash '${skill.target}': ${reasonOf(cause)}`),
+          );
+        },
+      );
+
+      const next: Lock = {
+        montflow: lock?.montflow ?? MONTFLOW_VERSION,
+        artifacts: { ...lock?.artifacts, ...Object.fromEntries(recorded) },
+      };
+
+      if (!Equal.equals(lock, next)) {
+        yield* writeLock(targetRoot, next).pipe(
+          Effect.mapError((error) => `sync: ${error.message}`),
+        );
+      }
+    }
+
+    const candidates = yield* Effect.forEach(names, (name) =>
+      readTextIfPresent(fs, path.join(source, name, 'SKILL.md')).pipe(
+        Effect.map((markdown) =>
+          markdown === undefined || isInternalSkill(markdown) || owned.has(name)
+            ? []
+            : [Selection.candidateOf(name, markdown)],
+        ),
+      ),
+    );
+
     return {
       sourceRoot,
       targetRoot,
@@ -882,5 +945,6 @@ export const runSync = (options: SyncOptions = {}): Effect.Effect<SyncResult, st
       skills,
       changed,
       drifted: changed.length > 0,
+      warnings: Selection.unmatchedSelectors(selection, candidates.flat()),
     };
   }).pipe(Effect.provide(NodeLive));

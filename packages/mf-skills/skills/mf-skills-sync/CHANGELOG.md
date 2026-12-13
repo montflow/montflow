@@ -1,3 +1,9 @@
+## [4.1.0] - 2026-12-12
+
+### Added
+
+- Documented skill selection from `config.json` (`include`, `exclude`, `eject`), the new skip reasons, the selector warning, and the `lock.json` record.
+
 ## [4.0.1] - 2026-12-07
 
 ### Changed

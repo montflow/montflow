@@ -606,6 +606,10 @@ export const run = (
         // repeating the report, so the reader does not read it twice.
         yield* say(records(Rows.SYNC_OUTPUT, Rows.syncRows(result), action.verbose));
 
+        for (const warning of result.warnings) {
+          yield* Effect.sync(() => ui.notify(`warning: ${warning}`, 'warning'));
+        }
+
         if (result.check && result.drifted) {
           return yield* Effect.fail(`Re-run without --check to apply: ${result.invocation}`);
         }

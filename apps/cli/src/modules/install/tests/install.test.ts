@@ -20,7 +20,7 @@ const EMPTY: EmbeddedPayload = { skill: {}, profile: {}, prompt: {}, principle: 
 
 const MANIFEST: PayloadManifest = {
   schema: 1,
-  package: '@fixture/payload',
+  package: '@montflow/fixture',
   payloads: [
     {
       kind: 'skill',
@@ -295,7 +295,7 @@ Vitest.describe('runPayloadDoctor', () => {
       Vitest.expect(blocked?.failure?.code).toBe('doctor.payload');
       Vitest.expect(checked.message).toContain("skill 'demo-skill'");
       Vitest.expect(checked.message).toContain('not embedded in this build');
-      Vitest.expect(checked.message).toContain('Fix: Reinstall @fixture/payload');
+      Vitest.expect(checked.message).toContain('Fix: Reinstall @montflow/fixture');
       Vitest.expect(checked.message).toContain('mf-fixture doctor');
       // The other entries still ran.
       Vitest.expect(checked.payloads.slice(1).map((payload) => payload.status)).toStrictEqual([
@@ -333,8 +333,8 @@ Vitest.describe('runPayloadDoctor', () => {
       const { root, pkg } = yield* fixture;
 
       const loaded = loadManifest(
-        { schema: 1, package: '@fixture/payload', payloads: [] },
-        '@fixture/payload',
+        { schema: 1, package: '@montflow/fixture', payloads: [] },
+        '@montflow/fixture',
       );
 
       const result = yield* runPayloadDoctor(root, loaded, {
@@ -374,7 +374,7 @@ Vitest.describe('runPayloadDoctor', () => {
 
       const manifest: PayloadManifest = {
         schema: 1,
-        package: '@fixture/payload',
+        package: '@montflow/fixture',
         payloads: [
           {
             kind: 'principle',

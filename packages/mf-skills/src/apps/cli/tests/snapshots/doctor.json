@@ -2,7 +2,7 @@
   "agent": {
     "args": ["doctor", "--check", "--dir", "node_modules/.cache/mf-skills-conformance/doctor"],
     "exitCode": 1,
-    "stdout": "name=mf-skills-create status=missing detail=\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-create'\" target=node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-create\nname=mf-skills-modify status=missing detail=\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-modify'\" target=node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-modify\nname=mf-skills-sync status=missing detail=\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-sync'\" target=node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-sync\n",
+    "stdout": "name=mf-skills-create status=missing state=managed detail=\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-create'\" target=node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-create\nname=mf-skills-modify status=missing state=managed detail=\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-modify'\" target=node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-modify\nname=mf-skills-sync status=missing state=managed detail=\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-sync'\" target=node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-sync\n",
     "stderr": "error: skills are not usable: mf-skills-create missing, mf-skills-modify missing, mf-skills-sync missing\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor\n"
   },
   "json": {
@@ -14,7 +14,7 @@
       "--json"
     ],
     "exitCode": 1,
-    "stdout": "[{\"name\":\"mf-skills-create\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-create'\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-create\"},{\"name\":\"mf-skills-modify\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-modify'\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-modify\"},{\"name\":\"mf-skills-sync\",\"status\":\"missing\",\"detail\":\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-sync'\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-sync\"}]\n",
+    "stdout": "[{\"name\":\"mf-skills-create\",\"status\":\"missing\",\"state\":\"managed\",\"detail\":\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-create'\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-create\"},{\"name\":\"mf-skills-modify\",\"status\":\"missing\",\"state\":\"managed\",\"detail\":\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-modify'\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-modify\"},{\"name\":\"mf-skills-sync\",\"status\":\"missing\",\"state\":\"managed\",\"detail\":\"not installed at 'node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-sync'\",\"target\":\"node_modules/.cache/mf-skills-conformance/doctor/.agents/skills/mf-skills-sync\"}]\n",
     "stderr": "error: skills are not usable: mf-skills-create missing, mf-skills-modify missing, mf-skills-sync missing\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor\n"
   },
   "human": {
@@ -26,7 +26,7 @@
       "--human"
     ],
     "exitCode": 1,
-    "stdout": "NAME              STATUS   DETAIL                     TARGET\n----------------  -------  -------------------------  --------------------------\nmf-skills-create  missing  not installed at 'node_m…  node_modules/.cache/mf-sk…\nmf-skills-modify  missing  not installed at 'node_m…  node_modules/.cache/mf-sk…\nmf-skills-sync    missing  not installed at 'node_m…  node_modules/.cache/mf-sk…\n3 rows\n",
+    "stdout": "NAME              STATUS   STATE    DETAIL                 TARGET\n----------------  -------  -------  ---------------------  ---------------------\nmf-skills-create  missing  managed  not installed at 'no…  node_modules/.cache/…\nmf-skills-modify  missing  managed  not installed at 'no…  node_modules/.cache/…\nmf-skills-sync    missing  managed  not installed at 'no…  node_modules/.cache/…\n3 rows\n",
     "stderr": "error: skills are not usable: mf-skills-create missing, mf-skills-modify missing, mf-skills-sync missing\nfix: mf skills doctor --dir node_modules/.cache/mf-skills-conformance/doctor\n"
   },
   "count": {

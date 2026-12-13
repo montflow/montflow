@@ -1,21 +1,57 @@
-import { NodeFileSystem, NodePath } from '@effect/platform-node';
-import { Data, Effect, FileSystem, Layer, Match, Path, Predicate, Result, Schema } from 'effect';
+import { NodeCrypto, NodeFileSystem, NodePath } from '@effect/platform-node';
 import {
+  type Crypto,
+  Data,
+  Effect,
+  Equal,
+  FileSystem,
+  Layer,
+  Match,
+  Path,
+  Predicate,
+  Result,
+  Schema,
+} from 'effect';
+import {
+  type ArtifactState,
+  type Config,
+  LOCK_FILE,
+  type Lock,
+  type LockEntry,
+  hashArtifact,
+  readConfig,
+  readLock,
+  writeLock,
+} from '../../config/index.js';
+import {
+  FILE_EXTENSION,
+  INSTALL_ROOT,
   PAYLOAD_FORMS,
+  PAYLOAD_KINDS,
   REQUIRED_TREE_FILE,
   type LoadedManifest,
   type PayloadEntry,
   type PayloadKind,
+  type PayloadManifest,
 } from '../manifest/index.js';
 import type { EmbeddedPayload, PayloadFiles } from '../embed/index.js';
+import cliPackage from '../../../package.json' with { type: 'json' };
 
 /**
  * The one install/compare engine behind every `mf-* doctor`.
  *
  * Repair is the default; `check` reports only and writes nothing — not a temp
- * file, not a `makeDirectory`. Both modes read the same manifest and the same
- * packaged bytes, so a payload cannot be installable but unverifiable.
+ * file, not a `makeDirectory`, not the lock. Both modes read the same manifest
+ * and the same packaged bytes, so a payload cannot be installable but
+ * unverifiable.
+ *
+ * `lock.json` records what doctor installed and its hash, which is how doctor
+ * tells its own unedited copy from a local edit, a payload the package dropped,
+ * and a user's artifact it must never touch.
  */
+
+/** The montflow release this build belongs to: one version for the fixed group. */
+export const MONTFLOW_VERSION = cliPackage.version;
 
 /** Locate the package from a doctor source module or its flat dist bundle. */
 export const doctorPackageRoot = (moduleDir: string): string =>
@@ -30,7 +66,8 @@ export type DoctorCode =
   | 'doctor.payload'
   | 'doctor.invalid'
   | 'doctor.symlink'
-  | 'doctor.not-file';
+  | 'doctor.not-file'
+  | 'doctor.config';
 
 /**
  * A coded failure carried on a `blocked` payload instead of aborting the run,
@@ -51,7 +88,9 @@ export class DoctorError extends Data.TaggedError('@montflow/DoctorError')<{
   readonly fix?: string;
 }> {}
 
-const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
+const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer, NodeCrypto.layer);
+
+type DoctorServices = FileSystem.FileSystem | Path.Path | Crypto.Crypto;
 
 const reasonOf = (cause: unknown): string =>
   cause instanceof Error ? cause.message : String(cause);
@@ -96,18 +135,20 @@ const doctorError = (input: {
 /** Check mode statuses. */
 export type CheckStatus = 'ok' | 'missing' | 'stale' | 'mismatched' | 'blocked';
 
-/** Repair mode statuses. */
-export type RepairStatus = 'present' | 'installed' | 'repaired' | 'blocked';
+/** Repair mode statuses. `removed` is an orphan doctor deleted. */
+export type RepairStatus = 'present' | 'installed' | 'repaired' | 'removed' | 'blocked';
 
 /** Every status one payload can report. */
 export type PayloadStatusValue = CheckStatus | RepairStatus;
 
-/** Outcome for one manifest entry. */
+/** Outcome for one manifest entry, orphan, or user artifact. */
 export interface PayloadInstall {
   /** Artifact kind; always set by the engine. */
   readonly kind?: PayloadKind;
   readonly name: string;
   readonly status: PayloadStatusValue;
+  /** Whose copy it is, measured against the lock; always set by the engine. */
+  readonly state?: ArtifactState;
   /** Package location the payload came from, or `embedded in this build`. */
   readonly source: string;
   /** Where the payload lives in the workspace. */
@@ -132,7 +173,7 @@ export interface PayloadDoctorResult {
   readonly package: string;
   /** What the report calls the payload set, e.g. `skills`. */
   readonly subject: string;
-  /** One outcome per manifest entry, in manifest order. */
+  /** One outcome per manifest entry, in manifest order, then one per orphan. */
   readonly payloads: ReadonlyArray<PayloadInstall>;
   /** Payloads of kind `skill`. */
   readonly skills: ReadonlyArray<PayloadInstall>;
@@ -144,10 +185,30 @@ export interface PayloadDoctorResult {
   readonly principles: ReadonlyArray<PayloadInstall>;
   /** Payloads of kind `playbook`. */
   readonly playbooks: ReadonlyArray<PayloadInstall>;
+  /** Entries of this package's stores that montflow did not install: reported, never touched. */
+  readonly user: ReadonlyArray<PayloadInstall>;
+  /** Set when the lock was written by another montflow version than this build. */
+  readonly montflowUpdate?: { readonly from: string; readonly to: string } | undefined;
   /** A manifest that could not be read is a blocked run, never an empty success. */
   readonly manifestFailure?: DoctorError;
+  /** `config.json` or `lock.json` that cannot be read, or a lock that cannot be written. */
+  readonly configFailure?: DoctorError | undefined;
   /** Human-readable report. */
   readonly message: string;
+}
+
+/** A lock entry a caller asks doctor to retire as an orphan, and why. */
+export interface RetiredArtifact {
+  /** The lock key: the artifact's repo-relative path. */
+  readonly path: string;
+  /** Why it is no longer wanted, shown in the report. */
+  readonly reason: string;
+}
+
+/** What doctor read before deciding anything. */
+export interface InstalledState {
+  readonly config: Config;
+  readonly lock: Lock | undefined;
 }
 
 /** How to run: repair what can be repaired, or only report. */
@@ -164,6 +225,16 @@ export interface DoctorOptions {
   readonly subject?: string | undefined;
   /** Optional per-package validation of packaged file bytes (prompts). */
   readonly validate?: ((entry: PayloadEntry, text: string) => string | undefined) | undefined;
+  /**
+   * Lock entries of any owner to treat as orphans, e.g. the standalone skills
+   * the config deselects. Doctor only ever retires its own package's entries
+   * otherwise.
+   */
+  readonly retire?:
+    | ((
+        installed: InstalledState,
+      ) => Effect.Effect<ReadonlyArray<RetiredArtifact>, never, FileSystem.FileSystem | Path.Path>)
+    | undefined;
 }
 
 /** A packaged payload's files and where they came from. */
@@ -541,15 +612,13 @@ interface InstallIdentity {
   readonly name: string;
   readonly source: string;
   readonly target: string;
+  readonly state: ArtifactState;
 }
 
 /** Build a `blocked` payload, keeping the coded failure. */
 const blocked = (identity: InstallIdentity, failure: DoctorError): PayloadInstall => ({
-  kind: identity.kind,
-  name: identity.name,
+  ...identity,
   status: 'blocked',
-  source: identity.source,
-  target: identity.target,
   detail: failure.problem,
   failure,
 });
@@ -559,6 +628,7 @@ interface MutablePayloadInstall {
   kind: PayloadKind;
   name: string;
   status: PayloadStatusValue;
+  state: ArtifactState;
   source: string;
   target: string;
   detail?: string;
@@ -566,23 +636,17 @@ interface MutablePayloadInstall {
   failure?: DoctorError;
 }
 
-/** Build a `stale` payload, keeping a coded failure when one applies. */
-const stale = (
+/** Build one outcome, keeping a coded failure and extra files when they apply. */
+const settled = (
   identity: InstallIdentity,
+  status: PayloadStatusValue,
   detail: string,
   options: {
     readonly failure?: DoctorError | undefined;
     readonly extras?: ReadonlyArray<string> | undefined;
   } = {},
 ): PayloadInstall => {
-  const built: MutablePayloadInstall = {
-    kind: identity.kind,
-    name: identity.name,
-    status: 'stale',
-    source: identity.source,
-    target: identity.target,
-    detail,
-  };
+  const built: MutablePayloadInstall = { ...identity, status, detail };
 
   if (options.failure !== undefined) built.failure = options.failure;
 
@@ -640,206 +704,6 @@ const compareTree = (
   return { extras, missing };
 };
 
-/** Install one tree payload: read, compare, and (unless checking) write. */
-const installTree = (
-  root: string,
-  entry: PayloadEntry,
-  packaged: ResolvedPayload,
-  options: DoctorOptions,
-): Effect.Effect<PayloadInstall> =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const target = path.join(root, entry.target);
-    const check = options.check === true;
-
-    const identity: InstallIdentity = {
-      kind: entry.kind,
-      name: entry.name,
-      source: packaged.source,
-      target,
-    };
-
-    const dirFailure = yield* installDirFailure(fs, path.dirname(target));
-
-    if (dirFailure !== undefined) return blocked(identity, dirFailure);
-
-    const installed = yield* readInstalledTree(fs, path, target);
-
-    if (check) {
-      return yield* Match.value(installed).pipe(
-        Match.discriminatorsExhaustive('kind')({
-          absent: () =>
-            Effect.succeed({
-              kind: entry.kind,
-              name: entry.name,
-              status: 'missing' as const,
-              source: packaged.source,
-              target,
-              detail: `not installed at '${target}'`,
-            }),
-          symlink: (copy) =>
-            Effect.succeed(blocked(identity, treeSymlinkFailure(target, copy.link))),
-          unusable: (copy) => Effect.succeed(blocked(identity, copy.failure)),
-          directory: (copy) => {
-            const difference = compareTree(packaged.files, copy);
-
-            if (difference.drift === undefined) {
-              return Effect.succeed({
-                kind: entry.kind,
-                name: entry.name,
-                status: 'ok' as const,
-                source: packaged.source,
-                target,
-                detail: `up to date${extrasNote(difference.extras)}`,
-                extras: difference.extras,
-              });
-            }
-
-            return Effect.succeed(
-              difference.missing.length > 0
-                ? {
-                    kind: entry.kind,
-                    name: entry.name,
-                    status: 'mismatched' as const,
-                    source: packaged.source,
-                    target,
-                    detail: `${difference.drift}${extrasNote(difference.extras)}`,
-                  }
-                : stale(identity, `${difference.drift}${extrasNote(difference.extras)}`, {
-                    failure: difference.failure,
-                    extras: difference.extras,
-                  }),
-            );
-          },
-        }),
-      );
-    }
-
-    const write = (
-      status: 'installed' | 'repaired',
-      describe: (written: ReadonlyArray<string>) => string,
-    ): Effect.Effect<PayloadInstall> =>
-      Effect.gen(function* () {
-        const createdDir = yield* fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.result);
-
-        if (Result.isFailure(createdDir)) {
-          return blocked(
-            identity,
-            doctorError({
-              code: 'doctor.create',
-              path: path.dirname(target),
-              operation: 'makeDirectory',
-              problem: `cannot create '${path.dirname(target)}': ${reasonOf(createdDir.failure)}`,
-              cause: createdDir.failure,
-              fix: `Remove the file at '${path.dirname(target)}' (or fix its permissions) and re-run doctor.`,
-            }),
-          );
-        }
-
-        const createdTarget = yield* fs
-          .makeDirectory(target, { recursive: true })
-          .pipe(Effect.result);
-
-        if (Result.isFailure(createdTarget)) {
-          return blocked(
-            identity,
-            doctorError({
-              code: 'doctor.create',
-              path: target,
-              operation: 'makeDirectory',
-              problem: `cannot create '${target}': ${reasonOf(createdTarget.failure)}`,
-              cause: createdTarget.failure,
-              fix: `Remove the entry at '${target}' (or fix its permissions) and re-run doctor.`,
-            }),
-          );
-        }
-
-        const written: Array<string> = [];
-
-        for (const [name, text] of Object.entries(packaged.files)) {
-          const file = path.join(target, name);
-
-          // Nested files (`references/notes.md`) need their directory first.
-          const parent = yield* fs
-            .makeDirectory(path.dirname(file), { recursive: true })
-            .pipe(Effect.result);
-
-          if (Result.isFailure(parent)) {
-            return blocked(
-              identity,
-              doctorError({
-                code: 'doctor.create',
-                path: path.dirname(file),
-                operation: 'makeDirectory',
-                problem: `cannot create '${path.dirname(file)}': ${reasonOf(parent.failure)}`,
-                cause: parent.failure,
-                fix: `Remove the file at '${path.dirname(file)}' (or fix its permissions) and re-run doctor.`,
-              }),
-            );
-          }
-
-          const wrote = yield* writeAtomically(fs, path, file, text).pipe(Effect.result);
-
-          if (Result.isFailure(wrote)) {
-            return blocked(
-              identity,
-              doctorError({
-                code: wrote.failure.code,
-                path: wrote.failure.path,
-                operation: wrote.failure.operation,
-                problem: `${wrote.failure.problem} (already wrote: ${written.join(', ') || 'none'})`,
-                cause: wrote.failure.cause,
-                fix: wrote.failure.fix,
-              }),
-            );
-          }
-
-          written.push(name);
-        }
-
-        return {
-          kind: entry.kind,
-          name: entry.name,
-          status,
-          source: packaged.source,
-          target,
-          detail: describe(written),
-        };
-      });
-
-    return yield* Match.value(installed).pipe(
-      Match.discriminatorsExhaustive('kind')({
-        absent: () => write('installed', (written) => `installed ${written.join(', ')}`),
-        symlink: (copy) => Effect.succeed(blocked(identity, treeSymlinkFailure(target, copy.link))),
-        unusable: (copy) => Effect.succeed(blocked(identity, copy.failure)),
-        directory: (copy) => {
-          const difference = compareTree(packaged.files, copy);
-
-          if (difference.drift === undefined) {
-            return Effect.succeed({
-              kind: entry.kind,
-              name: entry.name,
-              status: 'present' as const,
-              source: packaged.source,
-              target,
-              detail: `up to date${extrasNote(difference.extras)}`,
-              extras: difference.extras,
-            });
-          }
-
-          return write(
-            'repaired',
-            (written) =>
-              `rewrote ${written.join(', ')} (${difference.drift})${extrasNote(difference.extras)}`,
-          );
-        },
-      }),
-    );
-  }).pipe(Effect.provide(NodeLive));
-
 /** Coded refusal for a symlinked tree: doctor never writes through a link. */
 const treeSymlinkFailure = (target: string, link: string): DoctorError =>
   doctorError({
@@ -850,152 +714,531 @@ const treeSymlinkFailure = (target: string, link: string): DoctorError =>
     fix: `Remove the symlink '${target}' and re-run doctor.`,
   });
 
-/** Install one single-file payload: read, compare, and (unless checking) write. */
-const installFile = (
-  root: string,
+/** Create a directory and its parents, naming what is in the way on failure. */
+const ensureDirectory = (
+  fs: FileSystem.FileSystem,
+  dir: string,
+  blocker: 'file' | 'entry' = 'file',
+): Effect.Effect<void, DoctorError> =>
+  fs.makeDirectory(dir, { recursive: true }).pipe(
+    Effect.mapError((cause) =>
+      doctorError({
+        code: 'doctor.create',
+        path: dir,
+        operation: 'makeDirectory',
+        problem: `cannot create '${dir}': ${reasonOf(cause)}`,
+        cause,
+        fix: `Remove the ${blocker} at '${dir}' (or fix its permissions) and re-run doctor.`,
+      }),
+    ),
+  );
+
+/** Write every packaged file of a tree, naming what was already written on failure. */
+const writeTree = (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  target: string,
+  files: PayloadFiles,
+): Effect.Effect<void, DoctorError> =>
+  Effect.gen(function* () {
+    yield* ensureDirectory(fs, path.dirname(target));
+    yield* ensureDirectory(fs, target, 'entry');
+    const written: Array<string> = [];
+
+    for (const [name, text] of Object.entries(files)) {
+      const file = path.join(target, name);
+      // Nested files (`references/notes.md`) need their directory first.
+      yield* ensureDirectory(fs, path.dirname(file));
+      yield* writeAtomically(fs, path, file, text).pipe(
+        Effect.mapError((failure) =>
+          doctorError({
+            code: failure.code,
+            path: failure.path,
+            operation: failure.operation,
+            problem: `${failure.problem} (already wrote: ${written.join(', ') || 'none'})`,
+            cause: failure.cause,
+            fix: failure.fix,
+          }),
+        ),
+      );
+      written.push(name);
+    }
+  });
+
+/** A manifest entry on disk, measured against its packaged bytes. */
+type Observed = Data.TaggedEnum<{
+  Absent: {
+    readonly detail: string;
+    readonly installed: string;
+    readonly write: Effect.Effect<void, DoctorError>;
+  };
+  Current: { readonly detail: string; readonly extras: ReadonlyArray<string> | undefined };
+  Differs: {
+    readonly status: 'stale' | 'mismatched';
+    readonly detail: string;
+    readonly repaired: string;
+    readonly failure: DoctorError | undefined;
+    readonly extras: ReadonlyArray<string> | undefined;
+    readonly write: Effect.Effect<void, DoctorError>;
+  };
+  /** Doctor cannot read or write it safely. */
+  Blocked: { readonly failure: DoctorError };
+}>;
+
+const Observed = Data.taggedEnum<Observed>();
+
+/** Read an installed tree and compare it with the packaged files. */
+const observeTree = (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  target: string,
+  packaged: ResolvedPayload,
+): Effect.Effect<Observed> =>
+  Effect.gen(function* () {
+    const dirFailure = yield* installDirFailure(fs, path.dirname(target));
+
+    if (dirFailure !== undefined) return Observed.Blocked({ failure: dirFailure });
+    const write = writeTree(fs, path, target, packaged.files);
+    const names = Object.keys(packaged.files).join(', ');
+
+    return Match.value(yield* readInstalledTree(fs, path, target)).pipe(
+      Match.discriminatorsExhaustive('kind')({
+        absent: () =>
+          Observed.Absent({
+            detail: `not installed at '${target}'`,
+            installed: `installed ${names}`,
+            write,
+          }),
+        symlink: (copy) => Observed.Blocked({ failure: treeSymlinkFailure(target, copy.link) }),
+        unusable: (copy) => Observed.Blocked({ failure: copy.failure }),
+        directory: (copy) => {
+          const difference = compareTree(packaged.files, copy);
+          const extras = extrasNote(difference.extras);
+
+          if (difference.drift === undefined) {
+            return Observed.Current({ detail: `up to date${extras}`, extras: difference.extras });
+          }
+
+          return Observed.Differs({
+            status: difference.missing.length > 0 ? 'mismatched' : 'stale',
+            detail: `${difference.drift}${extras}`,
+            repaired: `rewrote ${names} (${difference.drift})${extras}`,
+            failure: difference.failure,
+            extras: difference.extras,
+            write,
+          });
+        },
+      }),
+    );
+  });
+
+/** Validate a packaged single file, then read its installed copy and compare. */
+const observeFile = (
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
+  target: string,
   entry: PayloadEntry,
   packaged: ResolvedPayload,
-  options: DoctorOptions,
-): Effect.Effect<PayloadInstall> =>
+  validate: DoctorOptions['validate'],
+): Effect.Effect<Observed> =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const target = path.join(root, entry.target);
-    const check = options.check === true;
-
-    const identity: InstallIdentity = {
-      kind: entry.kind,
-      name: entry.name,
-      source: packaged.source,
-      target,
-    };
-
     const wanted = Object.values(packaged.files)[0];
 
     if (wanted === undefined) {
-      return blocked(
-        identity,
-        doctorError({
+      return Observed.Blocked({
+        failure: doctorError({
           code: 'doctor.payload',
           path: packaged.source,
           operation: 'readFile',
           problem: `packaged ${entry.kind} '${entry.name}' carries no bytes`,
           fix: `Restore the packaged ${entry.kind} and reinstall the owning package.`,
         }),
-      );
+      });
     }
 
-    const problem = options.validate?.(entry, wanted);
+    const problem = validate?.(entry, wanted);
 
     if (problem !== undefined) {
-      return blocked(
-        identity,
-        doctorError({
+      return Observed.Blocked({
+        failure: doctorError({
           code: 'doctor.invalid',
           path: packaged.source,
           operation: 'validate',
           problem: `packaged ${entry.kind} '${entry.name}' ${problem}`,
           fix: `Fix '${packaged.source}', then re-run doctor.`,
         }),
-      );
+      });
     }
 
     const dirFailure = yield* installDirFailure(fs, path.dirname(target));
 
-    if (dirFailure !== undefined) return blocked(identity, dirFailure);
-
+    if (dirFailure !== undefined) return Observed.Blocked({ failure: dirFailure });
     const installed = yield* readInstalledFile(fs, target);
 
     if (installed.kind === 'file' && installed.text === wanted) {
-      return {
-        kind: entry.kind,
-        name: entry.name,
-        status: check ? ('ok' as const) : ('present' as const),
-        source: packaged.source,
-        target,
-        detail: 'up to date',
-      };
+      return Observed.Current({ detail: 'up to date', extras: undefined });
     }
 
-    const detail = Match.value(installed).pipe(
-      Match.discriminatorsExhaustive('kind')({
-        file: () => `'${path.basename(target)}' differs from the package`,
-        symlink: (copy) =>
-          `installed copy is a symbolic link to '${copy.link}'; doctor will replace the link`,
-        absent: () => 'not installed',
-        unreadable: (copy) => copy.failure.problem,
-        unusable: (copy) => copy.failure.problem,
-      }),
+    const write = ensureDirectory(fs, path.dirname(target)).pipe(
+      Effect.andThen(writeAtomically(fs, path, target, wanted)),
     );
 
-    if (check) {
-      return yield* Match.value(installed).pipe(
-        Match.discriminatorsExhaustive('kind')({
-          absent: () =>
-            Effect.succeed({
-              kind: entry.kind,
-              name: entry.name,
-              status: 'missing' as const,
-              source: packaged.source,
-              target,
-              detail,
-            }),
-          file: () => Effect.succeed(stale(identity, detail)),
-          symlink: () => Effect.succeed(stale(identity, detail)),
-          unreadable: (copy) => Effect.succeed(stale(identity, detail, { failure: copy.failure })),
-          unusable: (copy) => Effect.succeed(blocked(identity, copy.failure)),
-        }),
+    const name = path.basename(target);
+
+    const differs = (detail: string, repaired: string, failure?: DoctorError) =>
+      Observed.Differs({ status: 'stale', detail, repaired, failure, extras: undefined, write });
+
+    return Match.value(installed).pipe(
+      Match.discriminatorsExhaustive('kind')({
+        absent: () => Observed.Absent({ detail: 'not installed', installed: 'installed', write }),
+        file: () =>
+          differs(`'${name}' differs from the package`, `'${name}' differed from the package`),
+        symlink: (copy) =>
+          differs(
+            `installed copy is a symbolic link to '${copy.link}'; doctor will replace the link`,
+            `replaced the symbolic link to '${copy.link}'`,
+          ),
+        unreadable: (copy) =>
+          differs(
+            copy.failure.problem,
+            `replaced the unreadable copy (${copy.failure.problem})`,
+            copy.failure,
+          ),
+        unusable: (copy) => Observed.Blocked({ failure: copy.failure }),
+      }),
+    );
+  });
+
+/** True unless the installed copy still hashes to what doctor last recorded. */
+const isEdited = (
+  root: string,
+  target: string,
+  kind: PayloadKind,
+  recorded: LockEntry | undefined,
+): Effect.Effect<boolean, never, DoctorServices> =>
+  recorded === undefined
+    ? Effect.succeed(true)
+    : hashArtifact(root, target, PAYLOAD_FORMS[kind]).pipe(
+        Effect.map((hash) => hash !== recorded.hash),
+        Effect.orElseSucceed(() => true),
       );
-    }
+
+/** What every entry of one run is judged against. */
+interface EntryRun {
+  readonly check: boolean;
+  readonly lock: Lock | undefined;
+  /** Skill names the repo owns: `skills.eject`. */
+  readonly eject: ReadonlyArray<string>;
+  readonly validate: DoctorOptions['validate'];
+}
+
+/** One manifest entry's outcome, and whether the lock records its hash. */
+interface EntryOutcome {
+  readonly install: PayloadInstall;
+  readonly record: boolean;
+}
+
+/**
+ * Classify one manifest entry and, unless checking, act on it.
+ *
+ * | on disk          | lock                 | state   | check            | repair           |
+ * | ---------------- | -------------------- | ------- | ---------------- | ---------------- |
+ * | absent           | any                  | managed | missing          | install          |
+ * | equal to package | any                  | managed | ok               | record its hash  |
+ * | differs          | hash matches         | managed | stale/mismatched | update           |
+ * | differs          | hash differs or none | edited  | stale/mismatched | overwrite        |
+ * | differs, ejected | any                  | either  | ok               | keep, lock as is |
+ * | unsafe to touch  | any                  | managed | blocked          | blocked          |
+ */
+const doctorEntry = (
+  root: string,
+  entry: PayloadEntry,
+  packaged: ResolvedPayload,
+  run: EntryRun,
+): Effect.Effect<EntryOutcome, never, DoctorServices> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = path.join(root, entry.target);
+
+    const observed =
+      PAYLOAD_FORMS[entry.kind] === 'tree'
+        ? yield* observeTree(fs, path, target, packaged)
+        : yield* observeFile(fs, path, target, entry, packaged, run.validate);
+
+    const differs = Observed.$is('Differs')(observed);
+
+    const edited =
+      differs &&
+      (yield* isEdited(root, entry.target, entry.kind, run.lock?.artifacts[entry.target]));
+
+    const kept = differs && entry.kind === 'skill' && run.eject.includes(entry.name);
+    const healthy = run.check ? 'ok' : 'present';
+
+    const identity: InstallIdentity = {
+      kind: entry.kind,
+      name: entry.name,
+      source: packaged.source,
+      target,
+      state: edited ? 'edited' : 'managed',
+    };
 
     const write = (
+      effect: Effect.Effect<void, DoctorError>,
       status: 'installed' | 'repaired',
-      after: string,
+      detail: string,
     ): Effect.Effect<PayloadInstall> =>
-      Effect.gen(function* () {
-        const created = yield* fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.result);
+      effect.pipe(
+        Effect.as(settled(identity, status, detail)),
+        Effect.catch((failure) => Effect.succeed(blocked(identity, failure))),
+      );
 
-        if (Result.isFailure(created)) {
-          return blocked(
-            identity,
-            doctorError({
-              code: 'doctor.create',
-              path: path.dirname(target),
-              operation: 'makeDirectory',
-              problem: `cannot create '${path.dirname(target)}': ${reasonOf(created.failure)}`,
-              cause: created.failure,
-              fix: `Remove the file at '${path.dirname(target)}' (or fix its permissions) and re-run doctor.`,
-            }),
+    const install = yield* Observed.$match(observed, {
+      Blocked: ({ failure }) => Effect.succeed(blocked(identity, failure)),
+      Absent: (copy) =>
+        run.check
+          ? Effect.succeed(settled(identity, 'missing', copy.detail))
+          : write(copy.write, 'installed', copy.installed),
+      Current: (copy) =>
+        Effect.succeed(settled(identity, healthy, copy.detail, { extras: copy.extras })),
+      Differs: (copy) => {
+        if (kept) {
+          return Effect.succeed(
+            settled(
+              identity,
+              healthy,
+              `ejected in config.json; kept the local copy (${copy.detail})`,
+            ),
           );
         }
 
-        const wrote = yield* writeAtomically(fs, path, target, wanted).pipe(Effect.result);
+        if (!run.check) {
+          return write(
+            copy.write,
+            'repaired',
+            edited ? `overwrote local edits: ${copy.repaired}` : copy.repaired,
+          );
+        }
 
-        if (Result.isFailure(wrote)) return blocked(identity, wrote.failure);
+        return Effect.succeed(
+          settled(identity, copy.status, edited ? `edited locally: ${copy.detail}` : copy.detail, {
+            failure: copy.failure,
+            extras: copy.extras,
+          }),
+        );
+      },
+    });
 
-        return {
-          kind: entry.kind,
-          name: entry.name,
-          status,
-          source: packaged.source,
-          target,
-          detail: after,
-        };
-      });
+    return { install, record: !run.check && install.status !== 'blocked' && !kept };
+  });
 
-    return yield* Match.value(installed).pipe(
-      Match.discriminatorsExhaustive('kind')({
-        absent: () => write('installed', 'installed'),
-        file: () => write('repaired', `'${path.basename(target)}' differed from the package`),
-        symlink: (copy) => write('repaired', `replaced the symbolic link to '${copy.link}'`),
-        unreadable: (copy) =>
-          write('repaired', `replaced the unreadable copy (${copy.failure.problem})`),
-        unusable: (copy) => Effect.succeed(blocked(identity, copy.failure)),
-      }),
+/** The name a store path carries: its basename, minus a file kind's extension. */
+const artifactName = (kind: PayloadKind, key: string): string => {
+  const base = key.split('/').at(-1) ?? key;
+  const extension = FILE_EXTENSION[kind];
+
+  return extension !== undefined && base.endsWith(extension)
+    ? base.slice(0, -extension.length)
+    : base;
+};
+
+/** A lock entry nothing wants any more, as found on disk. */
+type Orphan = Data.TaggedEnum<{ Gone: {}; Unedited: {}; Edited: {} }>;
+
+const Orphan = Data.taggedEnum<Orphan>();
+
+/** One orphan's outcome, and whether its lock entry goes. */
+interface OrphanOutcome {
+  readonly key: string;
+  readonly install: PayloadInstall;
+  readonly drop: boolean;
+}
+
+/**
+ * Report or remove one lock entry nothing wants any more.
+ *
+ * | on disk  | check              | repair                         |
+ * | -------- | ------------------ | ------------------------------ |
+ * | gone     | stale              | drop the lock entry            |
+ * | unedited | stale              | delete it, drop the lock entry |
+ * | edited   | ok, with a warning | keep it and its lock entry     |
+ */
+const retireEntry = (
+  root: string,
+  key: string,
+  recorded: LockEntry,
+  reason: string,
+  check: boolean,
+): Effect.Effect<OrphanOutcome, never, DoctorServices> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = path.join(root, key);
+
+    const identity: InstallIdentity = {
+      kind: recorded.kind,
+      name: artifactName(recorded.kind, key),
+      source: LOCK_FILE,
+      target,
+      state: 'orphan',
+    };
+
+    const present = yield* fs.exists(target).pipe(Effect.orElseSucceed(() => true));
+
+    const orphan = !present
+      ? Orphan.Gone()
+      : (yield* isEdited(root, key, recorded.kind, recorded))
+        ? Orphan.Edited()
+        : Orphan.Unedited();
+
+    const outcome = (install: PayloadInstall, drop: boolean): OrphanOutcome => ({
+      key,
+      install,
+      drop,
+    });
+
+    return yield* Orphan.$match(orphan, {
+      Gone: () =>
+        Effect.succeed(
+          check
+            ? outcome(settled(identity, 'stale', `${reason}; already deleted`), false)
+            : outcome(settled(identity, 'removed', `${reason}; dropped its lock entry`), true),
+        ),
+      Edited: () =>
+        Effect.succeed(
+          outcome(
+            settled(
+              identity,
+              check ? 'ok' : 'present',
+              `${reason}, but edited locally: kept. Delete it to stop this warning`,
+            ),
+            false,
+          ),
+        ),
+      Unedited: () =>
+        check
+          ? Effect.succeed(
+              outcome(settled(identity, 'stale', `${reason}; doctor deletes it`), false),
+            )
+          : fs.remove(target, { recursive: true }).pipe(
+              Effect.as(outcome(settled(identity, 'removed', `deleted: ${reason}`), true)),
+              Effect.catch((cause) =>
+                Effect.succeed(
+                  outcome(
+                    blocked(
+                      identity,
+                      doctorError({
+                        code: 'doctor.write',
+                        path: target,
+                        operation: 'remove',
+                        problem: `cannot delete '${target}': ${reasonOf(cause)}`,
+                        cause,
+                        fix: `Delete '${target}' by hand, then re-run doctor.`,
+                      }),
+                    ),
+                    false,
+                  ),
+                ),
+              ),
+            ),
+    });
+  });
+
+/** Entries of the package's stores that neither the lock nor the manifest names. */
+const userArtifacts = (
+  root: string,
+  manifest: PayloadManifest,
+  lock: Lock | undefined,
+  check: boolean,
+): Effect.Effect<ReadonlyArray<PayloadInstall>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    const owned = new Set([
+      ...manifest.payloads.map((entry) => entry.target),
+      ...Object.keys(lock?.artifacts ?? {}),
+    ]);
+
+    const kinds = [...new Set(manifest.payloads.map((entry) => entry.kind))];
+
+    const found = yield* Effect.forEach(kinds, (kind) =>
+      fs.readDirectory(path.join(root, INSTALL_ROOT[kind])).pipe(
+        Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        Effect.map((names) =>
+          names
+            .filter((name) => !name.startsWith('.'))
+            .toSorted()
+            .map((name) => `${INSTALL_ROOT[kind]}/${name}`)
+            .filter((key) => !owned.has(key))
+            .map((key) =>
+              settled(
+                {
+                  kind,
+                  name: artifactName(kind, key),
+                  source: 'workspace',
+                  target: path.join(root, key),
+                  state: 'user',
+                },
+                check ? 'ok' : 'present',
+                'not installed by montflow; never touched',
+              ),
+            ),
+        ),
+      ),
     );
-  }).pipe(Effect.provide(NodeLive));
+
+    return found.flat();
+  });
+
+/**
+ * Write the lock once: the hash of every entry this run installed or
+ * verified, orphans dropped, every other owner's entries untouched.
+ * @returns the failure to report, or undefined when the lock is current
+ */
+const recordLock = (
+  root: string,
+  lock: Lock | undefined,
+  owner: string,
+  recorded: ReadonlyArray<PayloadEntry>,
+  dropped: ReadonlySet<string>,
+): Effect.Effect<DoctorError | undefined, never, DoctorServices> =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+
+    const hashed = yield* Effect.forEach(recorded, (entry) =>
+      hashArtifact(root, entry.target, PAYLOAD_FORMS[entry.kind]).pipe(
+        Effect.map((hash) => [[entry.target, { kind: entry.kind, package: owner, hash }] as const]),
+        Effect.orElseSucceed(() => []),
+      ),
+    );
+
+    const next: Lock = {
+      montflow: MONTFLOW_VERSION,
+      artifacts: Object.fromEntries([
+        ...Object.entries(lock?.artifacts ?? {}).filter(([key]) => !dropped.has(key)),
+        ...hashed.flat(),
+      ]),
+    };
+
+    if (Equal.equals(lock, next)) return undefined;
+
+    return yield* writeLock(root, next).pipe(
+      Effect.as(undefined),
+      Effect.catch((error) =>
+        Effect.succeed(
+          doctorError({
+            code: 'doctor.write',
+            path: path.join(root, LOCK_FILE),
+            operation: 'writeLock',
+            problem: `cannot write ${error.message}`,
+            cause: error,
+            fix: `Check the permissions on '${path.join(root, path.dirname(LOCK_FILE))}' and re-run doctor.`,
+          }),
+        ),
+      ),
+    );
+  });
 
 /** An empty payload list, shared so a blocked manifest needs no type assertion. */
 export const EMPTY_PAYLOADS: ReadonlyArray<PayloadInstall> = [];
@@ -1008,13 +1251,18 @@ export const unhealthyStatus = (status: PayloadStatusValue): boolean =>
 export const repairableStatus = (status: PayloadStatusValue): boolean =>
   status === 'missing' || status === 'stale' || status === 'mismatched';
 
-/** One line per payload, with the mark the CLI prints. */
+/** One line per payload, with the mark the CLI prints. An edited orphan doctor kept is a warning. */
 export const payloadLine = (payload: PayloadInstall): string => {
-  const mark = !unhealthyStatus(payload.status)
-    ? '\u2713'
-    : repairableStatus(payload.status)
-      ? '+'
-      : '\u2717';
+  const warning =
+    payload.state === 'orphan' && (payload.status === 'ok' || payload.status === 'present');
+
+  const mark = warning
+    ? '!'
+    : !unhealthyStatus(payload.status)
+      ? '\u2713'
+      : repairableStatus(payload.status)
+        ? '+'
+        : '\u2717';
 
   const note =
     payload.status === 'ok' || payload.status === 'present'
@@ -1025,32 +1273,49 @@ export const payloadLine = (payload: PayloadInstall): string => {
           ? `blocked [${payload.failure?.code ?? 'doctor.blocked'}]: ${payload.detail ?? ''}`
           : (payload.detail ?? payload.status);
 
+  const state = payload.state === undefined ? '' : ` (${payload.state})`;
   const origin = payload.source === 'embedded in this build' ? ' [embedded]' : '';
 
-  return `${mark} ${payload.name}: ${note}${origin} \u2192 ${payload.target}`;
+  return `${mark} ${payload.name}${state}: ${note}${origin} \u2192 ${payload.target}`;
 };
+
+/** One line per store listing the user artifacts doctor leaves alone. */
+const userLines = (user: ReadonlyArray<PayloadInstall>): ReadonlyArray<string> =>
+  PAYLOAD_KINDS.flatMap((kind) => {
+    const names = user.flatMap((payload) => (payload.kind === kind ? [payload.name] : []));
+
+    return names.length === 0
+      ? []
+      : [
+          `\u2713 ${names.join(', ')} (user): not installed by montflow; never touched \u2192 ${INSTALL_ROOT[kind]}`,
+        ];
+  });
 
 /** The whole report: summary, one line per payload, and the repair line. */
 export const payloadDoctorMessage = (
   result: Omit<PayloadDoctorResult, 'message'>,
   invocation: string,
 ): string => {
-  const lines = result.payloads.map(payloadLine);
+  const lines = [...result.payloads.map(payloadLine), ...userLines(result.user)];
 
-  const manifestLine =
-    result.manifestFailure === undefined
+  const runFailures = [
+    { label: 'payload manifest', failure: result.manifestFailure },
+    { label: 'montflow config', failure: result.configFailure },
+  ].flatMap(({ label, failure }) => (failure === undefined ? [] : [{ label, failure }]));
+
+  const update =
+    result.montflowUpdate === undefined
       ? []
-      : [
-          `\u2717 payload manifest: blocked [${result.manifestFailure.code}]: ${result.manifestFailure.problem}`,
-        ];
+      : [`+ montflow updated ${result.montflowUpdate.from} \u2192 ${result.montflowUpdate.to}`];
 
   if (result.healthy) {
     return result.status === 'installed'
-      ? [`+ ${result.subject} installed or repaired.`, ...lines].join('\n')
-      : [`\u2713 ${result.subject} are installed and up to date.`, ...lines].join('\n');
+      ? [`+ ${result.subject} installed or repaired.`, ...update, ...lines].join('\n')
+      : [`\u2713 ${result.subject} are installed and up to date.`, ...update, ...lines].join('\n');
   }
 
-  const repairable = result.payloads.some((payload) => repairableStatus(payload.status));
+  const repairable =
+    update.length > 0 || result.payloads.some((payload) => repairableStatus(payload.status));
 
   const fixes = result.payloads.flatMap((payload) =>
     payload.status === 'blocked' && payload.failure?.fix !== undefined
@@ -1058,26 +1323,30 @@ export const payloadDoctorMessage = (
       : [],
   );
 
-  const manifestFix =
-    result.manifestFailure?.fix === undefined ? [] : [`Fix: ${result.manifestFailure.fix}`];
-
   return [
     `\u2717 ${result.subject} are not usable.`,
-    ...manifestLine,
+    ...runFailures.map(
+      ({ label, failure }) => `\u2717 ${label}: blocked [${failure.code}]: ${failure.problem}`,
+    ),
+    ...update,
     ...lines,
-    ...manifestFix,
+    ...runFailures.flatMap(({ failure }) =>
+      failure.fix === undefined ? [] : [`Fix: ${failure.fix}`],
+    ),
     ...fixes,
     ...(repairable ? [`Run: ${invocation}`] : []),
   ].join('\n');
 };
 
 /**
- * Check every manifest entry under `root`, repairing unless `check` is set.
- * One blocked payload never aborts the rest of the run.
+ * Check every manifest entry under `root` against the lock, repairing unless
+ * `check` is set, then retire this package's orphans and report the user's
+ * artifacts. One blocked payload never aborts the rest of the run, and repair
+ * writes the lock once, at the end.
  * @param root - workspace root that owns the install directories
  * @param loaded - the package's validated manifest
  * @param options - mode, package root, caller name, and optional validator
- * @returns one outcome per entry plus the aggregate status and report
+ * @returns one outcome per entry and orphan plus the aggregate status and report
  */
 export const runPayloadDoctor = (
   root: string,
@@ -1092,15 +1361,9 @@ export const runPayloadDoctor = (
     const subject = options.subject ?? 'payloads';
     const packageName = loaded.ok ? loaded.manifest.package : '@montflow/package';
 
-    if (!loaded.ok) {
-      const failure = doctorError({
-        code: 'doctor.manifest-missing',
-        path: path.join(options.packageRoot, 'payload.json'),
-        operation: 'loadManifest',
-        problem: `payload manifest is not usable: ${loaded.problem}`,
-        fix: `Reinstall ${packageName}, then run \`${invocation}\`.`,
-      });
-
+    const blockedRun = (
+      failure: Pick<PayloadDoctorResult, 'manifestFailure' | 'configFailure'>,
+    ): PayloadDoctorResult => {
       const result = {
         status: 'drifted' as const,
         healthy: false,
@@ -1113,49 +1376,136 @@ export const runPayloadDoctor = (
         prompts: EMPTY_PAYLOADS,
         principles: EMPTY_PAYLOADS,
         playbooks: EMPTY_PAYLOADS,
-        manifestFailure: failure,
+        user: EMPTY_PAYLOADS,
+        ...failure,
       };
 
       return { ...result, message: payloadDoctorMessage(result, invocation) };
+    };
+
+    if (!loaded.ok) {
+      return blockedRun({
+        manifestFailure: doctorError({
+          code: 'doctor.manifest-missing',
+          path: path.join(options.packageRoot, 'payload.json'),
+          operation: 'loadManifest',
+          problem: `payload manifest is not usable: ${loaded.problem}`,
+          fix: `Reinstall ${packageName}, then run \`${invocation}\`.`,
+        }),
+      });
     }
 
-    const embedded = options.embedded;
+    const read = yield* Effect.all([readConfig(root), readLock(root)]).pipe(Effect.result);
 
-    const payloads = yield* Effect.forEach(loaded.manifest.payloads, (entry) =>
+    if (Result.isFailure(read)) {
+      return blockedRun({
+        configFailure: doctorError({
+          code: 'doctor.config',
+          path: path.join(root, read.failure.file),
+          operation: 'decode',
+          problem: read.failure.message,
+          cause: read.failure,
+          fix: `Fix '${read.failure.file}', then run \`${invocation}\`.`,
+        }),
+      });
+    }
+
+    const [config, lock] = read.success;
+    const manifest = loaded.manifest;
+
+    const run: EntryRun = {
+      check,
+      lock,
+      eject: config.skills?.eject ?? [],
+      validate: options.validate,
+    };
+
+    const user = yield* userArtifacts(root, manifest, lock, check);
+
+    const entries = yield* Effect.forEach(manifest.payloads, (entry) =>
       Effect.gen(function* () {
-        const packaged = yield* resolvePayload(fs, path, options.packageRoot, entry, embedded);
+        const packaged = yield* resolvePayload(
+          fs,
+          path,
+          options.packageRoot,
+          entry,
+          options.embedded,
+        );
 
-        if (packaged === undefined) {
-          const source = path.join(options.packageRoot, entry.source);
+        if (packaged !== undefined) return yield* doctorEntry(root, entry, packaged, run);
+        const source = path.join(options.packageRoot, entry.source);
 
-          return blocked(
-            {
-              kind: entry.kind,
-              name: entry.name,
-              source,
-              target: path.join(root, entry.target),
-            },
-            doctorError({
-              code: 'doctor.payload',
-              path: source,
-              operation: 'readFile',
-              problem: `packaged ${entry.kind} '${entry.name}' is missing at '${source}' and is not embedded in this build.`,
-              fix: `Reinstall ${packageName}, then run \`${invocation}\`.`,
-            }),
-          );
-        }
+        const install = blocked(
+          {
+            kind: entry.kind,
+            name: entry.name,
+            source,
+            target: path.join(root, entry.target),
+            state: 'managed',
+          },
+          doctorError({
+            code: 'doctor.payload',
+            path: source,
+            operation: 'readFile',
+            problem: `packaged ${entry.kind} '${entry.name}' is missing at '${source}' and is not embedded in this build.`,
+            fix: `Reinstall ${packageName}, then run \`${invocation}\`.`,
+          }),
+        );
 
-        return yield* PAYLOAD_FORMS[entry.kind] === 'tree'
-          ? installTree(root, entry, packaged, options)
-          : installFile(root, entry, packaged, options);
+        return { install, record: false };
       }),
     );
 
-    const unhealthy = payloads.some((payload) => unhealthyStatus(payload.status));
+    const shipped = new Set(manifest.payloads.map((entry) => entry.target));
+    const retired = options.retire === undefined ? [] : yield* options.retire({ config, lock });
+    const retiredReasons = new Map(retired.map((artifact) => [artifact.path, artifact.reason]));
 
-    const wrote = payloads.some(
-      (payload) => payload.status === 'installed' || payload.status === 'repaired',
+    const orphans = yield* Effect.forEach(
+      Object.entries(lock?.artifacts ?? {}).flatMap(([key, recorded]) => {
+        const dropped = recorded.package === manifest.package && !shipped.has(key);
+
+        const reason =
+          retiredReasons.get(key) ??
+          (dropped ? `no longer shipped by ${manifest.package}` : undefined);
+
+        return reason === undefined ? [] : [{ key, recorded, reason }];
+      }),
+      ({ key, recorded, reason }) => retireEntry(root, key, recorded, reason, check),
     );
+
+    const configFailure = check
+      ? undefined
+      : yield* recordLock(
+          root,
+          lock,
+          manifest.package,
+          manifest.payloads.filter((_, index) => entries[index]?.record === true),
+          new Set(orphans.flatMap((orphan) => (orphan.drop ? [orphan.key] : []))),
+        );
+
+    const montflowUpdate =
+      lock === undefined || lock.montflow === MONTFLOW_VERSION
+        ? undefined
+        : { from: lock.montflow, to: MONTFLOW_VERSION };
+
+    const payloads = [
+      ...entries.map((entry) => entry.install),
+      ...orphans.map((orphan) => orphan.install),
+    ];
+
+    const unhealthy =
+      payloads.some((payload) => unhealthyStatus(payload.status)) ||
+      (check && montflowUpdate !== undefined) ||
+      configFailure !== undefined;
+
+    const wrote =
+      montflowUpdate !== undefined ||
+      payloads.some(
+        (payload) =>
+          payload.status === 'installed' ||
+          payload.status === 'repaired' ||
+          payload.status === 'removed',
+      );
 
     const status: PayloadDoctorResult['status'] = unhealthy
       ? 'drifted'
@@ -1169,7 +1519,7 @@ export const runPayloadDoctor = (
       status,
       healthy: !unhealthy,
       root,
-      package: packageName,
+      package: manifest.package,
       subject,
       payloads,
       skills: payloads.filter((payload) => payload.kind === 'skill'),
@@ -1177,6 +1527,9 @@ export const runPayloadDoctor = (
       prompts: payloads.filter((payload) => payload.kind === 'prompt'),
       principles: payloads.filter((payload) => payload.kind === 'principle'),
       playbooks: payloads.filter((payload) => payload.kind === 'playbook'),
+      user,
+      montflowUpdate,
+      configFailure,
     };
 
     return { ...result, message: payloadDoctorMessage(result, invocation) };

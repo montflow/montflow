@@ -7,7 +7,9 @@ this engine; neither front end owns a domain rule.
 ## Belongs here
 
 - `runSync({ from, dir, check, invocation })` — copies `<from>/.agents/skills/`
-  into `<dir>/.agents/skills/`, returning per-skill outcomes as data
+  into `<dir>/.agents/skills/` as `<dir>/.agents/@montflow/config.json`
+  selects, records what it installed in `<dir>/.agents/@montflow/lock.json`,
+  and returns per-skill outcomes and selector warnings as data
 - `isInternalSkill(markdown)` — the public/internal classification, delegating
   to the shared `Skill.hasMetadataFlag(markdown, 'internal')` nested-frontmatter
   reader
@@ -22,9 +24,21 @@ this engine; neither front end owns a domain rule.
 
 ## Rules
 
-- **Outcomes are per skill** — `added`, `updated`, `unchanged`, `skipped`
-  (internal) — each carrying `name`, `source`, `target`, and a per-file status
-  list behind the verbose-only `files` field.
+- **Outcomes are per skill** — `added`, `updated`, `unchanged`, `skipped` —
+  each carrying `name`, `source`, `target`, and a per-file status list behind
+  the verbose-only `files` field. A skip names its reason: `internal`,
+  `cli-owned`, `ejected`, `excluded`, `not-included`, or `diverged`.
+- **`config.json → skills` selects the standalone skills.** `eject` names
+  skills the repo owns: never written. `include` (absent means all) then
+  `exclude` decide the rest by name, `*`/`?` glob, or `group:<name>` against
+  the source `groups:` frontmatter; a skill both match is `excluded`. The
+  matcher is `../../modules/selection`. A selector that matches no standalone
+  skill is a line in `warnings`, which the front ends print as `warning:`. A
+  `config.json` that does not decode is a refusal.
+- **Every skill sync writes or finds current is in `lock.json`**, keyed by
+  `.agents/skills/<name>`, owned by `montflow`, with its tree hash. The lock is
+  written once, after every skill, only when it changed; a new lock takes this
+  build's montflow version, an existing one keeps its own.
 - **Only bytes that differ are written.** A current skill is never rewritten,
   which is what makes sync idempotent.
 - **One skill is all or nothing.** Every changed file is staged as a sibling
@@ -46,10 +60,13 @@ this engine; neither front end owns a domain rule.
 - **A source store with no skill is a refusal.** Directories without a
   `SKILL.md` are not skills, so filtering happens before "empty" is decided —
   an internal-only store still has `skipped` outcomes and is not empty.
-- **Nothing is ever deleted.** Target skills and target files absent from the
-  source survive; sync only adds and overwrites.
-- **`check` mode writes nothing.** It computes the same outcomes and reports
-  `drifted`; the front end turns that into exit code `1`.
+- **Sync never deletes.** Target skills and target files absent from the
+  source survive, and so does a skill the config deselects; sync only adds and
+  overwrites. Deleting a deselected skill is `mf skills doctor`'s job: it
+  removes a `montflow`-owned skill whose hash still matches its lock entry,
+  and keeps an edited one with a warning (`../doctor`).
+- **`check` mode writes nothing**, not even the lock. It computes the same
+  outcomes and reports `drifted`; the front end turns that into exit code `1`.
 - **CLI-owned skills are never synced.** A skill named as a `skill` entry in any
   `<checkout>/packages/*/payload.json` ships through that CLI's `doctor`; sync
   reports it `skipped` with reason `cli-owned`, so a workspace gets it only by
@@ -59,8 +76,8 @@ this engine; neither front end owns a domain rule.
   top-level `internal` is not the same flag.
 - **Refusals are displayable strings.** A missing source store names the
   invocation and `--source <checkout>` so the reader can type the fix.
-- Self-contained Effect: provides its own `NodeFileSystem` / `NodePath`; no
-  argv, no `process.cwd()`, no console output.
+- Self-contained Effect: provides its own `NodeFileSystem` / `NodePath` /
+  `NodeCrypto`; no argv, no `process.cwd()`, no console output.
 
 ## Does not belong here
 

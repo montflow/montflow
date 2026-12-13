@@ -6,7 +6,8 @@ author and modify skills. Inside OpenCode, the same command is `/mf-skills docto
 ## Belongs here
 
 - `runDoctor(root, { check, invocation })` — checks `<root>/.agents/skills/`
-  against the package payload and, unless `check`, repairs what it finds
+  against the package payload and, unless `check`, repairs what it finds; it
+  also retires the standalone skills `config.json` no longer selects
 - `readPayload(fs, path, name, shippedDir)` — the payload for one skill, with
   its origin (`package` or `embedded`); undefined when neither source has it
 - `doctorMessage(result)` — the full per-skill report
@@ -29,9 +30,20 @@ author and modify skills. Inside OpenCode, the same command is `/mf-skills docto
   `fix: mf skills doctor` on stderr; the slash command's report reads
   `Run: /mf-skills doctor`. One needs a leading slash and one must not have it.
 - **Statuses are per skill** — `ok`, `missing`, `stale`, `mismatched`,
-  `installed`, `repaired` — and the aggregate is `ok` / `repaired` / `drifted`.
-  `repaired` and `installed` count as usable: doctor fixed it.
-- Self-contained Effect: provides its own `NodeFileSystem` / `NodePath`.
+  `installed`, `repaired`, `removed` — and the aggregate is `ok` / `repaired` /
+  `drifted`. `repaired`, `installed`, and `removed` count as usable: doctor
+  fixed it. Each record also carries the shared engine's `state`: `managed`,
+  `edited`, or `orphan`.
+- **Deselected standalone skills are retired.** A `lock.json` entry owned by
+  `montflow` (written by `mf skills sync`) whose skill `skills.include` /
+  `skills.exclude` no longer selects, judged by the installed `groups:`, is
+  handed to the engine as an orphan: `--check` reports it as drift, repair
+  deletes it and drops its lock entry when its hash still matches, and keeps
+  it with a warning when it was edited. A skill in `skills.eject` is never
+  retired. Domain skills ignore the selection: this doctor installs exactly
+  its manifest whatever `include` says.
+- Self-contained Effect: the shared engine provides `NodeFileSystem` /
+  `NodePath` / `NodeCrypto`.
 
 ## The embedded payload
 

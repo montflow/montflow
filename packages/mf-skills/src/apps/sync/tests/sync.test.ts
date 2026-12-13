@@ -1,6 +1,7 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path, Schema } from 'effect';
+import { type SkillsConfig, readLock, writeConfig } from '@montflow/cli';
 import * as Sync from '../index.js';
 
 /** One temp area: the checkout to read and the workspace to write. */
@@ -1034,6 +1035,153 @@ Vitest.describe('Sync.runSync', () => {
 
         Vitest.expect(binaryRefusal).toContain('mf skills sync --source <checkout>');
         Vitest.expect(binaryRefusal).not.toContain('/mf-skills sync');
+      }),
+    ),
+  );
+});
+
+/** A skill whose frontmatter declares `groups:`. */
+const groupedSkill = (root: string, name: string, groups: ReadonlyArray<string>) =>
+  write(
+    root,
+    `.agents/skills/${name}/SKILL.md`,
+    skillFile(name, `groups:\n${groups.map((group) => `  - ${group}\n`).join('')}`),
+  );
+
+/** A workspace `config.json` holding only the `skills` key. */
+const skillsConfig = (root: string, skills: SkillsConfig) => writeConfig(root, { skills });
+
+/** A checkout package that ships `name` through its own doctor. */
+const domainSkill = (checkout: string, name: string) =>
+  Effect.all(
+    [
+      writeSkill(checkout, name),
+      write(
+        checkout,
+        'packages/mf-mode/payload.json',
+        Schema.encodeSync(Schema.fromJsonString(Schema.Json))({
+          schema: 1,
+          package: '@montflow/mode',
+          payloads: [
+            { kind: 'skill', name, source: `skills/${name}`, target: `.agents/skills/${name}` },
+          ],
+        }),
+      ),
+    ],
+    { discard: true },
+  );
+
+Vitest.describe('Sync.runSync with config.json skills', () => {
+  Vitest.it.effect('installs no skill whose groups include an excluded group', () =>
+    withSandbox((sandbox) =>
+      Effect.gen(function* () {
+        yield* groupedSkill(sandbox.checkout, 'effect-patterns', ['effect', 'typescript']);
+        yield* groupedSkill(sandbox.checkout, 'git-commits', ['git']);
+        yield* skillsConfig(sandbox.workspace, { exclude: ['group:effect'] });
+
+        const result = yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
+
+        Vitest.expect(
+          result.skills.map((skill) => [skill.name, skill.outcome, skill.reason]),
+        ).toStrictEqual([
+          ['effect-patterns', 'skipped', 'excluded'],
+          ['git-commits', 'added', undefined],
+        ]);
+        Vitest.expect(
+          yield* readAt(sandbox.workspace, '.agents/skills/effect-patterns/SKILL.md'),
+        ).toBeUndefined();
+        Vitest.expect(result.warnings).toStrictEqual([]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('records each synced skill in the lock as owned by montflow', () =>
+    withSandbox((sandbox) =>
+      Effect.gen(function* () {
+        yield* writeSkill(sandbox.checkout, 'alpha');
+        yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace, check: true });
+        Vitest.expect(yield* readLock(sandbox.workspace)).toBeUndefined();
+
+        yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
+        const lock = yield* readLock(sandbox.workspace);
+
+        Vitest.expect(lock?.artifacts['.agents/skills/alpha']).toMatchObject({
+          kind: 'skill',
+          package: 'montflow',
+          hash: Vitest.expect.stringMatching(/^sha256-[0-9a-f]{64}$/),
+        });
+      }),
+    ),
+  );
+
+  Vitest.it.effect('skips ejected skills and excludes a skill both lists name', () =>
+    withSandbox((sandbox) =>
+      Effect.gen(function* () {
+        yield* writeSkill(sandbox.checkout, 'alpha');
+        yield* writeSkill(sandbox.checkout, 'beta');
+        yield* writeSkill(sandbox.checkout, 'gamma');
+        yield* write(sandbox.workspace, '.agents/skills/alpha/SKILL.md', 'ours\n');
+        yield* skillsConfig(sandbox.workspace, {
+          include: ['alpha', 'beta'],
+          exclude: ['beta'],
+          eject: ['alpha'],
+        });
+
+        const result = yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
+
+        Vitest.expect(result.skills.map((skill) => [skill.name, skill.reason])).toStrictEqual([
+          ['alpha', 'ejected'],
+          ['beta', 'excluded'],
+          ['gamma', 'not-included'],
+        ]);
+        Vitest.expect(yield* readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md')).toBe(
+          'ours\n',
+        );
+      }),
+    ),
+  );
+
+  Vitest.it.effect('never installs a domain skill an include names, and warns about it', () =>
+    withSandbox((sandbox) =>
+      Effect.gen(function* () {
+        yield* domainSkill(sandbox.checkout, 'mf-mode');
+        yield* writeSkill(sandbox.checkout, 'alpha');
+        yield* skillsConfig(sandbox.workspace, { include: ['mf-mode', 'alpha', 'ghost-*'] });
+
+        const result = yield* Sync.runSync({ from: sandbox.checkout, dir: sandbox.workspace });
+
+        Vitest.expect(
+          result.skills.map((skill) => [skill.name, skill.outcome, skill.reason]),
+        ).toStrictEqual([
+          ['alpha', 'added', undefined],
+          ['mf-mode', 'skipped', 'cli-owned'],
+        ]);
+        Vitest.expect(
+          yield* readAt(sandbox.workspace, '.agents/skills/mf-mode/SKILL.md'),
+        ).toBeUndefined();
+        Vitest.expect(result.warnings).toStrictEqual([
+          'skills.include selector "mf-mode" matches no standalone skill',
+          'skills.include selector "ghost-*" matches no standalone skill',
+        ]);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('refuses a config.json that does not decode', () =>
+    withSandbox((sandbox) =>
+      Effect.gen(function* () {
+        yield* writeSkill(sandbox.checkout, 'alpha');
+        yield* write(sandbox.workspace, '.agents/@montflow/config.json', '{"skilz":{}}\n');
+
+        const refusal = yield* Sync.runSync({
+          from: sandbox.checkout,
+          dir: sandbox.workspace,
+        }).pipe(Effect.flip);
+
+        Vitest.expect(refusal).toContain('.agents/@montflow/config.json');
+        Vitest.expect(
+          yield* readAt(sandbox.workspace, '.agents/skills/alpha/SKILL.md'),
+        ).toBeUndefined();
       }),
     ),
   );

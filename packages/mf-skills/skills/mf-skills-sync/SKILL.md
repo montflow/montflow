@@ -3,7 +3,7 @@ name: mf-skills-sync
 description: Copies this repo's public skills into a workspace's `.agents/skills/` store with the in-repo `mf skills sync` command. Resolves the source checkout (a local clone or a registered reference), syncs project-locally, verifies with `--check`, and reports each skill's outcome. Use when the user wants to install, sync, or update skills from this repo.
 id: 2eb6346337a80569
 author: Daniel Montilla
-version: 4.0.1
+version: 4.1.0
 license: MIT
 metadata:
   internal: true
@@ -71,6 +71,12 @@ Name the source and the target before writing anything:
 - **Public only** — a skill whose `SKILL.md` frontmatter carries
   `metadata.internal: true` is skipped, reported, and never copied.
   `mf-skills-sync` itself is internal, so it never lands in a target.
+- **Selection** — the target's `.agents/@montflow/config.json` `skills` key
+  picks which skills land: `include` (absent means all), then `exclude`, each
+  a name, a glob, or `group:<name>` matching the `groups:` frontmatter.
+  Skills named in `eject` belong to the repo and are never written. Skills a
+  domain package ships come from that package's `doctor`, whatever `include`
+  says.
 
 ## 3. Sync
 
@@ -82,7 +88,8 @@ bun run --cwd "$S/apps/cli" cli skills sync --target "$PWD" --fields name,outcom
 bun run --cwd "$S/apps/cli" cli skills sync --source "$S" --target "$PWD" --fields name,outcome,reason
 ```
 
-Sync is idempotent and leaves unrelated skills untouched. It prints one
+Sync is idempotent and leaves unrelated skills untouched. It records every
+skill it wrote or found current in `.agents/@montflow/lock.json`. It prints one
 record per source skill, `name=<skill> outcome=<outcome> reason=<reason>`:
 
 ```text
@@ -92,8 +99,9 @@ name=secret outcome=skipped reason=internal
 ```
 
 `outcome` is `added`, `updated`, `unchanged`, or `skipped`; `reason` says why a
-skill was skipped (`internal`, `cli-owned`, or `diverged`) and is empty
-otherwise. `--verbose` adds `files` (`file:outcome` pairs), `source`, and
+skill was skipped (`internal`, `cli-owned`, `ejected`, `excluded`,
+`not-included`, or `diverged`) and is empty otherwise. A selector that matches
+no skill prints a `warning:` line on stderr; report it to the user. `--verbose` adds `files` (`file:outcome` pairs), `source`, and
 `target`; `--count` prints only the number of records.
 
 Exit codes: `0` in sync or written, `1` drift (with `--check`), `2` usage

@@ -29,12 +29,18 @@ export const VERIFY_OUTPUT = defineOutput({
   message: { type: 'string', description: 'What is wrong.' },
 });
 
-/** `doctor`: one record per shipped skill. */
+/** `doctor`: one record per shipped skill, then one per skill it retires. */
 export const DOCTOR_OUTPUT = defineOutput({
-  name: { type: 'string', description: 'Shipped skill name.' },
+  name: { type: 'string', description: 'Skill name.' },
   status: {
     type: 'string',
-    description: 'ok, missing, stale, mismatched, blocked, present, installed, or repaired.',
+    description:
+      'ok, missing, stale, mismatched, blocked, present, installed, repaired, or removed.',
+  },
+  state: {
+    type: 'string',
+    description:
+      'managed (unedited montflow copy), edited, or orphan (no longer shipped or selected).',
   },
   detail: { type: 'string', description: 'What differed or what doctor did.' },
   target: { type: 'string', description: 'Where the skill lives in the workspace.' },
@@ -45,7 +51,11 @@ export const DOCTOR_OUTPUT = defineOutput({
 export const SYNC_OUTPUT = defineOutput({
   name: { type: 'string', description: 'Skill directory name.' },
   outcome: { type: 'string', description: 'added, updated, unchanged, or skipped.' },
-  reason: { type: 'string', description: 'Why a skill was skipped; empty otherwise.' },
+  reason: {
+    type: 'string',
+    description:
+      'Why a skill was skipped (internal, cli-owned, ejected, excluded, not-included, diverged); empty otherwise.',
+  },
   files: {
     type: 'string',
     description: 'Comma-separated file:outcome pairs.',
@@ -88,6 +98,7 @@ export const doctorRows = (result: Doctor.DoctorResult): ReadonlyArray<Row<typeo
   result.skills.map((skill) => ({
     name: skill.name,
     status: skill.status,
+    state: skill.state ?? '',
     detail: skill.detail ?? '',
     target: skill.target,
     source: skill.source,

@@ -6,20 +6,20 @@ Inspect, verify, and manage workspace skills in .agents/skills.
 
 ### Commands
 
-| Command  | Description                                                                                                                                             |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doctor` | Install or verify the packaged skill-authoring skills. One record per shipped skill; exits 1 when any is not usable.                                    |
-| `list`   | List stored skills: one record per skill.                                                                                                               |
-| `show`   | Print a skill raw SKILL.md, or with --section only that heading section. Output: raw Markdown, no record fields; ignores --json, --fields, and --count. |
-| `verify` | Mechanically verify skill files: one record per finding. Exits 1 when any skill fails.                                                                  |
-| `create` | Create a skill file from flags.                                                                                                                         |
-| `modify` | Update a skill file in place.                                                                                                                           |
-| `delete` | Delete a skill directory.                                                                                                                               |
-| `sync`   | Copy a checkout public skills into a workspace .agents/skills store: one record per skill. With --check, exits 1 when the target is behind.             |
+| Command  | Description                                                                                                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doctor` | Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill; exits 1 when any is not usable.                          |
+| `list`   | List stored skills: one record per skill.                                                                                                                                                      |
+| `show`   | Print a skill raw SKILL.md, or with --section only that heading section. Output: raw Markdown, no record fields; ignores --json, --fields, and --count.                                        |
+| `verify` | Mechanically verify skill files: one record per finding. Exits 1 when any skill fails.                                                                                                         |
+| `create` | Create a skill file from flags.                                                                                                                                                                |
+| `modify` | Update a skill file in place.                                                                                                                                                                  |
+| `delete` | Delete a skill directory.                                                                                                                                                                      |
+| `sync`   | Copy the checkout public skills config.json selects into a workspace .agents/skills store and record them in lock.json: one record per skill. With --check, exits 1 when the target is behind. |
 
 ## `mf skills doctor`
 
-Install or verify the packaged skill-authoring skills. One record per shipped skill; exits 1 when any is not usable.
+Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill; exits 1 when any is not usable.
 
 ### Flags
 
@@ -38,13 +38,14 @@ Install or verify the packaged skill-authoring skills. One record per shipped sk
 
 ### Output fields
 
-| Field    | Type   | Verbose only | Description                                                               |
-| -------- | ------ | ------------ | ------------------------------------------------------------------------- |
-| `name`   | string | no           | Shipped skill name.                                                       |
-| `status` | string | no           | ok, missing, stale, mismatched, blocked, present, installed, or repaired. |
-| `detail` | string | no           | What differed or what doctor did.                                         |
-| `target` | string | no           | Where the skill lives in the workspace.                                   |
-| `source` | string | yes          | Where the payload came from.                                              |
+| Field    | Type   | Verbose only | Description                                                                          |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------------------ |
+| `name`   | string | no           | Skill name.                                                                          |
+| `status` | string | no           | ok, missing, stale, mismatched, blocked, present, installed, repaired, or removed.   |
+| `state`  | string | no           | managed (unedited montflow copy), edited, or orphan (no longer shipped or selected). |
+| `detail` | string | no           | What differed or what doctor did.                                                    |
+| `target` | string | no           | Where the skill lives in the workspace.                                              |
+| `source` | string | yes          | Where the payload came from.                                                         |
 
 ## `mf skills list`
 
@@ -227,7 +228,7 @@ Delete a skill directory.
 
 ## `mf skills sync`
 
-Copy a checkout public skills into a workspace .agents/skills store: one record per skill. With --check, exits 1 when the target is behind.
+Copy the checkout public skills config.json selects into a workspace .agents/skills store and record them in lock.json: one record per skill. With --check, exits 1 when the target is behind.
 
 ### Flags
 
@@ -246,11 +247,11 @@ Copy a checkout public skills into a workspace .agents/skills store: one record 
 
 ### Output fields
 
-| Field     | Type   | Verbose only | Description                               |
-| --------- | ------ | ------------ | ----------------------------------------- |
-| `name`    | string | no           | Skill directory name.                     |
-| `outcome` | string | no           | added, updated, unchanged, or skipped.    |
-| `reason`  | string | no           | Why a skill was skipped; empty otherwise. |
-| `files`   | string | yes          | Comma-separated file:outcome pairs.       |
-| `source`  | string | yes          | Skill directory in the source checkout.   |
-| `target`  | string | yes          | Skill directory in the workspace store.   |
+| Field     | Type   | Verbose only | Description                                                                                                |
+| --------- | ------ | ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `name`    | string | no           | Skill directory name.                                                                                      |
+| `outcome` | string | no           | added, updated, unchanged, or skipped.                                                                     |
+| `reason`  | string | no           | Why a skill was skipped (internal, cli-owned, ejected, excluded, not-included, diverged); empty otherwise. |
+| `files`   | string | yes          | Comma-separated file:outcome pairs.                                                                        |
+| `source`  | string | yes          | Skill directory in the source checkout.                                                                    |
+| `target`  | string | yes          | Skill directory in the workspace store.                                                                    |
