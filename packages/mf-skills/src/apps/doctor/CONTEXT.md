@@ -26,14 +26,15 @@ author and modify skills. Inside OpenCode, the same command is `/mf-skills docto
   checkout takes effect with no regeneration step.
 - **`check` mode never writes.** `doctor --check` exposes a read-only answer.
 - **`invocation` is threaded into the report.** The binary prints one
-  `name= status= detail= target=` record per skill and, when unhealthy,
+  `kind= name= status= state= detail= target=` record per skill and, when unhealthy,
   `fix: mf skills doctor` on stderr; the slash command's report reads
   `Run: /mf-skills doctor`. One needs a leading slash and one must not have it.
 - **Statuses are per skill** — `ok`, `missing`, `stale`, `mismatched`,
   `installed`, `repaired`, `removed` — and the aggregate is `ok` / `repaired` /
   `drifted`. `repaired`, `installed`, and `removed` count as usable: doctor
   fixed it. Each record also carries the shared engine's `state`: `managed`,
-  `edited`, or `orphan`.
+  `edited`, or `orphan`. A skill in `.agents/skills/` that neither the lock
+  nor the manifest names prints last as `state=user` and is never touched.
 - **Deselected standalone skills are retired.** A `lock.json` entry owned by
   `montflow` (written by `mf skills sync`) whose skill `skills.include` /
   `skills.exclude` no longer selects, judged by the installed `groups:`, is

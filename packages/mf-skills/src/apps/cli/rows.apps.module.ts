@@ -1,6 +1,5 @@
 import { defineOutput, type Row } from '@montflow/cli';
 import type { Skill } from '../../modules/index.js';
-import type * as Doctor from '../doctor/index.js';
 import type * as Sync from '../sync/index.js';
 import type { VerifyReport } from './engines.apps.module.js';
 
@@ -27,24 +26,6 @@ export const VERIFY_OUTPUT = defineOutput({
   name: { type: 'string', description: 'Skill directory name.' },
   field: { type: 'string', description: 'The part of SKILL.md the finding is about.' },
   message: { type: 'string', description: 'What is wrong.' },
-});
-
-/** `doctor`: one record per shipped skill, then one per skill it retires. */
-export const DOCTOR_OUTPUT = defineOutput({
-  name: { type: 'string', description: 'Skill name.' },
-  status: {
-    type: 'string',
-    description:
-      'ok, missing, stale, mismatched, blocked, present, installed, repaired, or removed.',
-  },
-  state: {
-    type: 'string',
-    description:
-      'managed (unedited montflow copy), edited, or orphan (no longer shipped or selected).',
-  },
-  detail: { type: 'string', description: 'What differed or what doctor did.' },
-  target: { type: 'string', description: 'Where the skill lives in the workspace.' },
-  source: { type: 'string', description: 'Where the payload came from.', verbose: true },
 });
 
 /** `sync`: one record per skill in the source store. */
@@ -93,16 +74,6 @@ export const verifyRows = (report: VerifyReport): ReadonlyArray<Row<typeof VERIF
       message: issue.message,
     })),
   );
-
-export const doctorRows = (result: Doctor.DoctorResult): ReadonlyArray<Row<typeof DOCTOR_OUTPUT>> =>
-  result.skills.map((skill) => ({
-    name: skill.name,
-    status: skill.status,
-    state: skill.state ?? '',
-    detail: skill.detail ?? '',
-    target: skill.target,
-    source: skill.source,
-  }));
 
 export const syncRows = (result: Sync.SyncResult): ReadonlyArray<Row<typeof SYNC_OUTPUT>> =>
   result.skills.map((skill) => ({

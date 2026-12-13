@@ -8,7 +8,7 @@ Inspect, verify, and manage workspace skills in .agents/skills.
 
 | Command  | Description                                                                                                                                                                                    |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doctor` | Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill; exits 1 when any is not usable.                          |
+| `doctor` | Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill, user skills last; exits 1 when any is not usable.        |
 | `list`   | List stored skills: one record per skill.                                                                                                                                                      |
 | `show`   | Print a skill raw SKILL.md, or with --section only that heading section. Output: raw Markdown, no record fields; ignores --json, --fields, and --count.                                        |
 | `verify` | Mechanically verify skill files: one record per finding. Exits 1 when any skill fails.                                                                                                         |
@@ -19,14 +19,14 @@ Inspect, verify, and manage workspace skills in .agents/skills.
 
 ## `mf skills doctor`
 
-Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill; exits 1 when any is not usable.
+Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill, user skills last; exits 1 when any is not usable.
 
 ### Flags
 
 | Flag           | Type    | Required | Description                                                                  |
 | -------------- | ------- | -------- | ---------------------------------------------------------------------------- |
 | `--check`      | boolean | no       | Report only; never write.                                                    |
-| `--status`     | string  | no       | Keep only shipped skills in this state: ok, stale, or missing.               |
+| `--status`     | string  | no       | Keep only skills in this status: ok, stale, or missing.                      |
 | `--name`       | string  | no       | Keep names matching a glob: * any run of characters, ? one character.        |
 | `--names-only` | boolean | no       | Print only each name. Same as --fields name.                                 |
 | `--dir`        | string  | no       | Workspace root containing .agents/skills. Defaults to the working directory. |
@@ -38,14 +38,15 @@ Install or verify the packaged skill-authoring skills, and remove unedited synce
 
 ### Output fields
 
-| Field    | Type   | Verbose only | Description                                                                          |
-| -------- | ------ | ------------ | ------------------------------------------------------------------------------------ |
-| `name`   | string | no           | Skill name.                                                                          |
-| `status` | string | no           | ok, missing, stale, mismatched, blocked, present, installed, repaired, or removed.   |
-| `state`  | string | no           | managed (unedited montflow copy), edited, or orphan (no longer shipped or selected). |
-| `detail` | string | no           | What differed or what doctor did.                                                    |
-| `target` | string | no           | Where the skill lives in the workspace.                                              |
-| `source` | string | yes          | Where the payload came from.                                                         |
+| Field    | Type   | Verbose only | Description                                                                                                                           |
+| -------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, or playbook.                                                                        |
+| `name`   | string | no           | Artifact name.                                                                                                                        |
+| `status` | string | no           | ok, missing, stale, mismatched, or blocked with --check; present, installed, repaired, removed, or blocked otherwise.                 |
+| `state`  | string | no           | managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched). |
+| `detail` | string | no           | What differed or what doctor did.                                                                                                     |
+| `target` | string | no           | Where the artifact lives in the workspace.                                                                                            |
+| `source` | string | yes          | Where the payload came from.                                                                                                          |
 
 ## `mf skills list`
 

@@ -1,10 +1,12 @@
 import { Console, Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 import {
+  PAYLOAD_DOCTOR_OUTPUT,
   checkFailed,
   defineCommand,
   defineOutput,
   matchesGlob,
+  payloadDoctorRows,
   respond,
   sectionOf,
   usage,
@@ -106,14 +108,11 @@ export const makeCommand = () => {
     'doctor',
     {
       description:
-        'Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill; exits 1 when any is not usable.',
-      output: Rows.DOCTOR_OUTPUT,
+        'Install or verify the packaged skill-authoring skills, and remove unedited synced skills config.json deselects. One record per skill, user skills last; exits 1 when any is not usable.',
+      output: PAYLOAD_DOCTOR_OUTPUT,
       config: {
         check: optionalBoolean('check', 'Report only; never write.'),
-        status: optionalString(
-          'status',
-          'Keep only shipped skills in this state: ok, stale, or missing.',
-        ),
+        status: optionalString('status', 'Keep only skills in this status: ok, stale, or missing.'),
         name: nameFlag,
         namesOnly: namesOnlyFlag,
         dir: dirFlag,
@@ -144,18 +143,15 @@ export const makeCommand = () => {
 
         const pattern = Option.getOrUndefined(input.name);
 
-        const kept = {
-          ...result,
-          skills: result.skills.filter(
-            (skill) =>
-              (pattern === undefined || matchesGlob(pattern, skill.name)) &&
-              (wanted === undefined || doctorStateOf(skill.status) === wanted),
-          ),
-        };
+        const kept = payloadDoctorRows(result).filter(
+          (row) =>
+            (pattern === undefined || matchesGlob(pattern, row.name)) &&
+            (wanted === undefined || doctorStateOf(row.status) === wanted),
+        );
 
         const output = input.namesOnly ? { ...input.output, fields: ['name'] } : input.output;
 
-        yield* respond(Rows.DOCTOR_OUTPUT, Rows.doctorRows(kept), output);
+        yield* respond(PAYLOAD_DOCTOR_OUTPUT, kept, output);
 
         if (result.healthy) return;
 

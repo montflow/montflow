@@ -56,6 +56,10 @@ export interface DoctorResult {
   readonly status: PayloadDoctorResult['status'];
   readonly healthy: boolean;
   readonly skills: ReadonlyArray<PayloadInstall>;
+  /** Every shipped skill, then each skill doctor retires. */
+  readonly payloads: ReadonlyArray<PayloadInstall>;
+  /** Skills in `.agents/skills/` montflow did not install: reported, never touched. */
+  readonly user: ReadonlyArray<PayloadInstall>;
   readonly message: string;
 }
 

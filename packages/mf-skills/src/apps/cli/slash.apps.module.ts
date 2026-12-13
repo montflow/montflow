@@ -1,5 +1,12 @@
 import { Effect, Path, Schema } from 'effect';
-import { defaultFields, record, type OutputSchema, type Scalar } from '@montflow/cli';
+import {
+  PAYLOAD_DOCTOR_OUTPUT,
+  defaultFields,
+  payloadDoctorRows,
+  record,
+  type OutputSchema,
+  type Scalar,
+} from '@montflow/cli';
 import * as Doctor from '../doctor/index.js';
 import * as Sync from '../sync/index.js';
 import type { StoreServices as SkillStoreServices } from '../../modules/skill-store/index.js';
@@ -584,7 +591,7 @@ export const run = (
           invocation: '/mf-skills doctor',
         });
 
-        yield* say(records(Rows.DOCTOR_OUTPUT, Rows.doctorRows(result), false));
+        yield* say(records(PAYLOAD_DOCTOR_OUTPUT, payloadDoctorRows(result), false));
 
         if (!result.healthy) return yield* Effect.fail(Doctor.doctorMessage(result));
 
