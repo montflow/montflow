@@ -23,11 +23,11 @@ First, read recent commits, reverts, review comments, agent instruction files, a
 1. **Eliminate it with architecture.** Give each piece of state one owner and each task one supported way. Hide internals so the wrong import fails. Replace hand-synced lists with one source of truth. Delete old ways and dead code an agent would copy.
 2. **Enforce it with types so the bad state can't be written.** If bad code still compiles, add a lint or CI check whose error names the file, type, or function to use instead. If the pattern is already common, fail only when a change adds more.
 3. **Test the behavior.** Fix or delete any test that still passes when the behavior it checks breaks, or that fails when only the internals change.
-4. **Record the judgment call.** If architecture, types, lint, and tests still leave a team preference to decide, run `mf packages list --json --dir "$PWD"`. Find the row with `id` equal to `traits`. When `installed` is `true`, run `mf traits list --dir "$PWD"`. Use `mf-traits-modify` for an existing criterion or `mf-traits-create` for a new one. If the row is absent or `installed` is `false`, use the existing docs or agent rules. Continue without installing anything.
+4. **Propose the judgment call.** If architecture, types, lint, and tests still leave a team preference to decide, run `mf packages list --json --dir "$PWD"`. Find the row with `id` equal to `traits`. When `installed` is `true`, check related criteria with `mf traits list --dir "$PWD"` and use `mf-traits-review` to assess the candidate. Suggest a new or revised trait for an uncovered judgment. After acceptance, use `mf-traits-modify` or `mf-traits-create`. If the row is absent or `installed` is `false`, use the existing docs or agent rules. Continue without installing anything.
 
 ## Fix and prove
 
-Then fix the most frequent classes now, one commit each. For a trait, compare the past mistake and its correction against the saved requirement. Prove each new mechanical check fails on a real past mistake. Run the same command locally and in CI. Exceptions go on the offending line with a reason, an expiry date, and a human's approval.
+Then fix the most frequent classes now, one commit each. For an accepted trait, compare the past mistake and its correction against the saved requirement. Prove each new mechanical check fails on a real past mistake. Run the same command locally and in CI. Exceptions go on the offending line with a reason, an expiry date, and a human's approval.
 
 ## Keep the rule table
 

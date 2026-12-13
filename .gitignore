@@ -330,7 +330,6 @@ feat/
 /.agents/@montflow/principles/foundational-thinking/
 /.agents/@montflow/principles/guard-the-context-window/
 /.agents/@montflow/principles/laziness-protocol/
-/.agents/@montflow/principles/make-operations-idempotent/
 /.agents/@montflow/principles/migrate-callers-then-delete-legacy-apis/
 /.agents/@montflow/principles/minimize-reader-load/
 /.agents/@montflow/principles/model-the-domain/
