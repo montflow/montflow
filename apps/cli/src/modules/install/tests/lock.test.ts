@@ -254,6 +254,29 @@ Vitest.describe('runPayloadDoctor on the lock', () => {
     }).pipe(Effect.scoped, Effect.provide(TestLive)),
   );
 
+  Vitest.it.effect('treats OS junk files as no edit, in check and repair alike', () =>
+    Effect.gen(function* () {
+      const { root, pkg } = yield* fixture;
+      yield* doctor(root, pkg, [SKILL, PROFILE]);
+      const recorded = yield* lockOf(root);
+      yield* writeAt(root, `${SKILL.target}/.DS_Store`, 'finder');
+      yield* writeAt(root, `${SKILL.target}/Thumbs.db`, 'explorer');
+      yield* writeAt(root, `${PROFILE.target}/desktop.ini`, 'explorer');
+
+      const checked = yield* doctor(root, pkg, [SKILL], { check: true });
+      Vitest.expect(checked.skills[0]).toMatchObject({ state: 'managed', status: 'ok' });
+      Vitest.expect(checked.profiles[0]).toMatchObject({ state: 'orphan', status: 'stale' });
+
+      const repaired = yield* doctor(root, pkg, [SKILL]);
+      Vitest.expect(repaired.skills[0]).toMatchObject({ state: 'managed', status: 'present' });
+      Vitest.expect(repaired.profiles[0]).toMatchObject({ state: 'orphan', status: 'removed' });
+      Vitest.expect(yield* existsAt(root, PROFILE.target)).toBe(false);
+      Vitest.expect((yield* lockOf(root)).artifacts[SKILL.target]).toStrictEqual(
+        recorded.artifacts[SKILL.target],
+      );
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
   Vitest.it.effect('reports an unlisted skill as user and never touches it', () =>
     Effect.gen(function* () {
       const { root, pkg } = yield* fixture;

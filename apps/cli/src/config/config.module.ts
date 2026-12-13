@@ -395,8 +395,15 @@ const hex = (bytes: Uint8Array): string =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 /**
+ * Files an OS drops into any folder it shows. A tree's hash skips them, so the
+ * lock records the same hash on every machine.
+ */
+const OS_JUNK_FILES: ReadonlySet<string> = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
+
+/**
  * Content hash of an installed artifact, as the lock records it. A file hashes
- * its bytes; a tree hashes `<relpath>\0<bytes>\0` for every file, sorted by path.
+ * its bytes; a tree hashes `<relpath>\0<bytes>\0` for every file but OS junk,
+ * sorted by path.
  * @param root - the repo root
  * @param target - the artifact's repo-relative path
  * @param form - whether the artifact is a file or a tree
@@ -422,8 +429,10 @@ export const hashArtifact = (
     const chunks: Array<Uint8Array> = [];
     const entries = yield* fs.readDirectory(location, { recursive: true });
 
-    const files = yield* Effect.filter(entries, (entry) =>
-      fs.stat(path.join(location, entry)).pipe(Effect.map((info) => info.type === 'File')),
+    const files = yield* Effect.filter(
+      entries.filter((entry) => !OS_JUNK_FILES.has(path.basename(entry))),
+      (entry) =>
+        fs.stat(path.join(location, entry)).pipe(Effect.map((info) => info.type === 'File')),
     );
 
     const sorted = files.map((file) => file.split(path.sep).join('/')).toSorted(byCodePoint);

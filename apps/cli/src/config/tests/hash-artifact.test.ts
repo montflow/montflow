@@ -68,4 +68,19 @@ Vitest.describe('hashArtifact', () => {
       Vitest.expect(new Set([base, edited, renamed, added]).size).toBe(4);
     }).pipe(Effect.scoped, Effect.provide(TestLive)),
   );
+
+  Vitest.it.effect('ignores files the OS drops into a folder, at any depth', () =>
+    Effect.gen(function* () {
+      const base = yield* treeHash(SKILL);
+
+      const littered = yield* treeHash([
+        ...SKILL,
+        ['.DS_Store', 'finder'],
+        ['references/Thumbs.db', 'explorer'],
+        ['scripts/desktop.ini', 'explorer'],
+      ]);
+
+      Vitest.expect(littered).toBe(base);
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
 });
