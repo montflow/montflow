@@ -17,7 +17,7 @@ mechanical decisions and reads its principle and playbook stores:
 | Your roles: which harness and model run each kind of subagent       | `.agents/@montflow/mode/roles.json` (yours, git-ignored)                      | `mf mode roles set`        |
 | Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `.agents/@montflow/mode/workspace.json` | `mf mode workspace verify` |
 
-Installing montflow with the [setup prompt](../../README.md#setup-prompt) installs
+Installing montflow with the [setup prompt](../../README.md#agentic) installs
 all of it with one `mf mode doctor`.
 
 ## Using it

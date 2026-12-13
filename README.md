@@ -64,22 +64,6 @@ repository's package manager. Rerun setup with the same choices to repair and
 verify the stores, or select more domains to add them. Setup preserves
 user-owned artifacts and repairs files owned by the installed packages.
 
-#### Detach the retired OpenCode model-fallback plugin
-
-If you use Montflow's model-fallback plugin, remove its OpenCode registration
-before upgrading to a version that drops the package.
-
-1. Open the `opencode.jsonc` or `opencode.json` where you registered the plugin.
-   See [OpenCode configuration locations](https://opencode.ai/docs/config/#locations).
-2. In the `plugins` list, remove the entry for `@montflow/model-fallback` or the
-   local path to `packages/mf-model-fallback`. If the entry is an object, save
-   any legacy `options` you want to keep before removing it.
-3. Restart OpenCode after updating Montflow.
-
-Your saved chain stays in `.agents/@montflow/model-fallback/config.json`.
-You can archive or remove it yourself. You can also remove the old
-`.agents/@montflow/prompts/mf-model-fallback-setup.json` if it is still present.
-
 ## Standalone and CLI-owned artifacts
 
 Every artifact is one of two kinds:
@@ -144,8 +128,8 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | `mf playbooks` | `.agents/@montflow/playbooks`, `.agents/@montflow/playbooks/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
 | `mf mode` | `.agents/@montflow/mode/roles.json` (per user, git-ignored), `.agents/@montflow/mode/workspace.json` | `doctor`, `verify`, `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `workspace` (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), `issue` (`create`, `view`, `resolve`), `dispatch`, `report`, `pr` (`template`, `check`) |
 
-Print top-level or domain usage with `mf --help` or `mf <domain> --help`
-(checkout fallback: `bun run --cwd apps/cli cli <domain> --help`).
+Print top-level or domain usage with `mf --help` or `mf <domain> --help`.
+From the Montflow repository root, run `bun run --cwd apps/cli cli <domain> --help`.
 
 ## Developing montflow
 
