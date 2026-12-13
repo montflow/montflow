@@ -494,7 +494,7 @@
     ".agents/skills/mf-prompts-execute": {
       "kind": "skill",
       "package": "@montflow/prompts",
-      "hash": "sha256-83c781d38eebdb5ff89f0b6a6daa82f765a85555a0424e42c8c6f4e6f129f237"
+      "hash": "sha256-ad2a1faa2f91039d783705d24991963db465fa60121b4eb8ca6adb3f63301bc2"
     },
     ".agents/skills/mf-references-add": {
       "kind": "skill",
@@ -504,7 +504,7 @@
     ".agents/skills/mf-references-find": {
       "kind": "skill",
       "package": "@montflow/references",
-      "hash": "sha256-fd7013fbf5e16575d8cbec5cdce5472235a340ccd7959bf92ccdbcaca10697f0"
+      "hash": "sha256-bdb10680c7415d2da91cce0c7f308417044d52055f816ae68b23fc8dbe151925"
     },
     ".agents/skills/mf-skills-create": {
       "kind": "skill",
