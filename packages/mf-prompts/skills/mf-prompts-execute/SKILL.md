@@ -3,7 +3,7 @@ name: mf-prompts-execute
 description: Inspects and executes reusable prompt templates stored by @montflow/prompts on a chosen model, then returns the agent's reply. Use when an agent must run a stored prompt — inspect its variables, supply the required ones, pick a model, and execute it.
 id: a7fa5091d2615813
 author: Daniel Montilla
-version: 3.4.4
+version: 3.4.5
 license: MIT
 dependencies:
   - executing-skills
@@ -50,7 +50,11 @@ mf prompts doctor          # install or repair
 mf prompts doctor --check  # report only, change nothing
 ```
 
-`doctor` prints one record per skill, `skill=<name> status=<status> detail=<why>`:
+`doctor` prints one record per skill,
+`kind=skill name=<name> status=<status> state=<state> detail=<why> target=<path>`.
+`state` is `managed`, `edited`, `orphan`, or `user`. A `user` skill is one
+montflow did not install: it prints last, and doctor never touches it. The
+statuses:
 
 | status       | meaning                                                  |
 | ------------ | -------------------------------------------------------- |

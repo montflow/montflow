@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.4.5] - 2026-12-13
+
+### Changed
+
+- `doctor` records use the shared doctor fields: `name` replaces `skill`, and `kind`, `state`, and `target` are new. Skills montflow did not install print last with `state=user`.
+
 ## [3.4.4] - 2026-12-07
 
 ### Changed
