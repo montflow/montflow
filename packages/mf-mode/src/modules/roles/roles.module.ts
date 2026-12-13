@@ -1,4 +1,5 @@
 import { Result, Schema } from 'effect';
+import { Candidate, HARNESSES, type Harness, Roles, Seat } from '@montflow/cli';
 
 /**
  * Roles: which harness and model run each kind of delegated work.
@@ -9,10 +10,9 @@ import { Result, Schema } from 'effect';
  * `<root>/.agents/@montflow/mode/roles.json` and is per user (git-ignored).
  */
 
-/** Harnesses a candidate can name. */
-export const HARNESSES = ['claude-code', 'codex', 'opencode', 'pi', 'antigravity'] as const;
+export { Candidate, HARNESSES, Seat };
 
-export type Harness = (typeof HARNESSES)[number];
+export type { Harness };
 
 /** The executable each harness ships, probed on `PATH` for availability. */
 export const BINARIES = {
@@ -71,21 +71,9 @@ const EFFORT_WORDS: ReadonlySet<string> = new Set(
   }),
 );
 
-export const Candidate = Schema.Struct({
-  harness: Schema.Literals(HARNESSES),
-  model: Schema.NonEmptyString,
-  effort: Schema.optional(Schema.NonEmptyString),
-});
-
-export type Candidate = typeof Candidate.Type;
-
-export const Seat = Schema.Array(Candidate);
-
-export type Seat = typeof Seat.Type;
-
 export const RolesFile = Schema.Struct({
   version: Schema.Literal(VERSION),
-  roles: Schema.Record(Schema.String, Schema.Array(Seat)),
+  roles: Roles,
 });
 
 export type RolesFile = typeof RolesFile.Type;

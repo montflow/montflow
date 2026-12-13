@@ -1,4 +1,5 @@
 import { Effect, Schema } from 'effect';
+import { WorktreeConfig } from '@montflow/cli';
 
 /** Committed, repo-declared worktree config. Read from the worktree that snatches. */
 export const CONFIG_FILE = '.agents/@montflow/worktree.json';
@@ -22,16 +23,7 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set([
   '.turbo',
 ]);
 
-/**
- * `copy` lists git-ignored files or globs to copy from the main worktree. `setup` lists
- * argv arrays run in the new worktree after the copy, each must exit 0.
- */
-export const WorktreeConfig = Schema.Struct({
-  copy: Schema.optionalKey(Schema.Array(Schema.String)),
-  setup: Schema.optionalKey(Schema.Array(Schema.NonEmptyArray(Schema.String))),
-});
-
-export type WorktreeConfig = typeof WorktreeConfig.Type;
+export { WorktreeConfig };
 
 /**
  * Why a declared path cannot be used, or `undefined` when it is a safe worktree-relative path.

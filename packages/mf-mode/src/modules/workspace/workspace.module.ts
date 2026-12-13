@@ -1,4 +1,15 @@
 import { Result, Schema } from 'effect';
+import {
+  BootstrapStepConfig,
+  CommandArgv,
+  EnvMap,
+  ExtendsValue,
+  IssueDomainConfig,
+  RepoWorkspace,
+  SlotConfig,
+  WorkspaceDomainConfig,
+  WorkspaceWorktreeConfig,
+} from '@montflow/cli';
 import type * as Roles from '../roles/index.js';
 
 /**
@@ -179,75 +190,20 @@ export const isBuiltinPreset = (value: string): value is BuiltinPreset =>
 // Config file schema
 // ---------------------------------------------------------------------------
 
-export const EnvMap = Schema.Record(Schema.String, Schema.String);
-
-export type EnvMap = typeof EnvMap.Type;
-
-export const SlotConfig = Schema.Struct({
-  script: Schema.NonEmptyString,
-  args: Schema.optional(Schema.Array(Schema.String)),
-  env: Schema.optional(EnvMap),
-});
-
-export type SlotConfig = typeof SlotConfig.Type;
-
-export const WorkspaceDomainConfig = Schema.Struct({
-  preset: Schema.optional(Schema.NonEmptyString),
-  name: Schema.optional(Schema.NonEmptyString),
-  label: Schema.optional(Schema.NonEmptyString),
-  open: Schema.optional(SlotConfig),
-  spawn: Schema.optional(SlotConfig),
-  close: Schema.optional(SlotConfig),
-  env: Schema.optional(EnvMap),
-});
-
-export type WorkspaceDomainConfig = typeof WorkspaceDomainConfig.Type;
-
-export const IssueDomainConfig = Schema.Struct({
-  preset: Schema.optional(Schema.NonEmptyString),
-  name: Schema.optional(Schema.NonEmptyString),
-  label: Schema.optional(Schema.NonEmptyString),
-  create: Schema.optional(SlotConfig),
-  view: Schema.optional(SlotConfig),
-  env: Schema.optional(EnvMap),
-});
-
-export type IssueDomainConfig = typeof IssueDomainConfig.Type;
-
-export const CommandArgv = Schema.NonEmptyArray(Schema.NonEmptyString);
-
-export type CommandArgv = typeof CommandArgv.Type;
-
-export const BootstrapStepConfig = Schema.Union([
+export {
+  BootstrapStepConfig,
   CommandArgv,
-  Schema.Struct({
-    name: Schema.optional(Schema.NonEmptyString),
-    cmd: CommandArgv,
-  }),
-]);
-
-export type BootstrapStepConfig = typeof BootstrapStepConfig.Type;
-
-export const WorktreeConfig = Schema.Struct({
-  shell: Schema.optional(CommandArgv),
-  bootstrap: Schema.optional(Schema.Array(BootstrapStepConfig)),
-});
-
-export type WorktreeConfig = typeof WorktreeConfig.Type;
-
-export const ExtendsValue = Schema.Union([
-  Schema.NonEmptyString,
-  Schema.Array(Schema.NonEmptyString),
-]);
-
-export type ExtendsValue = typeof ExtendsValue.Type;
+  EnvMap,
+  ExtendsValue,
+  IssueDomainConfig,
+  SlotConfig,
+  WorkspaceDomainConfig,
+  WorkspaceWorktreeConfig as WorktreeConfig,
+};
 
 export const WorkspaceConfigFile = Schema.Struct({
   version: Schema.Literal(VERSION),
-  extends: Schema.optional(ExtendsValue),
-  workspace: Schema.optional(WorkspaceDomainConfig),
-  issue: Schema.optional(IssueDomainConfig),
-  worktree: Schema.optional(WorktreeConfig),
+  ...RepoWorkspace.fields,
 });
 
 export type WorkspaceConfigFile = typeof WorkspaceConfigFile.Type;

@@ -1,7 +1,8 @@
 import type { NodeServices } from '@effect/platform-node/NodeServices';
-import { Console, Effect, Match, Stdio } from 'effect';
+import { Console, Effect, Match, Path, Predicate, Stdio } from 'effect';
 import { CliError, Command } from 'effect/cli';
 import { type CommandFailure, runCli, writeResult } from './modules/index.js';
+import { type ConfigFileError, readConfig, readLock, undeclaredWarnings } from './config/index.js';
 import { type BuildInfo } from '@montflow/version';
 import * as VersionCli from '@montflow/version/cli';
 import type * as ModePkg from '@montflow/mode';
@@ -18,6 +19,7 @@ import {
   type DomainLoadError,
   type MissingDomainPackageError,
   resolveDomainPackage,
+  resolvePackageManifest,
 } from './loader/lazy-load.ts';
 import { setupCommand } from './setup/command.ts';
 import { packagesCommand } from './packages/command.ts';
@@ -44,6 +46,40 @@ const isDomainId = (value: string): value is DomainId => DOMAINS.some((spec) => 
 const exitFailed = Effect.sync(() => {
   process.exitCode = 1;
 });
+
+/**
+ * On `doctor` and `verify`, prints one stderr warning per package the config
+ * or lock names that the repo (`--dir`, else `cwd`) does not have installed.
+ * Reads no domain package.
+ */
+const warnUndeclared = (
+  args: ReadonlyArray<string>,
+  cwd: string,
+): Effect.Effect<void, ConfigFileError, NodeServices> =>
+  Effect.gen(function* () {
+    if (args[1] !== 'doctor' && args[1] !== 'verify') return;
+
+    const path = yield* Path.Path;
+    const at = args.findIndex((arg) => arg === '--dir' || arg.startsWith('--dir='));
+    const flag = args[at];
+    const dir = flag === '--dir' ? args[at + 1] : flag?.slice('--dir='.length);
+    const root = path.resolve(cwd, dir ?? '.');
+    const anchor = path.join(root, 'package.json');
+    const config = yield* readConfig(root);
+    const lock = yield* readLock(root);
+
+    const installed = yield* Effect.filter(DOMAINS, (spec) =>
+      resolvePackageManifest(anchor, spec.packageName).pipe(Effect.map(Predicate.isNotUndefined)),
+    );
+
+    const warnings = undeclaredWarnings(
+      config,
+      lock,
+      new Set(installed.map((spec) => spec.packageName)),
+    );
+
+    for (const warning of warnings) yield* Console.error(warning);
+  });
 
 export const formatHelp = (): string => {
   const lines = [
@@ -246,6 +282,16 @@ export const dispatch = (
 
     if (isDomainId(first)) {
       const cwd = options?.cwd ?? process.cwd();
+
+      const warned = yield* warnUndeclared(args, cwd).pipe(
+        Effect.as(true),
+        Effect.catchTag('ConfigFileError', (err) =>
+          Console.error(err.message).pipe(Effect.andThen(exitFailed), Effect.as(false)),
+        ),
+      );
+
+      if (!warned) return;
+
       yield* runDomainCommand(first, args.slice(1), cwd, options?.importer).pipe(
         Effect.catchTags({
           MissingDomainPackageError: (err) =>
