@@ -1,7 +1,10 @@
 import { Config, Effect, FileSystem, Path, Predicate, Schema } from 'effect';
 import { ChildProcess } from 'effect/process';
 
-/** Set on the re-executed CLI so it never re-executes again. */
+/**
+ * Set on the re-executed CLI to the package root it was started as. A CLI whose
+ * own root matches runs in process; anything else it starts still re-executes.
+ */
 export const LOCAL_REEXEC_ENV = 'MF_LOCAL_REEXEC';
 
 const Manifest = Schema.fromJsonString(
@@ -45,19 +48,17 @@ export const runLocalCli = (args: ReadonlyArray<string>, cwd: string, packageRoo
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const reexecuted = yield* Config.String(LOCAL_REEXEC_ENV).pipe(Effect.orElseSucceed(() => ''));
+    const self = yield* fs.realPath(packageRoot);
 
-    // Cleared so processes this CLI starts (harnesses, nested `mf`) re-execute normally.
-    if (reexecuted !== '') {
-      delete process.env[LOCAL_REEXEC_ENV];
-
-      return undefined;
-    }
+    if (reexecuted === self) return undefined;
 
     const local = yield* findLocalCli(cwd);
 
     if (local === undefined) return undefined;
 
-    if ((yield* fs.realPath(local)) === (yield* fs.realPath(packageRoot))) return undefined;
+    const target = yield* fs.realPath(local);
+
+    if (target === self) return undefined;
 
     const { bin } = yield* Schema.decodeUnknownEffect(Manifest)(
       yield* fs.readFileString(path.join(local, 'package.json')),
@@ -77,7 +78,7 @@ export const runLocalCli = (args: ReadonlyArray<string>, cwd: string, packageRoo
       stdin: 'inherit',
       stdout: 'inherit',
       stderr: 'inherit',
-      env: { [LOCAL_REEXEC_ENV]: '1' },
+      env: { [LOCAL_REEXEC_ENV]: target },
       extendEnv: true,
     });
 

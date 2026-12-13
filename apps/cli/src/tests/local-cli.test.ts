@@ -63,17 +63,30 @@ Vitest.layer(NodeServices.layer)('local CLI re-exec', (it) => {
       const cwd = yield* repoWithCli(fakeCli(FAKE_BIN));
       const result = yield* mf(cwd);
 
-      Vitest.expect(result.stdout).toBe('local mf --no-update-check version 1\n');
+      Vitest.expect(result.stdout).toMatch(
+        /^local mf --no-update-check version \/.*\/node_modules\/@montflow\/cli\n$/,
+      );
       Vitest.expect(result.exitCode).toBe(0);
     }).pipe(Effect.scoped),
   );
 
-  it.effect('the loop guard keeps the run in process', () =>
+  it.effect('a guard naming this CLI keeps the run in process', () =>
     Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
       const cwd = yield* repoWithCli(fakeCli(FAKE_BIN));
-      const result = yield* mf(cwd, '1');
+      const result = yield* mf(cwd, yield* fs.realPath(CLI_DIR));
 
       Vitest.expect(result.stdout).not.toContain('local mf');
+      Vitest.expect(result.exitCode).toBe(0);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect('an inherited guard naming another CLI still re-executes', () =>
+    Effect.gen(function* () {
+      const cwd = yield* repoWithCli(fakeCli(FAKE_BIN));
+      const result = yield* mf(cwd, '/elsewhere/node_modules/@montflow/cli');
+
+      Vitest.expect(result.stdout).toContain('local mf --no-update-check version');
       Vitest.expect(result.exitCode).toBe(0);
     }).pipe(Effect.scoped),
   );
