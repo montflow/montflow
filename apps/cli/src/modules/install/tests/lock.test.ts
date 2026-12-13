@@ -294,6 +294,26 @@ Vitest.describe('runPayloadDoctor on the lock', () => {
     }).pipe(Effect.scoped, Effect.provide(TestLive)),
   );
 
+  Vitest.it.effect("never reports a store's extensions directory as user", () =>
+    Effect.gen(function* () {
+      const { root, pkg } = yield* fixture;
+      yield* writeAt(pkg, 'principles/demo/PRINCIPLE.md', '# demo principle\n');
+
+      const principle: PayloadEntry = {
+        kind: 'principle',
+        name: 'demo',
+        source: 'principles/demo',
+        target: '.agents/@montflow/principles/demo',
+      };
+
+      yield* writeAt(root, '.agents/@montflow/principles/extensions/demo/PRINCIPLE.md', '# ours\n');
+      yield* writeAt(root, '.agents/@montflow/principles/house-rule/PRINCIPLE.md', '# ours\n');
+
+      const checked = yield* doctor(root, pkg, [principle], { check: true });
+      Vitest.expect(checked.user.map((payload) => payload.name)).toStrictEqual(['house-rule']);
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
   Vitest.it.effect("preserves other packages' lock entries and never calls them user", () =>
     Effect.gen(function* () {
       const { root, pkg } = yield* fixture;

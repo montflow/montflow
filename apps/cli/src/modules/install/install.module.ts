@@ -23,7 +23,9 @@ import {
   readLock,
   writeLock,
 } from '../../config/index.js';
+import { type Row, defineOutput } from '../contract/index.js';
 import {
+  EXTENSION_STORE,
   FILE_EXTENSION,
   INSTALL_ROOT,
   PAYLOAD_FORMS,
@@ -1144,7 +1146,10 @@ const retireEntry = (
     });
   });
 
-/** Entries of the package's stores that neither the lock nor the manifest names. */
+/**
+ * Entries of the package's stores that neither the lock nor the manifest
+ * names. A store's extension directory is the repo's, never an entry.
+ */
 const userArtifacts = (
   root: string,
   manifest: PayloadManifest,
@@ -1167,7 +1172,7 @@ const userArtifacts = (
         Effect.orElseSucceed((): ReadonlyArray<string> => []),
         Effect.map((names) =>
           names
-            .filter((name) => !name.startsWith('.'))
+            .filter((name) => !name.startsWith('.') && name !== EXTENSION_STORE[kind])
             .toSorted()
             .map((name) => `${INSTALL_ROOT[kind]}/${name}`)
             .filter((key) => !owned.has(key))
@@ -1250,6 +1255,46 @@ export const unhealthyStatus = (status: PayloadStatusValue): boolean =>
 /** True when a plain repair run can clear the status. */
 export const repairableStatus = (status: PayloadStatusValue): boolean =>
   status === 'missing' || status === 'stale' || status === 'mismatched';
+
+/** The records every payload package's `mf <domain> doctor` prints: one per artifact. */
+export const PAYLOAD_DOCTOR_OUTPUT = defineOutput({
+  kind: {
+    type: 'string',
+    description: 'Artifact kind: skill, profile, prompt, principle, or playbook.',
+  },
+  name: { type: 'string', description: 'Artifact name.' },
+  status: {
+    type: 'string',
+    description:
+      'ok, missing, stale, mismatched, or blocked with --check; present, installed, repaired, removed, or blocked otherwise.',
+  },
+  state: {
+    type: 'string',
+    description:
+      'managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched).',
+  },
+  detail: { type: 'string', description: 'What differed or what doctor did.' },
+  target: { type: 'string', description: 'Where the artifact lives in the workspace.' },
+  source: { type: 'string', description: 'Where the payload came from.', verbose: true },
+});
+
+/**
+ * One record per payload and orphan, then one per user artifact.
+ * @param result - a doctor run, or a package's view of one
+ * @returns the records, in report order
+ */
+export const payloadDoctorRows = (
+  result: Pick<PayloadDoctorResult, 'payloads' | 'user'>,
+): ReadonlyArray<Row<typeof PAYLOAD_DOCTOR_OUTPUT>> =>
+  [...result.payloads, ...result.user].map((payload) => ({
+    kind: payload.kind ?? '',
+    name: payload.name,
+    status: payload.status,
+    state: payload.state ?? '',
+    detail: payload.detail ?? '',
+    target: payload.target,
+    source: payload.source,
+  }));
 
 /** One line per payload, with the mark the CLI prints. An edited orphan doctor kept is a warning. */
 export const payloadLine = (payload: PayloadInstall): string => {
