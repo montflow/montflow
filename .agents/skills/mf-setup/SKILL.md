@@ -3,7 +3,7 @@ name: mf-setup
 description: Set up Montflow, add domains, or repair an installation using the published mf setup command.
 id: 30125a047df1d374
 author: montflow
-version: 2.1.0
+version: 2.2.0
 license: MIT
 dependencies:
   - executing-skills
@@ -34,9 +34,12 @@ or `bunx @montflow/cli` in place of `mf` if the CLI is unavailable.
    before applying it.
 5. Replace `--plan` with `--apply` and pass the same choices. Read the
    apply and verify records. Report any failed step and its diagnostic.
-6. Show the user the changed files, including `.agents/@montflow/config.json`
-   and `.agents/@montflow/lock.json`. Rerun the same choices to repair an
-   installation or select additional domains to extend it.
+6. Run `mf setup --check` to confirm that `AGENTS.md` has the current
+   Montflow CLI rule. Every apply writes or updates that rule.
+7. Show the user the changed files, including `AGENTS.md`,
+   `.agents/@montflow/config.json`, and `.agents/@montflow/lock.json`. Rerun
+   the same choices to repair an installation or select additional domains to
+   extend it.
 
 For the interactive wizard, run `mf setup` in a terminal.
 

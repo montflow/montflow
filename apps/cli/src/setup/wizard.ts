@@ -50,8 +50,6 @@ export const wizard = (
       traitsPacks = effect ? 'effect' : 'none';
     }
 
-    const agentsMd = yield* yes('Add Montflow instructions to AGENTS.md?');
-
     const claudeSkills =
       selected.includes('skills') && (yield* yes('Link the skills store for Claude Code?'));
 
@@ -121,7 +119,6 @@ export const wizard = (
         domains,
         pm,
         claudeSkills,
-        agentsMd,
         skillsSource,
         traitsPacks,
         role,

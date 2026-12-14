@@ -2,7 +2,7 @@
 
 # `mf playbooks`
 
-Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .agents/@montflow/playbooks/extensions win over shipped copies). Run `mf playbooks <names>` or `list`, `show`, `verify`.
+Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .agents/@montflow/playbooks/extensions win over shipped copies). Run `mf playbooks <names>` or `list`, `show`, `verify`. Write extensions with `create` and `modify`.
 
 ### Commands
 
@@ -11,6 +11,8 @@ Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .ag
 | `list`   | Print the index: one record per playbook. A row from the extension store names its source. Filter with --source, --name, --names-only.                                                                                                                                                                                                                                                                                                                                  |
 | `show`   | Print one or more playbooks (comma-separated) without YAML frontmatter, followed by one required-context footer for the whole playbooks: tree: principles, optional traits, and skills from every node, every descendant playbook, and cycle warnings. --deep also prints each descendant body; --skip <a,b> leaves those out (with --deep only). With --section, prints one heading section of a single playbook. Raw Markdown: ignores --json, --fields, and --count. |
 | `verify` | Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycles, and references. Non-zero on any error.                                                                                                                                                                                                                                                                                                                                              |
+| `create` | Write a new extension to .agents/@montflow/playbooks/extensions/<name>/PLAYBOOK.md. Refuses a name the extension store already holds. Verifies the document first and writes nothing on an error. Prints the saved entry as list does.                                                                                                                                                                                                                                  |
+| `modify` | Replace the supplied fields of an existing extension and keep the rest. Refuses a name with no extension. Verifies the document first and writes nothing on an error; the same values again leave the file unchanged. Prints the saved entry as list does.                                                                                                                                                                                                              |
 
 ### Arguments
 
@@ -125,3 +127,79 @@ Mechanically verify playbook files, shipped and extension. Checks kind, DAG cycl
 | `name`    | string | no           | Playbook name.                              |
 | `field`   | string | no           | The frontmatter field the finding is about. |
 | `message` | string | no           | What is wrong.                              |
+
+## `mf playbooks create`
+
+Write a new extension to .agents/@montflow/playbooks/extensions/<name>/PLAYBOOK.md. Refuses a name the extension store already holds. Verifies the document first and writes nothing on an error. Prints the saved entry as list does.
+
+### Arguments
+
+| Argument | Type   | Required | Description                                               |
+| -------- | ------ | -------- | --------------------------------------------------------- |
+| `name`   | string | yes      | Extension name: lowercase words joined by single hyphens. |
+
+### Flags
+
+| Flag            | Type    | Required | Description                                                                                                                                                                       |
+| --------------- | ------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--description` | string  | yes      | What the playbook is for, as `list` prints it.                                                                                                                                    |
+| `--body`        | string  | yes      | Markdown after the frontmatter: one `# Title`, then the steps. With --extends, only the lines appended under `## Local additions`. Write --body=<markdown> when it starts with -. |
+| `--kind`        | string  | no       | One of: primitive, execution, entry. --kind= drops it.                                                                                                                            |
+| `--extends`     | string  | no       | A shipped playbook this extension appends its body to and unions its lists with, instead of adding or replacing one. --extends= drops it.                                         |
+| `--skills`      | string  | no       | Comma-separated skills under .agents/skills this playbook loads. --skills= clears the list.                                                                                       |
+| `--principles`  | string  | no       | Comma-separated principles this playbook applies. --principles= clears the list.                                                                                                  |
+| `--traits`      | string  | no       | Comma-separated repository traits this playbook checks. --traits= clears the list.                                                                                                |
+| `--playbooks`   | string  | no       | Comma-separated playbooks this playbook runs. --playbooks= clears the list.                                                                                                       |
+| `--dir`         | string  | no       | Workspace root. Defaults to the working directory.                                                                                                                                |
+| `--human`       | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                                                                                |
+| `--verbose`     | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                                                                                    |
+| `--json`        | boolean | no       | Print the same fields as one JSON array.                                                                                                                                          |
+| `--fields`      | string  | no       | Comma-separated output fields to print, in the order given.                                                                                                                       |
+| `--count`       | boolean | no       | Print only the number of records.                                                                                                                                                 |
+
+### Output fields
+
+| Field         | Type   | Verbose only | Description                                               |
+| ------------- | ------ | ------------ | --------------------------------------------------------- |
+| `name`        | string | no           | Playbook name.                                            |
+| `description` | string | no           | What the playbook is for.                                 |
+| `source`      | string | no           | shipped, extension, or extension with replaces=/extends=. |
+| `path`        | string | yes          | Workspace-relative PLAYBOOK.md path.                      |
+
+## `mf playbooks modify`
+
+Replace the supplied fields of an existing extension and keep the rest. Refuses a name with no extension. Verifies the document first and writes nothing on an error; the same values again leave the file unchanged. Prints the saved entry as list does.
+
+### Arguments
+
+| Argument | Type   | Required | Description                                               |
+| -------- | ------ | -------- | --------------------------------------------------------- |
+| `name`   | string | yes      | Extension name: lowercase words joined by single hyphens. |
+
+### Flags
+
+| Flag            | Type    | Required | Description                                                                                                                                                                       |
+| --------------- | ------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--description` | string  | no       | What the playbook is for, as `list` prints it.                                                                                                                                    |
+| `--body`        | string  | no       | Markdown after the frontmatter: one `# Title`, then the steps. With --extends, only the lines appended under `## Local additions`. Write --body=<markdown> when it starts with -. |
+| `--kind`        | string  | no       | One of: primitive, execution, entry. --kind= drops it.                                                                                                                            |
+| `--extends`     | string  | no       | A shipped playbook this extension appends its body to and unions its lists with, instead of adding or replacing one. --extends= drops it.                                         |
+| `--skills`      | string  | no       | Comma-separated skills under .agents/skills this playbook loads. --skills= clears the list.                                                                                       |
+| `--principles`  | string  | no       | Comma-separated principles this playbook applies. --principles= clears the list.                                                                                                  |
+| `--traits`      | string  | no       | Comma-separated repository traits this playbook checks. --traits= clears the list.                                                                                                |
+| `--playbooks`   | string  | no       | Comma-separated playbooks this playbook runs. --playbooks= clears the list.                                                                                                       |
+| `--dir`         | string  | no       | Workspace root. Defaults to the working directory.                                                                                                                                |
+| `--human`       | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                                                                                |
+| `--verbose`     | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                                                                                    |
+| `--json`        | boolean | no       | Print the same fields as one JSON array.                                                                                                                                          |
+| `--fields`      | string  | no       | Comma-separated output fields to print, in the order given.                                                                                                                       |
+| `--count`       | boolean | no       | Print only the number of records.                                                                                                                                                 |
+
+### Output fields
+
+| Field         | Type   | Verbose only | Description                                               |
+| ------------- | ------ | ------------ | --------------------------------------------------------- |
+| `name`        | string | no           | Playbook name.                                            |
+| `description` | string | no           | What the playbook is for.                                 |
+| `source`      | string | no           | shipped, extension, or extension with replaces=/extends=. |
+| `path`        | string | yes          | Workspace-relative PLAYBOOK.md path.                      |

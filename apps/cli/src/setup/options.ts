@@ -18,7 +18,6 @@ export const choices = {
     'claude-skills',
     'Link .claude/skills to .agents/skills. Requires skills.',
   ),
-  agentsMd: optionalBoolean('agents-md', 'Add Montflow instructions to AGENTS.md.'),
   skillsSource: optionalString(
     'skills-source',
     'Also sync standalone skills from a local Montflow checkout.',
@@ -71,7 +70,6 @@ export interface SetupChoices {
   readonly domains: ReadonlyArray<DomainId>;
   readonly pm: PackageManager;
   readonly claudeSkills: boolean;
-  readonly agentsMd: boolean;
   readonly skillsSource?: string | undefined;
   readonly skillsInclude?: ReadonlyArray<string> | undefined;
   readonly skillsExclude?: ReadonlyArray<string> | undefined;
@@ -135,7 +133,6 @@ export const parseChoices = (
     readonly domains: string;
     readonly pm: PackageManager;
     readonly claudeSkills?: boolean;
-    readonly agentsMd?: boolean;
     readonly skillsSource?: string | undefined;
     readonly skillsInclude?: string | undefined;
     readonly skillsExclude?: string | undefined;
@@ -255,7 +252,6 @@ export const parseChoices = (
       ...input,
       domains,
       claudeSkills: input.claudeSkills ?? false,
-      agentsMd: input.agentsMd ?? false,
       skillsSource:
         input.skillsSource === undefined ? undefined : path.resolve(dir, input.skillsSource),
       skillsInclude,

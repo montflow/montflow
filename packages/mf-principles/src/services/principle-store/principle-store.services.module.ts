@@ -61,7 +61,34 @@ const make = Effect.gen(function* () {
     return Extension.resolve(shipped, extensions, Principle.KIND);
   });
 
-  return { readAllRaw, readExtensionsRaw, resolve } as const;
+  /**
+   * Write one extension's PRINCIPLE.md through a temp file in its directory, so
+   * a reader never sees a partial file. Unchanged bytes are left alone.
+   * @param root - workspace root
+   * @param name - the extension directory slug, already verified
+   * @param text - the document to write
+   * @param mode - `create` fails when the file already exists; `modify` replaces it
+   */
+  const writeExtension = Effect.fn('PrincipleStore.writeExtension')(
+    function* (root: string, name: string, text: string, mode: 'create' | 'modify') {
+      const dir = path.join(root, ...Principle.EXTENSION_DIR, name);
+      const file = path.join(dir, Principle.FILE);
+      const before = yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => undefined));
+
+      if (before === text) return;
+
+      yield* fs.makeDirectory(dir, { recursive: true });
+      const temporary = yield* fs.makeTempFileScoped({ directory: dir, prefix: '.principle-' });
+      yield* fs.writeFileString(temporary, text);
+
+      if (mode === 'create') yield* fs.link(temporary, file);
+      else yield* fs.rename(temporary, file);
+    },
+    Effect.scoped,
+    Effect.mapError((cause) => new StoreError({ message: cause.message })),
+  );
+
+  return { readAllRaw, readExtensionsRaw, resolve, writeExtension } as const;
 });
 
 export const Id = '@montflow/PrincipleStore';
