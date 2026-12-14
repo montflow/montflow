@@ -1,4 +1,4 @@
-![@montflow/skills: Install, verify, and sync the skills your agents load.](assets/banner.svg)
+![@montflow/skills: Skills your agents load.](../../assets/banners/skills.svg)
 
 # @montflow/skills
 

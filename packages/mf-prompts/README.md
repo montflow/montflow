@@ -1,4 +1,4 @@
-![@montflow/prompts: Store prompt templates and run them on any model.](assets/banner.svg)
+![@montflow/prompts: Reusable prompts for any model.](../../assets/banners/prompts.svg)
 
 # @montflow/prompts
 

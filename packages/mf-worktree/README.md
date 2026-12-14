@@ -1,4 +1,4 @@
-![@montflow/worktree: Hydrate new git worktrees with local config and setup.](assets/banner.svg)
+![@montflow/worktree: New worktrees, ready to work.](../../assets/banners/worktree.svg)
 
 # @montflow/worktree
 

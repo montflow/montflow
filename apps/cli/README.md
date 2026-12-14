@@ -1,4 +1,4 @@
-![@montflow/cli: One command to set up, verify, and run every montflow tool.](assets/banner.svg)
+![@montflow/cli: One command for every tool.](../../assets/banners/cli.svg)
 
 # @montflow/cli
 

@@ -1,4 +1,4 @@
-![@montflow/traits: Write down repository preferences agents can apply.](assets/banner.svg)
+![@montflow/traits: Your repo's preferences, written down.](../../assets/banners/traits.svg)
 
 # @montflow/traits
 

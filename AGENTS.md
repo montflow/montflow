@@ -138,8 +138,9 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   package that ships one. Each artifact family runs its `doctor --check`
   (report-only) and fails on drift; `bun run mf-doctor` is the repair path for
   every payload package. `mf-banners:check` fails when a README banner
-  (`assets/banner.svg`) drifts from `scripts/banners.ts` or its README does
-  not embed it with alt text.
+  (`assets/banners/<key>.svg`) drifts from `scripts/banners.ts`, when
+  `assets/banners/` holds a file the registry does not write, or when a README
+  does not embed its banner with alt text.
 - `release.yml` runs only on pushes to `main` and runs only the `release` job
   (changesets Version Packages PR creation or npm publish); verification runs on
   PRs and merge queue entries in `verify.yml`.

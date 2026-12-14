@@ -1,4 +1,4 @@
-![@montflow/profiles: Keep agent roles as versioned profiles.](assets/banner.svg)
+![@montflow/profiles: Agent roles, versioned.](../../assets/banners/profiles.svg)
 
 # @montflow/profiles
 

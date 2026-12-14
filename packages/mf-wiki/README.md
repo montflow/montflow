@@ -1,4 +1,4 @@
-![@montflow/wiki: Check wiki pages for broken links and missing indexes.](assets/banner.svg)
+![@montflow/wiki: Context for humans.](../../assets/banners/wiki.svg)
 
 # @montflow/wiki
 

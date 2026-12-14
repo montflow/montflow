@@ -1,4 +1,4 @@
-![@montflow/principles: The engineering principles agents read and cite.](assets/banner.svg)
+![@montflow/principles: Rules your agents reason by.](../../assets/banners/principles.svg)
 
 # @montflow/principles
 

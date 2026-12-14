@@ -1,4 +1,4 @@
-![@montflow/mode: Run coding agents through playbooks, principles, and delegated roles.](assets/banner.svg)
+![@montflow/mode: Agents that follow playbooks.](../../assets/banners/mode.svg)
 
 # @montflow/mode
 

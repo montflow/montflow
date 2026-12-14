@@ -1,4 +1,4 @@
-![@montflow/references: Pin third-party source code for your agents to read.](assets/banner.svg)
+![@montflow/references: Source code your agents can read.](../../assets/banners/references.svg)
 
 # @montflow/references
 

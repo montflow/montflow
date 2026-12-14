@@ -1,9 +1,7 @@
-![montflow: Playbooks for coding agents, checked by machines.](assets/banner.svg)
+![montflow: Playbooks for coding agents, checked by machines.](assets/banners/montflow.svg)
 
 [![Verify](https://github.com/montflow/montflow/actions/workflows/verify.yml/badge.svg)](https://github.com/montflow/montflow/actions/workflows/verify.yml)
 [![Release](https://github.com/montflow/montflow/actions/workflows/release.yml/badge.svg)](https://github.com/montflow/montflow/actions/workflows/release.yml)
-
-![Works with Claude Code, Codex, Antigravity, and OpenCode](assets/harnesses.svg)
 
 <a id="installation"></a>
 
@@ -108,22 +106,26 @@ repository's package manager. Rerun setup with the same choices to repair and
 verify the stores, or select more tools to add them. Setup preserves
 user-owned artifacts and repairs files owned by the installed packages.
 
+## Works with
+
+Montflow works with Claude Code, Codex, Antigravity, and OpenCode.
+
 ## Tools
 
 Each tool is one package. Pick tools in the setup wizard, or add one later
 with `mf setup --domains <name>`. The setup flag calls a tool a domain.
 
 <p>
-<a href="packages/mf-mode/README.md"><img src="packages/mf-mode/assets/banner-sm.svg" alt="@montflow/mode: Run coding agents through playbooks, principles, and delegated roles." width="49%"></a>
-<a href="packages/mf-skills/README.md"><img src="packages/mf-skills/assets/banner-sm.svg" alt="@montflow/skills: Install, verify, and sync the skills your agents load." width="49%"></a>
-<a href="packages/mf-prompts/README.md"><img src="packages/mf-prompts/assets/banner-sm.svg" alt="@montflow/prompts: Store prompt templates and run them on any model." width="49%"></a>
-<a href="packages/mf-profiles/README.md"><img src="packages/mf-profiles/assets/banner-sm.svg" alt="@montflow/profiles: Keep agent roles as versioned profiles." width="49%"></a>
-<a href="packages/mf-references/README.md"><img src="packages/mf-references/assets/banner-sm.svg" alt="@montflow/references: Pin third-party source code for your agents to read." width="49%"></a>
-<a href="packages/mf-traits/README.md"><img src="packages/mf-traits/assets/banner-sm.svg" alt="@montflow/traits: Write down repository preferences agents can apply." width="49%"></a>
-<a href="packages/mf-principles/README.md"><img src="packages/mf-principles/assets/banner-sm.svg" alt="@montflow/principles: The engineering principles agents read and cite." width="49%"></a>
-<a href="packages/mf-playbooks/README.md"><img src="packages/mf-playbooks/assets/banner-sm.svg" alt="@montflow/playbooks: Step-by-step procedures agents follow for each kind of task." width="49%"></a>
-<a href="packages/mf-worktree/README.md"><img src="packages/mf-worktree/assets/banner-sm.svg" alt="@montflow/worktree: Hydrate new git worktrees with local config and setup." width="49%"></a>
-<a href="packages/mf-wiki/README.md"><img src="packages/mf-wiki/assets/banner-sm.svg" alt="@montflow/wiki: Check wiki pages for broken links and missing indexes." width="49%"></a>
+<a href="packages/mf-mode/README.md"><img src="assets/banners/mode-sm.svg" alt="@montflow/mode: Agents that follow playbooks." width="49%"></a>
+<a href="packages/mf-skills/README.md"><img src="assets/banners/skills-sm.svg" alt="@montflow/skills: Skills your agents load." width="49%"></a>
+<a href="packages/mf-prompts/README.md"><img src="assets/banners/prompts-sm.svg" alt="@montflow/prompts: Reusable prompts for any model." width="49%"></a>
+<a href="packages/mf-profiles/README.md"><img src="assets/banners/profiles-sm.svg" alt="@montflow/profiles: Agent roles, versioned." width="49%"></a>
+<a href="packages/mf-references/README.md"><img src="assets/banners/references-sm.svg" alt="@montflow/references: Source code your agents can read." width="49%"></a>
+<a href="packages/mf-traits/README.md"><img src="assets/banners/traits-sm.svg" alt="@montflow/traits: Your repo's preferences, written down." width="49%"></a>
+<a href="packages/mf-principles/README.md"><img src="assets/banners/principles-sm.svg" alt="@montflow/principles: Rules your agents reason by." width="49%"></a>
+<a href="packages/mf-playbooks/README.md"><img src="assets/banners/playbooks-sm.svg" alt="@montflow/playbooks: Step-by-step procedures for agents." width="49%"></a>
+<a href="packages/mf-worktree/README.md"><img src="assets/banners/worktree-sm.svg" alt="@montflow/worktree: New worktrees, ready to work." width="49%"></a>
+<a href="packages/mf-wiki/README.md"><img src="assets/banners/wiki-sm.svg" alt="@montflow/wiki: Context for humans." width="49%"></a>
 </p>
 
 The [`@montflow/cli` README](apps/cli/README.md) lists every setup flag, the

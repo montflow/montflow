@@ -1,4 +1,4 @@
-![@montflow/playbooks: Step-by-step procedures agents follow for each kind of task.](assets/banner.svg)
+![@montflow/playbooks: Step-by-step procedures for agents.](../../assets/banners/playbooks.svg)
 
 # @montflow/playbooks
 
