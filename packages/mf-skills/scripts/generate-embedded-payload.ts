@@ -2,7 +2,7 @@
 import { NodeServices } from '@effect/platform-node';
 import { Effect } from 'effect';
 import { Path } from 'effect/Path';
-import { generateEmbeddedPayload, loadManifest } from '@montflow/cli';
+import { EMBEDDED_PAYLOAD_PATH, generateEmbeddedPayload, loadManifest } from '@montflow/cli';
 import raw from '../artifacts.json' with { type: 'json' };
 
 const loaded = loadManifest(raw, '@montflow/skills');
@@ -16,7 +16,7 @@ const summary = await Effect.gen(function* () {
   return yield* generateEmbeddedPayload({
     packageRoot,
     manifest: loaded.manifest,
-    output: path.resolve(packageRoot, 'src', 'apps', 'doctor', 'embedded-payload.generated.ts'),
+    output: path.resolve(packageRoot, EMBEDDED_PAYLOAD_PATH),
   });
 }).pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
 

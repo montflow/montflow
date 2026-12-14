@@ -39,6 +39,9 @@ const emptyBuckets = (): EmbeddedBuckets => ({
   playbook: {},
 });
 
+/** Where each package commits its generated embed, relative to the package root. */
+export const EMBEDDED_PAYLOAD_PATH = 'src/apps/doctor/embedded-payload.generated.ts';
+
 /** Options for {@link generateEmbeddedPayload}. */
 export interface GenerateEmbeddedPayloadOptions {
   /** The package directory that owns `source` paths. */

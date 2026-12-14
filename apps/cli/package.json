@@ -40,6 +40,7 @@
   "scripts": {
     "cli": "bun run src/main.ts",
     "check:artifacts": "bun run scripts/artifacts-check.ts",
+    "check:manifests": "bun run scripts/manifests-check.ts",
     "check:retired": "bun run scripts/retired-check.ts",
     "cli-reference": "bun run scripts/cli-reference.ts",
     "config-schema": "bun run scripts/config-schema.ts",
