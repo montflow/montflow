@@ -48,8 +48,8 @@ The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd ap
 | `mf profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
 | `mf traits` | Optional repo preferences in `.agents/traits/<name>.md`. Use `list`, `show`, `verify`, `create`, and `modify`. Doctor manages the packaged trait skills. |
-| `mf principles` | Principle store truth: `list`, `show` (takes `<a,b>` to read several), and `verify`. |
-| `mf playbooks` | Playbook store truth: `list`, `show` (takes `<a,b>` to read several, with required-context footer), and `verify`. |
+| `mf principles` | Principle store truth: `list`, `show` (takes `<a,b>` to read several), and `verify`. Write extensions with `create` and `modify`. |
+| `mf playbooks` | Playbook store truth: `list`, `show` (takes `<a,b>` to read several, with required-context footer), and `verify`. Write extensions with `create` and `modify`. |
 | `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check]` (the PR body standard). |
 | `mf worktree` | Hydrate git worktrees: `snatch` (copy git-ignored local config from the main worktree, run bootstrap), `verify`, and `doctor` (with `--check`) for the root `postinstall` wiring. |
 | `mf wiki` | Mechanically verify wiki pages in `wiki/` and `packages/*/wiki/`: `verify`. Read-only. |
