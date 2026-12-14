@@ -183,24 +183,50 @@ const declaredOf = (project: JsonObject) => ({
   ...asObject(project.devDependencies),
 });
 
+/** AGENTS.md, or the repo file it links to, relative to `dir`. */
+const agentsFile = (dir: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = path.resolve(dir, 'AGENTS.md');
+
+    if ((yield* linkTarget(file)) === undefined) return 'AGENTS.md';
+
+    const real = yield* fs
+      .realPath(file)
+      .pipe(
+        Effect.mapError(() => 'AGENTS.md is a broken symlink. Repair it before rerunning setup.'),
+      );
+
+    const relative = path.relative(dir, real);
+
+    if (relative.startsWith('..') || path.isAbsolute(relative))
+      return yield* Effect.fail(
+        `AGENTS.md links outside the repository (${real}). Replace it with a repository file.`,
+      );
+
+    return relative;
+  });
+
 /** The repo's flake.nix and AGENTS.md, and where AGENTS.md stands against the CLI rule. */
 const readRule = (dir: string, pm: PackageManager) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const flake = yield* readText(path.resolve(dir, 'flake.nix'));
-    const agents = yield* readText(path.resolve(dir, 'AGENTS.md'));
+    const file = yield* agentsFile(dir);
+    const agents = yield* readText(path.resolve(dir, file));
     const invocation = invocationOf(flake, pm);
     const rule = reconcile(agents, ruleBlock(invocation));
 
     if (Rule.$is('unclosed')(rule)) return yield* Effect.fail(rule.reason);
 
-    return { flake, agents, invocation, rule };
+    return { flake, file, agents, invocation, rule };
   });
 
 /** The `--check` record for the CLI rule, and the setup command that writes it. */
 export const checkRule = (dir: string, pm: PackageManager) =>
   Effect.gen(function* () {
-    const { invocation, rule } = yield* readRule(dir, pm);
+    const { file, invocation, rule } = yield* readRule(dir, pm);
     const { value: project } = yield* readObject(dir, 'package.json');
     const declared = declaredOf(project);
 
@@ -210,7 +236,7 @@ export const checkRule = (dir: string, pm: PackageManager) =>
 
     const row: SetupRow = {
       phase: 'verify',
-      target: 'AGENTS.md',
+      target: file,
       status: Rule.$is('current')(rule) ? 'ok' : rule._tag,
       detail: ruleLine(invocation),
     };
@@ -425,7 +451,7 @@ export const planSetup = (dir: string, selection: SetupChoices, version: string)
       steps.push(Step.run({ domain, args, verify: true }));
     };
 
-    const { flake, agents, rule } = yield* readRule(dir, selection.pm);
+    const { flake, file: agentsPath, agents, rule } = yield* readRule(dir, selection.pm);
 
     if (flake !== undefined && !FLAKE_MF.test(flake))
       steps.push(Step.warn({ target: 'flake.nix', detail: flakeWarning(selection.pm) }));
@@ -580,7 +606,7 @@ export const planSetup = (dir: string, selection: SetupChoices, version: string)
     if (!Rule.$is('current')(rule)) {
       steps.push(
         Step.write({
-          file: 'AGENTS.md',
+          file: agentsPath,
           before: agents,
           text: rule.text,
           description: Rule.$is('missing')(rule)

@@ -435,6 +435,42 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
       }).pipe(Effect.scoped),
   );
 
+  it.effect('writes the CLI rule through an AGENTS.md symlink and keeps the link', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* repo;
+
+      yield* writeFiles(root, {
+        '.gitignore': '/node_modules/\n',
+        'CLAUDE.md': '# Project\n',
+        'package.json':
+          '{ "devDependencies": { "@montflow/cli": "workspace:*", "@montflow/wiki": "workspace:*" } }\n',
+      });
+      yield* fs.symlink('CLAUDE.md', path.join(root, 'AGENTS.md'));
+      yield* linkPackages(root, [
+        ['cli', 'apps/cli'],
+        ['wiki', 'packages/mf-wiki'],
+      ]);
+
+      const missing = yield* setup(root, '--check', '--pm', 'npm', '--json');
+
+      Vitest.expect(missing.exitCode).toBe(1);
+      Vitest.expect(records(missing.stdout)).toEqual([
+        Vitest.expect.objectContaining({ target: 'CLAUDE.md', status: 'missing' }),
+      ]);
+
+      const apply = yield* setup(root, '--apply', '--domains', 'wiki', '--pm', 'npm', '--json');
+
+      Vitest.expect(apply.stderr).toBe('');
+      Vitest.expect(yield* fs.readLink(path.join(root, 'AGENTS.md'))).toBe('CLAUDE.md');
+      Vitest.expect(yield* fs.readFileString(path.join(root, 'CLAUDE.md'))).toBe(
+        `# Project\n\n${rule('npm exec -- mf')}\n`,
+      );
+      Vitest.expect((yield* setup(root, '--check', '--pm', 'npm')).exitCode).toBe(0);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect('refuses a repo still on montflow 0.x config', () =>
     Effect.gen(function* () {
       const root = yield* repo;
