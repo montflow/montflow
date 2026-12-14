@@ -53,8 +53,8 @@
     "postinstall": "lefthook install && bun run mf-doctor >/dev/null && bun run plugins:build >/dev/null && bun run mf worktree snatch",
     "mf-worktree:check": "bun run --cwd apps/cli cli worktree verify --dir $PWD && bun run --cwd apps/cli cli worktree doctor --check --dir $PWD",
     "mf-wiki:check": "bun run --cwd apps/cli cli wiki verify --dir $PWD",
-    "mf-ignore": "bun run scripts/payload-ignore.ts",
-    "mf-ignore:check": "bun run scripts/payload-ignore.ts --check",
+    "mf-ignore": "bun run scripts/artifacts-ignore.ts",
+    "mf-ignore:check": "bun run scripts/artifacts-ignore.ts --check",
     "mf-names:check": "git grep -nP '@montflow/m[f](?![-\\w])'; test $? -eq 1"
   },
   "devDependencies": {

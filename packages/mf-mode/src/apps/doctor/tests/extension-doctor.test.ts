@@ -153,8 +153,8 @@ Vitest.describe('extension store and doctor', () => {
       }
 
       const gitignore = yield* fs.readFileString(path.join(repo, '.gitignore'));
-      const begin = gitignore.indexOf('# >>> payload copies');
-      const end = gitignore.indexOf('# <<< payload copies');
+      const begin = gitignore.indexOf('# >>> artifact copies');
+      const end = gitignore.indexOf('# <<< artifact copies');
       Vitest.expect(begin).toBeGreaterThan(-1);
       Vitest.expect(end).toBeGreaterThan(begin);
       const block = gitignore.slice(begin, end).split('\n');
