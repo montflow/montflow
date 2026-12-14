@@ -1,6 +1,70 @@
+![montflow: Skills, stores and CLIs for agentic development, checked by machines.](assets/banner.svg)
+
+[![Verify](https://github.com/montflow/montflow/actions/workflows/verify.yml/badge.svg)](https://github.com/montflow/montflow/actions/workflows/verify.yml)
+[![Release](https://github.com/montflow/montflow/actions/workflows/release.yml/badge.svg)](https://github.com/montflow/montflow/actions/workflows/release.yml)
+
 # montflow
 
-Skills, stores and CLIs for agentic development, checked by machines.
+Montflow gives your coding agents the skills, playbooks, and rules they read,
+and keeps each one in a store inside your repository. One command, `mf`, sets
+the stores up, checks every file in them, and repairs what drifts. With the
+`mode` domain, you start a task with `/mf-mode` and the agent works through a
+playbook step by step.
+
+## Quick start
+
+1. Run setup from the root of a Git repository. You need Node.js 22 or newer
+   with npm, or Bun. Pick the domains you want in the wizard.
+
+   ```bash
+   npx @montflow/cli setup
+   ```
+
+2. Check that the domain packages are installed. Run `npm exec -- mf`, or
+   `bun run mf` with Bun, in place of `mf`.
+
+   ```text
+   $ mf packages status
+   package-manager  bun
+   scope            local
+   installed        10/10
+
+   skills          @montflow/skills          installed (1.0.0, local)
+   prompts         @montflow/prompts         installed (1.0.0, local)
+   …
+   traits          @montflow/traits          installed (1.0.0, local)
+   ```
+
+3. Start a task in your coding agent. This step needs the `mode` domain.
+
+   ```text
+   /mf-mode fix the flaky retry test in packages/api and open a PR
+   ```
+
+   The agent restates the goal, picks a playbook, and follows its steps. The
+   [`mf-mode` README](packages/mf-mode/README.md) shows how a task runs and how
+   to pick the harness and model for each kind of subagent.
+
+## Domains
+
+Each domain is one package. Select it in setup, or add it later with
+`mf setup --domains <name>`.
+
+| Domain                                           | What it does for you                                                  |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| [`mode`](packages/mf-mode/README.md)             | Run coding agents through playbooks, principles, and delegated roles. |
+| [`skills`](packages/mf-skills/README.md)         | Install, verify, and sync the skills your agents load.                |
+| [`prompts`](packages/mf-prompts/README.md)       | Store prompt templates and run them on any model.                     |
+| [`profiles`](packages/mf-profiles/README.md)     | Keep agent roles as versioned profiles.                               |
+| [`references`](packages/mf-references/README.md) | Pin third-party source code for your agents to read.                  |
+| [`traits`](packages/mf-traits/README.md)         | Write down repository preferences agents can apply.                   |
+| [`principles`](packages/mf-principles/README.md) | The engineering principles agents read and cite.                      |
+| [`playbooks`](packages/mf-playbooks/README.md)   | Step-by-step procedures agents follow for each kind of task.          |
+| [`worktree`](packages/mf-worktree/README.md)     | Hydrate new git worktrees with local config and setup.                |
+| [`wiki`](packages/mf-wiki/README.md)             | Check wiki pages for broken links and missing indexes.                |
+
+The [`@montflow/cli` README](apps/cli/README.md) lists every setup flag, the
+config and lock files, how the stores work, and the full `mf` command table.
 
 ## Installation
 
@@ -19,6 +83,8 @@ mf setup                  # if mf is already on PATH
 
 The wizard shows available domains and existing configuration. Choose the
 domains and any optional wiring, then review the plan before applying it.
+For noninteractive setup and every flag, read the
+[setup reference](apps/cli/README.md#setup-reference).
 
 ### Agentic
 
@@ -51,67 +117,6 @@ or bunx @montflow/cli setup as the launcher for every step below.
    results. Show git status after setup and leave the changes for review.
 ```
 
-### Domains and options
-
-| Domain | Setup and verification |
-| --- | --- |
-| `skills` | Install and verify packaged skills in `.agents/skills/`. Use `--skills-source <checkout>` to sync standalone skills from a local Montflow checkout. Use `--claude-skills` to link Claude Code to the store. |
-| `prompts`, `profiles` | Install and verify the selected package's shipped artifacts and store. |
-| `mode` | Install Mode's skills, profiles, principles, and playbooks. Includes `skills`, `profiles`, `principles`, and `playbooks`. Use `--role feature=codex:gpt-5.5` to set a role, harness, and model. Use `--workspace herdr-app\|herdr-tui` and `--issue github\|linear` to set providers. Install the corresponding harness and provider binaries separately. Setup verifies the roles and merged provider configuration. |
-| [`traits`](packages/mf-traits/README.md) | Install trait authoring skills, the coding pack, and optionally the Effect pack. Keep repository preferences in `.agents/traits/*.md`. |
-| `principles`, `playbooks` | Include Mode, which ships both stores. Verify their contents and playbook dependencies, including extension artifacts. |
-| `references` | Include `skills`, initialize the store, and add its clone ignore rule. Use `--reference <https-url> --reference-purpose <sentence>` to register and materialize a clone. Set `--reference-ref <ref>` to pin a commit, tag, or branch. A new entry defaults to the cloned HEAD. Use `--sync-references` to repair and verify all local clones. |
-| `worktree` | Add worktree hydration to `package.json` postinstall and verify the hook and worktree config. Use `--worktree-copy <glob>` for git-ignored local files and `--worktree-bootstrap '<JSON argv array>'` for commands run by hydration. |
-| `wiki` | Verify the root and package wikis. This domain does not generate pages. |
-
-Setup writes a one-line CLI-first rule to `AGENTS.md` and updates an outdated
-rule in place. The rule uses `mf` when `flake.nix` defines that command, and
-otherwise `bun run mf` or `npm exec -- mf`. Run
-`mf setup --check` to report a missing or stale rule without writing. Use
-`--pm npm` or `--pm bun` to override package manager detection. Setup installs
-packages without running lifecycle scripts. The worktree hook runs on future
-installs that enable those scripts.
-
-Use `--skills-include` and `--skills-exclude` to choose the standalone skills
-that `--skills-source` syncs. Each takes a comma-separated list of skill names,
-globs such as `mf-typescript-*`, and `group:<name>` selectors that match the
-`groups:` frontmatter of a skill. For example, `--skills-exclude group:effect`
-leaves out every Effect skill. Setup writes the selection to the `skills` key
-of `config.json`. A later run without these flags keeps that key.
-
-Setup adds `@montflow/cli` to the `devDependencies` of the root `package.json`
-when no dependency names it. The repository then runs the `mf` version that it
-pins. A global `mf` started inside the repository runs the local
-`node_modules/@montflow/cli` instead. If the repository has a `flake.nix`
-without an `mf` command, setup prints a warning with a snippet to paste.
-
-### Configuration and lock files
-
-Setup and the CLI keep two files under `.agents/@montflow/`. Commit both.
-
-| File | Written by | Holds |
-| --- | --- | --- |
-| `config.json` | You, `mf setup`, and `mf … set` commands | One key for each domain: `skills` (`include`, `exclude`, `eject`), `traits` (`pack`), `mode` (`roles`, `workspace`), `worktree` (`copy`, `setup`). |
-| `lock.json` | `doctor` and `mf skills sync` only | The version that wrote the installed artifacts, and the owner and hash of each one. |
-
-`config.json` never repeats what `package.json` says. The Montflow version and
-the installed domain packages come from `package.json` and its lockfile. Its
-`$schema` points into `node_modules/@montflow/cli`, so editor completion
-matches the installed version. An unknown key is an error. A key for a domain
-package that is not installed is a warning that names the install command.
-
-`doctor` reports one state for each installed artifact:
-
-- `managed`: the artifact matches its hash in the lock.
-- `edited`: the artifact differs from the lock. Repair overwrites it, unless
-  its name is in `skills.eject`.
-- `orphan`: the lock lists the artifact, but no installed package ships it.
-  Repair deletes it if it is unedited.
-- `user`: the lock does not list the artifact. `doctor` never touches it.
-
-Your personal workspace provider settings stay in
-`~/.config/montflow/workspace.json`.
-
 ### Update or repair
 
 Update `@montflow/cli` and the selected `@montflow/*` dependencies with the
@@ -126,6 +131,9 @@ Montflow 1.0 moves every repository setting into
 `.agents/@montflow/lock.json`. Montflow 1.0 stops with an error that links
 here while an old configuration file exists. There is no migration command.
 Do these steps in a repository that runs Montflow 0.x, then run setup.
+
+<details>
+<summary>Upgrade steps for a repository on Montflow 0.x</summary>
 
 1. If `.agents/@montflow/config.json` does not exist, create it with this
    content. If it exists, keep it and add the keys from the next steps.
@@ -159,73 +167,7 @@ Do these steps in a repository that runs Montflow 0.x, then run setup.
    repository.
 9. Rerun setup with the same choices. Commit `config.json` and `lock.json`.
 
-## Standalone and CLI-owned artifacts
-
-Every artifact is one of two kinds:
-
-- **Standalone** skills live in montflow's `.agents/skills/` and work without
-  any CLI (`i-have-adhd`, `executing-skills`, `grilling`, …).
-  `mf skills sync` copies these.
-- **CLI-owned** artifacts live in the package that needs them, under
-  `packages/mf-<cli>/{skills,profiles,prompts,principles,playbooks}`, and are
-  named after it (`mf-skills-create`, `mf-profiles-bookkeeper`,
-  `mf-mode-arena`). Only that CLI's `doctor` installs them, so a repository
-  gets them only when it installs that utility.
-
-## Start a task
-
-```text
-/mf-mode fix the flaky retry test in packages/api and open a PR
-/mf-mode add a CSV export to the reports page
-```
-
-How a task runs, and how to pick the harness and model for each kind of
-subagent, is in the [`mf-mode` README](packages/mf-mode/README.md).
-
-## How it works
-
-Every store lives under `.agents/` in your repository. Skills sit in
-`.agents/skills/<name>/SKILL.md`. Every other store sits in
-`.agents/@montflow/<domain>/`. Each package declares what it ships in
-`payload.json`, and its `doctor` installs that payload. `doctor --check`
-reports drift without writing. `verify` checks the shape of every file.
-
-mf-mode is a loop an agent runs over those stores:
-
-1. Restate the goal and the smallest change that meets it.
-2. Match a playbook (`mf playbooks list`, `mf playbooks <name>`) and copy
-   its steps into the todo list.
-3. Route work to `mf-mode-*` skills by trigger: architect, swarm, arena,
-   interrogate, unslop, no-comments and others.
-4. Read each principle it applies (`mf principles <a,b>`) and cite it in
-   the reply.
-5. Delegate to subagents. `mf mode roles resolve <role>` says which harness
-   and model run each one, and `mf mode dispatch` runs a seat on another
-   harness. Each subagent reads `worker.md` first.
-6. Verify, reply in the house style, and finish with the `opening-a-pr`
-   playbook.
-
-The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagrams, and
-[PLAYBOOKS](packages/mf-mode/PLAYBOOKS.md) indexes every playbook.
-
-## CLI (`mf`)
-
-| Command | Store | Verbs |
-| --- | --- | --- |
-| `mf setup` | repository setup | wizard, `--list`, `--plan`, `--apply` |
-| `mf packages` | optional domain packages | `list`, `status`, `install`, `remove` |
-| `mf version` | CLI build and `.agents/skills` sync manifest | `--check`, `--json`, `--dir` |
-| `mf skills` | `.agents/skills` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete`, `sync` |
-| `mf prompts` | `.agents/@montflow/prompts` | `doctor`, `list`, `inspect`, `execute`, `show`, `verify`, `render`, `create`, `modify`, `delete` |
-| `mf profiles` | `.agents/@montflow/profiles` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete` |
-| `mf references` | `.agents/@montflow/references` | `doctor`, `list`, `show`, `verify`, `add`, `update`, `sync`, `status`, `remove` |
-| `mf traits` | `.agents/traits` (repo-owned, committed) | `list`, `show`, `verify`, `create`, `modify`, `doctor` |
-| `mf principles` | `.agents/@montflow/principles`, `.agents/@montflow/principles/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
-| `mf playbooks` | `.agents/@montflow/playbooks`, `.agents/@montflow/playbooks/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
-| `mf mode` | `.agents/@montflow/config.json` (`mode.roles`, `mode.workspace`) | `doctor`, `verify`, `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `workspace` (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), `issue` (`create`, `view`, `resolve`), `dispatch`, `report`, `pr` (`template`, `check`) |
-
-Print top-level or domain usage with `mf --help` or `mf <domain> --help`.
-From the Montflow repository root, run `bun run --cwd apps/cli cli <domain> --help`.
+</details>
 
 ## Developing montflow
 

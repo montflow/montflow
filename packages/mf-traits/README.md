@@ -1,3 +1,5 @@
+![montflow traits: Write down repository preferences agents can apply.](assets/banner.svg)
+
 # @montflow/traits
 
 Use a trait for a concrete repository preference that takes judgment to apply.
@@ -6,7 +8,40 @@ your team observes retries in a service test.
 Put criteria that a lint rule, type, test, or other mechanical check can fully
 enforce in that check.
 
-## Install
+## When to use it
+
+- Your team agrees on a preference that reviewers apply by judgment, not by a lint rule.
+- You want an agent to scan the repository and propose preferences with evidence.
+- You want a playbook to load the preferences that apply to its task.
+- You want to change a packaged trait for your repository without editing the shipped copy.
+
+## Get started
+
+Install the domain. The wizard asks whether to add the optional Effect pack:
+
+```bash
+mf setup --domains traits
+```
+
+List the traits the repository holds, then verify the store. `verify` prints
+one row per finding, so a passing store prints `0 rows`:
+
+```text
+$ mf traits list --fields name,subject
+name=explain-surprises-not-statements subject="Explanatory comments in application code."
+name=make-operations-idempotent subject="State-changing operations that can be rerun after success or interruption."
+
+$ mf traits verify --human
+PATH  MESSAGE
+----  -------
+0 rows
+```
+
+## Reference
+
+Every command, flag, and output field is in the [command reference](CLI.md).
+
+### Install
 
 Run these commands at the workspace root with `@montflow/cli` installed.
 
@@ -40,7 +75,7 @@ To change the choice directly, set `traits.pack.effect` in
 Commit the config, the generated `.agents/@montflow/lock.json`, and any
 repository traits in `.agents/traits/*.md`.
 
-## Override a packaged trait
+### Override a packaged trait
 
 `mf traits modify <name>` creates an extension for a packaged trait. You can
 also put a complete trait file at
@@ -52,7 +87,7 @@ Commit the extension. Doctor refreshes the managed copy in
 `.agents/@montflow/traits/` and leaves the extension alone. Disabling a pack
 retires its managed copies, while the extension remains a repository trait.
 
-## Walk through a scan and an edit
+### Walk through a scan and an edit
 
 1. Ask an agent to use `mf-traits-scan`. It reads instructions, contributor
    guides, representative code, checks, existing traits, and available history.
@@ -92,7 +127,7 @@ or a draft for mechanical enforceability. Ask the agent to use
 `mf-traits-apply` with a trait name and a target such as a directory, package,
 or the entire repository.
 
-## Reference a trait in a playbook
+### Reference a trait in a playbook
 
 Add this list to the frontmatter of a playbook or a local extension under
 `.agents/@montflow/playbooks/extensions/<name>/PLAYBOOK.md`.
@@ -108,7 +143,7 @@ When `installed` is true, Mode reads the traits with `mf traits show` and
 `mf playbooks verify` reports unresolved names. Otherwise, playbooks run
 without loading traits.
 
-## Format and attribution
+### Format and attribution
 
 Harry Solovay and the Crosshatch Traits contributors created
 [Traits](https://traits.sh/). Montflow independently implements the core
