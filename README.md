@@ -82,8 +82,9 @@ of `config.json`. A later run without these flags keeps that key.
 Setup adds `@montflow/cli` to the `devDependencies` of the root `package.json`
 when no dependency names it. The repository then runs the `mf` version that it
 pins. A global `mf` started inside the repository runs the local
-`node_modules/@montflow/cli` instead. If the repository has a `flake.nix`
-without an `mf` command, setup prints a warning with a snippet to paste.
+`node_modules/@montflow/cli` instead, except for `mf update`. If the
+repository has a `flake.nix` without an `mf` command, setup prints a warning
+with a snippet to paste.
 
 ### Configuration and lock files
 
@@ -116,10 +117,35 @@ Your personal workspace provider settings stay in
 
 ### Update or repair
 
-Update `@montflow/cli` and the selected `@montflow/*` dependencies with the
-repository's package manager. Rerun setup with the same choices to repair and
-verify the stores, or select more domains to add them. Setup preserves
-user-owned artifacts and repairs files owned by the installed packages.
+Run `mf update` in the repository root to move every `@montflow/*` package to
+the latest release:
+
+```sh
+mf update
+```
+
+`mf update` sets each `@montflow/*` version in the root `package.json` to the
+new release. Each one keeps its section and its range prefix. Then it runs one
+install with the repository's package manager and runs `mf <domain> doctor`
+with the newly installed `mf` for each domain that ships artifacts. It prints
+one record for each package, one for each artifact that doctor added, updated,
+removed, or kept, and a summary. A second run changes nothing.
+
+- Use `--to <version>` to pick a release. The default is the latest
+  `@montflow/cli` on npm.
+- Use `--check` to print the plan. It writes nothing, installs nothing, and
+  runs no doctor.
+- Use `--global` to update a global install.
+
+`mf update` never rewrites a `workspace:`, `file:`, or `link:` spec, or a
+package that releases on its own version, such as `@montflow/core`. If the
+install fails, it restores `package.json` and exits 1. A repository that pins
+`@montflow/cli` 1.0.0 or earlier has no `mf update`. Run
+`npx @montflow/cli@latest update` once.
+
+Rerun setup with the same choices to repair and verify the stores, or select
+more domains to add them. Setup preserves user-owned artifacts and repairs
+files owned by the installed packages.
 
 A release can drop an artifact that an earlier release installed. If you did
 not edit your copy, `doctor` deletes it. If you edited it, `doctor` keeps it
@@ -221,6 +247,7 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | --- | --- | --- |
 | `mf setup` | repository setup | wizard, `--list`, `--plan`, `--apply` |
 | `mf packages` | optional domain packages | `list`, `status`, `install`, `remove` |
+| `mf update` | installed `@montflow/*` packages and their artifacts | `--to`, `--check`, `--global` |
 | `mf version` | CLI build and `.agents/skills` sync manifest | `--check`, `--json`, `--dir` |
 | `mf skills` | `.agents/skills` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete`, `sync` |
 | `mf prompts` | `.agents/@montflow/prompts` | `doctor`, `list`, `inspect`, `execute`, `show`, `verify`, `render`, `create`, `modify`, `delete` |
@@ -232,6 +259,8 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | `mf mode` | `.agents/@montflow/config.json` (`mode.roles`, `mode.workspace`) | `doctor`, `verify`, `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `workspace` (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), `issue` (`create`, `view`, `resolve`), `dispatch`, `report`, `pr` (`template`, `check`) |
 
 Print top-level or domain usage with `mf --help` or `mf <domain> --help`.
+[apps/cli/CLI.md](apps/cli/CLI.md) lists every flag and output field of the core
+commands, and each `packages/mf-<domain>/CLI.md` does the same for its domain.
 From the Montflow repository root, run `bun run --cwd apps/cli cli <domain> --help`.
 
 ## Developing montflow

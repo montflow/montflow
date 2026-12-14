@@ -12,9 +12,9 @@ const MAIN_PATH = `${CLI_DIR}/src/main.ts`;
 const FAKE_BIN = `console.log(['local mf', ...process.argv.slice(2), process.env.${LOCAL_REEXEC_ENV}].join(' '));\n`;
 
 /** Run the CLI from source, as a global `mf` would start, in `cwd`. */
-const mf = (cwd: string, guard = '') =>
+const mf = (cwd: string, guard = '', args: ReadonlyArray<string> = ['version']) =>
   Effect.gen(function* () {
-    const child = yield* ChildProcess.make('bun', [MAIN_PATH, '--no-update-check', 'version'], {
+    const child = yield* ChildProcess.make('bun', [MAIN_PATH, '--no-update-check', ...args], {
       cwd,
       env: { [LOCAL_REEXEC_ENV]: guard },
       extendEnv: true,
@@ -99,6 +99,17 @@ Vitest.layer(NodeServices.layer)('local CLI re-exec', (it) => {
       const result = yield* mf(cwd);
 
       Vitest.expect(result.stdout).not.toContain('local mf');
+      Vitest.expect(result.exitCode).toBe(0);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect('update runs in this CLI even when the repo pins another', () =>
+    Effect.gen(function* () {
+      const cwd = yield* repoWithCli(fakeCli(FAKE_BIN));
+      const result = yield* mf(cwd, '', ['update', '--help']);
+
+      Vitest.expect(result.stdout).not.toContain('local mf');
+      Vitest.expect(result.stdout).toContain('--to string');
       Vitest.expect(result.exitCode).toBe(0);
     }).pipe(Effect.scoped),
   );

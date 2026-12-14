@@ -41,8 +41,9 @@ The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd ap
 
 | CLI | Description |
 | --- | --- |
-| `mf` | Unified CLI entry point: `version` and `packages [list\|status\|install\|remove]` plus every domain command below. |
+| `mf` | Unified CLI entry point: `version`, `packages [list\|status\|install\|remove]`, and `update`, plus every domain command below. |
 | `mf packages` | Optional domain package management: `list`, `status`, `install`, and `remove`. |
+| `mf update` | Move every installed `@montflow/*` package to one version, then run each artifact domain's doctor with the newly installed `mf`: `--to <version>`, `--check` (plan only), and `--global`. |
 | `mf skills` | Skill store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf prompts` | Prompt store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |

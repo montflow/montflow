@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 /**
- * Write or check `packages/mf-<domain>/CLI.md` for every domain. Each file is
- * generated from the domain's real command tree.
+ * Write or check `packages/mf-<domain>/CLI.md` for every domain and
+ * `apps/cli/CLI.md` for the core commands. Each file is generated from the
+ * real command tree.
  *
  *   bun run scripts/cli-reference.ts                 write every CLI.md
  *   bun run scripts/cli-reference.ts --check         exit 1 and list each stale file
@@ -12,6 +13,7 @@
 import { NodeServices } from '@effect/platform-node';
 import { Effect, Path } from 'effect';
 import { domainCommands } from '../src/artifacts/check.ts';
+import { coreCommand } from '../src/dispatch.ts';
 import { run } from '../src/reference/reference.ts';
 
 const main = Effect.gen(function* () {
@@ -21,6 +23,7 @@ const main = Effect.gen(function* () {
   const result = yield* run(process.argv.slice(2), {
     root: repoRoot,
     commands: domainCommands(),
+    core: coreCommand(),
   });
 
   process.stdout.write(result.stdout);
