@@ -92,7 +92,8 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   `.agents/@montflow/playbooks/extensions/<name>/` or
   `.agents/@montflow/principles/extensions/<name>/`, never the shipped copy.
   The consumer owns and commits it; doctor never touches it and `.gitignore`
-  never ignores it. Agents read both only through `mf playbooks show <a,b>` /
+  never ignores it. Agents write one with `mf <playbooks|principles>
+  create|modify <name>` and read both only through `mf playbooks show <a,b>` /
   `mf principles show <a,b>`, which resolve the extension first.
 - Source of truth is `packages/mf-<cli>/`. The installed copies under
   `.agents/` are git-ignored (generated block in `.gitignore`: `bun run
