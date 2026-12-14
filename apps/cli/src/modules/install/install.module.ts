@@ -227,6 +227,8 @@ export interface DoctorOptions {
   readonly subject?: string | undefined;
   /** Optional per-package validation of packaged file bytes (prompts). */
   readonly validate?: ((entry: ArtifactEntry, text: string) => string | undefined) | undefined;
+  /** Decide whether to install an entry assigned to an artifact pack. */
+  readonly packEnabled?: (config: Config, pack: string) => boolean;
   /**
    * Lock entries of any owner to treat as orphans, e.g. the standalone skills
    * the config deselects. Doctor only ever retires its own package's entries
@@ -1260,7 +1262,7 @@ export const repairableStatus = (status: PayloadStatusValue): boolean =>
 export const PAYLOAD_DOCTOR_OUTPUT = defineOutput({
   kind: {
     type: 'string',
-    description: 'Artifact kind: skill, profile, prompt, principle, or playbook.',
+    description: 'Artifact kind: skill, profile, prompt, principle, playbook, or trait.',
   },
   name: { type: 'string', description: 'Artifact name.' },
   status: {
@@ -1458,6 +1460,10 @@ export const runPayloadDoctor = (
     const [config, lock] = read.success;
     const manifest = loaded.manifest;
 
+    const selected = manifest.artifacts.filter(
+      ({ pack }) => pack === undefined || options.packEnabled?.(config, pack) === true,
+    );
+
     const run: EntryRun = {
       check,
       lock,
@@ -1467,7 +1473,7 @@ export const runPayloadDoctor = (
 
     const user = yield* userArtifacts(root, manifest, lock, check);
 
-    const entries = yield* Effect.forEach(manifest.artifacts, (entry) =>
+    const entries = yield* Effect.forEach(selected, (entry) =>
       Effect.gen(function* () {
         const packaged = yield* resolvePayload(
           fs,
@@ -1502,16 +1508,19 @@ export const runPayloadDoctor = (
     );
 
     const shipped = new Set(manifest.artifacts.map((entry) => entry.target));
+    const wanted = new Set(selected.map((entry) => entry.target));
     const retired = options.retire === undefined ? [] : yield* options.retire({ config, lock });
     const retiredReasons = new Map(retired.map((artifact) => [artifact.path, artifact.reason]));
 
     const orphans = yield* Effect.forEach(
       Object.entries(lock?.artifacts ?? {}).flatMap(([key, recorded]) => {
-        const dropped = recorded.package === manifest.package && !shipped.has(key);
-
         const reason =
           retiredReasons.get(key) ??
-          (dropped ? `no longer shipped by ${manifest.package}` : undefined);
+          (recorded.package === manifest.package && !wanted.has(key)
+            ? shipped.has(key)
+              ? 'pack disabled in config.json'
+              : `no longer shipped by ${manifest.package}`
+            : undefined);
 
         return reason === undefined ? [] : [{ key, recorded, reason }];
       }),
@@ -1524,7 +1533,7 @@ export const runPayloadDoctor = (
           root,
           lock,
           manifest.package,
-          manifest.artifacts.filter((_, index) => entries[index]?.record === true),
+          selected.filter((_, index) => entries[index]?.record === true),
           new Set(orphans.flatMap((orphan) => (orphan.drop ? [orphan.key] : []))),
         );
 

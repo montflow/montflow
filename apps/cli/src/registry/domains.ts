@@ -7,7 +7,8 @@ export type DomainId =
   | 'playbooks'
   | 'mode'
   | 'worktree'
-  | 'wiki';
+  | 'wiki'
+  | 'traits';
 
 export interface DomainSpec {
   readonly id: DomainId;
@@ -60,6 +61,11 @@ export const DOMAINS: ReadonlyArray<DomainSpec> = [
     id: 'wiki',
     packageName: '@montflow/wiki',
     description: 'Mechanically verify wiki pages in the root wiki/ and every packages/*/wiki/.',
+  },
+  {
+    id: 'traits',
+    packageName: '@montflow/traits',
+    description: 'Author and verify repository preferences in .agents/traits.',
   },
 ];
 

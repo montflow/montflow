@@ -5,10 +5,16 @@ import { record, summary, table, type Scalar } from './renderers.module.js';
 import { defaultFields, type OutputSchema, type Row } from './schema.module.js';
 
 /** Field names this run prints, in print order, validated against the schema. */
-const resolveNames = (
+export const resolveOutputFields = (
   schema: OutputSchema,
   flags: OutputFlags,
 ): Effect.Effect<ReadonlyArray<string>, CommandFailure> => {
+  if (flags.human && flags.json) {
+    return Effect.fail(
+      usage('--human and --json cannot be combined', 'drop one of --human or --json'),
+    );
+  }
+
   const known = Object.keys(schema);
 
   if (flags.fields === undefined) return Effect.succeed(defaultFields(schema, flags.verbose));
@@ -45,13 +51,7 @@ export const respond = <S extends OutputSchema>(
   flags: OutputFlags,
 ): Effect.Effect<void, CommandFailure> =>
   Effect.gen(function* () {
-    if (flags.human && flags.json) {
-      return yield* Effect.fail(
-        usage('--human and --json cannot be combined', 'drop one of --human or --json'),
-      );
-    }
-
-    const names = yield* resolveNames(schema, flags);
+    const names = yield* resolveOutputFields(schema, flags);
 
     if (flags.count) return yield* Console.log(String(rows.length));
 

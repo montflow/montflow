@@ -17,6 +17,7 @@
         "@montflow/prompts": "workspace:*",
         "@montflow/references": "workspace:*",
         "@montflow/skills": "workspace:*",
+        "@montflow/traits": "workspace:*",
         "@montflow/wiki": "workspace:*",
         "@montflow/worktree": "workspace:*",
         "effect": "4.0.1",
@@ -32,7 +33,7 @@
     },
     "apps/cli": {
       "name": "@montflow/cli",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "bin": {
         "mf": "./dist/mf.js",
       },
@@ -110,7 +111,7 @@
     },
     "packages/mf-mode": {
       "name": "@montflow/mode",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -132,7 +133,7 @@
     },
     "packages/mf-playbooks": {
       "name": "@montflow/playbooks",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -153,7 +154,7 @@
     },
     "packages/mf-principles": {
       "name": "@montflow/principles",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -174,7 +175,7 @@
     },
     "packages/mf-profiles": {
       "name": "@montflow/profiles",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -197,7 +198,7 @@
     },
     "packages/mf-prompts": {
       "name": "@montflow/prompts",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -220,7 +221,7 @@
     },
     "packages/mf-references": {
       "name": "@montflow/references",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -243,7 +244,7 @@
     },
     "packages/mf-skills": {
       "name": "@montflow/skills",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -263,9 +264,31 @@
         "effect": "4.0.1",
       },
     },
+    "packages/mf-traits": {
+      "name": "@montflow/traits",
+      "version": "1.0.0",
+      "dependencies": {
+        "@effect/platform-node": "4.0.1",
+        "@montflow/cli": "workspace:*",
+        "@montflow/version": "workspace:*",
+        "yaml": "^2.8.2",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.0.1",
+        "@types/node": "^26.1.2",
+        "effect": "4.0.1",
+        "oxfmt": "0.63.0",
+        "oxlint": "1.91.0",
+        "typescript": "^7.0.2",
+        "vitest": "^5.0.4",
+      },
+      "peerDependencies": {
+        "effect": "4.0.1",
+      },
+    },
     "packages/mf-wiki": {
       "name": "@montflow/wiki",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -286,7 +309,7 @@
     },
     "packages/mf-worktree": {
       "name": "@montflow/worktree",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@effect/platform-node": "4.0.1",
         "@montflow/cli": "workspace:*",
@@ -631,6 +654,8 @@
     "@montflow/tooling-pack": ["@montflow/tooling-pack@workspace:tooling/pack"],
 
     "@montflow/tooling-typescript": ["@montflow/tooling-typescript@workspace:tooling/typescript"],
+
+    "@montflow/traits": ["@montflow/traits@workspace:packages/mf-traits"],
 
     "@montflow/version": ["@montflow/version@workspace:packages/version"],
 
@@ -1725,6 +1750,8 @@
     "xmlchars": ["xmlchars@2.2.0", "", {}, "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw=="],
 
     "yallist": ["yallist@3.1.1", "", {}, "sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g=="],
+
+    "yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
 
     "yuku": ["yuku@0.30.0", "", { "optionalDependencies": { "@yuku-toolchain/darwin-arm64": "0.30.0", "@yuku-toolchain/darwin-x64": "0.30.0", "@yuku-toolchain/linux-arm64": "0.30.0", "@yuku-toolchain/linux-x64": "0.30.0", "@yuku-toolchain/win32-arm64": "0.30.0", "@yuku-toolchain/win32-x64": "0.30.0" }, "peerDependencies": { "@yuku-toolchain/wasm": "0.30.0" }, "optionalPeers": ["@yuku-toolchain/wasm"] }, "sha512-Ju0YO76JwjXPLh2/EQVjnavs3cAzJk2MkB71D+KPw51yRuqLJioczIAW9cnrjjq8Th7BEGgNeF4hATI5j0m4+w=="],
 

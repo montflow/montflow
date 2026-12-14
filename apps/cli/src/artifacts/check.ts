@@ -7,6 +7,7 @@ import { Cli as ProfilesCli } from '@montflow/profiles';
 import { Cli as PromptsCli } from '@montflow/prompts';
 import { Cli as ReferencesCli } from '@montflow/references';
 import { Cli as SkillsCli } from '@montflow/skills';
+import { Cli as TraitsCli } from '@montflow/traits';
 import { Cli as WikiCli } from '@montflow/wiki';
 import { Cli as WorktreeCli } from '@montflow/worktree';
 import { type DomainId } from '../registry/domains.ts';
@@ -22,6 +23,7 @@ export const domainCommands = (): Record<DomainId, Command.Command.Any> => ({
   playbooks: PlaybooksCli.makeCommand(),
   mode: ModeCli.makeCommand(),
   worktree: WorktreeCli.makeCommand(),
+  traits: TraitsCli.makeCommand(),
   wiki: WikiCli.makeCommand(),
 });
 

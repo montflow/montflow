@@ -49,6 +49,20 @@ export const SkillsConfig = Schema.Struct({
 
 export type SkillsConfig = typeof SkillsConfig.Type;
 
+export const TRAIT_PACKS = {
+  coding: { required: true, description: 'General coding and review preferences.' },
+  effect: { required: false, description: 'Preferences for projects using Effect.' },
+} as const;
+
+export const TraitsConfig = Schema.Struct({
+  pack: Schema.optionalKey(
+    Schema.Struct({
+      coding: Schema.optionalKey(Schema.Literal(true)),
+      effect: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
+});
+
 /** Harnesses a role candidate can name. */
 export const HARNESSES = ['claude-code', 'codex', 'opencode', 'pi', 'antigravity'] as const;
 
@@ -174,6 +188,7 @@ export const DOMAIN_CONFIG = {
   profiles: NoConfig,
   references: NoConfig,
   principles: NoConfig,
+  traits: TraitsConfig,
   playbooks: NoConfig,
   mode: ModeConfig,
   worktree: WorktreeConfig,
@@ -186,6 +201,16 @@ export const Config = Schema.Struct({
 });
 
 export type Config = typeof Config.Type;
+
+export const traitPackEnabled = (config: Config, pack: string): boolean =>
+  Object.entries(TRAIT_PACKS).some(
+    ([name, definition]) =>
+      name === pack &&
+      (definition.required ||
+        Object.entries(config.traits?.pack ?? {}).some(
+          ([selected, enabled]) => selected === name && enabled,
+        )),
+  );
 
 // ---------------------------------------------------------------------------
 // Lock

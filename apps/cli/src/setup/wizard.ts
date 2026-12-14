@@ -1,5 +1,6 @@
 import { Effect, Option, Predicate, Terminal } from 'effect';
 import { Prompt } from 'effect/cli';
+import { TRAIT_PACKS, readConfig } from '../config/index.js';
 import { detectPackageManager, parsePackageManager } from '../packages/engines.ts';
 import { planSetup, stepRow, type discover } from './plan.ts';
 import { parseChoices } from './options.ts';
@@ -33,6 +34,22 @@ export const wizard = (
 
     const initial = yield* parseChoices({ domains, pm }, dir);
     const selected = initial.domains;
+    let traitsPacks: 'effect' | 'none' | undefined;
+
+    if (selected.includes('traits')) {
+      const config = yield* readConfig(dir);
+      yield* terminal.display(
+        `The coding trait pack is required. ${TRAIT_PACKS.coding.description}\n`,
+      );
+
+      const effect = yield* Prompt.Confirm({
+        message: `Install the optional Effect trait pack? ${TRAIT_PACKS.effect.description}`,
+        initial: config.traits?.pack?.effect ?? false,
+      }).pipe(Prompt.run);
+
+      traitsPacks = effect ? 'effect' : 'none';
+    }
+
     const agentsMd = yield* yes('Add Montflow instructions to AGENTS.md?');
 
     const claudeSkills =
@@ -106,6 +123,7 @@ export const wizard = (
         claudeSkills,
         agentsMd,
         skillsSource,
+        traitsPacks,
         role,
         workspace,
         issue,

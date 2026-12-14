@@ -40,8 +40,7 @@ for (const pkg of packages) {
   };
   lines.push(`# ${pkg}`);
   for (const entry of artifacts.toSorted((a, b) => a.target.localeCompare(b.target))) {
-    // A tree target is a directory; a file target (a prompt) is one file.
-    lines.push(entry.kind === 'prompt' ? `/${entry.target}` : `/${entry.target}/`);
+    lines.push(entry.kind === 'prompt' || entry.kind === 'trait' ? `/${entry.target}` : `/${entry.target}/`);
   }
 }
 const LINK = '.claude/skills';

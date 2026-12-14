@@ -1,6 +1,6 @@
-import { Console, Effect } from 'effect';
+import { Console, Effect, Predicate } from 'effect';
 import { CliError, Command } from 'effect/cli';
-import { CommandFailure, EXIT, type ExitCode } from './exit.module.js';
+import { type CommandFailure, EXIT, type ExitCode } from './exit.module.js';
 import { failure } from './renderers.module.js';
 
 export interface RunOptions {
@@ -44,7 +44,7 @@ const outcome = (
   stdout: string,
   stderr: string,
 ): CliResult => {
-  if (error instanceof CommandFailure) {
+  if (Predicate.isTagged(error, 'CommandFailure')) {
     return {
       exitCode: error.code,
       stdout,

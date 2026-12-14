@@ -102,7 +102,7 @@ describe('loader/lazy-load', () => {
     expect(process.exitCode).toBeUndefined();
   });
 
-  it('dispatches `prompts list` with non-zero exit and install hint when absent', async () => {
+  it.each(['prompts', 'traits'])('gives an install hint when %s is absent', async (domain) => {
     const { attempted, importer } = makeSkillsOnlyImporter();
     const stderr: Array<string> = [];
     const baseConsole = await Console.consoleWith((c) => Effect.succeed(c)).pipe(Effect.runPromise);
@@ -114,7 +114,7 @@ describe('loader/lazy-load', () => {
       },
     };
 
-    await dispatch(['--no-update-check', 'prompts', 'list', '--dir', REPO_ROOT], {
+    await dispatch(['--no-update-check', domain, 'list', '--dir', REPO_ROOT], {
       cwd: REPO_ROOT,
       importer,
     }).pipe(
@@ -123,8 +123,8 @@ describe('loader/lazy-load', () => {
       Effect.runPromise,
     );
 
-    expect(attempted).toEqual(['@montflow/prompts']);
+    expect(attempted).toEqual([`@montflow/${domain}`]);
     expect(process.exitCode).toBe(1);
-    expect(stderr.join('\n')).toContain('mf packages install prompts');
+    expect(stderr.join('\n')).toContain(`mf packages install ${domain}`);
   });
 });

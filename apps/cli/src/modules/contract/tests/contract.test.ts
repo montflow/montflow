@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT, record, runCli, summary, table, truncate, failure, glyph } from '../index.js';
-import { Effect, Schema } from 'effect';
+import {
+  defineCommand,
+  defineOutput,
+  EXIT,
+  record,
+  runCli,
+  summary,
+  table,
+  truncate,
+  failure,
+  glyph,
+} from '../index.js';
+import { Data, Effect, Schema } from 'effect';
 import { NodeServices } from '@effect/platform-node';
 import { demo } from './fixture.js';
 
@@ -47,6 +58,28 @@ describe('renderers', () => {
 });
 
 describe('output modes', () => {
+  it('keeps the exit code and fix from a separately bundled domain', async () => {
+    class DomainFailure extends Data.TaggedError('CommandFailure')<{
+      readonly code: 1;
+      readonly message: string;
+      readonly fix: string;
+    }> {}
+
+    const domain = defineCommand(
+      'demo',
+      { description: 'Check', output: defineOutput({}), config: {} },
+      () => Effect.fail(new DomainFailure({ code: 1, message: 'invalid', fix: 'mf demo list' })),
+    );
+
+    const result = await runCli(domain, [], { version: '0.0.0', program: 'mf demo' }).pipe(
+      Effect.provide(NodeServices.layer),
+      Effect.runPromise,
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('fix: mf demo list');
+  });
+
   it('agent default: one record per line, no icons, schema order, verbose-only hidden', async () => {
     const result = await run([]);
     expect(result).toEqual({

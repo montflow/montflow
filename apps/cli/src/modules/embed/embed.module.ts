@@ -27,6 +27,7 @@ interface EmbeddedBuckets {
   prompt: Record<string, PayloadFiles>;
   principle: Record<string, PayloadFiles>;
   playbook: Record<string, PayloadFiles>;
+  trait?: Record<string, PayloadFiles>;
 }
 
 /** Empty buckets for every kind, so the generated module has a stable shape. */
@@ -124,6 +125,8 @@ const describe = (manifest: ArtifactManifest, embedded: EmbeddedBuckets): string
   // SAFETY: `EmbeddedBuckets` is constructed here with exactly the payload kind keys.
   for (const kind of Object.keys(embedded) as Array<ArtifactKind>) {
     const byName = embedded[kind];
+
+    if (byName === undefined) continue;
     const names = Object.keys(byName);
 
     if (names.length === 0) continue;
@@ -163,7 +166,8 @@ export const generateEmbeddedPayload = (
     );
 
     for (const { entry, files } of resolved) {
-      buckets[entry.kind][entry.name] = files;
+      const byName = (buckets[entry.kind] ??= {});
+      byName[entry.name] = files;
     }
 
     const body = `/**
@@ -177,7 +181,11 @@ export const generateEmbeddedPayload = (
  *
  * Source: \`artifacts.json\`
  */
-export const EMBEDDED_PAYLOAD: Readonly<Record<'skill' | 'profile' | 'prompt' | 'principle' | 'playbook', Readonly<Record<string, Readonly<Record<string, string>>>>>> = ${Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))(buckets)};
+export const EMBEDDED_PAYLOAD: Readonly<Record<${Object.keys(buckets)
+      .map((kind) => `'${kind}'`)
+      .join(
+        ' | ',
+      )}, Readonly<Record<string, Readonly<Record<string, string>>>>>> = ${Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))(buckets)};
 `;
 
     yield* fs.makeDirectory(path.dirname(options.output), { recursive: true });
