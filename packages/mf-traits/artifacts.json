@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "@montflow/traits",
   "artifacts": [
     {
@@ -46,5 +46,6 @@
       "target": ".agents/@montflow/traits/tag-each-failure-reason.md",
       "pack": "effect"
     }
-  ]
+  ],
+  "retired": []
 }
