@@ -13,10 +13,11 @@ import { PlaybookStore } from '../../services/index.js';
 
 /**
  * Headless engines for the playbook store: structured arguments in, data out,
- * failures as a displayable string. No argv and no output, so every front end
- * shares one behaviour. `root` is always the workspace root. Two stores are
- * read: the repo's extensions at `<root>/.agents/@montflow/playbooks/extensions`
- * first, then the shipped `<root>/.agents/@montflow/playbooks`.
+ * read failures as a displayable string, refused writes as a `Refusal`. No argv
+ * and no output, so every front end shares one behaviour. `root` is always the
+ * workspace root. Two stores are read: the repo's extensions at
+ * `<root>/.agents/@montflow/playbooks/extensions` first, then the shipped
+ * `<root>/.agents/@montflow/playbooks`. Writes go only to the extension store.
  */
 
 /** The binary name used in usage and refusal messages. */
@@ -247,12 +248,64 @@ const installedTraits = Effect.fn('installedTraits')(function* (root: string) {
 });
 
 /**
+ * Verify the entries of both stores as given, or only those named `only`.
+ * Checks `kind`, DAG cycles across `playbooks:`, and resolves `skills`,
+ * `principles` (lazily — warning when the principles store is not installed),
+ * `traits` when installed, and `playbooks` under the same workspace root. Each
+ * extension is reported as `extension/<name>`, verified as the document it
+ * resolves to.
+ * @param root - workspace root the references resolve under
+ * @param shipped - the shipped store's raw entries
+ * @param extensions - the extension store's raw entries
+ * @param only - the one name to verify; undefined for every entry
+ * @returns one result per selected entry
+ */
+const check = Effect.fn('check')(function* (
+  root: string,
+  shipped: ReadonlyArray<PlaybookStore.RawEntry>,
+  extensions: ReadonlyArray<PlaybookStore.RawEntry>,
+  only: string | undefined,
+) {
+  const store = yield* PlaybookStore.PlaybookStore;
+  const baseReferences = yield* store.references(root);
+  const resolution = Extension.resolve(shipped, extensions, Playbook.KIND);
+
+  const playbookGraph = new Map<string, ReadonlyArray<string>>(
+    resolution.entries.map(({ name, text }) => [name, Playbook.playbookRefsOf(text)]),
+  );
+
+  const matches = ({ name }: { readonly name: string }) => only === undefined || only === name;
+
+  const selectedShipped = shipped.filter(matches);
+  const selectedExtensions = extensions.filter(matches);
+
+  const usesTraits =
+    selectedShipped.some(({ raw }) => hasTraits(raw)) ||
+    resolution.entries.some(
+      (entry) => matches(entry) && entry.source.kind === 'extension' && hasTraits(entry.text),
+    );
+
+  const references: Playbook.References = {
+    ...baseReferences,
+    playbookGraph,
+    traits: usesTraits ? yield* installedTraits(root) : undefined,
+  };
+
+  return [
+    ...selectedShipped.map(({ name, raw }) => ({
+      name,
+      result: Playbook.verifyFile(name, raw, references),
+    })),
+    ...selectedExtensions.map(({ name }) => ({
+      name: `extension/${name}`,
+      result: verifyExtension(resolution, name, references),
+    })),
+  ] satisfies ReadonlyArray<VerifyEntry>;
+});
+
+/**
  * Mechanically verify one playbook or the whole store, reading raw files so
- * a file the store cannot decode is reported rather than skipped. Checks
- * `kind`, DAG cycles across `playbooks:`, and resolves `skills`, `principles`
- * (lazily — warning when the principles store is not installed), `traits` when installed, and
- * `playbooks` under the same workspace root. Each extension is reported as
- * `extension/<name>`, verified as the document it resolves to.
+ * a file the store cannot decode is reported rather than skipped.
  * @param root - workspace root
  * @param options - the one name or `all`, plus the caller form
  * @returns the report, failing on a usage refusal or an unreadable store
@@ -277,40 +330,7 @@ export const verify = (
       store.readExtensionsRaw(root),
     ]).pipe(Effect.mapError(storeMessage));
 
-    const baseReferences = yield* store.references(root);
-    const resolution = Extension.resolve(shipped, extensions, Playbook.KIND);
-
-    const playbookGraph = new Map<string, ReadonlyArray<string>>(
-      resolution.entries.map(({ name, text }) => [name, Playbook.playbookRefsOf(text)]),
-    );
-
-    const matches = ({ name }: { readonly name: string }) =>
-      options.name === undefined || options.name === name;
-
-    const selectedShipped = shipped.filter(matches);
-
-    const usesTraits =
-      selectedShipped.some(({ raw }) => hasTraits(raw)) ||
-      resolution.entries.some(
-        (entry) => matches(entry) && entry.source.kind === 'extension' && hasTraits(entry.text),
-      );
-
-    const references: Playbook.References = {
-      ...baseReferences,
-      playbookGraph,
-      traits: usesTraits ? yield* installedTraits(root) : undefined,
-    };
-
-    const selected: ReadonlyArray<VerifyEntry> = [
-      ...selectedShipped.map(({ name, raw }) => ({
-        name,
-        result: Playbook.verifyFile(name, raw, references),
-      })),
-      ...extensions.filter(matches).map(({ name }) => ({
-        name: `extension/${name}`,
-        result: verifyExtension(resolution, name, references),
-      })),
-    ];
+    const selected = yield* check(root, shipped, extensions, options.name);
 
     const entries: ReadonlyArray<VerifyEntry> =
       options.name !== undefined && selected.length === 0
@@ -321,4 +341,128 @@ export const verify = (
     const issueCount = Playbook.errorCount(issues);
 
     return { entries, issueCount, warningCount: issues.length - issueCount };
+  });
+
+/** A refused write: what is wrong, and the command to run next. */
+export interface Refusal {
+  readonly message: string;
+  readonly fix: string;
+}
+
+/** The fields `modify` replaces. An omitted field keeps its value. */
+export type Patch = Partial<Omit<Playbook.Draft, 'name'>>;
+
+const refuse = (message: string, fix: string) => Effect.fail<Refusal>({ message, fix });
+
+const storeFailure = (message: string): Refusal => ({
+  message,
+  fix: `${INVOCATION} verify --all --human`,
+});
+
+const readStores = (root: string) =>
+  Effect.gen(function* () {
+    const store = yield* PlaybookStore.PlaybookStore;
+
+    return yield* Effect.all([store.readAllRaw(root), store.readExtensionsRaw(root)]).pipe(
+      Effect.mapError((error) => storeFailure(error.message)),
+    );
+  });
+
+/**
+ * Verify the draft as the extension store would hold it, then write it. An
+ * error in the resolved document refuses the write.
+ */
+const save = (
+  root: string,
+  shipped: ReadonlyArray<PlaybookStore.RawEntry>,
+  extensions: ReadonlyArray<PlaybookStore.RawEntry>,
+  draft: Playbook.Draft,
+  mode: 'create' | 'modify',
+) =>
+  Effect.gen(function* () {
+    const text = Playbook.render(draft);
+
+    const candidate = [
+      ...extensions.filter((entry) => entry.name !== draft.name),
+      { name: draft.name, raw: text },
+    ];
+
+    const entries = yield* check(root, shipped, candidate, draft.name).pipe(
+      Effect.mapError(storeFailure),
+    );
+
+    const findings = entries
+      .filter((entry) => entry.name === `extension/${draft.name}`)
+      .flatMap((entry) => entry.result.issues)
+      .filter(Playbook.isError)
+      .map(({ field, message }) => `${field}: ${message}`);
+
+    if (findings.length > 0) {
+      return yield* refuse(
+        `extension/${draft.name} not saved. ${findings.join(' ')}`,
+        `${INVOCATION} ${mode} --help`,
+      );
+    }
+
+    const store = yield* PlaybookStore.PlaybookStore;
+
+    yield* store
+      .writeExtension(root, draft.name, text, mode)
+      .pipe(Effect.mapError((error) => storeFailure(error.message)));
+
+    return yield* list(root, { source: 'extension', name: draft.name }).pipe(
+      Effect.mapError(storeFailure),
+    );
+  });
+
+/**
+ * Write a new extension. Refuses a name the extension store already holds.
+ * @param root - workspace root
+ * @param draft - the extension to write
+ * @returns the saved entry as `list` shows it
+ */
+export const create = (
+  root: string,
+  draft: Playbook.Draft,
+): Effect.Effect<ReadonlyArray<ListRow>, Refusal, PlaybookStore.PlaybookStore | LoaderServices> =>
+  Effect.gen(function* () {
+    const [shipped, extensions] = yield* readStores(root);
+
+    if (extensions.some((entry) => entry.name === draft.name)) {
+      return yield* refuse(
+        `Extension '${draft.name}' already exists.`,
+        `${INVOCATION} modify ${draft.name} --help`,
+      );
+    }
+
+    return yield* save(root, shipped, extensions, draft, 'create');
+  });
+
+/**
+ * Replace the patched fields of an existing extension and keep the rest.
+ * Refuses a name with no extension instead of copying the shipped entry.
+ * @param root - workspace root
+ * @param name - the extension directory slug
+ * @param patch - the fields to replace
+ * @returns the saved entry as `list` shows it
+ */
+export const modify = (
+  root: string,
+  name: string,
+  patch: Patch,
+): Effect.Effect<ReadonlyArray<ListRow>, Refusal, PlaybookStore.PlaybookStore | LoaderServices> =>
+  Effect.gen(function* () {
+    const [shipped, extensions] = yield* readStores(root);
+    const current = extensions.find((entry) => entry.name === name);
+
+    if (current === undefined) {
+      return yield* refuse(
+        `No extension '${name}' to modify.`,
+        `${INVOCATION} create ${name} --description <text> --body <markdown>`,
+      );
+    }
+
+    const draft = { ...Playbook.draftOf(name, current.raw), ...patch };
+
+    return yield* save(root, shipped, extensions, draft, 'modify');
   });

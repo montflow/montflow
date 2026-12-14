@@ -418,3 +418,271 @@ Vitest.describe('mf playbooks through the CLI', () => {
     ),
   );
 });
+
+const EXTENSIONS = ['.agents', '@montflow', 'playbooks', 'extensions'];
+
+const readExtension = (root: string, name: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    return yield* fs.readFileString(path.join(root, ...EXTENSIONS, name, 'PLAYBOOK.md'));
+  });
+
+const exists = (root: string, parts: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    return yield* fs.exists(path.join(root, ...parts));
+  });
+
+/** Shipped `alpha` and `beta` with no references, plus the skill `s1`, and no extensions. */
+const seedShipped = (root: string) =>
+  Effect.gen(function* () {
+    yield* put(
+      root,
+      ['.agents', '@montflow', 'playbooks', 'alpha'],
+      'PLAYBOOK.md',
+      '---\nname: alpha\nkind: entry\ndescription: First playbook.\n---\n\n# Alpha\n\n1. Do alpha.\n',
+    );
+    yield* put(
+      root,
+      ['.agents', '@montflow', 'playbooks', 'beta'],
+      'PLAYBOOK.md',
+      '---\nname: beta\ndescription: Second playbook.\n---\n\n# Beta\n\n1. Do beta.\n',
+    );
+    yield* put(root, ['.agents', 'skills', 's1'], 'SKILL.md', '---\nname: s1\n---\n');
+  });
+
+const DELTA =
+  '---\nname: delta\nkind: execution\ndescription: "Delta playbook."\nskills:\n  - s1\nplaybooks:\n  - alpha\n---\n\n# Delta\n\n1. Do delta.\n';
+
+const createDelta = (root: string) =>
+  run([
+    'create',
+    'delta',
+    '--description',
+    'Delta playbook.',
+    '--kind',
+    'execution',
+    '--skills',
+    's1',
+    '--playbooks',
+    'alpha',
+    '--body',
+    '# Delta\n\n1. Do delta.',
+    '--dir',
+    root,
+  ]);
+
+Vitest.describe('mf playbooks create and modify through the CLI', () => {
+  Vitest.it.effect('create adds, replaces, and extends, and show reads what it wrote', () =>
+    withRoot('mf-playbooks-create-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+
+        const adds = yield* createDelta(root);
+        Vitest.expect(adds.status).toBe(0);
+        Vitest.expect(adds.stdout).toBe(
+          'name=delta description="Delta playbook." source=extension\n',
+        );
+        Vitest.expect(yield* readExtension(root, 'delta')).toBe(DELTA);
+
+        const replaces = yield* run([
+          'create',
+          'beta',
+          '--description',
+          'Local beta.',
+          '--body',
+          '# Beta\n\n1. Do beta here.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(replaces.status).toBe(0);
+        Vitest.expect(replaces.stdout).toBe(
+          'name=beta description="Local beta." source="extension replaces=beta"\n',
+        );
+
+        const extending = yield* run([
+          'create',
+          'alpha',
+          '--extends',
+          'alpha',
+          '--description',
+          'First playbook, here.',
+          '--body=- Local rule.',
+          '--verbose',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(extending.status).toBe(0);
+        Vitest.expect(extending.stdout).toBe(
+          'name=alpha description="First playbook, here." source="extension extends=alpha" path=.agents/@montflow/playbooks/extensions/alpha/PLAYBOOK.md\n',
+        );
+
+        const alpha = yield* run(['show', 'alpha', '--dir', root]);
+        Vitest.expect(alpha.stdout).toBe(
+          '# Alpha\n\n1. Do alpha.\n\n## Local additions\n\n- Local rule.\n',
+        );
+
+        const delta = yield* run(['show', 'delta', '--dir', root]);
+        Vitest.expect(delta.stdout).toBe(
+          [
+            '# Delta',
+            '',
+            '1. Do delta.',
+            '',
+            '---',
+            'Make sure you have in context:',
+            '- skills: s1',
+            '  Run: mf skills show s1',
+            '- playbooks: alpha',
+            '  Run: mf playbooks alpha',
+            '',
+          ].join('\n'),
+        );
+      }),
+    ),
+  );
+
+  Vitest.it.effect('create refuses an existing extension and leaves it unchanged', () =>
+    withRoot('mf-playbooks-create-twice-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+        yield* createDelta(root);
+
+        const again = yield* run([
+          'create',
+          'delta',
+          '--description',
+          'Other.',
+          '--body',
+          '# Other\n\n1. Other.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(again.status).toBe(1);
+        Vitest.expect(again.stderr).toContain('fix: mf playbooks modify delta');
+        Vitest.expect(yield* readExtension(root, 'delta')).toBe(DELTA);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('create rejects an invalid document and writes nothing', () =>
+    withRoot('mf-playbooks-create-invalid-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+
+        const invalid = yield* run([
+          'create',
+          'delta',
+          '--description',
+          'Delta playbook.',
+          '--kind',
+          'nope',
+          '--skills',
+          'missing',
+          '--body',
+          '# Delta\n\n1. Do delta.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(invalid.status).toBe(1);
+        Vitest.expect(invalid.stderr).toContain('kind: ');
+        Vitest.expect(invalid.stderr).toContain('skills: ');
+
+        const unknownTarget = yield* run([
+          'create',
+          'delta',
+          '--extends',
+          'nope',
+          '--description',
+          'Delta playbook.',
+          '--body=- Rule.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(unknownTarget.status).toBe(1);
+        Vitest.expect(unknownTarget.stderr).toContain('extends: ');
+
+        const escape = yield* run([
+          'create',
+          '../escape',
+          '--description',
+          'Escape.',
+          '--body',
+          '# Escape\n\n1. Out.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(escape.status).toBe(1);
+        Vitest.expect(yield* exists(root, EXTENSIONS)).toBe(false);
+        Vitest.expect(yield* exists(root, ['.agents', '@montflow', 'playbooks', 'escape'])).toBe(
+          false,
+        );
+      }),
+    ),
+  );
+
+  Vitest.it.effect('modify keeps omitted fields, and a rerun leaves the file byte-identical', () =>
+    withRoot('mf-playbooks-modify-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+        yield* createDelta(root);
+
+        const args = ['modify', 'delta', '--body', '# Delta\n\n1. Do delta twice.', '--dir', root];
+        const first = yield* run(args);
+        Vitest.expect(first.status).toBe(0);
+        Vitest.expect(first.stdout).toBe(
+          'name=delta description="Delta playbook." source=extension\n',
+        );
+        const written = yield* readExtension(root, 'delta');
+        Vitest.expect(written).toBe(DELTA.replace('Do delta.', 'Do delta twice.'));
+
+        const rerun = yield* run(args);
+        Vitest.expect(rerun.status).toBe(0);
+        Vitest.expect(rerun.stdout).toBe(first.stdout);
+        Vitest.expect(yield* readExtension(root, 'delta')).toBe(written);
+
+        const cleared = yield* run(['modify', 'delta', '--skills=', '--kind=', '--dir', root]);
+        Vitest.expect(cleared.status).toBe(0);
+        Vitest.expect(yield* readExtension(root, 'delta')).toBe(
+          '---\nname: delta\ndescription: "Delta playbook."\nplaybooks:\n  - alpha\n---\n\n# Delta\n\n1. Do delta twice.\n',
+        );
+      }),
+    ),
+  );
+
+  Vitest.it.effect(
+    'modify refuses a name with no extension and never copies the shipped file',
+    () =>
+      withRoot('mf-playbooks-modify-missing-', (root) =>
+        Effect.gen(function* () {
+          yield* seedShipped(root);
+
+          const missing = yield* run([
+            'modify',
+            'alpha',
+            '--body',
+            '# Alpha\n\n1. New.',
+            '--dir',
+            root,
+          ]);
+
+          Vitest.expect(missing.status).toBe(1);
+          Vitest.expect(missing.stderr).toContain('fix: mf playbooks create alpha');
+          Vitest.expect(yield* exists(root, EXTENSIONS)).toBe(false);
+
+          const empty = yield* run(['modify', 'alpha', '--dir', root]);
+          Vitest.expect(empty.status).toBe(2);
+        }),
+      ),
+  );
+});

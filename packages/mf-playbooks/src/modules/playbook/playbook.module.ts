@@ -1,7 +1,12 @@
 import { linesOf, sectionOf } from '@montflow/cli';
 import { Effect, Schema } from 'effect';
 import * as Extension from '../extension/index.js';
-import { type FieldValue, fieldString, parseMarkdown } from '../frontmatter/index.js';
+import {
+  type FieldValue,
+  fieldString,
+  parseMarkdown,
+  renderMarkdown,
+} from '../frontmatter/index.js';
 
 /** Valid values for the optional `kind` frontmatter field. */
 export const KINDS = ['primitive', 'execution', 'entry'] as const;
@@ -267,6 +272,74 @@ export const referenceList = (
   if (!Array.isArray(value)) return undefined;
 
   return value.filter((item) => item.trim() !== '');
+};
+
+/** What `create` and `modify` write to one extension's PLAYBOOK.md. */
+export interface Draft extends Readonly<Record<ReferenceField, ReadonlyArray<string>>> {
+  /** The extension directory slug. */
+  readonly name: string;
+  readonly description: string;
+  /** One of {@link KINDS}. Absent or empty to leave it out. */
+  readonly kind?: string | undefined;
+  /** The shipped playbook this extension extends. Absent or empty to add or replace one. */
+  readonly extends?: string | undefined;
+  /** Markdown after the frontmatter. */
+  readonly body: string;
+}
+
+const scalar = (key: string, value: string | undefined) =>
+  value === undefined || value === '' ? [] : [[key, value] as const];
+
+/**
+ * Render a draft as a PLAYBOOK.md document in the shipped field order,
+ * leaving out an empty `kind`, `extends`, or reference list.
+ * @param draft - the extension to write
+ * @returns the document, which `draftOf` reads back as the same draft
+ */
+export const render = (draft: Draft): string =>
+  renderMarkdown(
+    [
+      ['name', draft.name],
+      ...scalar('kind', draft.kind),
+      ['description', draft.description],
+      ...scalar('extends', draft.extends),
+      ...REFERENCE_FIELDS.flatMap((key): ReadonlyArray<readonly [string, FieldValue]> =>
+        draft[key].length === 0 ? [] : [[key, [...draft[key]]]],
+      ),
+    ],
+    draft.body.trim(),
+  );
+
+/**
+ * Read an extension file as a draft, so `modify` keeps the fields it does not
+ * replace. A scalar where a list belongs reads as a one-item list.
+ * @param name - the extension directory slug
+ * @param markdown - raw PLAYBOOK.md contents
+ * @returns the draft; a field the file lacks reads as empty
+ */
+export const draftOf = (name: string, markdown: string): Draft => {
+  const parsed = parseMarkdown(markdown);
+  const fields = parsed?.fields ?? {};
+
+  const list = (key: ReferenceField): ReadonlyArray<string> => {
+    const value = fields[key];
+
+    if (value === undefined) return [];
+
+    return Array.isArray(value) ? value : [value];
+  };
+
+  return {
+    name,
+    description: fieldString(fields, 'description') ?? '',
+    kind: fieldString(fields, 'kind'),
+    extends: fieldString(fields, 'extends'),
+    skills: list('skills'),
+    principles: list('principles'),
+    traits: list('traits'),
+    playbooks: list('playbooks'),
+    body: (parsed?.body ?? markdown).trim(),
+  };
 };
 
 /**

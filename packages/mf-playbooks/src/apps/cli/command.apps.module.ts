@@ -1,9 +1,10 @@
-import { Effect, Option } from 'effect';
-import { Argument, Command } from 'effect/cli';
+import { Effect, Option, Record } from 'effect';
+import { Argument, Command, Flag } from 'effect/cli';
 import {
   checkFailed,
   defineCommand,
   defineOutput,
+  resolveOutputFields,
   respond,
   usage,
   type CommandFailure,
@@ -210,6 +211,55 @@ const runSection = (root: string, names: string, heading: string) =>
     yield* writeRaw(`${text}\n`);
   });
 
+const DESCRIPTION = 'What the playbook is for, as `list` prints it.';
+
+const BODY =
+  'Markdown after the frontmatter: one `# Title`, then the steps. With --extends, only the lines appended under `## Local additions`. Write --body=<markdown> when it starts with -.';
+
+const KIND = `One of: ${Playbook.KINDS.join(', ')}. --kind= drops it.`;
+
+const EXTENDS =
+  'A shipped playbook this extension appends its body to and unions its lists with, instead of adding or replacing one. --extends= drops it.';
+
+/** One flag per reference list, each a comma-separated value. */
+const LIST_FLAGS = {
+  skills: optionalString(
+    'skills',
+    'Comma-separated skills under .agents/skills this playbook loads. --skills= clears the list.',
+  ),
+  principles: optionalString(
+    'principles',
+    'Comma-separated principles this playbook applies. --principles= clears the list.',
+  ),
+  traits: optionalString(
+    'traits',
+    'Comma-separated repository traits this playbook checks. --traits= clears the list.',
+  ),
+  playbooks: optionalString(
+    'playbooks',
+    'Comma-separated playbooks this playbook runs. --playbooks= clears the list.',
+  ),
+};
+
+/** The reference lists the caller supplied, each split on commas. */
+const listsOf = (flags: {
+  readonly [Key in Playbook.ReferenceField]: Option.Option<string>;
+}): Partial<Pick<Playbook.Draft, Playbook.ReferenceField>> =>
+  Object.fromEntries(
+    Playbook.REFERENCE_FIELDS.flatMap((key) =>
+      Option.match(flags[key], {
+        onNone: () => [],
+        onSome: (value) => [[key, Engines.parseNames(value)]],
+      }),
+    ),
+  );
+
+const extensionName = Argument.String('name').pipe(
+  Argument.withDescription('Extension name: lowercase words joined by single hyphens.'),
+);
+
+const refused = ({ message, fix }: Engines.Refusal) => checkFailed(message, fix);
+
 export const makeCommand = () => {
   const listCommand = defineCommand(
     'list',
@@ -277,11 +327,91 @@ export const makeCommand = () => {
       }),
   );
 
+  const createCommand = defineCommand(
+    'create',
+    {
+      description: `Write a new extension to ${Playbook.EXTENSION_DIR.join('/')}/<name>/${Playbook.FILE}. Refuses a name the extension store already holds. Verifies the document first and writes nothing on an error. Prints the saved entry as list does.`,
+      output: LIST_OUTPUT,
+      config: {
+        name: extensionName,
+        description: Flag.String('description').pipe(Flag.withDescription(DESCRIPTION)),
+        body: Flag.String('body').pipe(Flag.withDescription(BODY)),
+        kind: optionalString('kind', KIND),
+        extends: optionalString('extends', EXTENDS),
+        ...LIST_FLAGS,
+        dir: dirFlag,
+      },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        yield* resolveOutputFields(LIST_OUTPUT, input.output);
+
+        const rows = yield* Engines.create(rootOf(input.dir), {
+          name: input.name,
+          description: input.description,
+          body: input.body,
+          kind: Option.getOrUndefined(input.kind),
+          extends: Option.getOrUndefined(input.extends),
+          skills: [],
+          principles: [],
+          traits: [],
+          playbooks: [],
+          ...listsOf(input),
+        }).pipe(Effect.mapError(refused));
+
+        yield* respond(LIST_OUTPUT, listRows(rows), input.output);
+      }),
+  );
+
+  const modifyCommand = defineCommand(
+    'modify',
+    {
+      description:
+        'Replace the supplied fields of an existing extension and keep the rest. Refuses a name with no extension. Verifies the document first and writes nothing on an error; the same values again leave the file unchanged. Prints the saved entry as list does.',
+      output: LIST_OUTPUT,
+      config: {
+        name: extensionName,
+        description: optionalString('description', DESCRIPTION),
+        body: optionalString('body', BODY),
+        kind: optionalString('kind', KIND),
+        extends: optionalString('extends', EXTENDS),
+        ...LIST_FLAGS,
+        dir: dirFlag,
+      },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        yield* resolveOutputFields(LIST_OUTPUT, input.output);
+
+        const patch: Engines.Patch = {
+          ...Record.getSomes({
+            description: input.description,
+            body: input.body,
+            kind: input.kind,
+            extends: input.extends,
+          }),
+          ...listsOf(input),
+        };
+
+        if (Object.keys(patch).length === 0) {
+          return yield* Effect.fail(
+            usage('Supply at least one field to replace.', `${INVOCATION} modify --help`),
+          );
+        }
+
+        const rows = yield* Engines.modify(rootOf(input.dir), input.name, patch).pipe(
+          Effect.mapError(refused),
+        );
+
+        yield* respond(LIST_OUTPUT, listRows(rows), input.output);
+      }),
+  );
+
   return defineCommand(
     'playbooks',
     {
       description:
-        'Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .agents/@montflow/playbooks/extensions win over shipped copies). Run `mf playbooks <names>` or `list`, `show`, `verify`.',
+        'Inspect and verify playbooks from .agents/@montflow/playbooks (extensions in .agents/@montflow/playbooks/extensions win over shipped copies). Run `mf playbooks <names>` or `list`, `show`, `verify`. Write extensions with `create` and `modify`.',
       output: LIST_OUTPUT,
       config: {
         names: Argument.String('names').pipe(
@@ -316,7 +446,13 @@ export const makeCommand = () => {
           ),
       }),
   ).pipe(
-    Command.withSubcommands([listCommand, showCommand, verifyCommand]),
+    Command.withSubcommands([
+      listCommand,
+      showCommand,
+      verifyCommand,
+      createCommand,
+      modifyCommand,
+    ]),
     Command.provide(Engines.Live),
   );
 };

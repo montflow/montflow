@@ -108,6 +108,26 @@ export const parseMarkdown = (markdown: string): ParsedMarkdown | null => {
   return { fields, body: lines.slice(endIndex + 1).join('\n'), invalidLines };
 };
 
+/** One frontmatter field in the shipped files' form. */
+const fieldLine = ([key, value]: readonly [string, FieldValue]): string => {
+  if (Array.isArray(value)) return [`${key}:`, ...value.map((item) => `  - ${item}`)].join('\n');
+
+  if (value === '') return `${key}:`;
+
+  return key === 'description' ? `${key}: "${value}"` : `${key}: ${value}`;
+};
+
+/**
+ * Render a document in the subset `parseMarkdown` reads back.
+ * @param fields - frontmatter fields, in print order
+ * @param body - markdown after the block, already trimmed
+ * @returns the frontmatter block, a blank line, and the body, ending in a newline
+ */
+export const renderMarkdown = (
+  fields: Iterable<readonly [string, FieldValue]>,
+  body: string,
+): string => `---\n${Array.from(fields, fieldLine).join('\n')}\n---\n\n${body}\n`;
+
 /**
  * Read one scalar field. Lists and missing keys read as undefined so the
  * caller can diagnose the shape itself.
