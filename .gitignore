@@ -330,7 +330,6 @@ feat/
 /.agents/@montflow/principles/foundational-thinking/
 /.agents/@montflow/principles/guard-the-context-window/
 /.agents/@montflow/principles/laziness-protocol/
-/.agents/@montflow/principles/make-operations-idempotent/
 /.agents/@montflow/principles/migrate-callers-then-delete-legacy-apis/
 /.agents/@montflow/principles/minimize-reader-load/
 /.agents/@montflow/principles/model-the-domain/
@@ -401,4 +400,12 @@ feat/
 /.agents/skills/mf-skills-create/
 /.agents/skills/mf-skills-modify/
 /.agents/skills/mf-skills-sync/
+# mf-traits
+/.agents/@montflow/traits/explain-surprises-not-statements.md
+/.agents/@montflow/traits/tag-each-failure-reason.md
+/.agents/skills/mf-traits-apply/
+/.agents/skills/mf-traits-create/
+/.agents/skills/mf-traits-modify/
+/.agents/skills/mf-traits-review/
+/.agents/skills/mf-traits-scan/
 # <<< payload copies

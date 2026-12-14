@@ -47,6 +47,7 @@ The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd ap
 | `mf prompts` | Prompt store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf references` | Reference store truth: `verify`, `doctor`, `list`, `show`, `add`, `update`, and `sync`. |
+| `mf traits` | Optional repo preferences in `.agents/traits/<name>.md`. Use `list`, `show`, `verify`, `create`, and `modify`. Doctor manages the packaged trait skills. |
 | `mf principles` | Principle store truth: `list`, `show` (takes `<a,b>` to read several), and `verify`. |
 | `mf playbooks` | Playbook store truth: `list`, `show` (takes `<a,b>` to read several, with required-context footer), and `verify`. |
 | `mf mode` | The mf-mode package: `doctor`, `verify` (roles and workspace config), `roles [show\|set\|unset\|verify\|resolve]`, `workspace [open\|spawn\|close\|bootstrap\|resolve\|verify]`, `issue [create\|view\|resolve]`, `dispatch`, `report` (run trace to HTML, PNG and PDF), and `pr [template\|check]` (the PR body standard). |
@@ -54,6 +55,9 @@ The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd ap
 | `mf wiki` | Mechanically verify wiki pages in `wiki/` and `packages/*/wiki/`: `verify`. Read-only. |
 
 Every `mf` command prints per the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
+
+When designing or reviewing retryable state-changing operations in this repo,
+load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`.
 
 ## Verification
 

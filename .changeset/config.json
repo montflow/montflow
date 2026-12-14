@@ -14,7 +14,8 @@
       "@montflow/playbooks",
       "@montflow/mode",
       "@montflow/worktree",
-      "@montflow/wiki"
+      "@montflow/wiki",
+      "@montflow/traits"
     ]
   ],
   "access": "public",

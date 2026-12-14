@@ -21,11 +21,12 @@ export const isValidKind = (value: string): value is PlaybookKind => KIND_SET.ha
  * (see `../extension/`).
  *
  * Frontmatter holds `name`, `description`, an optional `kind`
- * (`primitive | execution | entry`), and three optional reference lists:
+ * (`primitive | execution | entry`), and four optional reference lists:
  * `skills` (directories under `.agents/skills`), `principles` (entries in the
- * principles store), and `playbooks` (other playbooks this one runs). The body
- * is one `# Title`, a framing paragraph, the steps or rules as a list, and an
- * optional `## Reply` section naming what the final reply must contain.
+ * principles store), `traits` (repository preferences), and `playbooks` (other
+ * playbooks this one runs). The body is one `# Title`, a framing paragraph,
+ * the steps or rules as a list, and an optional `## Reply` section naming
+ * what the final reply must contain.
  */
 export class Playbook extends Schema.Class<Playbook>('Playbook')({
   /** Slug name — matches the playbook directory. */
@@ -40,6 +41,8 @@ export class Playbook extends Schema.Class<Playbook>('Playbook')({
   skills: Schema.Array(Schema.NonEmptyString),
   /** Principle names in `.agents/@montflow/principles`. */
   principles: Schema.Array(Schema.NonEmptyString),
+  /** Repository preferences in `.agents/traits`. */
+  traits: Schema.Array(Schema.NonEmptyString),
   /** Other playbooks this one runs. */
   playbooks: Schema.Array(Schema.NonEmptyString),
 }) {}
@@ -85,7 +88,7 @@ export const SKILL_FILE = 'SKILL.md';
 export const REPLY_HEADING = 'Reply';
 
 /** The frontmatter lists that reference other stores. */
-export const REFERENCE_FIELDS = ['skills', 'principles', 'playbooks'] as const;
+export const REFERENCE_FIELDS = ['skills', 'principles', 'traits', 'playbooks'] as const;
 
 /** One reference list. */
 export type ReferenceField = (typeof REFERENCE_FIELDS)[number];
@@ -140,6 +143,8 @@ export interface References {
    * `.agents/@montflow/principles/extensions` exists on disk.
    */
   readonly principles?: ReadonlySet<string> | undefined;
+  /** Undefined skips trait resolution in workspaces without @montflow/traits. */
+  readonly traits?: ReadonlySet<string> | undefined;
   /** Playbook directories, shipped or extension, that hold a `PLAYBOOK.md`. */
   readonly playbooks?: ReadonlySet<string> | undefined;
   /** Workspace-relative files under `.agents/skills/<skill>/scripts/`. */
@@ -304,15 +309,17 @@ export const findCycle = (
 };
 
 /**
- * Extract a playbook's declared `playbooks:` dependencies from raw markdown.
- * Returns empty when the file has no frontmatter or a non-list `playbooks:` field.
+ * Read one list of dependencies from raw markdown. Missing and scalar fields yield no references.
  */
-export const playbookRefsOf = (markdown: string): ReadonlyArray<string> => {
+export const playbookRefsOf = (
+  markdown: string,
+  key: ReferenceField = 'playbooks',
+): ReadonlyArray<string> => {
   const parsed = parseMarkdown(markdown);
 
   if (parsed === null) return [];
 
-  return referenceList(parsed.fields, 'playbooks') ?? [];
+  return referenceList(parsed.fields, key) ?? [];
 };
 
 /**
@@ -343,6 +350,7 @@ export interface Tree {
   readonly skills: ReadonlyArray<string>;
   /** `principles:` across every node, first-seen order. */
   readonly principles: ReadonlyArray<string>;
+  readonly traits: ReadonlyArray<string>;
   /** Descendants named in frontmatter but absent from the store. */
   readonly missing: ReadonlyArray<string>;
   /** Each cycle reachable from the batch, as `[a, ..., a]`. */
@@ -361,9 +369,6 @@ export const walkTree = (
   texts: ReadonlyMap<string, string>,
   roots: ReadonlyArray<string>,
 ): Tree => {
-  const listOf = (name: string, key: ReferenceField): ReadonlyArray<string> =>
-    referenceList(parseMarkdown(texts.get(name) ?? '')?.fields ?? {}, key) ?? [];
-
   const graph = new Map<string, ReadonlyArray<string>>(
     Array.from(texts, ([name, text]) => [name, playbookRefsOf(text)]),
   );
@@ -372,13 +377,18 @@ export const walkTree = (
   const seen = new Set(requested);
   const skills = new Set<string>();
   const principles = new Set<string>();
+  const traits = new Set<string>();
   const missing: Array<string> = [];
   const cycles: Array<ReadonlyArray<string>> = [];
 
   const visit = (name: string, descendants: Array<string>): void => {
-    for (const skill of listOf(name, 'skills')) skills.add(skill);
+    const fields = parseMarkdown(texts.get(name) ?? '')?.fields ?? {};
 
-    for (const principle of listOf(name, 'principles')) principles.add(principle);
+    for (const skill of referenceList(fields, 'skills') ?? []) skills.add(skill);
+
+    for (const principle of referenceList(fields, 'principles') ?? []) principles.add(principle);
+
+    for (const trait of referenceList(fields, 'traits') ?? []) traits.add(trait);
     const children = graph.get(name) ?? [];
 
     if (!cycles.some((cycle) => cycle.includes(name))) {
@@ -409,6 +419,7 @@ export const walkTree = (
     roots: treeRoots,
     skills: [...skills],
     principles: [...principles],
+    traits: [...traits],
     missing,
     cycles,
   };
@@ -426,7 +437,7 @@ export interface DisplayOptions {
  * Render a batch for `show` / positional shorthand: each requested body
  * without YAML frontmatter (with `deep`, each followed by its new descendants'
  * bodies), then one required-context footer for the whole `playbooks:` tree
- * whenever it holds a principle, skill, descendant, or cycle.
+ * whenever it holds a principle, trait, skill, descendant, or cycle.
  * @param texts - resolved PLAYBOOK.md contents by name
  * @param roots - requested playbook names, in order, each present in `texts`
  * @param options - `deep` and `skip`
@@ -455,6 +466,16 @@ export const formatForDisplay = (
   if (tree.principles.length > 0) {
     bullets.push(
       `- principles: ${tree.principles.join(', ')}\n  Run: mf principles ${tree.principles.join(',')}`,
+    );
+  }
+
+  if (tree.traits.length > 0) {
+    bullets.push(
+      [
+        `- traits: ${tree.traits.join(', ')}`,
+        '  Check: mf packages list --json --dir "$PWD"',
+        `  Only if the traits row has installed=true, run: mf traits show ${tree.traits.join(',')}`,
+      ].join('\n'),
     );
   }
 
@@ -505,6 +526,7 @@ export const formatForDisplay = (
 const STORE_OF = {
   skills: `${SKILLS_DIR.join('/')}/<name>/${SKILL_FILE}`,
   principles: `${PRINCIPLES_DIR.join('/')}/<name>/${PRINCIPLE_FILE}`,
+  traits: '.agents/traits/<name>.md',
   playbooks: `${STORE_DIR.join('/')}/<name>/${FILE}`,
 } satisfies Record<ReferenceField, string>;
 
@@ -512,6 +534,7 @@ const STORE_OF = {
 const NOUN_OF = {
   skills: 'Skill',
   principles: 'Principle',
+  traits: 'Trait',
   playbooks: 'Playbook',
 } satisfies Record<ReferenceField, string>;
 
@@ -520,7 +543,7 @@ const NOUN_OF = {
  * `name` a slug equal to the directory, a non-empty `description`, optional
  * `kind` (`primitive | execution | entry`), exactly one `# Title`, a non-empty
  * body after it, a non-empty `## Reply` when one is present, acyclic
- * `playbooks:` references, and every `skills`/`principles`/`playbooks` entry
+ * `playbooks:` references, and every `skills`/`principles`/`traits`/`playbooks` entry
  * resolved against `references`. When `references.principles` is `undefined`,
  * `principles:` references emit a warning noting that principles are not
  * installed rather than failing verification.
@@ -672,6 +695,7 @@ export const decodeFile = (dirName: string, markdown: string): Effect.Effect<Pla
     title: titlesOf(parsed.body)[0] ?? '',
     skills: referenceList(fields, 'skills') ?? [],
     principles: referenceList(fields, 'principles') ?? [],
+    traits: referenceList(fields, 'traits') ?? [],
     playbooks: referenceList(fields, 'playbooks') ?? [],
   }).pipe(Effect.mapError(() => `Invalid playbook '${dirName}'.`));
 };

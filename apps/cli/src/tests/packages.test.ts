@@ -31,13 +31,13 @@ const detect = (manifest: string) =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
 
 describe('packages/engines', () => {
-  it('lists all 9 published domains with install status', async () => {
+  it('lists all published domains with install status', async () => {
     const rows = await Packages.listDomains(REPO_ROOT, fakeProbe(new Set(['skills', 'mode']))).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
 
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(10);
     expect(rows.find((row) => row.id === 'skills')?.installed).toBe(true);
     expect(rows.find((row) => row.id === 'mode')?.installed).toBe(true);
     expect(rows.find((row) => row.id === 'prompts')?.installed).toBe(false);
@@ -55,10 +55,10 @@ describe('packages/engines', () => {
     expect(report.packageManager).toBe('bun');
     expect(report.scope).toBe('local');
     expect(report.installedCount).toBe(3);
-    expect(report.totalCount).toBe(9);
+    expect(report.totalCount).toBe(10);
     const rendered = Renderers.status(report);
     expect(rendered).toContain('package-manager  bun');
-    expect(rendered).toContain('installed        3/9');
+    expect(rendered).toContain('installed        3/10');
   });
 
   it('detects the package manager from the packageManager field when no lockfile names one', async () => {
@@ -76,6 +76,10 @@ describe('packages/engines', () => {
       return Effect.succeed({ exitCode: 0, stdout: 'ok', stderr: '' });
     };
 
+    await Packages.install(REPO_ROOT, ['traits'], { pm: 'bun', runner }).pipe(
+      Effect.provide(NodeServices.layer),
+      Effect.runPromise,
+    );
     await Packages.install(REPO_ROOT, ['skills,prompts'], { pm: 'bun', runner }).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
@@ -94,6 +98,7 @@ describe('packages/engines', () => {
     );
 
     expect(recorded).toEqual([
+      { command: 'bun', args: ['add', '@montflow/traits'], cwd: REPO_ROOT },
       {
         command: 'bun',
         args: ['add', '@montflow/skills', '@montflow/prompts'],
@@ -123,6 +128,7 @@ describe('packages/engines', () => {
           '@montflow/mode',
           '@montflow/worktree',
           '@montflow/wiki',
+          '@montflow/traits',
         ],
         cwd: REPO_ROOT,
       },

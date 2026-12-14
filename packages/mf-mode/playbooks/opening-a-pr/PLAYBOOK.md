@@ -12,6 +12,8 @@ Invoked at the end of every other playbook.
 
 Work from a git worktree off trunk, and keep unrelated work out of it. Run `git fetch origin` and rebase onto current `origin/<trunk>` before pushing so the PR never opens out of date, with small, landable commits. Run the **mf-mode-deslop** skill over the diff before commit.
 
+If the diff or review feedback reveals a recurring repository preference that still requires judgment, run `mf packages list --json --dir "$PWD"`. When the `traits` row has `installed: true`, check for related traits with `mf traits list --dir "$PWD"`. Use **mf-traits-review** to test the candidate against possible lint rules and other mechanical checks. Suggest adding or revising one trait for an uncovered criterion, with the proposed wording and evidence, in the reply or PR follow-ups. Get team acceptance before authoring it.
+
 Commit rules:
 
 - Stage files by explicit path with `git add -- <file>`, never `git add .` or `git add -A`.

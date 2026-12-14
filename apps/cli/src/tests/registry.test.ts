@@ -14,6 +14,7 @@ describe('registry/domains', () => {
       'mode',
       'worktree',
       'wiki',
+      'traits',
     ]);
 
     for (const spec of DOMAINS) {

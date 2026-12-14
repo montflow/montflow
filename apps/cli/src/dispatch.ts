@@ -19,6 +19,7 @@ import type * as ProfilesPkg from '@montflow/profiles';
 import type * as PromptsPkg from '@montflow/prompts';
 import type * as ReferencesPkg from '@montflow/references';
 import type * as SkillsPkg from '@montflow/skills';
+import type * as TraitsPkg from '@montflow/traits';
 import type * as WikiPkg from '@montflow/wiki';
 import type * as WorktreePkg from '@montflow/worktree';
 import manifest from '../package.json' with { type: 'json' };
@@ -237,6 +238,11 @@ const runDomainCommand = (
     Match.when('wiki', () =>
       resolveDomainPackage<typeof WikiPkg>('@montflow/wiki', cwd, {
         importer: narrowImporter<typeof WikiPkg>(importer),
+      }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
+    ),
+    Match.when('traits', () =>
+      resolveDomainPackage<typeof TraitsPkg>('@montflow/traits', cwd, {
+        importer: narrowImporter<typeof TraitsPkg>(importer),
       }).pipe(Effect.flatMap((pkg) => runDomainCli(pkg.Cli.makeCommand(), args, domain))),
     ),
     Match.exhaustive,

@@ -58,6 +58,7 @@ or bunx @montflow/cli setup as the launcher for every step below.
 | `skills` | Install and verify packaged skills in `.agents/skills/`. Use `--skills-source <checkout>` to sync standalone skills from a local Montflow checkout. Use `--claude-skills` to link Claude Code to the store. |
 | `prompts`, `profiles` | Install and verify the selected package's shipped artifacts and store. |
 | `mode` | Install Mode's skills, profiles, principles, and playbooks. Includes `skills`, `profiles`, `principles`, and `playbooks`. Use `--role feature=codex:gpt-5.5` to set a role, harness, and model. Use `--workspace herdr-app\|herdr-tui` and `--issue github\|linear` to set providers. Install the corresponding harness and provider binaries separately. Setup verifies the roles and merged provider configuration. |
+| [`traits`](packages/mf-traits/README.md) | Install trait authoring skills, the coding pack, and optionally the Effect pack. Keep repository preferences in `.agents/traits/*.md`. |
 | `principles`, `playbooks` | Include Mode, which ships both stores. Verify their contents and playbook dependencies, including extension artifacts. |
 | `references` | Include `skills`, initialize the store, and add its clone ignore rule. Use `--reference <https-url> --reference-purpose <sentence>` to register and materialize a clone. Set `--reference-ref <ref>` to pin a commit, tag, or branch. A new entry defaults to the cloned HEAD. Use `--sync-references` to repair and verify all local clones. |
 | `worktree` | Add worktree hydration to `package.json` postinstall and verify the hook and worktree config. Use `--worktree-copy <glob>` for git-ignored local files and `--worktree-bootstrap '<JSON argv array>'` for commands run by hydration. |
@@ -87,7 +88,7 @@ Setup and the CLI keep two files under `.agents/@montflow/`. Commit both.
 
 | File | Written by | Holds |
 | --- | --- | --- |
-| `config.json` | You, `mf setup`, and `mf … set` commands | One key for each domain: `skills` (`include`, `exclude`, `eject`), `mode` (`roles`, `workspace`), `worktree` (`copy`, `setup`). |
+| `config.json` | You, `mf setup`, and `mf … set` commands | One key for each domain: `skills` (`include`, `exclude`, `eject`), `traits` (`pack`), `mode` (`roles`, `workspace`), `worktree` (`copy`, `setup`). |
 | `lock.json` | `doctor` and `mf skills sync` only | The version that wrote the installed artifacts, and the owner and hash of each one. |
 
 `config.json` never repeats what `package.json` says. The Montflow version and
@@ -215,6 +216,7 @@ The [mf-mode README](packages/mf-mode/README.md) explains it in full, with diagr
 | `mf prompts` | `.agents/@montflow/prompts` | `doctor`, `list`, `inspect`, `execute`, `show`, `verify`, `render`, `create`, `modify`, `delete` |
 | `mf profiles` | `.agents/@montflow/profiles` | `doctor`, `list`, `show`, `verify`, `create`, `modify`, `delete` |
 | `mf references` | `.agents/@montflow/references` | `doctor`, `list`, `show`, `verify`, `add`, `update`, `sync`, `status`, `remove` |
+| `mf traits` | `.agents/traits` (repo-owned, committed) | `list`, `show`, `verify`, `create`, `modify`, `doctor` |
 | `mf principles` | `.agents/@montflow/principles`, `.agents/@montflow/principles/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
 | `mf playbooks` | `.agents/@montflow/playbooks`, `.agents/@montflow/playbooks/extensions` (repo-owned, committed) | `<a,b>`, `list`, `show`, `verify` |
 | `mf mode` | `.agents/@montflow/config.json` (`mode.roles`, `mode.workspace`) | `doctor`, `verify`, `roles` (`show`, `set`, `unset`, `verify`, `resolve`), `workspace` (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), `issue` (`create`, `view`, `resolve`), `dispatch`, `report`, `pr` (`template`, `check`) |

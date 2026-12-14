@@ -19,6 +19,8 @@ Investigation requests are read-only. They produce a cited explanation or a reco
 3. Produce the output (Overview / Key Concepts / How It Works / Where Things Live / Gotchas), or a recommendation with a tradeoffs table if the request is a decision between alternatives.
 4. Apply the **mf-mode-unslop** skill to the reply.
 
+When the investigation finds a recurring local preference that still takes judgment, run `mf packages list --json --dir "$PWD"`. When the `traits` row has `installed: true`, use **mf-traits-review** to assess the candidate and check it against existing traits. Suggest one new or revised trait in the reply if review finds an uncovered criterion, and cite evidence from the investigation. Keep the investigation read-only.
+
 No PR, no babysit, no `mf-mode-architect` unless the investigation precedes a code change. If it does, hand back to the user and re-route to Bug fix or Feature.
 
 ## Reply

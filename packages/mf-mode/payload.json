@@ -460,12 +460,6 @@
     },
     {
       "kind": "principle",
-      "name": "make-operations-idempotent",
-      "source": "principles/make-operations-idempotent",
-      "target": ".agents/@montflow/principles/make-operations-idempotent"
-    },
-    {
-      "kind": "principle",
       "name": "migrate-callers-then-delete-legacy-apis",
       "source": "principles/migrate-callers-then-delete-legacy-apis",
       "target": ".agents/@montflow/principles/migrate-callers-then-delete-legacy-apis"

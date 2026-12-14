@@ -64,7 +64,7 @@
     ".agents/@montflow/playbooks/investigation": {
       "kind": "playbook",
       "package": "@montflow/mode",
-      "hash": "sha256-98c198330d8dae072e47d1a8844049f08596bbf550f3fd25099907d1e94ed607"
+      "hash": "sha256-981c1206eb299c60d8b20415ad280aa25d93e41b7b4188efc558897e87c5c13c"
     },
     ".agents/@montflow/playbooks/issue-intake": {
       "kind": "playbook",
@@ -79,7 +79,7 @@
     ".agents/@montflow/playbooks/opening-a-pr": {
       "kind": "playbook",
       "package": "@montflow/mode",
-      "hash": "sha256-2eaaf7d3d3eb4075158d6aff04406d153ae17cb28c062aa9badf88c147ee25e8"
+      "hash": "sha256-3c921ec3ca18970c1867dac0d6a3d394550f457e80b3862f55b573df51adc4c5"
     },
     ".agents/@montflow/playbooks/perf-issue": {
       "kind": "playbook",
@@ -186,11 +186,6 @@
       "package": "@montflow/mode",
       "hash": "sha256-741f690362e3db17bad135a2833b8d8c2fe977947f8c3b2786cb6430d4fca6b7"
     },
-    ".agents/@montflow/principles/make-operations-idempotent": {
-      "kind": "principle",
-      "package": "@montflow/mode",
-      "hash": "sha256-058ddc97b7b3ae309224eec525b040af2aac15e464d2243c31d1a752a1c3c69e"
-    },
     ".agents/@montflow/principles/migrate-callers-then-delete-legacy-apis": {
       "kind": "principle",
       "package": "@montflow/mode",
@@ -291,10 +286,15 @@
       "package": "@montflow/profiles",
       "hash": "sha256-31f2926d38e8021d9c24fc3b48707f664e7a6fcbccfc3d7ce46f0aed8e1af1ab"
     },
+    ".agents/@montflow/traits/explain-surprises-not-statements.md": {
+      "kind": "trait",
+      "package": "@montflow/traits",
+      "hash": "sha256-b58daad0bda02748055552ead8fe21169d50c2cf8d85c27d989e675c98b0a00d"
+    },
     ".agents/skills/mf-mode": {
       "kind": "skill",
       "package": "@montflow/mode",
-      "hash": "sha256-7eeede81c42b3794186ecfc6641d6025d4a8a95eba0e13cc26c16807d8471976"
+      "hash": "sha256-cd4c6b3ac2740c38b1cf3135fe0286c4e78977d31730c93ee295e2fc7f442fed"
     },
     ".agents/skills/mf-mode-architect": {
       "kind": "skill",
@@ -329,7 +329,7 @@
     ".agents/skills/mf-mode-correct": {
       "kind": "skill",
       "package": "@montflow/mode",
-      "hash": "sha256-28902df1f63f514789a0047d18f1629cb0689aa2eef8d59d4ce86c1fa7a64c02"
+      "hash": "sha256-186e202bc2cd1431b20dc75da6abe82331867ccbb0954451c55a02f8cc53b15f"
     },
     ".agents/skills/mf-mode-create-formal-verification-skill": {
       "kind": "skill",
@@ -520,6 +520,31 @@
       "kind": "skill",
       "package": "@montflow/skills",
       "hash": "sha256-4ddddfbfb7d45aeac21b1203e232b05e8de8e2774717d5b3dd4bf4b21aa080fd"
+    },
+    ".agents/skills/mf-traits-apply": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-193a9090834311314ca5ad556cc4271f9b50c8779af02e9c37c14fef5401d6d3"
+    },
+    ".agents/skills/mf-traits-create": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-9477344c00739a008d1a97ea6bae0db31febca4c100913101ab5513a86f9af0a"
+    },
+    ".agents/skills/mf-traits-modify": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-9712e895210eebb0503f7bc7ec187fcfdccfa738376fc22724b267e7cfc272b6"
+    },
+    ".agents/skills/mf-traits-review": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-465e9b1b3ad1c15eb940dd302fafcf759529dfd10f1d82110ea94e6aa46efac7"
+    },
+    ".agents/skills/mf-traits-scan": {
+      "kind": "skill",
+      "package": "@montflow/traits",
+      "hash": "sha256-d66ba521577074c2928fe74f9b7580b28198746d9241e2feb1f11c1fc191952a"
     }
   }
 }

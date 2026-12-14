@@ -120,7 +120,7 @@ Install or verify the packaged profiles in .agents/@montflow/profiles and their 
 
 | Field    | Type   | Verbose only | Description                                                                                                                           |
 | -------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, or playbook.                                                                        |
+| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, playbook, or trait.                                                                 |
 | `name`   | string | no           | Artifact name.                                                                                                                        |
 | `status` | string | no           | ok, missing, stale, mismatched, or blocked with --check; present, installed, repaired, removed, or blocked otherwise.                 |
 | `state`  | string | no           | managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched). |

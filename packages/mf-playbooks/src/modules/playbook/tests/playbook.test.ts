@@ -16,6 +16,7 @@ const REFERENCES: Playbook.References = {
   root: '/ws',
   skills: new Set(['mf-mode-why']),
   principles: new Set(['fix-root-causes']),
+  traits: new Set(['service-retries']),
   playbooks: new Set(['demo', 'opening-a-pr', 'a', 'b', 'c']),
   scripts: new Set([AUDIT_SCRIPT, WATCH_SCRIPT]),
 };
@@ -120,13 +121,14 @@ Vitest.describe('Playbook.verifyFile', () => {
 
   Vitest.it('resolves every reference list and names each missing entry', () => {
     const refs = file(
-      `${GOOD_FM}\nskills:\n  - mf-mode-why\n  - ghost-skill\nprinciples:\n  - fix-root-causes\n  - ghost-principle\nplaybooks:\n  - opening-a-pr\n  - ghost-playbook`,
+      `${GOOD_FM}\nskills:\n  - mf-mode-why\n  - ghost-skill\nprinciples:\n  - fix-root-causes\n  - ghost-principle\ntraits:\n  - service-retries\n  - ghost-trait\nplaybooks:\n  - opening-a-pr\n  - ghost-playbook`,
       GOOD_BODY,
     );
 
     Vitest.expect(messages(Playbook.verifyFile('demo', refs, REFERENCES))).toStrictEqual([
       "error skills: Skill 'ghost-skill' does not exist at /ws/.agents/skills/ghost-skill/SKILL.md.",
       "error principles: Principle 'ghost-principle' does not exist at /ws/.agents/@montflow/principles/ghost-principle/PRINCIPLE.md.",
+      "error traits: Trait 'ghost-trait' does not exist at /ws/.agents/traits/ghost-trait.md.",
       "error playbooks: Playbook 'ghost-playbook' does not exist at /ws/.agents/@montflow/playbooks/ghost-playbook/PLAYBOOK.md.",
     ]);
     Vitest.expect(Playbook.verifyFile('demo', refs).valid).toBe(true);
@@ -289,12 +291,16 @@ Vitest.describe('Playbook.decodeFile', () => {
     Effect.gen(function* () {
       const playbook = yield* Playbook.decodeFile(
         'demo',
-        file(`${GOOD_FM}\nkind: execution\nprinciples:\n  - fix-root-causes`, GOOD_BODY),
+        file(
+          `${GOOD_FM}\nkind: execution\nprinciples:\n  - fix-root-causes\ntraits:\n  - service-retries`,
+          GOOD_BODY,
+        ),
       );
 
       Vitest.expect(playbook.title).toBe('Demo');
       Vitest.expect(playbook.kind).toBe('execution');
       Vitest.expect(playbook.principles).toStrictEqual(['fix-root-causes']);
+      Vitest.expect(playbook.traits).toStrictEqual(['service-retries']);
       Vitest.expect(playbook.skills).toStrictEqual([]);
     }),
   );
