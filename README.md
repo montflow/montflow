@@ -105,9 +105,11 @@ package that is not installed is a warning that names the install command.
 - `managed`: the artifact matches its hash in the lock.
 - `edited`: the artifact differs from the lock. Repair overwrites it, unless
   its name is in `skills.eject`.
-- `orphan`: the lock lists the artifact, but no installed package ships it.
-  Repair deletes it if it is unedited.
-- `user`: the lock does not list the artifact. `doctor` never touches it.
+- `orphan`: the lock or a package's `retired` list names the artifact, but no
+  installed package ships it. Repair deletes it if it is unedited. `doctor`
+  keeps an edited copy and prints a warning.
+- `user`: neither the lock nor an installed package lists the artifact.
+  `doctor` never touches it.
 
 Your personal workspace provider settings stay in
 `~/.config/montflow/workspace.json`.
@@ -118,6 +120,11 @@ Update `@montflow/cli` and the selected `@montflow/*` dependencies with the
 repository's package manager. Rerun setup with the same choices to repair and
 verify the stores, or select more domains to add them. Setup preserves
 user-owned artifacts and repairs files owned by the installed packages.
+
+A release can drop an artifact that an earlier release installed. If you did
+not edit your copy, `doctor` deletes it. If you edited it, `doctor` keeps it
+and prints a warning that names the release. To stop the warning, move the
+copy to an artifact of your own or delete it.
 
 ## Upgrading to 1.0
 

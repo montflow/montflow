@@ -86,8 +86,8 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   `artifacts.json` (`skill`, `profile`, `prompt`, `principle`, `playbook`). `mf <domain> doctor
   --check` reports without writing; `mf <domain> doctor` repairs; `bun run mf-doctor`
   repairs every payload package. A manifest-owned file edited locally is
-  `stale` and repair overwrites it; an unlisted file in the same store is user
-  data and is never deleted.
+  `stale` and repair overwrites it; a file in the same store that neither
+  `artifacts` nor `retired` lists is user data and is never deleted.
 - Each `artifacts.json` also holds a `retired` list. It has one entry
   (`kind`, `name`, `since`, `hash`) for each artifact that a past release
   shipped and a later release dropped. To stop shipping an artifact:
@@ -101,6 +101,13 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   `retired` only grows. Do not change or remove an entry that a release
   shipped. To ship a retired artifact again, move it back to `artifacts` and
   remove its `retired` entry.
+
+  Doctor also prunes installed copies of `retired` artifacts, including
+  copies that `lock.json` does not list. A copy is unedited when its hash
+  equals the entry's `hash` or its lock hash. Repair deletes an unedited copy,
+  and `--check` reports it as `stale`. Doctor keeps an edited copy and prints
+  a warning that names the `since` release. That warning does not fail
+  `--check`.
 - Playbooks and principles: change one through the extension store,
   `.agents/@montflow/playbooks/extensions/<name>/` or
   `.agents/@montflow/principles/extensions/<name>/`, never the shipped copy.
