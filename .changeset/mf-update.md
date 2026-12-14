@@ -1,5 +1,0 @@
----
-'@montflow/cli': minor
----
-
-Add `mf update`. It moves every installed `@montflow/*` package to one version, the latest `@montflow/cli` on npm unless `--to <version>` names one. It rewrites each spec in the root `package.json` in place, keeping its section and range prefix, and runs one install with the detected package manager, or one global add with `--global`. Then it runs `mf <domain> doctor` with the newly installed `mf` for each domain that ships an `artifacts.json`, and prints one record per package, one per artifact that doctor added, updated, removed, or kept, and a summary. `--check` prints the plan and writes nothing. A failed install restores `package.json` and exits 1. `workspace:`, `file:`, and `link:` specs and packages outside the release group are skipped. `mf update` always runs in the CLI you start, so a repository that pins an older `@montflow/cli` can run `npx @montflow/cli@latest update`. `bun run mf-cli-reference` now also writes `apps/cli/CLI.md` for the core commands.
