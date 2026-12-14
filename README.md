@@ -38,8 +38,8 @@ or bunx @montflow/cli setup as the launcher for every step below.
 1. Run the launcher with --help and with --list --json. Use the results to
    identify available domains, prerequisites, and existing configuration.
 2. Ask me which domains and optional settings I want. Preserve my existing
-   configuration unless I request a change. Include choices for AGENTS.md
-   and the Claude Code skills link where relevant. If you sync standalone
+   configuration unless I request a change. Include the choice for the
+   Claude Code skills link where relevant. If you sync standalone
    skills and .agents/@montflow/config.json has no "skills" key, list the
    skill groups that exist and ask me which groups to leave out. Pass my
    answer as --skills-exclude group:<name>,group:<name>.
@@ -64,7 +64,10 @@ or bunx @montflow/cli setup as the launcher for every step below.
 | `worktree` | Add worktree hydration to `package.json` postinstall and verify the hook and worktree config. Use `--worktree-copy <glob>` for git-ignored local files and `--worktree-bootstrap '<JSON argv array>'` for commands run by hydration. |
 | `wiki` | Verify the root and package wikis. This domain does not generate pages. |
 
-Use `--agents-md` to append Montflow instructions to `AGENTS.md`. Use
+Setup writes a one-line CLI-first rule to `AGENTS.md` and updates an outdated
+rule in place. The rule uses `mf` when `flake.nix` defines that command, and
+otherwise `bun run mf` or `npm exec -- mf`. Run
+`mf setup --check` to report a missing or stale rule without writing. Use
 `--pm npm` or `--pm bun` to override package manager detection. Setup installs
 packages without running lifecycle scripts. The worktree hook runs on future
 installs that enable those scripts.

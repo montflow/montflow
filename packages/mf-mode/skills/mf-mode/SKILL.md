@@ -3,7 +3,7 @@ name: mf-mode
 description: "The mfstack agent style, from poteto's pstack: concise, detailed responses, deliberate subagents, unslopped prose, simple code, and verified work. Use for /mf-mode, or requests to work in this style."
 id: 3485f20e817f18e0
 author: Lauren Tan
-version: 0.15.50
+version: 0.15.51
 license: MIT
 disable-model-invocation: true
 ---
@@ -44,7 +44,7 @@ Flags come before the task, as in `/mf-mode --observe --report <task>`, and hold
 
 ## Principles
 
-Get each principle with `mf principles show <name>` (or batch several in one call with `mf principles show a,b`) and read it in full before you apply it. Never open a principle file by path: the CLI is the only reader, and a repo's own extension of a principle wins over the shipped copy. The first line names where it came from (`source=shipped`, `source=extension replaces=<name>`, `source=extension extends=<name>`). Each entry names when it applies. The name is the title in kebab case, hyphens kept and other punctuation dropped, unless the entry gives its name. `mf principles list` prints every principle with when it applies.
+Get each principle with `mf principles show <name>` (or batch several in one call with `mf principles show a,b`) and read it in full before you apply it. Never open a principle file by path: the CLI is the only reader, and a repo's own extension of a principle wins over the shipped copy. The first line names where it came from (`source=shipped`, `source=extension replaces=<name>`, `source=extension extends=<name>`). Each entry names when it applies. The name is the title in kebab case, hyphens kept and other punctuation dropped, unless the entry gives its name. `mf principles list` prints every principle with when it applies. You may reuse `mf` output within a task. Rerun the command when the workspace or its artifacts change.
 
 **Core**
 
