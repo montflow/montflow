@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+### Minor Changes
+
+- [#128](https://github.com/montflow/montflow/pull/128) [`190f5a2`](https://github.com/montflow/montflow/commit/190f5a2a27039e0b3037f9370d339d24f8251635) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - Add `mf principles create|modify` and `mf playbooks create|modify` so agents write repository extensions through the CLI instead of editing files by path. `create` writes a new extension and refuses a name the extension store already holds. `modify` replaces the supplied fields of an existing extension and keeps the rest. Both commands verify the resolved document before they write, write nothing when it has an error, and never change the shipped store. Running `modify` again with the same values leaves the file unchanged.
+
+### Patch Changes
+
+- Updated dependencies [[`acfe7a3`](https://github.com/montflow/montflow/commit/acfe7a3dcda60a21838d091c3395d1101ac800e3), [`3adb816`](https://github.com/montflow/montflow/commit/3adb816ff4426b8691e5dda9cd8dad970cc9afb4), [`b65e996`](https://github.com/montflow/montflow/commit/b65e996677d79429d49dcc01d7edc4421b757a55), [`6188f5d`](https://github.com/montflow/montflow/commit/6188f5d5f42a8c05811e12abbb7d41ff6ea0d53b), [`5fa1f43`](https://github.com/montflow/montflow/commit/5fa1f43b7424a9671f405fe921c1dbc640c93d28), [`641cfd8`](https://github.com/montflow/montflow/commit/641cfd800db089713c86b3f0207557087ce02bd4), [`29dfb4b`](https://github.com/montflow/montflow/commit/29dfb4b4955e575e24d5d14f20e02a720d5af392)]:
+  - @montflow/cli@1.1.0
+
 ## 1.0.0
 
 ### Major Changes

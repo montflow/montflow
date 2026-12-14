@@ -1,6 +1,6 @@
 {
   "name": "@montflow/skills",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": false,
   "description": "Effect-first agent skill primitives (skill descriptors, slug names) and the mf skills command",
   "keywords": [

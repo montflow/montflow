@@ -1,6 +1,6 @@
 {
   "name": "@montflow/cli",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": false,
   "description": "Unified Montflow CLI (`mf`) with runtime lazy-loaded domain packages, and the shared output contract and artifact payload library they build on",
   "keywords": [

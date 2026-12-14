@@ -1,6 +1,6 @@
 {
   "name": "@montflow/traits",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": false,
   "description": "Author and verify repository preferences with mf traits",
   "keywords": [
