@@ -3,6 +3,7 @@ import {
   type ParsedMarkdown,
   fieldString,
   parseMarkdown,
+  renderMarkdown,
 } from '../frontmatter/index.js';
 
 /**
@@ -106,15 +107,6 @@ const union = (
   return [...new Set([...(Array.isArray(base) ? base : []), ...extra])];
 };
 
-/** One frontmatter field in the shipped files' form. */
-const fieldLine = ([key, value]: readonly [string, FieldValue]): string => {
-  if (Array.isArray(value)) return [`${key}:`, ...value.map((item) => `  - ${item}`)].join('\n');
-
-  if (value === '') return `${key}:`;
-
-  return key === 'description' ? `${key}: "${value}"` : `${key}: ${value}`;
-};
-
 /**
  * The document an `extends` extension resolves to: the shipped frontmatter
  * with the extension's `name`, its `description` and `kind` when present, and
@@ -148,7 +140,7 @@ const merge = (base: ParsedMarkdown, extension: ParsedMarkdown, kind: Kind): str
       ? base.body.trim()
       : `${base.body.trim()}\n\n## ${ADDITIONS_HEADING}\n\n${additions}`;
 
-  return `---\n${[...fields].map(fieldLine).join('\n')}\n---\n\n${body}\n`;
+  return renderMarkdown(fields, body);
 };
 
 /**

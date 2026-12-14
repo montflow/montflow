@@ -3,7 +3,15 @@ import { optionalBoolean, optionalString } from '@montflow/version/cli';
 import { checkFailed, defineCommand, defineOutput, respond, usage } from '../modules/index.ts';
 import { detectPackageManager, parsePackageManager } from '../packages/engines.ts';
 import { choices, parseChoices } from './options.ts';
-import { discover, planSetup, repoRoot, stepRow, type SetupRow, type Step } from './plan.ts';
+import {
+  checkRule,
+  discover,
+  planSetup,
+  repoRoot,
+  stepRow,
+  type SetupRow,
+  type Step,
+} from './plan.ts';
 import { runStep } from './apply.ts';
 import { wizard } from './wizard.ts';
 
@@ -23,7 +31,7 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
     'setup',
     {
       description:
-        'Set up Montflow in a Git repository. Run without flags in a terminal for the wizard. Use --list, --plan, and --apply for noninteractive setup.',
+        'Set up Montflow in a Git repository. Run without flags in a terminal for the wizard. Use --list, --plan, and --apply for noninteractive setup, and --check to verify the AGENTS.md rule.',
       output,
       config: {
         ...choices,
@@ -37,6 +45,10 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
         ),
         plan: optionalBoolean('plan', 'Preview explicit choices without writing.'),
         apply: optionalBoolean('apply', 'Apply and verify explicit choices without prompting.'),
+        check: optionalBoolean(
+          'check',
+          'Verify the Montflow CLI rule in AGENTS.md without writing. Exits 1 when it is missing or stale.',
+        ),
       },
     },
     (input) =>
@@ -51,11 +63,13 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
         if (invalidField !== undefined)
           return yield* Effect.fail(usage(`Unknown output field: ${invalidField}.`, fix));
 
-        if ([input.list, input.plan, input.apply].filter(Boolean).length > 1)
-          return yield* Effect.fail(usage('Choose one of --list, --plan, or --apply.', fix));
+        if ([input.list, input.plan, input.apply, input.check].filter(Boolean).length > 1)
+          return yield* Effect.fail(
+            usage('Choose one of --list, --plan, --apply, or --check.', fix),
+          );
 
         const domains = opt(input.domains);
-        const interactive = !input.list && !input.plan && !input.apply;
+        const interactive = !input.list && !input.plan && !input.apply && !input.check;
 
         if (
           interactive &&
@@ -64,7 +78,6 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
             domains !== undefined ||
             Option.isSome(input.pm) ||
             input.claudeSkills ||
-            input.agentsMd ||
             Option.isSome(input.skillsSource) ||
             Option.isSome(input.skillsInclude) ||
             Option.isSome(input.skillsExclude) ||
@@ -141,12 +154,26 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
 
           const pm = yield* detectPackageManager(dir, explicitPm);
 
+          if (input.check) {
+            const { row, fix: repair } = yield* checkRule(dir, pm).pipe(
+              Effect.mapError((error) => checkFailed(error, fix)),
+            );
+
+            yield* print([row]);
+
+            if (row.status !== 'ok')
+              return yield* Effect.fail(
+                checkFailed(`The Montflow CLI rule in AGENTS.md is ${row.status}.`, repair),
+              );
+
+            return;
+          }
+
           const selection = yield* parseChoices(
             {
               domains: domains ?? '',
               pm,
               claudeSkills: input.claudeSkills,
-              agentsMd: input.agentsMd,
               skillsSource: opt(input.skillsSource),
               skillsInclude: opt(input.skillsInclude),
               skillsExclude: opt(input.skillsExclude),
