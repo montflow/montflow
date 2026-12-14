@@ -1,4 +1,4 @@
-![montflow profiles: Keep agent roles as versioned profiles.](assets/banner.svg)
+![@montflow/profiles: Keep agent roles as versioned profiles.](assets/banner.svg)
 
 # @montflow/profiles
 
@@ -14,14 +14,14 @@
 
 ## Get started
 
-Install the domain:
+Install the tool. Setup names tools with `--domains`:
 
 ```bash
 mf setup --domains profiles
 ```
 
 List the installed profiles. The `mf-mode-*` profiles come from the `mode`
-domain, and the `mf-profiles-*` profiles come from this package:
+tool, and the `mf-profiles-*` profiles come from this package:
 
 ```text
 $ mf profiles list --fields name

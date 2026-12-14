@@ -1,4 +1,4 @@
-![montflow references: Pin third-party source code for your agents to read.](assets/banner.svg)
+![@montflow/references: Pin third-party source code for your agents to read.](assets/banner.svg)
 
 # @montflow/references
 
@@ -14,7 +14,8 @@ read, and clones each one into a git-ignored folder on demand.
 
 ## Get started
 
-Install the domain, and register a first reference in the same run:
+Install the tool, and register a first reference in the same run. Setup
+names tools with `--domains`:
 
 ```bash
 mf setup --domains references --reference <https-url> --reference-purpose '<one sentence.>'

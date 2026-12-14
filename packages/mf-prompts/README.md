@@ -1,4 +1,4 @@
-![montflow prompts: Store prompt templates and run them on any model.](assets/banner.svg)
+![@montflow/prompts: Store prompt templates and run them on any model.](assets/banner.svg)
 
 # @montflow/prompts
 
@@ -14,7 +14,7 @@ checks each one, and renders or runs it on the model you name.
 
 ## Get started
 
-Install the domain:
+Install the tool. Setup names tools with `--domains`:
 
 ```bash
 mf setup --domains prompts

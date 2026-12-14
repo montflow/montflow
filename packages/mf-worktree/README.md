@@ -1,4 +1,4 @@
-![montflow worktree: Hydrate new git worktrees with local config and setup.](assets/banner.svg)
+![@montflow/worktree: Hydrate new git worktrees with local config and setup.](assets/banner.svg)
 
 # @montflow/worktree
 
@@ -16,7 +16,8 @@ runs it, so an install in a new worktree does the work.
 
 ## Get started
 
-Install the domain, with the files to copy and one setup command:
+Install the tool, with the files to copy and one setup command. Setup
+names tools with `--domains`:
 
 ```bash
 mf setup --domains worktree --worktree-copy '.env' --worktree-bootstrap '["bun","install"]'

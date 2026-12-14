@@ -1,4 +1,4 @@
-![montflow traits: Write down repository preferences agents can apply.](assets/banner.svg)
+![@montflow/traits: Write down repository preferences agents can apply.](assets/banner.svg)
 
 # @montflow/traits
 
@@ -17,7 +17,8 @@ enforce in that check.
 
 ## Get started
 
-Install the domain. The wizard asks whether to add the optional Effect pack:
+Install the tool. Setup names tools with `--domains`. The wizard asks
+whether to add the optional Effect pack:
 
 ```bash
 mf setup --domains traits

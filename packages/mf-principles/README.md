@@ -1,4 +1,4 @@
-![montflow principles: The engineering principles agents read and cite.](assets/banner.svg)
+![@montflow/principles: The engineering principles agents read and cite.](assets/banner.svg)
 
 # @montflow/principles
 
@@ -16,7 +16,8 @@ in an extension your repository commits.
 
 ## Get started
 
-Install the domain. It includes `mode`, which ships the principles:
+Install the tool. Setup names tools with `--domains`. The tool includes
+`mode`, which ships the principles:
 
 ```bash
 mf setup --domains principles

@@ -1,4 +1,4 @@
-![montflow skills: Install, verify, and sync the skills your agents load.](assets/banner.svg)
+![@montflow/skills: Install, verify, and sync the skills your agents load.](assets/banner.svg)
 
 # @montflow/skills
 
@@ -15,7 +15,7 @@ repository. The package also ships the Effect primitives behind the command.
 
 ## Get started
 
-Install the domain:
+Install the tool. Setup names tools with `--domains`:
 
 ```bash
 mf setup --domains skills
@@ -113,7 +113,7 @@ mf skills sync --source <checkout> --target <workspace-root> [--check]
   globs, or `group:<name>` matching the `groups:` frontmatter; a skill both
   match is excluded (`reason=excluded` or `reason=not-included`). `eject` names
   skills the repo owns: never written (`reason=ejected`). A selector that
-  matches nothing prints a `warning:` line. A skill a domain package ships
+  matches nothing prints a `warning:` line. A skill a tool package ships
   (`reason=cli-owned`) comes only from that package's `doctor`, whatever
   `include` says.
 - Every skill sync writes or finds current is recorded in

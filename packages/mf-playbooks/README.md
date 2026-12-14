@@ -1,4 +1,4 @@
-![montflow playbooks: Step-by-step procedures agents follow for each kind of task.](assets/banner.svg)
+![@montflow/playbooks: Step-by-step procedures agents follow for each kind of task.](assets/banner.svg)
 
 # @montflow/playbooks
 
@@ -16,7 +16,8 @@ your own, in an extension your repository commits.
 
 ## Get started
 
-Install the domain. It includes `mode`, which ships the playbooks:
+Install the tool. Setup names tools with `--domains`. The tool includes
+`mode`, which ships the playbooks:
 
 ```bash
 mf setup --domains playbooks
@@ -83,7 +84,7 @@ to the directory), `description`, and an optional `kind`: `primitive`,
 The body is one `# Title`, a framing paragraph, the steps, and an optional
 non-empty `## Reply` section that names what the final reply must contain.
 
-Traits are optional. Mode reads them only when the `traits` domain is
+Traits are optional. Mode reads them only when the `traits` tool is
 installed. The [traits README](../mf-traits/README.md#reference-a-trait-in-a-playbook)
 explains how.
 

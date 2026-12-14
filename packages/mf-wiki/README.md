@@ -1,4 +1,4 @@
-![montflow wiki: Check wiki pages for broken links and missing indexes.](assets/banner.svg)
+![@montflow/wiki: Check wiki pages for broken links and missing indexes.](assets/banner.svg)
 
 # @montflow/wiki
 
@@ -13,7 +13,7 @@ Mechanically verify wiki pages. `mf wiki verify` checks the root `wiki/` directo
 
 ## Get started
 
-Install the domain:
+Install the tool. Setup names tools with `--domains`:
 
 ```bash
 mf setup --domains wiki

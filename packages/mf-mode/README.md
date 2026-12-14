@@ -1,4 +1,4 @@
-![montflow mode: Run coding agents through playbooks, principles, and delegated roles.](assets/banner.svg)
+![@montflow/mode: Run coding agents through playbooks, principles, and delegated roles.](assets/banner.svg)
 
 # @montflow/mode
 
@@ -20,8 +20,8 @@ For a one-line edit, plain prompting is cheaper.
 
 ## Get started
 
-Install the domain. It includes `skills`, `profiles`, `principles`, and
-`playbooks`.
+Install the tool. Setup names tools with `--domains`. The `mode` tool
+includes `skills`, `profiles`, `principles`, and `playbooks`.
 
 ```bash
 mf setup --domains mode
