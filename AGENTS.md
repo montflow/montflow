@@ -89,6 +89,11 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   repairs every payload package. A manifest-owned file edited locally is
   `stale` and repair overwrites it; a file in the same store that neither
   `artifacts` nor `retired` lists is user data and is never deleted.
+- Each `source` in `artifacts.json` is the kind's package directory plus the
+  name, such as `skills/<name>` or `traits/<name>.md`. `bun run
+  mf-manifests:check` fails on a missing or undeclared source, a retired
+  source still on disk, a source that package.json `files` leaves out, and a
+  stale `embedded-payload.generated.ts`.
 - Each `artifacts.json` also holds a `retired` list. It has one entry
   (`kind`, `name`, `since`, `hash`) for each artifact that a past release
   shipped and a later release dropped. To stop shipping an artifact:
@@ -148,9 +153,12 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
 - Utility verifies, each runnable alone: `mf-release:check`,
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
   `mf-references:check`,
-  `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`.
-  They verify release metadata (CLI versions, fixed group, tags, changelogs,
-  and `retired` entries against each package's last release tag)
+  `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`,
+  `mf-manifests:check`.
+  `mf-manifests:check` holds each `artifacts.json` to its package's files,
+  its package.json `files`, and its committed embed. The others verify
+  release metadata (CLI versions, fixed group, tags, changelogs, and
+  `retired` entries against each package's last release tag)
   and this repo's own artifacts (`.agents/skills`, `.agents/@montflow/prompts`,
   `.agents/@montflow/profiles`, `.agents/@montflow/references`,
   `.agents/@montflow/principles`,
