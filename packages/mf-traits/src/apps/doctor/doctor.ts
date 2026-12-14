@@ -1,8 +1,6 @@
-import { doctorPackageRoot, loadManifest, runPayloadDoctor } from '@montflow/cli';
-import raw from '../../../payload.json' with { type: 'json' };
+import { doctorPackageRoot, runPayloadDoctor, traitPackEnabled } from '@montflow/cli';
+import { manifest } from '../../packs.js';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
-
-const manifest = loadManifest(raw, '@montflow/traits');
 
 export const doctor = (root: string, check: boolean) =>
   runPayloadDoctor(root, manifest, {
@@ -10,5 +8,6 @@ export const doctor = (root: string, check: boolean) =>
     packageRoot: doctorPackageRoot(import.meta.dirname),
     embedded: EMBEDDED_PAYLOAD,
     invocation: 'mf traits doctor',
-    subject: 'trait skills',
+    subject: 'traits and trait skills',
+    packEnabled: traitPackEnabled,
   });

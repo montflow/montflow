@@ -50,7 +50,7 @@ const setupDetails: Partial<Record<DomainId, string>> = {
     'Initialize the store and ignore local clones. Registration and materialization require Git and network access.',
   worktree:
     'Wire package.json postinstall to run worktree hydration. Optionally declare files to copy and bootstrap commands.',
-  traits: 'Install the trait authoring and scan skills and verify repository traits.',
+  traits: 'Install trait skills and the required coding pack. The Effect pack is optional.',
   wiki: 'Verify existing root and package wikis without writing pages.',
 };
 
@@ -339,6 +339,13 @@ const configWith = (current: Config, selection: SetupChoices): Config => {
     next.skills = skills;
   }
 
+  if (selection.traitsPacks !== undefined) {
+    next.traits = {
+      ...current.traits,
+      pack: { ...current.traits?.pack, coding: true, effect: selection.traitsPacks === 'effect' },
+    };
+  }
+
   if (selection.workspace !== undefined || selection.issue !== undefined) {
     const workspace: Mutable<RepoWorkspace> = { ...current.mode?.workspace };
 
@@ -440,6 +447,14 @@ export const planSetup = (dir: string, selection: SetupChoices, version: string)
     }
 
     const config = yield* readConfig(dir).pipe(Effect.mapError((error) => error.message));
+
+    if (
+      selection.domains.includes('traits') &&
+      selection.traitsPacks === undefined &&
+      config.traits?.pack?.effect === undefined
+    )
+      return yield* Effect.fail('Choose --traits-packs effect or --traits-packs none.');
+
     const configBefore = yield* readText(path.resolve(dir, CONFIG_FILE));
     const configText = `${encodeConfig({ ...configWith(config, selection), $schema: SCHEMA_REF })}\n`;
 

@@ -21,6 +21,7 @@
   "files": [
     "payload.json",
     "skills",
+    "traits",
     "src",
     "dist"
   ],

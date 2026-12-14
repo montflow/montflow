@@ -195,7 +195,7 @@ export const makeCommand = () => {
   const install = defineCommand(
     'doctor',
     {
-      description: 'Install or check the packaged trait skills.',
+      description: 'Install or check trait packs and packaged trait skills.',
       output: PAYLOAD_DOCTOR_OUTPUT,
       config: { dir, check: optionalBoolean('check', 'Report drift without writing.') },
     },
@@ -212,7 +212,7 @@ export const makeCommand = () => {
   return defineCommand(
     'traits',
     {
-      description: 'Author and verify repository traits in .agents/traits.',
+      description: 'Author and verify repository traits and trait packs.',
       output: defineOutput({}),
       config: {},
     },

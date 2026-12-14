@@ -16,11 +16,41 @@ mf traits doctor --dir "$PWD"
 mf traits doctor --check --dir "$PWD"
 ```
 
-Doctor installs `mf-traits-create`, `mf-traits-modify`, `mf-traits-scan`,
-`mf-traits-review`, and `mf-traits-apply`.
-Commit the generated `.agents/@montflow/lock.json` and your
-`.agents/traits/*.md` files. Doctor manages only the skills. No config key,
-Mode installation, or separate skills package is required.
+Doctor installs the trait skills and the required `coding` pack, which
+includes `explain-surprises-not-statements`. The optional `effect` pack
+includes `tag-each-failure-reason`.
+
+The setup wizard asks whether to install the Effect pack when you select
+traits. For noninteractive setup, choose `--traits-packs effect` or
+`--traits-packs none` on the first run. Later runs can reuse the saved
+choice.
+
+```sh
+mf setup --plan --domains traits --traits-packs effect
+mf setup --apply --domains traits --traits-packs effect
+```
+
+To change the choice directly, set `traits.pack.effect` in
+`.agents/@montflow/config.json` and rerun `mf traits doctor`.
+
+```json
+{ "traits": { "pack": { "coding": true, "effect": true } } }
+```
+
+Commit the config, the generated `.agents/@montflow/lock.json`, and any
+repository traits in `.agents/traits/*.md`.
+
+## Override a packaged trait
+
+`mf traits modify <name>` creates an extension for a packaged trait. You can
+also put a complete trait file at
+`.agents/@montflow/traits/extensions/<name>.md`. Extensions take precedence
+over same-named repo traits and packaged copies. Existing files in
+`.agents/traits/` take precedence over packaged copies.
+
+Commit the extension. Doctor refreshes the managed copy in
+`.agents/@montflow/traits/` and leaves the extension alone. Disabling a pack
+retires its managed copies, while the extension remains a repository trait.
 
 ## Walk through a scan and an edit
 

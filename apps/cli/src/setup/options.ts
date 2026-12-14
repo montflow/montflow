@@ -31,6 +31,10 @@ export const choices = {
     'skills-exclude',
     'Comma-separated standalone skills to leave out: names, globs, or group:<name>. Writes skills.exclude in config.json.',
   ),
+  traitsPacks: optionalString(
+    'traits-packs',
+    'Optional trait packs to install: effect or none. The coding pack is always installed.',
+  ),
   role: repeat(
     'role',
     'Set a Mode role: role=harness:model[:effort]. Separate panel seats with | and fallbacks with commas.',
@@ -71,6 +75,7 @@ export interface SetupChoices {
   readonly skillsSource?: string | undefined;
   readonly skillsInclude?: ReadonlyArray<string> | undefined;
   readonly skillsExclude?: ReadonlyArray<string> | undefined;
+  readonly traitsPacks?: 'effect' | 'none' | undefined;
   readonly roles: ReadonlyArray<readonly [string, ReadonlyArray<string>]>;
   readonly workspace?: string | undefined;
   readonly issue?: string | undefined;
@@ -134,6 +139,7 @@ export const parseChoices = (
     readonly skillsSource?: string | undefined;
     readonly skillsInclude?: string | undefined;
     readonly skillsExclude?: string | undefined;
+    readonly traitsPacks?: string | undefined;
     readonly role?: ReadonlyArray<string>;
     readonly workspace?: string | undefined;
     readonly issue?: string | undefined;
@@ -166,6 +172,13 @@ export const parseChoices = (
 
     const skillsInclude = yield* selectors('skills-include', input.skillsInclude);
     const skillsExclude = yield* selectors('skills-exclude', input.skillsExclude);
+    const traitsPacks = input.traitsPacks;
+
+    if (traitsPacks !== undefined && !domains.includes('traits'))
+      return yield* Effect.fail('--traits-packs requires the traits domain.');
+
+    if (traitsPacks !== undefined && traitsPacks !== 'effect' && traitsPacks !== 'none')
+      return yield* Effect.fail('--traits-packs expects effect or none.');
 
     if (needs('mode', input.role?.length || input.workspace || input.issue))
       return yield* Effect.fail('--role, --workspace, and --issue require the mode domain.');
@@ -247,6 +260,7 @@ export const parseChoices = (
         input.skillsSource === undefined ? undefined : path.resolve(dir, input.skillsSource),
       skillsInclude,
       skillsExclude,
+      traitsPacks,
       roles,
       syncReferences: input.syncReferences ?? false,
       worktreeCopy,

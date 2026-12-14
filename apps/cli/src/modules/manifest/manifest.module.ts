@@ -11,7 +11,14 @@ import { Result, Schema } from 'effect';
  */
 
 /** Every artifact kind doctor knows how to install. */
-export const PAYLOAD_KINDS = ['skill', 'profile', 'prompt', 'principle', 'playbook'] as const;
+export const PAYLOAD_KINDS = [
+  'skill',
+  'profile',
+  'prompt',
+  'principle',
+  'playbook',
+  'trait',
+] as const;
 
 /** One artifact kind. Closed union: adding a kind is a code change. */
 export type PayloadKind = (typeof PAYLOAD_KINDS)[number];
@@ -29,6 +36,8 @@ export interface PayloadEntry {
   readonly source: string;
   /** Workspace-relative install path. */
   readonly target: string;
+  /** Omit for artifacts installed whenever the domain is installed. */
+  readonly pack?: string;
 }
 
 /** A package's complete payload set. */
@@ -50,6 +59,7 @@ export const PAYLOAD_FORMS = {
   prompt: 'file',
   principle: 'tree',
   playbook: 'tree',
+  trait: 'file',
 } satisfies Record<PayloadKind, PayloadForm>;
 
 /** The file a tree kind must ship, or undefined for file kinds. */
@@ -59,6 +69,7 @@ export const REQUIRED_TREE_FILE = {
   prompt: undefined,
   principle: 'PRINCIPLE.md',
   playbook: 'PLAYBOOK.md',
+  trait: undefined,
 } satisfies Record<PayloadKind, string | undefined>;
 
 /** The extension a file kind installs with, or undefined for tree kinds. */
@@ -68,6 +79,7 @@ export const FILE_EXTENSION = {
   prompt: '.json',
   principle: undefined,
   playbook: undefined,
+  trait: '.md',
 } satisfies Record<PayloadKind, string | undefined>;
 
 /** The workspace directory each kind installs under. */
@@ -77,6 +89,7 @@ export const INSTALL_ROOT = {
   prompt: '.agents/@montflow/prompts',
   principle: '.agents/@montflow/principles',
   playbook: '.agents/@montflow/playbooks',
+  trait: '.agents/@montflow/traits',
 } satisfies Record<PayloadKind, string>;
 
 /** The repo-owned extension store inside a kind's install root: never an artifact. */
@@ -86,6 +99,7 @@ export const EXTENSION_STORE = {
   prompt: undefined,
   principle: 'extensions',
   playbook: 'extensions',
+  trait: 'extensions',
 } satisfies Record<PayloadKind, string | undefined>;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -100,6 +114,7 @@ const ManifestSchema = Schema.Struct({
       name: Schema.String,
       source: Schema.String,
       target: Schema.String,
+      pack: Schema.optionalKey(Schema.String.check(Schema.isPattern(SLUG_PATTERN))),
     }),
   ),
 });
@@ -200,12 +215,7 @@ export const loadManifest = (raw: unknown, expectedPackage: string): LoadedManif
 
     if (seen.has(key)) return { ok: false, problem: `payload.json declares ${key} twice` };
     seen.add(key);
-    entries.push({
-      kind: entry.kind,
-      name: entry.name,
-      source: entry.source,
-      target: entry.target,
-    });
+    entries.push(entry);
   }
 
   return { ok: true, manifest: { schema: 1, package: manifest.package, payloads: entries } };

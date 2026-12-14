@@ -41,7 +41,7 @@ Verify the workspace scaffolding, registry, and packaged skills; repair what it 
 | `check`  | string | no           | Check id, or artifact on an artifact record                                                                                           |
 | `status` | string | no           | ok, repaired, failed, or warn on a check; the artifact's doctor status otherwise                                                      |
 | `detail` | string | no           | What was found, repaired, or is still wrong                                                                                           |
-| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, or playbook.                                                                        |
+| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, playbook, or trait.                                                                 |
 | `name`   | string | no           | Artifact name.                                                                                                                        |
 | `state`  | string | no           | managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched). |
 | `target` | string | no           | Where the artifact lives in the workspace.                                                                                            |

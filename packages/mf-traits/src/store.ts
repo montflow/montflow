@@ -1,4 +1,6 @@
 import { Effect, FileSystem, Path, Result, Schema } from 'effect';
+import { CONFIG_FILE, INSTALL_ROOT, readConfig } from '@montflow/cli';
+import { enabledTraitFiles } from './packs.js';
 import {
   type Trait,
   TraitError,
@@ -12,12 +14,22 @@ import {
 
 const failure = (path: string, message: string) => Effect.fail(new TraitError({ path, message }));
 
-const resolveStore = Effect.fn('Traits.resolveStore')(function* (dir: string, create: boolean) {
+const LOCAL = '.agents/traits';
+
+const PACKAGED = INSTALL_ROOT.trait;
+
+const EXTENSIONS = `${PACKAGED}/extensions`;
+
+const resolveStore = Effect.fn('Traits.resolveStore')(function* (
+  dir: string,
+  store: string,
+  create: boolean,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   let current = yield* fs.realPath(dir);
 
-  for (const part of ['.agents', 'traits']) {
+  for (const part of store.split('/')) {
     current = path.join(current, part);
 
     if (!(yield* fs.exists(current))) {
@@ -47,24 +59,20 @@ const readTrait = Effect.fn('Traits.read')(function* (file: string) {
   return yield* parseTrait(yield* fs.readFileString(file), file);
 });
 
-const inspect = Effect.fn('Traits.inspect')(function* (dir: string, name?: string) {
-  if (name !== undefined && !Schema.is(TraitName)(name)) {
-    return yield* failure(
-      name,
-      'Use a lowercase kebab-case name up to 80 characters without a trait- prefix.',
-    );
-  }
-
+const inspectStore = Effect.fn('Traits.inspectStore')(function* (
+  store: string | undefined,
+  name?: string,
+  enabled?: ReadonlySet<string>,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const store = yield* resolveStore(dir, false);
   const traits: Trait[] = [];
   const errors: TraitError[] = [];
   const declared = new Map<string, string>();
 
   if (store !== undefined) {
     for (const entry of (yield* fs.readDirectory(store)).toSorted()) {
-      if (!entry.endsWith('.md')) continue;
+      if (!entry.endsWith('.md') || (enabled !== undefined && !enabled.has(entry))) continue;
 
       const file = path.join(store, entry);
       const result = yield* readTrait(file).pipe(Effect.result);
@@ -109,10 +117,44 @@ const inspect = Effect.fn('Traits.inspect')(function* (dir: string, name?: strin
   return { traits, errors };
 });
 
+const inspect = Effect.fn('Traits.inspect')(function* (dir: string, name?: string) {
+  if (name !== undefined && !Schema.is(TraitName)(name)) {
+    return yield* failure(
+      name,
+      'Use a lowercase kebab-case name up to 80 characters without a trait- prefix.',
+    );
+  }
+
+  const packaged = yield* resolveStore(dir, PACKAGED, false);
+  const local = yield* resolveStore(dir, LOCAL, false);
+  const extensions = yield* resolveStore(dir, EXTENSIONS, false);
+
+  const config =
+    packaged === undefined
+      ? {}
+      : yield* readConfig(dir).pipe(
+          Effect.mapError((error) => new TraitError({ path: CONFIG_FILE, message: error.message })),
+        );
+
+  const stores = yield* Effect.all({
+    [PACKAGED]: inspectStore(packaged, name, enabledTraitFiles(config)),
+    [LOCAL]: inspectStore(local, name),
+    [EXTENSIONS]: inspectStore(extensions, name),
+  });
+
+  const traits = new Map<string, { trait: Trait; store: string }>();
+
+  for (const [store, result] of Object.entries(stores)) {
+    for (const trait of result.traits) traits.set(trait.name, { trait, store });
+  }
+
+  return { traits, errors: Object.values(stores).flatMap(({ errors }) => errors) };
+});
+
 export const verifyTraits = Effect.fn('Traits.verify')(function* (dir: string, name?: string) {
   const { traits, errors } = yield* inspect(dir, name);
 
-  if (name !== undefined && traits.length === 0 && errors.length === 0) {
+  if (name !== undefined && traits.size === 0 && errors.length === 0) {
     const path = yield* Path.Path;
 
     errors.push(
@@ -123,7 +165,12 @@ export const verifyTraits = Effect.fn('Traits.verify')(function* (dir: string, n
     );
   }
 
-  return { traits, errors };
+  return {
+    traits: [...traits]
+      .toSorted(([a], [b]) => (a < b ? -1 : a === b ? 0 : 1))
+      .map(([, { trait }]) => trait),
+    errors,
+  };
 });
 
 export const listTraits = Effect.fn('Traits.list')(function* (dir: string) {
@@ -139,22 +186,23 @@ export const showTrait = Effect.fn('Traits.show')(function* (dir: string, name: 
 
   if (errors[0]) return yield* Effect.fail(errors[0]);
 
-  const trait = traits[0];
+  const entry = traits.get(name);
 
-  if (!trait) return yield* failure(dir, `Trait "${name}" not found.`);
+  if (!entry) return yield* failure(dir, `Trait "${name}" not found.`);
 
-  return trait;
+  return entry.trait;
 });
 
 const writeTrait = Effect.fn('Traits.write')(function* (
   dir: string,
   input: TraitInput,
-  mode: 'create' | 'modify',
+  mode: 'create' | 'modify' | 'extend',
+  location: string,
 ) {
   const trait = yield* validateTrait(input);
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const store = yield* resolveStore(dir, mode === 'create');
+  const store = yield* resolveStore(dir, location, mode !== 'modify');
 
   if (store === undefined) return yield* failure(dir, 'Trait store no longer exists.');
 
@@ -164,9 +212,12 @@ const writeTrait = Effect.fn('Traits.write')(function* (
     if (yield* fs.exists(file))
       return yield* failure(file, 'Trait already exists. Use mf traits modify.');
 
-    const { errors } = yield* inspect(dir, trait.name);
+    const { errors, traits } = yield* inspect(dir, trait.name);
 
     if (errors[0]) return yield* Effect.fail(errors[0]);
+
+    if (traits.has(trait.name))
+      return yield* failure(file, 'Trait already exists. Use mf traits modify.');
   }
 
   const stage = yield* fs.makeTempDirectoryScoped({ directory: store, prefix: '.trait-' });
@@ -174,23 +225,34 @@ const writeTrait = Effect.fn('Traits.write')(function* (
 
   yield* fs.writeFileString(temp, serializeTrait(trait), { flag: 'wx' });
 
-  if (mode === 'create') yield* fs.link(temp, file);
+  if (mode !== 'modify') yield* fs.link(temp, file);
   else yield* fs.rename(temp, file);
 
   return trait;
 });
 
 export const createTrait = (dir: string, input: TraitInput) =>
-  writeTrait(dir, input, 'create').pipe(Effect.scoped);
+  writeTrait(dir, input, 'create', LOCAL).pipe(Effect.scoped);
 
 export const modifyTrait = Effect.fn('Traits.modify')(function* (
   dir: string,
   name: string,
   patch: TraitPatch,
 ) {
-  const current = yield* showTrait(dir, name);
+  const { traits, errors } = yield* inspect(dir, name);
 
-  return yield* writeTrait(dir, { ...current, ...patch, name }, 'modify').pipe(Effect.scoped);
+  if (errors[0]) return yield* Effect.fail(errors[0]);
+
+  const current = traits.get(name);
+
+  if (!current) return yield* failure(dir, `Trait "${name}" not found.`);
+
+  const store = current.store === PACKAGED ? EXTENSIONS : current.store;
+  const mode = current.store === PACKAGED ? 'extend' : 'modify';
+
+  return yield* writeTrait(dir, { ...current.trait, ...patch, name }, mode, store).pipe(
+    Effect.scoped,
+  );
 });
 
 export const traitNames = (dir: string) =>

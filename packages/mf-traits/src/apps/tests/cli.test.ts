@@ -1,6 +1,6 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { readLock, runCli } from '@montflow/cli';
+import { CONFIG_FILE, INSTALL_ROOT, readLock, runCli } from '@montflow/cli';
 import { Effect, FileSystem, Schema } from 'effect';
 import { makeCommand } from '../cli.js';
 
@@ -137,7 +137,7 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
     }),
   );
 
-  it.effect('doctor manages only its packaged skills and leaves repository Markdown alone', () =>
+  it.effect('doctor installs the required pack and leaves repository Markdown alone', () =>
     Effect.gen(function* () {
       const { fs, run, root, file } = yield* workspace;
       yield* run('create', 'retries', ...fields);
@@ -147,12 +147,60 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
       expect((yield* run('doctor')).exitCode).toBe(0);
       expect((yield* run('doctor', '--check')).exitCode).toBe(0);
       const lock = yield* readLock(root);
-      expect(Object.keys(lock?.artifacts ?? {}).toSorted()).toEqual(
-        ['apply', 'create', 'modify', 'review', 'scan'].map(
+      expect(Object.keys(lock?.artifacts ?? {}).toSorted()).toEqual([
+        `${INSTALL_ROOT.trait}/explain-surprises-not-statements.md`,
+        ...['apply', 'create', 'modify', 'review', 'scan'].map(
           (action) => `.agents/skills/mf-traits-${action}`,
         ),
-      );
+      ]);
+      expect(
+        (yield* run('show', 'explain-surprises-not-statements', '--fields', 'author')).stdout,
+      ).toBe('author="Devin Jameson"\n');
+      expect((yield* run('show', 'tag-each-failure-reason')).exitCode).toBe(1);
       expect(yield* fs.readFileString(file)).toBe(before);
+    }),
+  );
+
+  it.effect('installs and retires the optional pack while preserving overrides', () =>
+    Effect.gen(function* () {
+      const { fs, root, run } = yield* workspace;
+      const name = 'tag-each-failure-reason';
+      const packaged = `${root}/${INSTALL_ROOT.trait}/${name}.md`;
+      const extension = `${root}/${INSTALL_ROOT.trait}/extensions/${name}.md`;
+
+      const configure = (effect: boolean) =>
+        fs.writeFileString(
+          `${root}/${CONFIG_FILE}`,
+          effect ? '{"traits":{"pack":{"effect":true}}}' : '{"traits":{"pack":{"effect":false}}}',
+        );
+
+      expect((yield* run('doctor')).exitCode).toBe(0);
+      yield* configure(true);
+      expect((yield* run('doctor', '--check')).exitCode).toBe(1);
+      expect(yield* fs.exists(packaged)).toBe(false);
+      expect((yield* run('doctor')).exitCode).toBe(0);
+      const base = yield* fs.readFileString(packaged);
+
+      expect(
+        (yield* run('modify', name, '--requirement', 'Model the reasons our callers handle.'))
+          .exitCode,
+      ).toBe(0);
+      const local = yield* fs.readFileString(extension);
+      expect(yield* fs.readFileString(packaged)).toBe(base);
+      expect(
+        (yield* run('list', '--fields', 'name')).stdout.match(new RegExp(name, 'g')),
+      ).toHaveLength(1);
+      expect((yield* run('verify', name)).exitCode).toBe(0);
+      expect((yield* run('show', name, '--fields', 'requirement')).stdout).toContain('our callers');
+      expect((yield* run('doctor', '--check')).exitCode).toBe(0);
+
+      yield* configure(false);
+      expect((yield* run('doctor', '--check')).exitCode).toBe(1);
+      expect(yield* fs.exists(packaged)).toBe(true);
+      expect((yield* run('doctor')).exitCode).toBe(0);
+      expect(yield* fs.exists(packaged)).toBe(false);
+      expect(yield* fs.readFileString(extension)).toBe(local);
+      expect((yield* run('show', name)).stdout).toContain('our callers');
     }),
   );
 });

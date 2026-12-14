@@ -68,6 +68,7 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
             Option.isSome(input.skillsSource) ||
             Option.isSome(input.skillsInclude) ||
             Option.isSome(input.skillsExclude) ||
+            Option.isSome(input.traitsPacks) ||
             input.role.length > 0 ||
             Option.isSome(input.workspace) ||
             Option.isSome(input.issue) ||
@@ -149,6 +150,7 @@ export const setupCommand = (version: string, cwd = process.cwd()) =>
               skillsSource: opt(input.skillsSource),
               skillsInclude: opt(input.skillsInclude),
               skillsExclude: opt(input.skillsExclude),
+              traitsPacks: opt(input.traitsPacks),
               role: input.role,
               workspace: opt(input.workspace),
               issue: opt(input.issue),

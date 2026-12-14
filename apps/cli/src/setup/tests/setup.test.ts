@@ -106,10 +106,22 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect('plans traits without Mode or other domains', () =>
+  it.effect('plans the selected trait packs without Mode or other domains', () =>
     Effect.gen(function* () {
       const root = yield* repo;
-      const plan = yield* setup(root, '--plan', '--domains', 'traits', '--json');
+      const missing = yield* setup(root, '--plan', '--domains', 'traits');
+      Vitest.expect(missing.exitCode).toBe(1);
+      Vitest.expect(missing.stderr).toContain('--traits-packs effect or --traits-packs none');
+
+      const plan = yield* setup(
+        root,
+        '--plan',
+        '--domains',
+        'traits',
+        '--traits-packs',
+        'effect',
+        '--json',
+      );
 
       Vitest.expect(plan.exitCode).toBe(0);
       Vitest.expect(plan.stdout).toContain('@montflow/traits');
@@ -117,6 +129,16 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
       Vitest.expect(plan.stdout).not.toContain('@montflow/skills');
       Vitest.expect(plan.stdout).toContain('mf traits doctor');
       Vitest.expect(plan.stdout).toContain('mf traits verify');
+      const config = records(plan.stdout).find(({ target }) => target === CONFIG_FILE);
+      Vitest.expect(config?.detail).toContain('"coding": true');
+      Vitest.expect(config?.detail).toContain('"effect": true');
+
+      yield* writeFiles(root, { [CONFIG_FILE]: '{"traits":{"pack":{"effect":false}}}' });
+      const rerun = yield* setup(root, '--plan', '--domains', 'traits', '--json');
+      Vitest.expect(rerun.exitCode).toBe(0);
+      Vitest.expect(
+        records(rerun.stdout).find(({ target }) => target === CONFIG_FILE)?.detail,
+      ).toContain('"effect": false');
     }).pipe(Effect.scoped),
   );
 

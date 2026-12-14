@@ -286,6 +286,11 @@
       "package": "@montflow/profiles",
       "hash": "sha256-31f2926d38e8021d9c24fc3b48707f664e7a6fcbccfc3d7ce46f0aed8e1af1ab"
     },
+    ".agents/@montflow/traits/explain-surprises-not-statements.md": {
+      "kind": "trait",
+      "package": "@montflow/traits",
+      "hash": "sha256-b58daad0bda02748055552ead8fe21169d50c2cf8d85c27d989e675c98b0a00d"
+    },
     ".agents/skills/mf-mode": {
       "kind": "skill",
       "package": "@montflow/mode",
@@ -529,7 +534,7 @@
     ".agents/skills/mf-traits-modify": {
       "kind": "skill",
       "package": "@montflow/traits",
-      "hash": "sha256-f287ae5fb182380057811c470c9a5cf106b4768740e8ddacef5c8930936f6b19"
+      "hash": "sha256-9712e895210eebb0503f7bc7ec187fcfdccfa738376fc22724b267e7cfc272b6"
     },
     ".agents/skills/mf-traits-review": {
       "kind": "skill",

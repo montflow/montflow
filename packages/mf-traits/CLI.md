@@ -2,18 +2,18 @@
 
 # `mf traits`
 
-Author and verify repository traits in .agents/traits.
+Author and verify repository traits and trait packs.
 
 ### Commands
 
-| Command  | Description                                          |
-| -------- | ---------------------------------------------------- |
-| `list`   | List repository traits in name order.                |
-| `show`   | Read one trait or comma-separated trait names.       |
-| `verify` | Report errors in one trait or every trait.           |
-| `create` | Create a trait without overwriting an existing file. |
-| `modify` | Replace supplied fields and preserve omitted fields. |
-| `doctor` | Install or check the packaged trait skills.          |
+| Command  | Description                                             |
+| -------- | ------------------------------------------------------- |
+| `list`   | List repository traits in name order.                   |
+| `show`   | Read one trait or comma-separated trait names.          |
+| `verify` | Report errors in one trait or every trait.              |
+| `create` | Create a trait without overwriting an existing file.    |
+| `modify` | Replace supplied fields and preserve omitted fields.    |
+| `doctor` | Install or check trait packs and packaged trait skills. |
 
 ### Flags
 
@@ -199,7 +199,7 @@ Replace supplied fields and preserve omitted fields.
 
 ## `mf traits doctor`
 
-Install or check the packaged trait skills.
+Install or check trait packs and packaged trait skills.
 
 ### Flags
 
@@ -217,7 +217,7 @@ Install or check the packaged trait skills.
 
 | Field    | Type   | Verbose only | Description                                                                                                                           |
 | -------- | ------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, or playbook.                                                                        |
+| `kind`   | string | no           | Artifact kind: skill, profile, prompt, principle, playbook, or trait.                                                                 |
 | `name`   | string | no           | Artifact name.                                                                                                                        |
 | `status` | string | no           | ok, missing, stale, mismatched, or blocked with --check; present, installed, repaired, removed, or blocked otherwise.                 |
 | `state`  | string | no           | managed (unedited montflow copy), edited, orphan (no longer shipped or selected), or user (not installed by montflow; never touched). |

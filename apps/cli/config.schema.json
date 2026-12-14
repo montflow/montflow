@@ -51,6 +51,23 @@
     },
     "traits": {
       "type": "object",
+      "properties": {
+        "pack": {
+          "type": "object",
+          "properties": {
+            "coding": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "effect": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
       "additionalProperties": false
     },
     "playbooks": {

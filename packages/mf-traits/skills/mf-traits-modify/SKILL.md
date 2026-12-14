@@ -3,7 +3,7 @@ name: mf-traits-modify
 description: 'Use when the team changes a repository preference, its scope, or its examples. Update the existing trait with mf traits modify and verify the result.'
 id: 39bc1b479c1dcb00
 author: montflow
-version: 1.0.0
+version: 1.1.0
 license: MIT
 ---
 
@@ -20,6 +20,6 @@ mf traits modify retry-attempts --dir "$PWD" \
 	--applicability 'Exclude schedule tests and tests of client transport retries.'
 ```
 
-4. Run `mf traits verify <name> --dir "$PWD"` and `mf traits show <name> --dir "$PWD"`. Check that the requested case now fits and that the exceptions still hold. Report the change to `.agents/traits/<name>.md` and the verification result.
+4. Run `mf traits verify <name> --dir "$PWD"` and `mf traits show <name> --dir "$PWD"`. Check that the requested case now fits and that the exceptions still hold. Report the saved file and verification result. Changes to a packed trait go to `.agents/@montflow/traits/extensions/<name>.md`. Repository traits in `.agents/traits/` keep their current path.
 
 See the [CLI output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
