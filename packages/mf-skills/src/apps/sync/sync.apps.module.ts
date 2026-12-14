@@ -25,7 +25,7 @@ import * as Skill from '../../modules/skill/index.js';
  *
  * Public means a `SKILL.md` frontmatter without `metadata.internal: true`.
  * Internal skills are reported as `skipped` and never copied. So are
- * CLI-owned skills: any skill a package lists in its `payload.json` ships
+ * CLI-owned skills: any skill a package lists in its `artifacts.json` ships
  * through that CLI's `doctor`, never through sync, so a workspace only gets
  * it when it installs that CLI. So are the skills the workspace's
  * `config.json → skills` ejects or deselects. Every skill sync writes is
@@ -259,16 +259,16 @@ const directoryNames = (
 ): Effect.Effect<ReadonlyArray<string>, string> =>
   entriesUnder(fs, path, dir, { type: 'Directory' });
 
-/** The part of a `payload.json` sync reads: which skills a package ships. */
+/** The part of an `artifacts.json` sync reads: which skills a package ships. */
 const PayloadSkills = Schema.fromJsonString(
   Schema.Struct({
-    payloads: Schema.Array(Schema.Struct({ kind: Schema.String, name: Schema.String })),
+    artifacts: Schema.Array(Schema.Struct({ kind: Schema.String, name: Schema.String })),
   }),
 );
 
 /**
  * Every skill some CLI ships through its `doctor`: the `skill` entries of
- * each `<checkout>/packages/*\/payload.json`. A manifest that cannot be read
+ * each `<checkout>/packages/*\/artifacts.json`. A manifest that cannot be read
  * or decoded contributes nothing; `mf-check` validates the manifests.
  * @param checkout - the montflow checkout sync copies from
  * @returns the skill names sync must leave to their CLI
@@ -285,7 +285,7 @@ const cliOwnedSkills = (
 
     for (const name of names) {
       const raw = yield* fs
-        .readFileString(path.join(packages, name, 'payload.json'))
+        .readFileString(path.join(packages, name, 'artifacts.json'))
         .pipe(Effect.orElseSucceed(() => undefined));
 
       if (raw === undefined) continue;
@@ -293,7 +293,7 @@ const cliOwnedSkills = (
 
       if (Result.isFailure(decoded)) continue;
 
-      for (const entry of decoded.success.payloads) {
+      for (const entry of decoded.success.artifacts) {
         if (entry.kind === 'skill') owned.add(entry.name);
       }
     }

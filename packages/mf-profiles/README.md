@@ -67,13 +67,14 @@ Output and exit codes follow the [output contract](https://github.com/montflow/m
 
 ### Payload
 
-`packages/mf-profiles/payload.json` declares six profiles, the bookkeeper and
+`packages/mf-profiles/artifacts.json` declares six profiles, the bookkeeper and
 five reviewers, as `profile` payload. It also declares the `mf-profiles-create`
 and `mf-profiles-modify` skills. `mf profiles doctor` installs or repairs them
 under `.agents/@montflow/profiles/` and `.agents/skills/`;
 `mf profiles doctor --check` is report-only and is what `mf-profiles:check`
 runs. A manifest-owned profile edited locally is `stale` and repair overwrites
-it; an unlisted profile in the same store is user data and is never deleted.
+it; a profile in the same store that the manifest neither ships nor retires is
+user data and is never deleted.
 
 ### Storage
 

@@ -1,7 +1,7 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "@montflow/traits",
-  "payloads": [
+  "artifacts": [
     {
       "kind": "skill",
       "name": "mf-traits-apply",
@@ -46,5 +46,6 @@
       "target": ".agents/@montflow/traits/tag-each-failure-reason.md",
       "pack": "effect"
     }
-  ]
+  ],
+  "retired": []
 }

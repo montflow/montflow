@@ -7,11 +7,11 @@
 import { Effect, FileSystem, Path, Schema } from 'effect';
 import type { PlatformError } from 'effect/PlatformError';
 import {
-  PAYLOAD_FORMS,
+  ARTIFACT_FORMS,
   REQUIRED_TREE_FILE,
-  type PayloadEntry,
-  type PayloadKind,
-  type PayloadManifest,
+  type ArtifactEntry,
+  type ArtifactKind,
+  type ArtifactManifest,
 } from '../manifest/index.js';
 
 /** One artifact's files, keyed by filename. A file kind has exactly one entry. */
@@ -39,12 +39,15 @@ const emptyBuckets = (): EmbeddedBuckets => ({
   playbook: {},
 });
 
+/** Where each package commits its generated embed, relative to the package root. */
+export const EMBEDDED_PAYLOAD_PATH = 'src/apps/doctor/embedded-payload.generated.ts';
+
 /** Options for {@link generateEmbeddedPayload}. */
 export interface GenerateEmbeddedPayloadOptions {
   /** The package directory that owns `source` paths. */
   readonly packageRoot: string;
   /** The validated package manifest. */
-  readonly manifest: PayloadManifest;
+  readonly manifest: ArtifactManifest;
   /** The TypeScript module to write. */
   readonly output: string;
 }
@@ -93,14 +96,14 @@ const readTree = (
 /** Resolve one manifest entry to its files, refusing an incomplete tree. */
 const readEntry = (
   packageRoot: string,
-  entry: PayloadEntry,
+  entry: ArtifactEntry,
 ): Effect.Effect<PayloadFiles, PlatformError | Error, EmbedServices> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const source = path.join(packageRoot, entry.source);
 
-    if (PAYLOAD_FORMS[entry.kind] === 'tree') {
+    if (ARTIFACT_FORMS[entry.kind] === 'tree') {
       const files = yield* readTree(source);
       const required = REQUIRED_TREE_FILE[entry.kind];
 
@@ -119,11 +122,11 @@ const readEntry = (
   });
 
 /** Human-readable summary of what was embedded. */
-const describe = (manifest: PayloadManifest, embedded: EmbeddedBuckets): string => {
+const describe = (manifest: ArtifactManifest, embedded: EmbeddedBuckets): string => {
   const parts: Array<string> = [];
 
   // SAFETY: `EmbeddedBuckets` is constructed here with exactly the payload kind keys.
-  for (const kind of Object.keys(embedded) as Array<PayloadKind>) {
+  for (const kind of Object.keys(embedded) as Array<ArtifactKind>) {
     const byName = embedded[kind];
 
     if (byName === undefined) continue;
@@ -146,7 +149,7 @@ const describe = (manifest: PayloadManifest, embedded: EmbeddedBuckets): string 
  * Read every manifest entry and write one generated module.
  *
  * The filesystem wins at runtime, so this copy is a fallback for a compiled
- * binary only; a test per package asserts it equals the packaged bytes.
+ * binary only; `mf-manifests:check` fails when the committed copy is stale.
  * @param options - package root, validated manifest, and output path
  * @returns an Effect resolving to a summary of what was written
  */
@@ -159,7 +162,7 @@ export const generateEmbeddedPayload = (
     const buckets = emptyBuckets();
 
     const resolved = yield* Effect.forEach(
-      options.manifest.payloads,
+      options.manifest.artifacts,
       (entry) =>
         readEntry(options.packageRoot, entry).pipe(Effect.map((files) => ({ entry, files }))),
       { concurrency: 'unbounded' },
@@ -176,10 +179,10 @@ export const generateEmbeddedPayload = (
  * The packaged payload, embedded verbatim so this package's compiled binary is
  * self-contained under \`bun build --compile\`, where the package directory does
  * not exist at runtime. \`doctor\` prefers a readable package directory and falls
- * back to this copy; the package's embedded-payload test fails if the two ever
+ * back to this copy; \`bun run mf-manifests:check\` fails if the two ever
  * diverge.
  *
- * Source: \`payload.json\`
+ * Source: \`artifacts.json\`
  */
 export const EMBEDDED_PAYLOAD: Readonly<Record<${Object.keys(buckets)
       .map((kind) => `'${kind}'`)

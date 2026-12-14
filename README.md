@@ -101,10 +101,17 @@ package READMEs it links that you need. Then explain Montflow to me in under
 
 ### Update or repair
 
-Update `@montflow/cli` and the selected `@montflow/*` dependencies with the
-repository's package manager. Rerun setup with the same choices to repair and
-verify the stores, or select more tools to add them. Setup preserves
-user-owned artifacts and repairs files owned by the installed packages.
+Run `mf update` in the repository root to move every `@montflow/*` package to
+the latest release and repair its artifacts:
+
+```sh
+mf update
+```
+
+Rerun setup with the same choices to repair and verify the stores, or select
+more tools to add them. Setup preserves user-owned artifacts and repairs files
+owned by the installed packages. The [update reference](apps/cli/README.md#update)
+covers `--to`, `--check`, `--global`, and artifacts a release drops.
 
 ## Works with
 

@@ -31,6 +31,7 @@ import {
 } from './loader/lazy-load.ts';
 import { setupCommand } from './setup/command.ts';
 import { packagesCommand } from './packages/command.ts';
+import { updateCommand } from './update/command.ts';
 import { DOMAINS, type DomainId } from './registry/domains.ts';
 
 export const PACKAGE_ROOT = `${import.meta.dirname}/..`;
@@ -110,6 +111,7 @@ export const formatHelp = (): string => {
     'Core commands:',
     `  ${'setup'.padEnd(16)}Install and verify Montflow in a Git repository.`,
     `  ${'packages'.padEnd(16)}Inspect, install, and remove optional Montflow domain packages.`,
+    `  ${'update'.padEnd(16)}Move every installed @montflow/* package to one version and run doctor.`,
     `  ${'version'.padEnd(16)}Print this CLI build identity and the installed store version.`,
     '',
     'Domain commands (lazy-loaded on demand):',
@@ -174,6 +176,20 @@ const versionRootCommand = Command.make('mf').pipe(
     VersionCli.versionCommand({ packageRoot: PACKAGE_ROOT, generated: PACKAGE_IDENTITY }),
   ]),
 );
+
+/** The core commands as one `mf` tree, for the generated `apps/cli/CLI.md`. */
+export const coreCommand = () =>
+  Command.make('mf').pipe(
+    Command.withDescription(
+      'Core commands of the unified Montflow CLI. Each domain command has its own reference in `packages/mf-<domain>/CLI.md`.',
+    ),
+    Command.withSubcommands([
+      setupCommand(PACKAGE_IDENTITY.version),
+      packagesCommand,
+      updateCommand(),
+      VersionCli.versionCommand({ packageRoot: PACKAGE_ROOT, generated: PACKAGE_IDENTITY }),
+    ]),
+  );
 
 const narrowImporter = <P>(
   importer: ((specifier: string) => Promise<DomainPackage>) | undefined,
@@ -320,6 +336,19 @@ export const dispatch = (
       return;
     }
 
+    if (first === 'update') {
+      const result = yield* runCli(updateCommand({ cwd: options?.cwd }), args.slice(1), {
+        version: PACKAGE_IDENTITY.version,
+        program: 'mf update',
+      });
+
+      const code = writeResult(result);
+
+      if (code !== 0) process.exitCode = code;
+
+      return;
+    }
+
     if (isDomainId(first)) {
       yield* runDomainCommand(first, args.slice(1), cwd, options?.importer).pipe(
         Effect.catchTags({
@@ -333,9 +362,13 @@ export const dispatch = (
       return;
     }
 
-    const validCommands = ['packages', 'setup', 'version', ...DOMAINS.map((spec) => spec.id)].join(
-      ', ',
-    );
+    const validCommands = [
+      'packages',
+      'setup',
+      'update',
+      'version',
+      ...DOMAINS.map((spec) => spec.id),
+    ].join(', ');
 
     yield* Console.error(
       `Unknown command '${first}'.\nValid commands: ${validCommands}\nRun \`mf --help\` for usage.`,

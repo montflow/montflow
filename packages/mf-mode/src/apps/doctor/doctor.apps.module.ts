@@ -9,7 +9,7 @@ import {
   runPayloadDoctor,
 } from '@montflow/cli';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
-import manifestJson from '../../../payload.json' with { type: 'json' };
+import manifestJson from '../../../artifacts.json' with { type: 'json' };
 
 /**
  * `mf mode doctor`: install or check what mf-mode ships into a workspace: the
@@ -19,9 +19,10 @@ import manifestJson from '../../../payload.json' with { type: 'json' };
  * (`.agents/@montflow/principles/`), and the playbooks
  * (`.agents/@montflow/playbooks/`).
  *
- * Anything the package does not ship is user data: doctor never reads,
- * rewrites, or deletes it. The roles file is never touched, and neither is the
- * repo's principle and playbook extension stores.
+ * Anything that neither the lock nor the manifest names, as shipped or
+ * retired, is user data: doctor never reads, rewrites, or deletes it. The
+ * roles file is never touched, and neither is the repo's principle and
+ * playbook extension stores.
  */
 
 /** The validated manifest this package ships. */

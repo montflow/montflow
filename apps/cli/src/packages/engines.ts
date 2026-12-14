@@ -13,7 +13,7 @@ export type PackageManager = 'bun' | 'npm';
 export type InstallScope = 'local' | 'global';
 
 export interface CommandInvocation {
-  readonly command: PackageManager;
+  readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly cwd: string;
 }

@@ -238,11 +238,11 @@ Vitest.describe('Sync.runSync', () => {
             writeSkill(sandbox.checkout, 'mf-tool-run'),
             write(
               sandbox.checkout,
-              'packages/mf-tool/payload.json',
+              'packages/mf-tool/artifacts.json',
               Schema.encodeSync(Schema.fromJsonString(Schema.Json))({
-                schema: 1,
+                schema: 2,
                 package: '@montflow/tool',
-                payloads: [
+                artifacts: [
                   {
                     kind: 'skill',
                     name: 'mf-tool-run',
@@ -250,6 +250,7 @@ Vitest.describe('Sync.runSync', () => {
                     target: '.agents/skills/mf-tool-run',
                   },
                 ],
+                retired: [],
               }),
             ),
           ],
@@ -1058,13 +1059,14 @@ const domainSkill = (checkout: string, name: string) =>
       writeSkill(checkout, name),
       write(
         checkout,
-        'packages/mf-mode/payload.json',
+        'packages/mf-mode/artifacts.json',
         Schema.encodeSync(Schema.fromJsonString(Schema.Json))({
-          schema: 1,
+          schema: 2,
           package: '@montflow/mode',
-          payloads: [
+          artifacts: [
             { kind: 'skill', name, source: `skills/${name}`, target: `.agents/skills/${name}` },
           ],
+          retired: [],
         }),
       ),
     ],

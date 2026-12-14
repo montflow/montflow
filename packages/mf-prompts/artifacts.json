@@ -1,7 +1,7 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "@montflow/prompts",
-  "payloads": [
+  "artifacts": [
     {
       "kind": "skill",
       "name": "mf-prompts-create",
@@ -14,5 +14,6 @@
       "source": "skills/mf-prompts-execute",
       "target": ".agents/skills/mf-prompts-execute"
     }
-  ]
+  ],
+  "retired": []
 }

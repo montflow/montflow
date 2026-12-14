@@ -1,7 +1,7 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "@montflow/skills",
-  "payloads": [
+  "artifacts": [
     {
       "kind": "skill",
       "name": "mf-skills-create",
@@ -20,5 +20,6 @@
       "source": "skills/mf-skills-sync",
       "target": ".agents/skills/mf-skills-sync"
     }
-  ]
+  ],
+  "retired": []
 }

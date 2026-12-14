@@ -1,7 +1,7 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path, Schema } from 'effect';
-import { type PayloadManifest, generateEmbeddedPayload, loadManifest } from '../../index.js';
+import { type ArtifactManifest, generateEmbeddedPayload, loadManifest } from '../../index.js';
 
 const TestLive = NodeServices.layer;
 
@@ -48,7 +48,7 @@ Vitest.describe('generateEmbeddedPayload', () => {
         const packageRoot = yield* repoPath('packages', pkg);
 
         const raw: unknown = fromJson(
-          yield* fs.readFileString(path.join(packageRoot, 'payload.json')),
+          yield* fs.readFileString(path.join(packageRoot, 'artifacts.json')),
         );
 
         const loaded = loadManifest(raw, `@montflow/${pkg.replace(/^mf-/, '')}`);
@@ -79,10 +79,10 @@ Vitest.describe('generateEmbeddedPayload', () => {
       yield* fs.makeDirectory(path.join(root, 'prompts'));
       yield* fs.writeFileString(path.join(root, 'prompts', 'demo.json'), '{"name":"demo"}\n');
 
-      const manifest: PayloadManifest = {
-        schema: 1,
+      const manifest: ArtifactManifest = {
+        schema: 2,
         package: '@fixture/payload',
-        payloads: [
+        artifacts: [
           {
             kind: 'prompt',
             name: 'demo',
@@ -90,6 +90,7 @@ Vitest.describe('generateEmbeddedPayload', () => {
             target: '.agents/@montflow/prompts/demo.json',
           },
         ],
+        retired: [],
       };
 
       const output = path.join(root, 'generated.ts');

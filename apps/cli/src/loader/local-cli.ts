@@ -37,7 +37,8 @@ const findLocalCli = (cwd: string) =>
 
 /**
  * Runs the repository's own `@montflow/cli` in place of this one, so a global
- * `mf` inside a repository runs the version its package.json pins.
+ * `mf` inside a repository runs the version its package.json pins. `update`
+ * always runs here: it moves the pin, and a pinned CLI may predate it.
  * @param args - the arguments this CLI was started with
  * @param cwd - where to start looking for the local install
  * @param packageRoot - the root of the running CLI package
@@ -45,6 +46,8 @@ const findLocalCli = (cwd: string) =>
  */
 export const runLocalCli = (args: ReadonlyArray<string>, cwd: string, packageRoot: string) =>
   Effect.gen(function* () {
+    if (args.find((arg) => arg !== '--no-update-check') === 'update') return undefined;
+
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const reexecuted = yield* Config.String(LOCAL_REEXEC_ENV).pipe(Effect.orElseSucceed(() => ''));

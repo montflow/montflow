@@ -1,5 +1,5 @@
 import { type Config, entriesOf, loadManifest, traitPackEnabled } from '@montflow/cli';
-import raw from '../payload.json' with { type: 'json' };
+import raw from '../artifacts.json' with { type: 'json' };
 
 export const manifest = loadManifest(raw, '@montflow/traits');
 

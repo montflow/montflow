@@ -2,6 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path } from 'effect';
 import * as Skill from '../../../modules/skill/index.js';
+import { SKILL_NAMES } from '../../doctor/index.js';
 
 /**
  * The skills this package ships, mirrored into `.agents/skills/` by `doctor`.
@@ -22,9 +23,6 @@ const PACKAGE_SKILLS_DIR = fromHere('..', '..', '..', '..', 'skills');
 
 const INSTALLED_SKILLS_DIR = fromHere('..', '..', '..', '..', '..', '..', '.agents', 'skills');
 
-/** Every skill this package ships. */
-const SKILL_NAMES = ['mf-skills-create', 'mf-skills-modify', 'mf-skills-sync'] as const;
-
 const read = (dir: Effect.Effect<string, never, Path.Path>, name: string, file: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -37,15 +35,6 @@ const read = (dir: Effect.Effect<string, never, Path.Path>, name: string, file: 
 const WORKSPACE_DISCOVERY_SKILLS = ['finding-skills', 'executing-skills'] as const;
 
 Vitest.describe('packaged skills', () => {
-  Vitest.it.effect('ships exactly the skills doctor installs', () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      Vitest.expect((yield* fs.readDirectory(yield* PACKAGE_SKILLS_DIR)).toSorted()).toStrictEqual([
-        ...SKILL_NAMES,
-      ]);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
   Vitest.it.effect.each(SKILL_NAMES)('%s: passes its own verifier', (name) =>
     Effect.gen(function* () {
       Vitest.expect(

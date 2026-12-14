@@ -1,7 +1,7 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path } from 'effect';
-import { hashArtifact } from '../index.js';
+import { hashArtifact, hashFileBytes, hashTreeBytes } from '../index.js';
 
 const TestLive = NodeServices.layer;
 
@@ -81,6 +81,23 @@ Vitest.describe('hashArtifact', () => {
       ]);
 
       Vitest.expect(littered).toBe(base);
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('gives the hash of the same files read from disk or held in memory', () =>
+    Effect.gen(function* () {
+      const encoder = new TextEncoder();
+      const files: ReadonlyArray<readonly [string, string]> = [...SKILL, ['.DS_Store', 'finder']];
+      const onDisk = yield* treeHash(files);
+
+      const inMemory = yield* hashTreeBytes(
+        Object.fromEntries(files.map(([name, text]) => [name, encoder.encode(text)])),
+      );
+
+      Vitest.expect(inMemory).toBe(onDisk);
+      Vitest.expect(yield* hashFileBytes(encoder.encode('abc'))).toBe(
+        'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      );
     }).pipe(Effect.scoped, Effect.provide(TestLive)),
   );
 });

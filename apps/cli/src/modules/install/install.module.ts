@@ -17,7 +17,6 @@ import {
   type Config,
   LOCK_FILE,
   type Lock,
-  type LockEntry,
   hashArtifact,
   readConfig,
   readLock,
@@ -28,13 +27,14 @@ import {
   EXTENSION_STORE,
   FILE_EXTENSION,
   INSTALL_ROOT,
-  PAYLOAD_FORMS,
-  PAYLOAD_KINDS,
+  ARTIFACT_FORMS,
+  ARTIFACT_KINDS,
   REQUIRED_TREE_FILE,
+  expectedTarget,
   type LoadedManifest,
-  type PayloadEntry,
-  type PayloadKind,
-  type PayloadManifest,
+  type ArtifactEntry,
+  type ArtifactKind,
+  type ArtifactManifest,
 } from '../manifest/index.js';
 import type { EmbeddedPayload, PayloadFiles } from '../embed/index.js';
 import cliPackage from '../../../package.json' with { type: 'json' };
@@ -49,7 +49,8 @@ import cliPackage from '../../../package.json' with { type: 'json' };
  *
  * `lock.json` records what doctor installed and its hash, which is how doctor
  * tells its own unedited copy from a local edit, a payload the package dropped,
- * and a user's artifact it must never touch.
+ * and a user's artifact it must never touch. The manifest's `retired`
+ * tombstones do the same for a dropped copy the lock does not name.
  */
 
 /** The montflow release this build belongs to: one version for the fixed group. */
@@ -146,7 +147,7 @@ export type PayloadStatusValue = CheckStatus | RepairStatus;
 /** Outcome for one manifest entry, orphan, or user artifact. */
 export interface PayloadInstall {
   /** Artifact kind; always set by the engine. */
-  readonly kind?: PayloadKind;
+  readonly kind?: ArtifactKind;
   readonly name: string;
   readonly status: PayloadStatusValue;
   /** Whose copy it is, measured against the lock; always set by the engine. */
@@ -226,13 +227,13 @@ export interface DoctorOptions {
   /** What the report calls the payload set. */
   readonly subject?: string | undefined;
   /** Optional per-package validation of packaged file bytes (prompts). */
-  readonly validate?: ((entry: PayloadEntry, text: string) => string | undefined) | undefined;
+  readonly validate?: ((entry: ArtifactEntry, text: string) => string | undefined) | undefined;
   /** Decide whether to install an entry assigned to an artifact pack. */
   readonly packEnabled?: (config: Config, pack: string) => boolean;
   /**
    * Lock entries of any owner to treat as orphans, e.g. the standalone skills
    * the config deselects. Doctor only ever retires its own package's entries
-   * otherwise.
+   * and tombstones otherwise.
    */
   readonly retire?:
     | ((
@@ -323,14 +324,14 @@ export const resolvePayload = (
   fs: FileSystem.FileSystem,
   path: Path.Path,
   packageRoot: string,
-  entry: PayloadEntry,
+  entry: ArtifactEntry,
   embedded: EmbeddedPayload,
 ): Effect.Effect<ResolvedPayload | undefined> =>
   Effect.gen(function* () {
     const source = path.join(packageRoot, entry.source);
 
     const fromDisk =
-      PAYLOAD_FORMS[entry.kind] === 'tree'
+      ARTIFACT_FORMS[entry.kind] === 'tree'
         ? yield* readTreeFromPackage(fs, path, source, REQUIRED_TREE_FILE[entry.kind])
         : yield* readIfPresent(fs, source).pipe(
             Effect.map((text) => {
@@ -612,7 +613,7 @@ const writeAtomically = (
 
 /** Outcome fields every branch shares. */
 interface InstallIdentity {
-  readonly kind: PayloadKind;
+  readonly kind: ArtifactKind;
   readonly name: string;
   readonly source: string;
   readonly target: string;
@@ -629,7 +630,7 @@ const blocked = (identity: InstallIdentity, failure: DoctorError): PayloadInstal
 
 /** A payload being filled in, so absent optional fields stay absent. */
 interface MutablePayloadInstall {
-  kind: PayloadKind;
+  kind: ArtifactKind;
   name: string;
   status: PayloadStatusValue;
   state: ArtifactState;
@@ -841,7 +842,7 @@ const observeFile = (
   fs: FileSystem.FileSystem,
   path: Path.Path,
   target: string,
-  entry: PayloadEntry,
+  entry: ArtifactEntry,
   packaged: ResolvedPayload,
   validate: DoctorOptions['validate'],
 ): Effect.Effect<Observed> =>
@@ -913,19 +914,17 @@ const observeFile = (
     );
   });
 
-/** True unless the installed copy still hashes to what doctor last recorded. */
+/** True unless the installed copy hashes to one of the hashes montflow recorded for it. */
 const isEdited = (
   root: string,
   target: string,
-  kind: PayloadKind,
-  recorded: LockEntry | undefined,
+  kind: ArtifactKind,
+  recordedHashes: ReadonlyArray<string>,
 ): Effect.Effect<boolean, never, DoctorServices> =>
-  recorded === undefined
-    ? Effect.succeed(true)
-    : hashArtifact(root, target, PAYLOAD_FORMS[kind]).pipe(
-        Effect.map((hash) => hash !== recorded.hash),
-        Effect.orElseSucceed(() => true),
-      );
+  hashArtifact(root, target, ARTIFACT_FORMS[kind]).pipe(
+    Effect.map((hash) => !recordedHashes.includes(hash)),
+    Effect.orElseSucceed(() => true),
+  );
 
 /** What every entry of one run is judged against. */
 interface EntryRun {
@@ -956,7 +955,7 @@ interface EntryOutcome {
  */
 const doctorEntry = (
   root: string,
-  entry: PayloadEntry,
+  entry: ArtifactEntry,
   packaged: ResolvedPayload,
   run: EntryRun,
 ): Effect.Effect<EntryOutcome, never, DoctorServices> =>
@@ -966,15 +965,22 @@ const doctorEntry = (
     const target = path.join(root, entry.target);
 
     const observed =
-      PAYLOAD_FORMS[entry.kind] === 'tree'
+      ARTIFACT_FORMS[entry.kind] === 'tree'
         ? yield* observeTree(fs, path, target, packaged)
         : yield* observeFile(fs, path, target, entry, packaged, run.validate);
 
     const differs = Observed.$is('Differs')(observed);
 
+    const recorded = run.lock?.artifacts[entry.target];
+
     const edited =
       differs &&
-      (yield* isEdited(root, entry.target, entry.kind, run.lock?.artifacts[entry.target]));
+      (yield* isEdited(
+        root,
+        entry.target,
+        entry.kind,
+        recorded === undefined ? [] : [recorded.hash],
+      ));
 
     const kept = differs && entry.kind === 'skill' && run.eject.includes(entry.name);
     const healthy = run.check ? 'ok' : 'present';
@@ -1037,7 +1043,7 @@ const doctorEntry = (
   });
 
 /** The name a store path carries: its basename, minus a file kind's extension. */
-const artifactName = (kind: PayloadKind, key: string): string => {
+const artifactName = (kind: ArtifactKind, key: string): string => {
   const base = key.split('/').at(-1) ?? key;
   const extension = FILE_EXTENSION[kind];
 
@@ -1046,7 +1052,92 @@ const artifactName = (kind: PayloadKind, key: string): string => {
     : base;
 };
 
-/** A lock entry nothing wants any more, as found on disk. */
+/**
+ * A copy doctor may retire: a lock entry nothing wants any more, or a
+ * tombstoned artifact the lock does not name (a copy installed before the
+ * lock, or a lock that was lost or rewritten).
+ */
+interface OrphanCandidate {
+  /** The artifact's repo-relative path, which is its lock key. */
+  readonly key: string;
+  readonly kind: ArtifactKind;
+  /** Hashes that prove a copy is montflow's unedited bytes: the lock's, the tombstone's, or both. */
+  readonly recordedHashes: ReadonlyArray<string>;
+  /** Why nothing wants it, shown in the report. */
+  readonly reason: string;
+  /** Where the evidence came from, shown in the report. */
+  readonly source: string;
+  /** True when the lock names it, so retiring it drops the lock entry. */
+  readonly inLock: boolean;
+}
+
+/**
+ * Every copy this run may retire: the lock entries the caller retires or this
+ * package no longer wants, then each tombstone the lock does not name. A
+ * tombstone never claims a lock entry another package owns.
+ */
+const orphanCandidates = (
+  manifest: ArtifactManifest,
+  lock: Lock | undefined,
+  wanted: ReadonlySet<string>,
+  callerReasons: ReadonlyMap<string, string>,
+  manifestSource: string,
+): ReadonlyArray<OrphanCandidate> => {
+  const shipped = new Set(manifest.artifacts.map((entry) => entry.target));
+  const recorded = lock?.artifacts ?? {};
+
+  const tombstones = new Map(
+    manifest.retired.map((entry) => [
+      expectedTarget(entry.kind, entry.name),
+      { ...entry, reason: `retired by ${manifest.package} in ${entry.since}` },
+    ]),
+  );
+
+  const fromLock = Object.entries(recorded).flatMap(([key, entry]): Array<OrphanCandidate> => {
+    const own = entry.package === manifest.package;
+    const tombstone = own ? tombstones.get(key) : undefined;
+
+    const reason =
+      callerReasons.get(key) ??
+      (own && !wanted.has(key)
+        ? shipped.has(key)
+          ? 'pack disabled in config.json'
+          : (tombstone?.reason ?? `no longer shipped by ${manifest.package}`)
+        : undefined);
+
+    if (reason === undefined) return [];
+
+    return [
+      {
+        key,
+        kind: entry.kind,
+        recordedHashes: tombstone === undefined ? [entry.hash] : [entry.hash, tombstone.hash],
+        reason,
+        source: LOCK_FILE,
+        inLock: true,
+      },
+    ];
+  });
+
+  const unlocked = [...tombstones].flatMap(([key, tombstone]): Array<OrphanCandidate> =>
+    recorded[key] !== undefined
+      ? []
+      : [
+          {
+            key,
+            kind: tombstone.kind,
+            recordedHashes: [tombstone.hash],
+            reason: tombstone.reason,
+            source: manifestSource,
+            inLock: false,
+          },
+        ],
+  );
+
+  return [...fromLock, ...unlocked];
+};
+
+/** An orphan candidate as found on disk. */
 type Orphan = Data.TaggedEnum<{ Gone: {}; Unedited: {}; Edited: {} }>;
 
 const Orphan = Data.taggedEnum<Orphan>();
@@ -1059,30 +1150,31 @@ interface OrphanOutcome {
 }
 
 /**
- * Report or remove one lock entry nothing wants any more.
+ * Report or remove one copy nothing wants any more. Unedited means the copy
+ * hashes to one of the candidate's recorded hashes.
  *
- * | on disk  | check              | repair                         |
- * | -------- | ------------------ | ------------------------------ |
- * | gone     | stale              | drop the lock entry            |
- * | unedited | stale              | delete it, drop the lock entry |
- * | edited   | ok, with a warning | keep it and its lock entry     |
+ * | on disk           | check              | repair                         |
+ * | ----------------- | ------------------ | ------------------------------ |
+ * | gone, in lock     | stale              | drop the lock entry            |
+ * | gone, not in lock | no row             | no row                         |
+ * | unedited          | stale              | delete it, drop the lock entry |
+ * | edited            | ok, with a warning | keep it and any lock entry     |
  */
 const retireEntry = (
   root: string,
-  key: string,
-  recorded: LockEntry,
-  reason: string,
+  candidate: OrphanCandidate,
   check: boolean,
-): Effect.Effect<OrphanOutcome, never, DoctorServices> =>
+): Effect.Effect<OrphanOutcome | undefined, never, DoctorServices> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    const { key, kind, reason } = candidate;
     const target = path.join(root, key);
 
     const identity: InstallIdentity = {
-      kind: recorded.kind,
-      name: artifactName(recorded.kind, key),
-      source: LOCK_FILE,
+      kind,
+      name: artifactName(kind, key),
+      source: candidate.source,
       target,
       state: 'orphan',
     };
@@ -1091,7 +1183,7 @@ const retireEntry = (
 
     const orphan = !present
       ? Orphan.Gone()
-      : (yield* isEdited(root, key, recorded.kind, recorded))
+      : (yield* isEdited(root, key, kind, candidate.recordedHashes))
         ? Orphan.Edited()
         : Orphan.Unedited();
 
@@ -1104,9 +1196,11 @@ const retireEntry = (
     return yield* Orphan.$match(orphan, {
       Gone: () =>
         Effect.succeed(
-          check
-            ? outcome(settled(identity, 'stale', `${reason}; already deleted`), false)
-            : outcome(settled(identity, 'removed', `${reason}; dropped its lock entry`), true),
+          !candidate.inLock
+            ? undefined
+            : check
+              ? outcome(settled(identity, 'stale', `${reason}; already deleted`), false)
+              : outcome(settled(identity, 'removed', `${reason}; dropped its lock entry`), true),
         ),
       Edited: () =>
         Effect.succeed(
@@ -1114,7 +1208,7 @@ const retireEntry = (
             settled(
               identity,
               check ? 'ok' : 'present',
-              `${reason}, but edited locally: kept. Delete it to stop this warning`,
+              `${reason}, but edited locally: kept. Move it to your own artifact or delete it`,
             ),
             false,
           ),
@@ -1125,7 +1219,9 @@ const retireEntry = (
               outcome(settled(identity, 'stale', `${reason}; doctor deletes it`), false),
             )
           : fs.remove(target, { recursive: true }).pipe(
-              Effect.as(outcome(settled(identity, 'removed', `deleted: ${reason}`), true)),
+              Effect.as(
+                outcome(settled(identity, 'removed', `deleted: ${reason}`), candidate.inLock),
+              ),
               Effect.catch((cause) =>
                 Effect.succeed(
                   outcome(
@@ -1150,11 +1246,12 @@ const retireEntry = (
 
 /**
  * Entries of the package's stores that neither the lock nor the manifest
- * names. A store's extension directory is the repo's, never an entry.
+ * names, as a shipped or a retired artifact. A store's extension directory is
+ * the repo's, never an entry.
  */
 const userArtifacts = (
   root: string,
-  manifest: PayloadManifest,
+  manifest: ArtifactManifest,
   lock: Lock | undefined,
   check: boolean,
 ): Effect.Effect<ReadonlyArray<PayloadInstall>, never, FileSystem.FileSystem | Path.Path> =>
@@ -1163,11 +1260,12 @@ const userArtifacts = (
     const path = yield* Path.Path;
 
     const owned = new Set([
-      ...manifest.payloads.map((entry) => entry.target),
+      ...manifest.artifacts.map((entry) => entry.target),
+      ...manifest.retired.map((entry) => expectedTarget(entry.kind, entry.name)),
       ...Object.keys(lock?.artifacts ?? {}),
     ]);
 
-    const kinds = [...new Set(manifest.payloads.map((entry) => entry.kind))];
+    const kinds = [...new Set(manifest.artifacts.map((entry) => entry.kind))];
 
     const found = yield* Effect.forEach(kinds, (kind) =>
       fs.readDirectory(path.join(root, INSTALL_ROOT[kind])).pipe(
@@ -1207,14 +1305,14 @@ const recordLock = (
   root: string,
   lock: Lock | undefined,
   owner: string,
-  recorded: ReadonlyArray<PayloadEntry>,
+  recorded: ReadonlyArray<ArtifactEntry>,
   dropped: ReadonlySet<string>,
 ): Effect.Effect<DoctorError | undefined, never, DoctorServices> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
 
     const hashed = yield* Effect.forEach(recorded, (entry) =>
-      hashArtifact(root, entry.target, PAYLOAD_FORMS[entry.kind]).pipe(
+      hashArtifact(root, entry.target, ARTIFACT_FORMS[entry.kind]).pipe(
         Effect.map((hash) => [[entry.target, { kind: entry.kind, package: owner, hash }] as const]),
         Effect.orElseSucceed(() => []),
       ),
@@ -1328,7 +1426,7 @@ export const payloadLine = (payload: PayloadInstall): string => {
 
 /** One line per store listing the user artifacts doctor leaves alone. */
 const userLines = (user: ReadonlyArray<PayloadInstall>): ReadonlyArray<string> =>
-  PAYLOAD_KINDS.flatMap((kind) => {
+  ARTIFACT_KINDS.flatMap((kind) => {
     const names = user.flatMap((payload) => (payload.kind === kind ? [payload.name] : []));
 
     return names.length === 0
@@ -1387,9 +1485,9 @@ export const payloadDoctorMessage = (
 
 /**
  * Check every manifest entry under `root` against the lock, repairing unless
- * `check` is set, then retire this package's orphans and report the user's
- * artifacts. One blocked payload never aborts the rest of the run, and repair
- * writes the lock once, at the end.
+ * `check` is set, then retire this package's orphans and retired copies and
+ * report the user's artifacts. One blocked payload never aborts the rest of
+ * the run, and repair writes the lock once, at the end.
  * @param root - workspace root that owns the install directories
  * @param loaded - the package's validated manifest
  * @param options - mode, package root, caller name, and optional validator
@@ -1407,6 +1505,7 @@ export const runPayloadDoctor = (
     const invocation = options.invocation ?? 'doctor';
     const subject = options.subject ?? 'payloads';
     const packageName = loaded.ok ? loaded.manifest.package : '@montflow/package';
+    const manifestPath = path.join(options.packageRoot, 'artifacts.json');
 
     const blockedRun = (
       failure: Pick<PayloadDoctorResult, 'manifestFailure' | 'configFailure'>,
@@ -1434,7 +1533,7 @@ export const runPayloadDoctor = (
       return blockedRun({
         manifestFailure: doctorError({
           code: 'doctor.manifest-missing',
-          path: path.join(options.packageRoot, 'payload.json'),
+          path: manifestPath,
           operation: 'loadManifest',
           problem: `payload manifest is not usable: ${loaded.problem}`,
           fix: `Reinstall ${packageName}, then run \`${invocation}\`.`,
@@ -1460,7 +1559,7 @@ export const runPayloadDoctor = (
     const [config, lock] = read.success;
     const manifest = loaded.manifest;
 
-    const selected = manifest.payloads.filter(
+    const selected = manifest.artifacts.filter(
       ({ pack }) => pack === undefined || options.packEnabled?.(config, pack) === true,
     );
 
@@ -1507,25 +1606,19 @@ export const runPayloadDoctor = (
       }),
     );
 
-    const shipped = new Set(manifest.payloads.map((entry) => entry.target));
-    const wanted = new Set(selected.map((entry) => entry.target));
     const retired = options.retire === undefined ? [] : yield* options.retire({ config, lock });
-    const retiredReasons = new Map(retired.map((artifact) => [artifact.path, artifact.reason]));
 
-    const orphans = yield* Effect.forEach(
-      Object.entries(lock?.artifacts ?? {}).flatMap(([key, recorded]) => {
-        const reason =
-          retiredReasons.get(key) ??
-          (recorded.package === manifest.package && !wanted.has(key)
-            ? shipped.has(key)
-              ? 'pack disabled in config.json'
-              : `no longer shipped by ${manifest.package}`
-            : undefined);
-
-        return reason === undefined ? [] : [{ key, recorded, reason }];
-      }),
-      ({ key, recorded, reason }) => retireEntry(root, key, recorded, reason, check),
+    const candidates = orphanCandidates(
+      manifest,
+      lock,
+      new Set(selected.map((entry) => entry.target)),
+      new Map(retired.map((artifact) => [artifact.path, artifact.reason])),
+      manifestPath,
     );
+
+    const orphans = (yield* Effect.forEach(candidates, (candidate) =>
+      retireEntry(root, candidate, check),
+    )).filter((orphan) => orphan !== undefined);
 
     const configFailure = check
       ? undefined

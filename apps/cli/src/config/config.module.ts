@@ -1,6 +1,11 @@
 import { Crypto, Data, Effect, FileSystem, Path, Schema, Struct } from 'effect';
 import type { PlatformError } from 'effect/PlatformError';
-import { PAYLOAD_KINDS, isSafeRelativePath, type PayloadForm } from '../modules/manifest/index.js';
+import {
+  ARTIFACT_KINDS,
+  HASH_PATTERN,
+  isSafeRelativePath,
+  type ArtifactForm,
+} from '../modules/manifest/index.js';
 import { DOMAINS, type DomainId, resolveDomain } from '../registry/domains.ts';
 
 /**
@@ -225,12 +230,12 @@ const ArtifactPath = Schema.String.check(
 );
 
 export const LockEntry = Schema.Struct({
-  kind: Schema.Literals(PAYLOAD_KINDS),
+  kind: Schema.Literals(ARTIFACT_KINDS),
   /** The owning package, or `montflow` for a standalone skill. */
   package: Schema.String.check(
     Schema.isPattern(/^(?:montflow|@montflow\/[a-z0-9]+(?:-[a-z0-9]+)*)$/u),
   ),
-  hash: Schema.String.check(Schema.isPattern(/^sha256-[0-9a-f]{64}$/u)),
+  hash: Schema.String.check(Schema.isPattern(HASH_PATTERN)),
 });
 
 export type LockEntry = typeof LockEntry.Type;
@@ -425,10 +430,44 @@ const hex = (bytes: Uint8Array): string =>
  */
 const OS_JUNK_FILES: ReadonlySet<string> = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
 
+/** A tree artifact's files, keyed by `/`-separated path relative to the tree root. */
+export type ArtifactBytes = Readonly<Record<string, Uint8Array>>;
+
 /**
- * Content hash of an installed artifact, as the lock records it. A file hashes
- * its bytes; a tree hashes `<relpath>\0<bytes>\0` for every file but OS junk,
- * sorted by path.
+ * Content hash of a file artifact: the sha256 of its bytes.
+ * @param bytes - the file's bytes
+ * @returns `sha256-<hex>`
+ */
+export const hashFileBytes = (
+  bytes: Uint8Array,
+): Effect.Effect<string, PlatformError, Crypto.Crypto> =>
+  Effect.gen(function* () {
+    const crypto = yield* Crypto.Crypto;
+
+    return `sha256-${hex(yield* crypto.digest('SHA-256', bytes))}`;
+  });
+
+/**
+ * Content hash of a tree artifact: `<relpath>\0<bytes>\0` for every file but
+ * OS junk, sorted by path.
+ * @param files - the tree's files
+ * @returns `sha256-<hex>`
+ */
+export const hashTreeBytes = (
+  files: ArtifactBytes,
+): Effect.Effect<string, PlatformError, Crypto.Crypto> => {
+  const encoder = new TextEncoder();
+
+  const chunks = Object.entries(files)
+    .filter(([file]) => !OS_JUNK_FILES.has(file.split('/').at(-1) ?? file))
+    .toSorted(([left], [right]) => byCodePoint(left, right))
+    .flatMap(([file, bytes]) => [encoder.encode(`${file}\0`), bytes, encoder.encode('\0')]);
+
+  return hashFileBytes(Uint8Array.from(chunks.flatMap((chunk) => Array.from(chunk))));
+};
+
+/**
+ * Content hash of an installed artifact, as the lock records it.
  * @param root - the repo root
  * @param target - the artifact's repo-relative path
  * @param form - whether the artifact is a file or a tree
@@ -437,38 +476,26 @@ const OS_JUNK_FILES: ReadonlySet<string> = new Set(['.DS_Store', 'Thumbs.db', 'd
 export const hashArtifact = (
   root: string,
   target: string,
-  form: PayloadForm,
+  form: ArtifactForm,
 ): Effect.Effect<string, PlatformError, FileServices | Crypto.Crypto> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const crypto = yield* Crypto.Crypto;
     const location = path.join(root, target);
 
-    const digest = (bytes: Uint8Array) =>
-      crypto.digest('SHA-256', bytes).pipe(Effect.map((hash) => `sha256-${hex(hash)}`));
+    if (form === 'file') return yield* hashFileBytes(yield* fs.readFile(location));
 
-    if (form === 'file') return yield* digest(yield* fs.readFile(location));
-
-    const encoder = new TextEncoder();
-    const chunks: Array<Uint8Array> = [];
     const entries = yield* fs.readDirectory(location, { recursive: true });
 
-    const files = yield* Effect.filter(
-      entries.filter((entry) => !OS_JUNK_FILES.has(path.basename(entry))),
-      (entry) =>
-        fs.stat(path.join(location, entry)).pipe(Effect.map((info) => info.type === 'File')),
+    const files = yield* Effect.filter(entries, (entry) =>
+      fs.stat(path.join(location, entry)).pipe(Effect.map((info) => info.type === 'File')),
     );
 
-    const sorted = files.map((file) => file.split(path.sep).join('/')).toSorted(byCodePoint);
+    const bytes: Record<string, Uint8Array> = {};
 
-    for (const file of sorted) {
-      chunks.push(
-        encoder.encode(`${file}\0`),
-        yield* fs.readFile(path.join(location, file)),
-        encoder.encode('\0'),
-      );
+    for (const file of files) {
+      bytes[file.split(path.sep).join('/')] = yield* fs.readFile(path.join(location, file));
     }
 
-    return yield* digest(Uint8Array.from(chunks.flatMap((chunk) => Array.from(chunk))));
+    return yield* hashTreeBytes(bytes);
   });

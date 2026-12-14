@@ -5,7 +5,8 @@ import { type Lock, LOCK_FILE, hashArtifact, readLock, writeLock } from '../../.
 import {
   type DoctorOptions,
   type EmbeddedPayload,
-  type PayloadEntry,
+  type ArtifactEntry,
+  type RetiredEntry,
   MONTFLOW_VERSION,
   runPayloadDoctor,
 } from '../../index.js';
@@ -21,14 +22,14 @@ const EMPTY: EmbeddedPayload = { skill: {}, profile: {}, prompt: {}, principle: 
 
 const OWNER = '@montflow/fixture';
 
-const SKILL: PayloadEntry = {
+const SKILL: ArtifactEntry = {
   kind: 'skill',
   name: 'demo-skill',
   source: 'skills/demo-skill',
   target: '.agents/skills/demo-skill',
 };
 
-const PROFILE: PayloadEntry = {
+const PROFILE: ArtifactEntry = {
   kind: 'profile',
   name: 'demo-profile',
   source: 'profiles/demo-profile',
@@ -78,14 +79,41 @@ const fixture = Effect.gen(function* () {
 const doctor = (
   root: string,
   pkg: string,
-  payloads: ReadonlyArray<PayloadEntry>,
-  options: Partial<Pick<DoctorOptions, 'check' | 'retire'>> = {},
-) =>
-  runPayloadDoctor(
+  artifacts: ReadonlyArray<ArtifactEntry>,
+  options: Partial<Pick<DoctorOptions, 'check' | 'retire'>> & {
+    readonly retired?: ReadonlyArray<RetiredEntry>;
+  } = {},
+) => {
+  const { retired = [], ...rest } = options;
+
+  return runPayloadDoctor(
     root,
-    { ok: true, manifest: { schema: 1, package: OWNER, payloads } },
-    { packageRoot: pkg, embedded: EMPTY, invocation: 'mf fixture doctor', ...options },
+    { ok: true, manifest: { schema: 2, package: OWNER, artifacts, retired } },
+    { packageRoot: pkg, embedded: EMPTY, invocation: 'mf fixture doctor', ...rest },
   );
+};
+
+const OLD_TARGET = '.agents/@montflow/principles/old-rule';
+
+const OLD_FILE = `${OLD_TARGET}/PRINCIPLE.md`;
+
+/** The bytes the last release that shipped `old-rule` installed. */
+const OLD_TEXT = '# old rule\n';
+
+/** A tombstone for `old-rule`, hashed from the bytes its last release installed. */
+const tombstone = (root: string) =>
+  Effect.gen(function* () {
+    yield* writeAt(root, 'released/old-rule/PRINCIPLE.md', OLD_TEXT);
+
+    const retired: RetiredEntry = {
+      kind: 'principle',
+      name: 'old-rule',
+      since: '1.1.0',
+      hash: yield* hashArtifact(root, 'released/old-rule', 'tree'),
+    };
+
+    return retired;
+  });
 
 /** A caller that retires one standalone skill, as `mf skills doctor` does. */
 const retireSynced = () =>
@@ -299,7 +327,7 @@ Vitest.describe('runPayloadDoctor on the lock', () => {
       const { root, pkg } = yield* fixture;
       yield* writeAt(pkg, 'principles/demo/PRINCIPLE.md', '# demo principle\n');
 
-      const principle: PayloadEntry = {
+      const principle: ArtifactEntry = {
         kind: 'principle',
         name: 'demo',
         source: 'principles/demo',
@@ -374,6 +402,147 @@ Vitest.describe('runPayloadDoctor on the lock', () => {
       Vitest.expect(repaired.skills[1]).toMatchObject({ name: 'synced', status: 'removed' });
       Vitest.expect(yield* existsAt(root, '.agents/skills/synced')).toBe(false);
       Vitest.expect((yield* lockOf(root)).artifacts['.agents/skills/synced']).toBeUndefined();
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect(
+    'deletes an unedited retired copy the lock does not name, then reports none',
+    () =>
+      Effect.gen(function* () {
+        const { root, pkg } = yield* fixture;
+        const retired = [yield* tombstone(root)];
+        yield* writeAt(root, OLD_FILE, OLD_TEXT);
+
+        const repaired = yield* doctor(root, pkg, [SKILL], { retired });
+        Vitest.expect(repaired.healthy).toBe(true);
+        Vitest.expect(repaired.principles).toMatchObject([
+          { name: 'old-rule', state: 'orphan', status: 'removed' },
+        ]);
+        Vitest.expect(repaired.principles[0]?.detail).toContain(
+          'retired by @montflow/fixture in 1.1.0',
+        );
+        Vitest.expect(yield* existsAt(root, OLD_TARGET)).toBe(false);
+        Vitest.expect((yield* lockOf(root)).artifacts[OLD_TARGET]).toBeUndefined();
+
+        const again = yield* doctor(root, pkg, [SKILL], { retired });
+        Vitest.expect(again.status).toBe('present');
+        Vitest.expect(again.payloads.map((payload) => payload.name)).toStrictEqual(['demo-skill']);
+      }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect(
+    'keeps an edited retired copy with a warning naming its release and next step',
+    () =>
+      Effect.gen(function* () {
+        const { root, pkg } = yield* fixture;
+        const retired = [yield* tombstone(root)];
+        yield* writeAt(root, OLD_FILE, '# my rule now\n');
+
+        const repaired = yield* doctor(root, pkg, [SKILL], { retired });
+        Vitest.expect(repaired.healthy).toBe(true);
+        Vitest.expect(repaired.principles).toMatchObject([
+          { name: 'old-rule', state: 'orphan', status: 'present' },
+        ]);
+        Vitest.expect(repaired.principles[0]?.detail).toContain('in 1.1.0');
+        Vitest.expect(repaired.principles[0]?.detail).toContain(
+          'Move it to your own artifact or delete it',
+        );
+        Vitest.expect(repaired.message).toContain('! old-rule (orphan)');
+        Vitest.expect(yield* readAt(root, OLD_FILE)).toBe('# my rule now\n');
+        Vitest.expect((yield* lockOf(root)).artifacts[OLD_TARGET]).toBeUndefined();
+
+        const checked = yield* doctor(root, pkg, [SKILL], { retired, check: true });
+        Vitest.expect(checked.healthy).toBe(true);
+        Vitest.expect(checked.principles).toMatchObject([{ name: 'old-rule', status: 'ok' }]);
+      }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('check reports an unedited retired copy as stale and deletes nothing', () =>
+    Effect.gen(function* () {
+      const { root, pkg } = yield* fixture;
+      const retired = [yield* tombstone(root)];
+      yield* writeAt(root, OLD_FILE, OLD_TEXT);
+
+      const checked = yield* doctor(root, pkg, [SKILL], { retired, check: true });
+      Vitest.expect(checked.healthy).toBe(false);
+      Vitest.expect(checked.principles).toMatchObject([
+        { name: 'old-rule', state: 'orphan', status: 'stale' },
+      ]);
+      Vitest.expect(checked.message).toContain('Run: mf fixture doctor');
+      Vitest.expect(yield* readAt(root, OLD_FILE)).toBe(OLD_TEXT);
+      Vitest.expect(yield* existsAt(root, LOCK_FILE)).toBe(false);
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect(
+    'retires a lock-recorded retired copy, names the retirement, and drops its entry',
+    () =>
+      Effect.gen(function* () {
+        const { root, pkg } = yield* fixture;
+        const retired = [yield* tombstone(root)];
+        yield* writeAt(root, OLD_FILE, OLD_TEXT);
+
+        yield* writeLock(root, {
+          montflow: MONTFLOW_VERSION,
+          artifacts: {
+            [OLD_TARGET]: {
+              kind: 'principle',
+              package: OWNER,
+              hash: yield* hashArtifact(root, OLD_TARGET, 'tree'),
+            },
+          },
+        });
+
+        const repaired = yield* doctor(root, pkg, [SKILL], { retired });
+        Vitest.expect(repaired.principles).toMatchObject([
+          { name: 'old-rule', state: 'orphan', status: 'removed' },
+        ]);
+        Vitest.expect(repaired.principles[0]?.detail).toContain(
+          'retired by @montflow/fixture in 1.1.0',
+        );
+        Vitest.expect(yield* existsAt(root, OLD_TARGET)).toBe(false);
+        Vitest.expect((yield* lockOf(root)).artifacts[OLD_TARGET]).toBeUndefined();
+      }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('reports no row for a retired artifact that is not on disk', () =>
+    Effect.gen(function* () {
+      const { root, pkg } = yield* fixture;
+      const retired = [yield* tombstone(root)];
+
+      const checked = yield* doctor(root, pkg, [SKILL], { retired, check: true });
+      Vitest.expect(checked.payloads.map((payload) => payload.name)).toStrictEqual(['demo-skill']);
+
+      const repaired = yield* doctor(root, pkg, [SKILL], { retired });
+      Vitest.expect(repaired.payloads.map((payload) => payload.name)).toStrictEqual(['demo-skill']);
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('never lists a retired copy as user', () =>
+    Effect.gen(function* () {
+      const { root, pkg } = yield* fixture;
+      const retired = [yield* tombstone(root)];
+      yield* writeAt(pkg, 'principles/demo/PRINCIPLE.md', '# demo principle\n');
+
+      const principle: ArtifactEntry = {
+        kind: 'principle',
+        name: 'demo',
+        source: 'principles/demo',
+        target: '.agents/@montflow/principles/demo',
+      };
+
+      yield* writeAt(root, OLD_FILE, '# my rule now\n');
+      yield* writeAt(root, '.agents/@montflow/principles/house-rule/PRINCIPLE.md', '# ours\n');
+
+      const checked = yield* doctor(root, pkg, [principle], { retired, check: true });
+      Vitest.expect(checked.user.map((payload) => payload.name)).toStrictEqual(['house-rule']);
+
+      const repaired = yield* doctor(root, pkg, [principle], { retired });
+      Vitest.expect(repaired.user.map((payload) => payload.name)).toStrictEqual(['house-rule']);
+      Vitest.expect(repaired.principles.map((payload) => payload.name)).toStrictEqual([
+        'demo',
+        'old-rule',
+      ]);
     }).pipe(Effect.scoped, Effect.provide(TestLive)),
   );
 

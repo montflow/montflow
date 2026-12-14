@@ -42,8 +42,9 @@ The unified CLI is `mf` (`@montflow/cli`; repo-local fallback: `bun run --cwd ap
 
 | CLI | Description |
 | --- | --- |
-| `mf` | Unified CLI entry point: `version` and `packages [list\|status\|install\|remove]` plus every domain command below. |
+| `mf` | Unified CLI entry point: `version`, `packages [list\|status\|install\|remove]`, and `update`, plus every domain command below. |
 | `mf packages` | Optional domain package management: `list`, `status`, `install`, and `remove`. |
+| `mf update` | Move every installed `@montflow/*` package to one version, then run each artifact domain's doctor with the newly installed `mf`: `--to <version>`, `--check` (plan only), and `--global`. |
 | `mf skills` | Skill store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf prompts` | Prompt store truth: `verify`, `doctor`, `list`, and `show`. |
 | `mf profiles` | Profile store truth: `verify`, `doctor`, `list`, and `show`. |
@@ -84,11 +85,36 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
 ## Shipped artifacts
 
 - Shipped artifacts are package payload declared in each package's
-  `payload.json` (`skill`, `profile`, `prompt`, `principle`, `playbook`). `mf <domain> doctor
+  `artifacts.json` (`skill`, `profile`, `prompt`, `principle`, `playbook`). `mf <domain> doctor
   --check` reports without writing; `mf <domain> doctor` repairs; `bun run mf-doctor`
   repairs every payload package. A manifest-owned file edited locally is
-  `stale` and repair overwrites it; an unlisted file in the same store is user
-  data and is never deleted.
+  `stale` and repair overwrites it; a file in the same store that neither
+  `artifacts` nor `retired` lists is user data and is never deleted.
+- Each `source` in `artifacts.json` is the kind's package directory plus the
+  name, such as `skills/<name>` or `traits/<name>.md`. `bun run
+  mf-manifests:check` fails on a missing or undeclared source, a retired
+  source still on disk, a source that package.json `files` leaves out, and a
+  stale `embedded-payload.generated.ts`.
+- Each `artifacts.json` also holds a `retired` list. It has one entry
+  (`kind`, `name`, `since`, `hash`) for each artifact that a past release
+  shipped and a later release dropped. To stop shipping an artifact:
+  1. Remove its entry from `artifacts`.
+  2. Run `bun run mf-release:check`. It fails and prints the `retired` entry
+     to add, with the hash of the copy that the last release shipped.
+  3. Paste that entry into `retired`.
+  4. Set `since` to the first release that does not ship the artifact. The
+     printed value is the next patch version.
+
+  `retired` only grows. Do not change or remove an entry that a release
+  shipped. To ship a retired artifact again, move it back to `artifacts` and
+  remove its `retired` entry.
+
+  Doctor also prunes installed copies of `retired` artifacts, including
+  copies that `lock.json` does not list. A copy is unedited when its hash
+  equals the entry's `hash` or its lock hash. Repair deletes an unedited copy,
+  and `--check` reports it as `stale`. Doctor keeps an edited copy and prints
+  a warning that names the `since` release. That warning does not fail
+  `--check`.
 - Playbooks and principles: change one through the extension store,
   `.agents/@montflow/playbooks/extensions/<name>/` or
   `.agents/@montflow/principles/extensions/<name>/`, never the shipped copy.
@@ -129,12 +155,15 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
   `mf-references:check`,
   `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`,
-  `mf-banners:check`.
-  They verify release metadata (CLI versions, fixed group, tags, changelogs)
+  `mf-manifests:check`, `mf-banners:check`.
+  `mf-manifests:check` holds each `artifacts.json` to its package's files,
+  its package.json `files`, and its committed embed. The others verify
+  release metadata (CLI versions, fixed group, tags, changelogs, and
+  `retired` entries against each package's last release tag)
   and this repo's own artifacts (`.agents/skills`, `.agents/@montflow/prompts`,
   `.agents/@montflow/profiles`, `.agents/@montflow/references`,
   `.agents/@montflow/principles`,
-  `.agents/@montflow/playbooks`) plus the `payload.json` manifest of every
+  `.agents/@montflow/playbooks`) plus the `artifacts.json` manifest of every
   package that ships one. Each artifact family runs its `doctor --check`
   (report-only) and fails on drift; `bun run mf-doctor` is the repair path for
   every payload package. `mf-banners:check` fails when a README banner
