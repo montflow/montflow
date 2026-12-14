@@ -631,6 +631,39 @@ Vitest.describe('mf playbooks create and modify through the CLI', () => {
     ),
   );
 
+  Vitest.it.effect('create keeps a quoted description valid YAML and refuses mixed quotes', () =>
+    withRoot('mf-playbooks-create-quotes-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+
+        const create = (description: string) =>
+          run([
+            'create',
+            'delta',
+            '--description',
+            description,
+            '--body',
+            '# Delta\n\n1. Do delta.',
+            '--dir',
+            root,
+          ]);
+
+        const mixed = yield* create(`The "team's" playbook.`);
+        Vitest.expect(mixed.status).toBe(1);
+        Vitest.expect(yield* exists(root, EXTENSIONS)).toBe(false);
+
+        const quoted = yield* create('The "delta" playbook.');
+        Vitest.expect(quoted.status).toBe(0);
+        Vitest.expect(yield* readExtension(root, 'delta')).toContain(
+          `description: 'The "delta" playbook.'\n`,
+        );
+
+        const listed = yield* run(['list', '--source', 'extension', '--json', '--dir', root]);
+        Vitest.expect(listed.stdout).toContain('"description":"The \\"delta\\" playbook."');
+      }),
+    ),
+  );
+
   Vitest.it.effect('modify keeps omitted fields, and a rerun leaves the file byte-identical', () =>
     withRoot('mf-playbooks-modify-', (root) =>
       Effect.gen(function* () {

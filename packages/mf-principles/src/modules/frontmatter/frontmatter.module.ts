@@ -107,7 +107,10 @@ const fieldLine = ([key, value]: readonly [string, FieldValue]): string => {
 
   if (value === '') return `${key}:`;
 
-  return key === 'description' ? `${key}: "${value}"` : `${key}: ${value}`;
+  if (key !== 'description') return `${key}: ${value}`;
+
+  // The parser strips one layer of quotes without unescaping, so pick the quote the value lacks.
+  return value.includes('"') ? `${key}: '${value}'` : `${key}: "${value}"`;
 };
 
 /**

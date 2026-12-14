@@ -380,6 +380,13 @@ const save = (
   mode: 'create' | 'modify',
 ) =>
   Effect.gen(function* () {
+    if (draft.description.includes('"') && draft.description.includes("'")) {
+      return yield* refuse(
+        `extension/${draft.name} not saved. description: Use either double or single quotes, not both.`,
+        `${INVOCATION} ${mode} --help`,
+      );
+    }
+
     const text = Playbook.render(draft);
 
     const candidate = [
