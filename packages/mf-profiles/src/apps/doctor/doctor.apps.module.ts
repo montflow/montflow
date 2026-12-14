@@ -16,8 +16,8 @@ import manifestJson from '../../../artifacts.json' with { type: 'json' };
  * command: check `<root>/.agents/@montflow/profiles/` against the profiles this
  * package ships, and repair what it can.
  *
- * Profiles the package does not ship are user data: doctor never reads,
- * rewrites, or deletes them.
+ * Profiles that neither the lock nor the manifest names, as shipped or
+ * retired, are user data: doctor never reads, rewrites, or deletes them.
  */
 
 /** The validated manifest this package ships. */

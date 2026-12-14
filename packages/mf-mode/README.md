@@ -261,8 +261,9 @@ name=attack-the-premise source=shipped
 `1`; a passing store exits `0`. A usage error exits `2`.
 
 A locally edited shipped file is `stale` and `doctor` overwrites it; a
-principle or playbook the package does not ship is user data and is never
-touched.
+principle or playbook that the package neither ships nor retires is user data
+and is never touched. `doctor` deletes an unedited copy of a retired one, and keeps
+an edited copy with a warning.
 
 ### Extensions
 

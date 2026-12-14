@@ -19,9 +19,10 @@ import manifestJson from '../../../artifacts.json' with { type: 'json' };
  * (`.agents/@montflow/principles/`), and the playbooks
  * (`.agents/@montflow/playbooks/`).
  *
- * Anything the package does not ship is user data: doctor never reads,
- * rewrites, or deletes it. The roles file is never touched, and neither is the
- * repo's principle and playbook extension stores.
+ * Anything that neither the lock nor the manifest names, as shipped or
+ * retired, is user data: doctor never reads, rewrites, or deletes it. The
+ * roles file is never touched, and neither is the repo's principle and
+ * playbook extension stores.
  */
 
 /** The validated manifest this package ships. */

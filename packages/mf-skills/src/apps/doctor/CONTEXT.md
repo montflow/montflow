@@ -35,6 +35,8 @@ author and modify skills. Inside OpenCode, the same command is `/mf-skills docto
   fixed it. Each record also carries the shared engine's `state`: `managed`,
   `edited`, or `orphan`. A skill in `.agents/skills/` that neither the lock
   nor the manifest names prints last as `state=user` and is never touched.
+  The manifest's `retired` list counts as naming it: the engine retires that
+  copy as an orphan even without a lock entry.
 - **Deselected standalone skills are retired.** A `lock.json` entry owned by
   `montflow` (written by `mf skills sync`) whose skill `skills.include` /
   `skills.exclude` no longer selects, judged by the installed `groups:`, is
