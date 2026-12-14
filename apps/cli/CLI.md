@@ -6,16 +6,16 @@ Core commands of the unified Montflow CLI. Each domain command has its own refer
 
 ### Commands
 
-| Command    | Description                                                                                                                                                                         |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup`    | Set up Montflow in a Git repository. Run without flags in a terminal for the wizard. Use --list, --plan, and --apply for noninteractive setup.                                      |
-| `packages` | Inspect, install, and remove optional Montflow domain packages.                                                                                                                     |
-| `update`   | Move every installed @montflow/* package to one version, then run each domain's doctor with the newly installed mf. One record per package and per artifact change, then a summary. |
-| `version`  | Print this CLI build identity and the installed store version.                                                                                                                      |
+| Command    | Description                                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup`    | Set up Montflow in a Git repository. Run without flags in a terminal for the wizard. Use --list, --plan, and --apply for noninteractive setup, and --check to verify the AGENTS.md rule. |
+| `packages` | Inspect, install, and remove optional Montflow domain packages.                                                                                                                          |
+| `update`   | Move every installed @montflow/* package to one version, then run each domain's doctor with the newly installed mf. One record per package and per artifact change, then a summary.      |
+| `version`  | Print this CLI build identity and the installed store version.                                                                                                                           |
 
 ## `mf setup`
 
-Set up Montflow in a Git repository. Run without flags in a terminal for the wizard. Use --list, --plan, and --apply for noninteractive setup.
+Set up Montflow in a Git repository. Run without flags in a terminal for the wizard. Use --list, --plan, and --apply for noninteractive setup, and --check to verify the AGENTS.md rule.
 
 ### Flags
 
@@ -24,7 +24,6 @@ Set up Montflow in a Git repository. Run without flags in a terminal for the wiz
 | `--domains`            | string  | no       | Comma-separated domains or all. Required for noninteractive setup.                                                   |
 | `--pm`                 | string  | no       | Package manager: bun or npm. Defaults to auto-detection.                                                             |
 | `--claude-skills`      | boolean | no       | Link .claude/skills to .agents/skills. Requires skills.                                                              |
-| `--agents-md`          | boolean | no       | Add Montflow instructions to AGENTS.md.                                                                              |
 | `--skills-source`      | string  | no       | Also sync standalone skills from a local Montflow checkout.                                                          |
 | `--skills-include`     | string  | no       | Comma-separated standalone skills to install: names, globs, or group:<name>. Writes skills.include in config.json.   |
 | `--skills-exclude`     | string  | no       | Comma-separated standalone skills to leave out: names, globs, or group:<name>. Writes skills.exclude in config.json. |
@@ -42,6 +41,7 @@ Set up Montflow in a Git repository. Run without flags in a terminal for the wiz
 | `--list`               | boolean | no       | Discover available domains and repository state without writing.                                                     |
 | `--plan`               | boolean | no       | Preview explicit choices without writing.                                                                            |
 | `--apply`              | boolean | no       | Apply and verify explicit choices without prompting.                                                                 |
+| `--check`              | boolean | no       | Verify the Montflow CLI rule in AGENTS.md without writing. Exits 1 when it is missing or stale.                      |
 | `--human`              | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                   |
 | `--verbose`            | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                       |
 | `--json`               | boolean | no       | Print the same fields as one JSON array.                                                                             |
