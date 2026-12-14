@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path, Schema } from 'effect';
 import {
   INSTALL_ROOT,
   ARTIFACT_KINDS,
+  expectedSource,
   expectedTarget,
   loadManifest,
   nameAt,
@@ -224,20 +225,26 @@ Vitest.describe('loadManifest', () => {
     Vitest.expect(wrongRoot.ok).toBe(false);
   });
 
-  Vitest.it('rejects a file source whose name does not match its stem', () => {
-    const loaded = loadManifest(
-      raw([
-        {
-          kind: 'prompt',
-          name: 'demo',
-          source: 'prompts/other.json',
-          target: '.agents/@montflow/prompts/demo.json',
-        },
-      ]),
-      '@fixture/payload',
-    );
+  Vitest.it('rejects a source that is not its kind root plus its name', () => {
+    const PROMPT = {
+      kind: 'prompt',
+      name: 'demo',
+      source: 'prompts/demo.json',
+      target: '.agents/@montflow/prompts/demo.json',
+    };
 
-    Vitest.expect(loaded.ok).toBe(false);
+    const cases: ReadonlyArray<readonly [Record<string, string>, string]> = [
+      [{ ...SKILL, source: 'docs/demo' }, "artifacts[0].source must be 'skills/demo'"],
+      [{ ...SKILL, source: 'skills/nested/demo' }, "artifacts[0].source must be 'skills/demo'"],
+      [{ ...PROMPT, source: 'prompts/other.json' }, "must be 'prompts/demo.json'"],
+      [{ ...PROMPT, source: 'prompts/demo' }, "must be 'prompts/demo.json'"],
+    ];
+
+    for (const [entry, problem] of cases) {
+      Vitest.expect(problemOf(raw([entry])), entry.source).toContain(problem);
+    }
+
+    Vitest.expect(expectedSource('trait', 'demo')).toBe('traits/demo.md');
   });
 });
 
