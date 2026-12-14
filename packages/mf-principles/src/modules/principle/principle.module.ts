@@ -1,7 +1,12 @@
 import { linesOf } from '@montflow/cli';
 import { Effect, Schema } from 'effect';
 import * as Extension from '../extension/index.js';
-import { type FieldValue, fieldString, parseMarkdown } from '../frontmatter/index.js';
+import {
+  type FieldValue,
+  fieldString,
+  parseMarkdown,
+  renderMarkdown,
+} from '../frontmatter/index.js';
 
 /**
  * A principle: a short conditional rule an agent applies in one situation.
@@ -86,6 +91,51 @@ export const bodyOf = (markdown: string): string => {
   const raw = parsed === null ? markdown : parsed.body;
 
   return raw.trim();
+};
+
+/** What `create` and `modify` write to one extension's PRINCIPLE.md. */
+export interface Draft {
+  /** The extension directory slug. */
+  readonly name: string;
+  readonly description: string;
+  /** The shipped principle this extension extends. Absent or empty to add or replace one. */
+  readonly extends?: string | undefined;
+  /** Markdown after the frontmatter. */
+  readonly body: string;
+}
+
+/**
+ * Render a draft as a PRINCIPLE.md document, leaving out an empty `extends`.
+ * @param draft - the extension to write
+ * @returns the document, which `draftOf` reads back as the same draft
+ */
+export const render = (draft: Draft): string =>
+  renderMarkdown(
+    [
+      ['name', draft.name],
+      ['description', draft.description],
+      ...(draft.extends === undefined || draft.extends === ''
+        ? []
+        : [['extends', draft.extends] as const]),
+    ],
+    draft.body.trim(),
+  );
+
+/**
+ * Read an extension file as a draft, so `modify` keeps the fields it does not replace.
+ * @param name - the extension directory slug
+ * @param markdown - raw PRINCIPLE.md contents
+ * @returns the draft; a field the file lacks reads as empty
+ */
+export const draftOf = (name: string, markdown: string): Draft => {
+  const fields = parseMarkdown(markdown)?.fields ?? {};
+
+  return {
+    name,
+    description: fieldString(fields, 'description') ?? '',
+    extends: fieldString(fields, 'extends'),
+    body: bodyOf(markdown),
+  };
 };
 
 /**

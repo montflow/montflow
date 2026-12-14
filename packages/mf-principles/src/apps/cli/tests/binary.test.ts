@@ -268,3 +268,285 @@ Vitest.describe('mf principles through the CLI', () => {
     ),
   );
 });
+
+const EXTENSIONS = ['.agents', '@montflow', 'principles', 'extensions'];
+
+const readExtension = Effect.fnUntraced(function* (root: string, name: string) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+
+  return yield* fs.readFileString(path.join(root, ...EXTENSIONS, name, 'PRINCIPLE.md'));
+});
+
+const exists = Effect.fnUntraced(function* (root: string, parts: ReadonlyArray<string>) {
+  const fs = yield* FileSystem;
+  const path = yield* Path.Path;
+
+  return yield* fs.exists(path.join(root, ...parts));
+});
+
+/** Shipped `alpha` and `beta`, with no extensions. */
+const seedShipped = Effect.fnUntraced(function* (root: string) {
+  yield* writeShipped(root, 'alpha', GOOD('alpha'));
+  yield* writeShipped(root, 'beta', GOOD('beta'));
+});
+
+const createDelta = (root: string) =>
+  run([
+    'create',
+    'delta',
+    '--description',
+    'Apply when delta. Do it.',
+    '--body',
+    '# Delta\n\nDo delta.',
+    '--dir',
+    root,
+  ]);
+
+Vitest.describe('mf principles create and modify through the CLI', () => {
+  Vitest.it.effect('create adds, replaces, and extends, and show reads what it wrote', () =>
+    withRoot('mf-principles-create-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+
+        const adds = yield* createDelta(root);
+        Vitest.expect(adds.status).toBe(0);
+        Vitest.expect(adds.stdout).toBe(
+          'name=delta source=extension mode=adds extends="" description="Apply when delta. Do it."\n',
+        );
+        Vitest.expect(yield* readExtension(root, 'delta')).toBe(
+          '---\nname: delta\ndescription: "Apply when delta. Do it."\n---\n\n# Delta\n\nDo delta.\n',
+        );
+
+        const replaces = yield* run([
+          'create',
+          'beta',
+          '--description',
+          'Apply when beta here.',
+          '--body',
+          '# Beta\n\nLocal beta.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(replaces.status).toBe(0);
+        Vitest.expect(replaces.stdout).toBe(
+          'name=beta source=extension mode=replaces extends="" description="Apply when beta here."\n',
+        );
+
+        const extending = yield* run([
+          'create',
+          'alpha',
+          '--extends',
+          'alpha',
+          '--description',
+          'Apply when alpha here.',
+          '--body=- Local rule.',
+          '--verbose',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(extending.status).toBe(0);
+        Vitest.expect(extending.stdout).toBe(
+          'name=alpha source=extension mode=extends extends=alpha description="Apply when alpha here." path=.agents/@montflow/principles/extensions/alpha/PRINCIPLE.md\n',
+        );
+
+        const show = yield* run(['show', 'alpha,beta,delta', '--dir', root]);
+        Vitest.expect(show.status).toBe(0);
+        Vitest.expect(show.stdout).toBe(
+          [
+            '<!-- principle: alpha (source=extension extends=alpha) -->',
+            '# alpha',
+            '',
+            'Body for alpha.',
+            '',
+            '## Local additions',
+            '',
+            '- Local rule.',
+            '',
+            '---',
+            '',
+            '<!-- principle: beta (source=extension replaces=beta) -->',
+            '# Beta',
+            '',
+            'Local beta.',
+            '',
+            '---',
+            '',
+            '<!-- principle: delta (source=extension) -->',
+            '# Delta',
+            '',
+            'Do delta.',
+            '',
+          ].join('\n'),
+        );
+      }),
+    ),
+  );
+
+  Vitest.it.effect('create refuses an existing extension and leaves it unchanged', () =>
+    withRoot('mf-principles-create-twice-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+        yield* createDelta(root);
+        const before = yield* readExtension(root, 'delta');
+
+        const again = yield* run([
+          'create',
+          'delta',
+          '--description',
+          'Apply when something else.',
+          '--body',
+          '# Other\n\nOther.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(again.status).toBe(1);
+        Vitest.expect(again.stderr).toContain('fix: mf principles modify delta');
+        Vitest.expect(yield* readExtension(root, 'delta')).toBe(before);
+      }),
+    ),
+  );
+
+  Vitest.it.effect('create rejects an invalid document and writes nothing', () =>
+    withRoot('mf-principles-create-invalid-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+
+        const untitled = yield* run([
+          'create',
+          'delta',
+          '--description',
+          'Do delta.',
+          '--body',
+          'No title.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(untitled.status).toBe(1);
+        Vitest.expect(untitled.stderr).toContain('description: ');
+        Vitest.expect(untitled.stderr).toContain('body: ');
+
+        const unknownTarget = yield* run([
+          'create',
+          'delta',
+          '--extends',
+          'nope',
+          '--description',
+          'Apply when delta.',
+          '--body=- Rule.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(unknownTarget.status).toBe(1);
+        Vitest.expect(unknownTarget.stderr).toContain('extends: ');
+
+        const escape = yield* run([
+          'create',
+          '../escape',
+          '--description',
+          'Apply when escaping.',
+          '--body',
+          '# Escape\n\nOut.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(escape.status).toBe(1);
+        Vitest.expect(yield* exists(root, EXTENSIONS)).toBe(false);
+        Vitest.expect(yield* exists(root, ['.agents', '@montflow', 'principles', 'escape'])).toBe(
+          false,
+        );
+      }),
+    ),
+  );
+
+  Vitest.it.effect('modify keeps omitted fields, and a rerun leaves the file byte-identical', () =>
+    withRoot('mf-principles-modify-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+        yield* createDelta(root);
+
+        const args = ['modify', 'delta', '--body', '# Delta\n\nDo delta twice.', '--dir', root];
+        const first = yield* run(args);
+        Vitest.expect(first.status).toBe(0);
+        Vitest.expect(first.stdout).toBe(
+          'name=delta source=extension mode=adds extends="" description="Apply when delta. Do it."\n',
+        );
+        const written = yield* readExtension(root, 'delta');
+        Vitest.expect(written).toBe(
+          '---\nname: delta\ndescription: "Apply when delta. Do it."\n---\n\n# Delta\n\nDo delta twice.\n',
+        );
+
+        const rerun = yield* run(args);
+        Vitest.expect(rerun.status).toBe(0);
+        Vitest.expect(rerun.stdout).toBe(first.stdout);
+        Vitest.expect(yield* readExtension(root, 'delta')).toBe(written);
+
+        const show = yield* run(['show', 'delta', '--dir', root]);
+        Vitest.expect(show.stdout).toBe('# Delta\n\nDo delta twice.\n');
+      }),
+    ),
+  );
+
+  Vitest.it.effect('modify --extends= turns an extending extension into a replacement', () =>
+    withRoot('mf-principles-modify-extends-', (root) =>
+      Effect.gen(function* () {
+        yield* seedShipped(root);
+        yield* writeExtension(
+          root,
+          'alpha',
+          '---\nname: alpha\nextends: alpha\n---\n\n- Local rule.\n',
+        );
+
+        const replaced = yield* run([
+          'modify',
+          'alpha',
+          '--extends=',
+          '--description',
+          'Apply when alpha, locally.',
+          '--body',
+          '# Alpha\n\nLocal alpha.',
+          '--dir',
+          root,
+        ]);
+
+        Vitest.expect(replaced.status).toBe(0);
+        Vitest.expect(replaced.stdout).toBe(
+          'name=alpha source=extension mode=replaces extends="" description="Apply when alpha, locally."\n',
+        );
+        Vitest.expect(yield* readExtension(root, 'alpha')).not.toContain('extends:');
+      }),
+    ),
+  );
+
+  Vitest.it.effect(
+    'modify refuses a name with no extension and never copies the shipped file',
+    () =>
+      withRoot('mf-principles-modify-missing-', (root) =>
+        Effect.gen(function* () {
+          yield* seedShipped(root);
+
+          const missing = yield* run([
+            'modify',
+            'alpha',
+            '--body',
+            '# Alpha\n\nNew.',
+            '--dir',
+            root,
+          ]);
+
+          Vitest.expect(missing.status).toBe(1);
+          Vitest.expect(missing.stderr).toContain('fix: mf principles create alpha');
+          Vitest.expect(yield* exists(root, EXTENSIONS)).toBe(false);
+
+          const empty = yield* run(['modify', 'alpha', '--dir', root]);
+          Vitest.expect(empty.status).toBe(2);
+        }),
+      ),
+  );
+});

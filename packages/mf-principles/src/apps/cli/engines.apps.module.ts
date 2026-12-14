@@ -6,11 +6,12 @@ import { PrincipleStore } from '../../services/index.js';
 
 /**
  * Headless engines for the principle store: structured arguments in, data out,
- * failures as a displayable string. No argv and no output, so every front end
- * shares one behaviour. `root` is always the workspace root. Two stores are
- * read: the repo's extensions at `<root>/.agents/@montflow/principles/extensions`
- * first, then the shipped `<root>/.agents/@montflow/principles` (skipping the
- * reserved `extensions` directory).
+ * read failures as a displayable string, refused writes as a `Refusal`. No argv
+ * and no output, so every front end shares one behaviour. `root` is always the
+ * workspace root. Two stores are read: the repo's extensions at
+ * `<root>/.agents/@montflow/principles/extensions` first, then the shipped
+ * `<root>/.agents/@montflow/principles` (skipping the reserved `extensions`
+ * directory). Writes go only to the extension store.
  */
 
 /** Default CLI invocation name for usage and fix-it messages. */
@@ -236,4 +237,124 @@ export const verify = (
     const issueCount = Principle.errorCount(issues);
 
     return { entries, issueCount, warningCount: issues.length - issueCount };
+  });
+
+/** A refused write: what is wrong, and the command to run next. */
+export interface Refusal {
+  readonly message: string;
+  readonly fix: string;
+}
+
+/** The fields `modify` replaces. An omitted field keeps its value. */
+export type Patch = Partial<Omit<Principle.Draft, 'name'>>;
+
+const refuse = (message: string, fix: string) => Effect.fail<Refusal>({ message, fix });
+
+const storeFailure = (message: string): Refusal => ({ message, fix: `${INVOCATION} verify --all` });
+
+const readStores = (root: string) =>
+  Effect.gen(function* () {
+    const store = yield* PrincipleStore.PrincipleStore;
+
+    return yield* Effect.all([store.readAllRaw(root), store.readExtensionsRaw(root)]).pipe(
+      Effect.mapError((error) => storeFailure(error.message)),
+    );
+  });
+
+/**
+ * Verify the draft as the extension store would hold it, then write it. An
+ * error in the resolved document refuses the write.
+ */
+const save = (
+  root: string,
+  shipped: ReadonlyArray<PrincipleStore.RawEntry>,
+  extensions: ReadonlyArray<PrincipleStore.RawEntry>,
+  draft: Principle.Draft,
+  mode: 'create' | 'modify',
+) =>
+  Effect.gen(function* () {
+    const text = Principle.render(draft);
+
+    const candidate = [
+      ...extensions.filter((entry) => entry.name !== draft.name),
+      { name: draft.name, raw: text },
+    ];
+
+    const { valid, issues } = verifyExtension(
+      Extension.resolve(shipped, candidate, Principle.KIND),
+      draft.name,
+    );
+
+    if (!valid) {
+      const findings = issues
+        .filter(Principle.isError)
+        .map(({ field, message }) => `${field}: ${message}`);
+
+      return yield* refuse(
+        `extension/${draft.name} not saved. ${findings.join(' ')}`,
+        `${INVOCATION} ${mode} --help`,
+      );
+    }
+
+    const store = yield* PrincipleStore.PrincipleStore;
+
+    yield* store
+      .writeExtension(root, draft.name, text, mode)
+      .pipe(Effect.mapError((error) => storeFailure(error.message)));
+
+    return yield* list(root, { source: 'extension', name: draft.name }).pipe(
+      Effect.mapError(storeFailure),
+    );
+  });
+
+/**
+ * Write a new extension. Refuses a name the extension store already holds.
+ * @param root - workspace root
+ * @param draft - the extension to write
+ * @returns the saved entry as `list` shows it
+ */
+export const create = (
+  root: string,
+  draft: Principle.Draft,
+): Effect.Effect<ReadonlyArray<ListRow>, Refusal, PrincipleStore.PrincipleStore> =>
+  Effect.gen(function* () {
+    const [shipped, extensions] = yield* readStores(root);
+
+    if (extensions.some((entry) => entry.name === draft.name)) {
+      return yield* refuse(
+        `Extension '${draft.name}' already exists.`,
+        `${INVOCATION} modify ${draft.name} --help`,
+      );
+    }
+
+    return yield* save(root, shipped, extensions, draft, 'create');
+  });
+
+/**
+ * Replace the patched fields of an existing extension and keep the rest.
+ * Refuses a name with no extension instead of copying the shipped entry.
+ * @param root - workspace root
+ * @param name - the extension directory slug
+ * @param patch - the fields to replace
+ * @returns the saved entry as `list` shows it
+ */
+export const modify = (
+  root: string,
+  name: string,
+  patch: Patch,
+): Effect.Effect<ReadonlyArray<ListRow>, Refusal, PrincipleStore.PrincipleStore> =>
+  Effect.gen(function* () {
+    const [shipped, extensions] = yield* readStores(root);
+    const current = extensions.find((entry) => entry.name === name);
+
+    if (current === undefined) {
+      return yield* refuse(
+        `No extension '${name}' to modify.`,
+        `${INVOCATION} create ${name} --description <text> --body <markdown>`,
+      );
+    }
+
+    const draft = { ...Principle.draftOf(name, current.raw), ...patch };
+
+    return yield* save(root, shipped, extensions, draft, 'modify');
   });

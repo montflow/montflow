@@ -2,15 +2,17 @@
 
 # `mf principles`
 
-Inspect, batch-read, and verify principles in .agents/@montflow/principles and extensions in .agents/@montflow/principles/extensions.
+Inspect, batch-read, and verify principles in .agents/@montflow/principles, and write extensions in .agents/@montflow/principles/extensions.
 
 ### Commands
 
-| Command  | Description                                                                                                                                                                                                                                 |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list`   | Print the index: one record per principle. A row from the extension store names its source, mode and target.                                                                                                                                |
-| `show`   | Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. With --section, prints one heading section of a single principle. Raw Markdown: ignores --json, --fields, and --count. |
-| `verify` | Mechanically verify principle files, shipped and extension. One row per error or warning; passing entries print nothing. Non-zero on any error.                                                                                             |
+| Command  | Description                                                                                                                                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`   | Print the index: one record per principle. A row from the extension store names its source, mode and target.                                                                                                                                               |
+| `show`   | Print one or more principles (body only, YAML frontmatter stripped). Accepts a single slug or comma-separated slugs. With --section, prints one heading section of a single principle. Raw Markdown: ignores --json, --fields, and --count.                |
+| `verify` | Mechanically verify principle files, shipped and extension. One row per error or warning; passing entries print nothing. Non-zero on any error.                                                                                                            |
+| `create` | Write a new extension to .agents/@montflow/principles/extensions/<name>/PRINCIPLE.md. Refuses a name the extension store already holds. Verifies the document first and writes nothing on an error. Prints the saved entry as list does.                   |
+| `modify` | Replace the supplied fields of an existing extension and keep the rest. Refuses a name with no extension. Verifies the document first and writes nothing on an error; the same values again leave the file unchanged. Prints the saved entry as list does. |
 
 ### Arguments
 
@@ -110,3 +112,73 @@ Mechanically verify principle files, shipped and extension. One row per error or
 | `name`    | string | no           | Principle name, or extension/<name>. |
 | `field`   | string | no           | The field the finding is about.      |
 | `message` | string | no           | What is wrong.                       |
+
+## `mf principles create`
+
+Write a new extension to .agents/@montflow/principles/extensions/<name>/PRINCIPLE.md. Refuses a name the extension store already holds. Verifies the document first and writes nothing on an error. Prints the saved entry as list does.
+
+### Arguments
+
+| Argument | Type   | Required | Description                                               |
+| -------- | ------ | -------- | --------------------------------------------------------- |
+| `name`   | string | yes      | Extension name: lowercase words joined by single hyphens. |
+
+### Flags
+
+| Flag            | Type    | Required | Description                                                                                                                                                                      |
+| --------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--description` | string  | yes      | The trigger line `list` prints: `Apply when …`.                                                                                                                                  |
+| `--body`        | string  | yes      | Markdown after the frontmatter: one `# Title`, then the rule. With --extends, only the lines appended under `## Local additions`. Write --body=<markdown> when it starts with -. |
+| `--extends`     | string  | no       | A shipped principle this extension appends its body to, instead of adding or replacing one. --extends= drops it.                                                                 |
+| `--dir`         | string  | no       | Workspace root. Defaults to the working directory.                                                                                                                               |
+| `--human`       | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                                                                               |
+| `--verbose`     | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                                                                                   |
+| `--json`        | boolean | no       | Print the same fields as one JSON array.                                                                                                                                         |
+| `--fields`      | string  | no       | Comma-separated output fields to print, in the order given.                                                                                                                      |
+| `--count`       | boolean | no       | Print only the number of records.                                                                                                                                                |
+
+### Output fields
+
+| Field         | Type   | Verbose only | Description                                                               |
+| ------------- | ------ | ------------ | ------------------------------------------------------------------------- |
+| `name`        | string | no           | Principle name.                                                           |
+| `source`      | string | no           | shipped or extension.                                                     |
+| `mode`        | string | no           | How an extension applies: adds, replaces, or extends. Empty when shipped. |
+| `extends`     | string | no           | The principle an extending extension targets.                             |
+| `description` | string | no           | The principle trigger line.                                               |
+| `path`        | string | yes          | Workspace-relative principle file.                                        |
+
+## `mf principles modify`
+
+Replace the supplied fields of an existing extension and keep the rest. Refuses a name with no extension. Verifies the document first and writes nothing on an error; the same values again leave the file unchanged. Prints the saved entry as list does.
+
+### Arguments
+
+| Argument | Type   | Required | Description                                               |
+| -------- | ------ | -------- | --------------------------------------------------------- |
+| `name`   | string | yes      | Extension name: lowercase words joined by single hyphens. |
+
+### Flags
+
+| Flag            | Type    | Required | Description                                                                                                                                                                      |
+| --------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--description` | string  | no       | The trigger line `list` prints: `Apply when …`.                                                                                                                                  |
+| `--body`        | string  | no       | Markdown after the frontmatter: one `# Title`, then the rule. With --extends, only the lines appended under `## Local additions`. Write --body=<markdown> when it starts with -. |
+| `--extends`     | string  | no       | A shipped principle this extension appends its body to, instead of adding or replacing one. --extends= drops it.                                                                 |
+| `--dir`         | string  | no       | Workspace root. Defaults to the working directory.                                                                                                                               |
+| `--human`       | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                                                                               |
+| `--verbose`     | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                                                                                   |
+| `--json`        | boolean | no       | Print the same fields as one JSON array.                                                                                                                                         |
+| `--fields`      | string  | no       | Comma-separated output fields to print, in the order given.                                                                                                                      |
+| `--count`       | boolean | no       | Print only the number of records.                                                                                                                                                |
+
+### Output fields
+
+| Field         | Type   | Verbose only | Description                                                               |
+| ------------- | ------ | ------------ | ------------------------------------------------------------------------- |
+| `name`        | string | no           | Principle name.                                                           |
+| `source`      | string | no           | shipped or extension.                                                     |
+| `mode`        | string | no           | How an extension applies: adds, replaces, or extends. Empty when shipped. |
+| `extends`     | string | no           | The principle an extending extension targets.                             |
+| `description` | string | no           | The principle trigger line.                                               |
+| `path`        | string | yes          | Workspace-relative principle file.                                        |
