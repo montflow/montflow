@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "@montflow/profiles",
-  "payloads": [
+  "artifacts": [
     {
       "kind": "profile",
       "name": "mf-profiles-bookkeeper",

@@ -5,7 +5,7 @@ import { type Lock, LOCK_FILE, hashArtifact, readLock, writeLock } from '../../.
 import {
   type DoctorOptions,
   type EmbeddedPayload,
-  type PayloadEntry,
+  type ArtifactEntry,
   MONTFLOW_VERSION,
   runPayloadDoctor,
 } from '../../index.js';
@@ -21,14 +21,14 @@ const EMPTY: EmbeddedPayload = { skill: {}, profile: {}, prompt: {}, principle: 
 
 const OWNER = '@montflow/fixture';
 
-const SKILL: PayloadEntry = {
+const SKILL: ArtifactEntry = {
   kind: 'skill',
   name: 'demo-skill',
   source: 'skills/demo-skill',
   target: '.agents/skills/demo-skill',
 };
 
-const PROFILE: PayloadEntry = {
+const PROFILE: ArtifactEntry = {
   kind: 'profile',
   name: 'demo-profile',
   source: 'profiles/demo-profile',
@@ -78,12 +78,12 @@ const fixture = Effect.gen(function* () {
 const doctor = (
   root: string,
   pkg: string,
-  payloads: ReadonlyArray<PayloadEntry>,
+  artifacts: ReadonlyArray<ArtifactEntry>,
   options: Partial<Pick<DoctorOptions, 'check' | 'retire'>> = {},
 ) =>
   runPayloadDoctor(
     root,
-    { ok: true, manifest: { schema: 1, package: OWNER, payloads } },
+    { ok: true, manifest: { schema: 1, package: OWNER, artifacts } },
     { packageRoot: pkg, embedded: EMPTY, invocation: 'mf fixture doctor', ...options },
   );
 
@@ -299,7 +299,7 @@ Vitest.describe('runPayloadDoctor on the lock', () => {
       const { root, pkg } = yield* fixture;
       yield* writeAt(pkg, 'principles/demo/PRINCIPLE.md', '# demo principle\n');
 
-      const principle: PayloadEntry = {
+      const principle: ArtifactEntry = {
         kind: 'principle',
         name: 'demo',
         source: 'principles/demo',

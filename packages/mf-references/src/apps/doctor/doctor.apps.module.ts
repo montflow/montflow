@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Match, Path, Schema } from 'effect';
 import {
   type LoadedManifest,
-  type PayloadEntry,
+  type ArtifactEntry,
   type PayloadFiles,
   type PayloadInstall,
   loadManifest,
@@ -15,7 +15,7 @@ import * as Reference from '../../modules/reference/index.js';
 import * as Verifier from '../../modules/verifier/index.js';
 import { ReferenceStore } from '../../services/index.js';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
-import manifestJson from '../../../payload.json' with { type: 'json' };
+import manifestJson from '../../../artifacts.json' with { type: 'json' };
 
 /**
  * `mf references doctor` — the binary, and the `/mf-references` slash command of
@@ -217,7 +217,7 @@ export const readPayload = (
       name,
       source: `skills/${name}`,
       target: `.agents/skills/${name}`,
-    } satisfies PayloadEntry,
+    } satisfies ArtifactEntry,
     EMBEDDED_PAYLOAD,
   );
 

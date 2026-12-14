@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "@montflow/traits",
-  "payloads": [
+  "artifacts": [
     {
       "kind": "skill",
       "name": "mf-traits-apply",

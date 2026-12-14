@@ -7,7 +7,7 @@
  * back to this copy; the package's embedded-payload test fails if the two ever
  * diverge.
  *
- * Source: `payload.json`
+ * Source: `artifacts.json`
  */
 export const EMBEDDED_PAYLOAD: Readonly<Record<'skill' | 'profile' | 'prompt' | 'principle' | 'playbook' | 'trait', Readonly<Record<string, Readonly<Record<string, string>>>>>> = {
   "skill": {

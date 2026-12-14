@@ -28,13 +28,13 @@ import {
   EXTENSION_STORE,
   FILE_EXTENSION,
   INSTALL_ROOT,
-  PAYLOAD_FORMS,
-  PAYLOAD_KINDS,
+  ARTIFACT_FORMS,
+  ARTIFACT_KINDS,
   REQUIRED_TREE_FILE,
   type LoadedManifest,
-  type PayloadEntry,
-  type PayloadKind,
-  type PayloadManifest,
+  type ArtifactEntry,
+  type ArtifactKind,
+  type ArtifactManifest,
 } from '../manifest/index.js';
 import type { EmbeddedPayload, PayloadFiles } from '../embed/index.js';
 import cliPackage from '../../../package.json' with { type: 'json' };
@@ -146,7 +146,7 @@ export type PayloadStatusValue = CheckStatus | RepairStatus;
 /** Outcome for one manifest entry, orphan, or user artifact. */
 export interface PayloadInstall {
   /** Artifact kind; always set by the engine. */
-  readonly kind?: PayloadKind;
+  readonly kind?: ArtifactKind;
   readonly name: string;
   readonly status: PayloadStatusValue;
   /** Whose copy it is, measured against the lock; always set by the engine. */
@@ -226,7 +226,7 @@ export interface DoctorOptions {
   /** What the report calls the payload set. */
   readonly subject?: string | undefined;
   /** Optional per-package validation of packaged file bytes (prompts). */
-  readonly validate?: ((entry: PayloadEntry, text: string) => string | undefined) | undefined;
+  readonly validate?: ((entry: ArtifactEntry, text: string) => string | undefined) | undefined;
   /** Decide whether to install an entry assigned to an artifact pack. */
   readonly packEnabled?: (config: Config, pack: string) => boolean;
   /**
@@ -323,14 +323,14 @@ export const resolvePayload = (
   fs: FileSystem.FileSystem,
   path: Path.Path,
   packageRoot: string,
-  entry: PayloadEntry,
+  entry: ArtifactEntry,
   embedded: EmbeddedPayload,
 ): Effect.Effect<ResolvedPayload | undefined> =>
   Effect.gen(function* () {
     const source = path.join(packageRoot, entry.source);
 
     const fromDisk =
-      PAYLOAD_FORMS[entry.kind] === 'tree'
+      ARTIFACT_FORMS[entry.kind] === 'tree'
         ? yield* readTreeFromPackage(fs, path, source, REQUIRED_TREE_FILE[entry.kind])
         : yield* readIfPresent(fs, source).pipe(
             Effect.map((text) => {
@@ -612,7 +612,7 @@ const writeAtomically = (
 
 /** Outcome fields every branch shares. */
 interface InstallIdentity {
-  readonly kind: PayloadKind;
+  readonly kind: ArtifactKind;
   readonly name: string;
   readonly source: string;
   readonly target: string;
@@ -629,7 +629,7 @@ const blocked = (identity: InstallIdentity, failure: DoctorError): PayloadInstal
 
 /** A payload being filled in, so absent optional fields stay absent. */
 interface MutablePayloadInstall {
-  kind: PayloadKind;
+  kind: ArtifactKind;
   name: string;
   status: PayloadStatusValue;
   state: ArtifactState;
@@ -841,7 +841,7 @@ const observeFile = (
   fs: FileSystem.FileSystem,
   path: Path.Path,
   target: string,
-  entry: PayloadEntry,
+  entry: ArtifactEntry,
   packaged: ResolvedPayload,
   validate: DoctorOptions['validate'],
 ): Effect.Effect<Observed> =>
@@ -917,12 +917,12 @@ const observeFile = (
 const isEdited = (
   root: string,
   target: string,
-  kind: PayloadKind,
+  kind: ArtifactKind,
   recorded: LockEntry | undefined,
 ): Effect.Effect<boolean, never, DoctorServices> =>
   recorded === undefined
     ? Effect.succeed(true)
-    : hashArtifact(root, target, PAYLOAD_FORMS[kind]).pipe(
+    : hashArtifact(root, target, ARTIFACT_FORMS[kind]).pipe(
         Effect.map((hash) => hash !== recorded.hash),
         Effect.orElseSucceed(() => true),
       );
@@ -956,7 +956,7 @@ interface EntryOutcome {
  */
 const doctorEntry = (
   root: string,
-  entry: PayloadEntry,
+  entry: ArtifactEntry,
   packaged: ResolvedPayload,
   run: EntryRun,
 ): Effect.Effect<EntryOutcome, never, DoctorServices> =>
@@ -966,7 +966,7 @@ const doctorEntry = (
     const target = path.join(root, entry.target);
 
     const observed =
-      PAYLOAD_FORMS[entry.kind] === 'tree'
+      ARTIFACT_FORMS[entry.kind] === 'tree'
         ? yield* observeTree(fs, path, target, packaged)
         : yield* observeFile(fs, path, target, entry, packaged, run.validate);
 
@@ -1037,7 +1037,7 @@ const doctorEntry = (
   });
 
 /** The name a store path carries: its basename, minus a file kind's extension. */
-const artifactName = (kind: PayloadKind, key: string): string => {
+const artifactName = (kind: ArtifactKind, key: string): string => {
   const base = key.split('/').at(-1) ?? key;
   const extension = FILE_EXTENSION[kind];
 
@@ -1154,7 +1154,7 @@ const retireEntry = (
  */
 const userArtifacts = (
   root: string,
-  manifest: PayloadManifest,
+  manifest: ArtifactManifest,
   lock: Lock | undefined,
   check: boolean,
 ): Effect.Effect<ReadonlyArray<PayloadInstall>, never, FileSystem.FileSystem | Path.Path> =>
@@ -1163,11 +1163,11 @@ const userArtifacts = (
     const path = yield* Path.Path;
 
     const owned = new Set([
-      ...manifest.payloads.map((entry) => entry.target),
+      ...manifest.artifacts.map((entry) => entry.target),
       ...Object.keys(lock?.artifacts ?? {}),
     ]);
 
-    const kinds = [...new Set(manifest.payloads.map((entry) => entry.kind))];
+    const kinds = [...new Set(manifest.artifacts.map((entry) => entry.kind))];
 
     const found = yield* Effect.forEach(kinds, (kind) =>
       fs.readDirectory(path.join(root, INSTALL_ROOT[kind])).pipe(
@@ -1207,14 +1207,14 @@ const recordLock = (
   root: string,
   lock: Lock | undefined,
   owner: string,
-  recorded: ReadonlyArray<PayloadEntry>,
+  recorded: ReadonlyArray<ArtifactEntry>,
   dropped: ReadonlySet<string>,
 ): Effect.Effect<DoctorError | undefined, never, DoctorServices> =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
 
     const hashed = yield* Effect.forEach(recorded, (entry) =>
-      hashArtifact(root, entry.target, PAYLOAD_FORMS[entry.kind]).pipe(
+      hashArtifact(root, entry.target, ARTIFACT_FORMS[entry.kind]).pipe(
         Effect.map((hash) => [[entry.target, { kind: entry.kind, package: owner, hash }] as const]),
         Effect.orElseSucceed(() => []),
       ),
@@ -1328,7 +1328,7 @@ export const payloadLine = (payload: PayloadInstall): string => {
 
 /** One line per store listing the user artifacts doctor leaves alone. */
 const userLines = (user: ReadonlyArray<PayloadInstall>): ReadonlyArray<string> =>
-  PAYLOAD_KINDS.flatMap((kind) => {
+  ARTIFACT_KINDS.flatMap((kind) => {
     const names = user.flatMap((payload) => (payload.kind === kind ? [payload.name] : []));
 
     return names.length === 0
@@ -1434,7 +1434,7 @@ export const runPayloadDoctor = (
       return blockedRun({
         manifestFailure: doctorError({
           code: 'doctor.manifest-missing',
-          path: path.join(options.packageRoot, 'payload.json'),
+          path: path.join(options.packageRoot, 'artifacts.json'),
           operation: 'loadManifest',
           problem: `payload manifest is not usable: ${loaded.problem}`,
           fix: `Reinstall ${packageName}, then run \`${invocation}\`.`,
@@ -1460,7 +1460,7 @@ export const runPayloadDoctor = (
     const [config, lock] = read.success;
     const manifest = loaded.manifest;
 
-    const selected = manifest.payloads.filter(
+    const selected = manifest.artifacts.filter(
       ({ pack }) => pack === undefined || options.packEnabled?.(config, pack) === true,
     );
 
@@ -1507,7 +1507,7 @@ export const runPayloadDoctor = (
       }),
     );
 
-    const shipped = new Set(manifest.payloads.map((entry) => entry.target));
+    const shipped = new Set(manifest.artifacts.map((entry) => entry.target));
     const wanted = new Set(selected.map((entry) => entry.target));
     const retired = options.retire === undefined ? [] : yield* options.retire({ config, lock });
     const retiredReasons = new Map(retired.map((artifact) => [artifact.path, artifact.reason]));

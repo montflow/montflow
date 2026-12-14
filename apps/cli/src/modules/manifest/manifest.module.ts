@@ -1,7 +1,7 @@
 import { Result, Schema } from 'effect';
 
 /**
- * One payload manifest per package, and the one reader every doctor uses.
+ * One artifact manifest per package, and the one reader every doctor uses.
  *
  * A manifest names each artifact the package ships by `kind`, `name`, `source`
  * (package-relative) and `target` (workspace-relative), so no package carries a
@@ -11,7 +11,7 @@ import { Result, Schema } from 'effect';
  */
 
 /** Every artifact kind doctor knows how to install. */
-export const PAYLOAD_KINDS = [
+export const ARTIFACT_KINDS = [
   'skill',
   'profile',
   'prompt',
@@ -21,15 +21,15 @@ export const PAYLOAD_KINDS = [
 ] as const;
 
 /** One artifact kind. Closed union: adding a kind is a code change. */
-export type PayloadKind = (typeof PAYLOAD_KINDS)[number];
+export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 /** A tree is a directory of files; a file is one artifact. */
-export type PayloadForm = 'tree' | 'file';
+export type ArtifactForm = 'tree' | 'file';
 
 /** One shipped artifact. */
-export interface PayloadEntry {
+export interface ArtifactEntry {
   /** Artifact kind. */
-  readonly kind: PayloadKind;
+  readonly kind: ArtifactKind;
   /** Directory name (tree) or file stem (file). */
   readonly name: string;
   /** Package-relative source path. */
@@ -40,27 +40,27 @@ export interface PayloadEntry {
   readonly pack?: string;
 }
 
-/** A package's complete payload set. */
-export interface PayloadManifest {
+/** A package's complete artifact set. */
+export interface ArtifactManifest {
   readonly schema: 1;
   readonly package: string;
-  readonly payloads: ReadonlyArray<PayloadEntry>;
+  readonly artifacts: ReadonlyArray<ArtifactEntry>;
 }
 
 /** A manifest that passed validation, or why it did not. */
 export type LoadedManifest =
-  | { readonly ok: true; readonly manifest: PayloadManifest }
+  | { readonly ok: true; readonly manifest: ArtifactManifest }
   | { readonly ok: false; readonly problem: string };
 
 /** Form of each kind: trees carry required files, files are single artifacts. */
-export const PAYLOAD_FORMS = {
+export const ARTIFACT_FORMS = {
   skill: 'tree',
   profile: 'tree',
   prompt: 'file',
   principle: 'tree',
   playbook: 'tree',
   trait: 'file',
-} satisfies Record<PayloadKind, PayloadForm>;
+} satisfies Record<ArtifactKind, ArtifactForm>;
 
 /** The file a tree kind must ship, or undefined for file kinds. */
 export const REQUIRED_TREE_FILE = {
@@ -70,7 +70,7 @@ export const REQUIRED_TREE_FILE = {
   principle: 'PRINCIPLE.md',
   playbook: 'PLAYBOOK.md',
   trait: undefined,
-} satisfies Record<PayloadKind, string | undefined>;
+} satisfies Record<ArtifactKind, string | undefined>;
 
 /** The extension a file kind installs with, or undefined for tree kinds. */
 export const FILE_EXTENSION = {
@@ -80,7 +80,7 @@ export const FILE_EXTENSION = {
   principle: undefined,
   playbook: undefined,
   trait: '.md',
-} satisfies Record<PayloadKind, string | undefined>;
+} satisfies Record<ArtifactKind, string | undefined>;
 
 /** The workspace directory each kind installs under. */
 export const INSTALL_ROOT = {
@@ -90,7 +90,7 @@ export const INSTALL_ROOT = {
   principle: '.agents/@montflow/principles',
   playbook: '.agents/@montflow/playbooks',
   trait: '.agents/@montflow/traits',
-} satisfies Record<PayloadKind, string>;
+} satisfies Record<ArtifactKind, string>;
 
 /** The repo-owned extension store inside a kind's install root: never an artifact. */
 export const EXTENSION_STORE = {
@@ -100,7 +100,7 @@ export const EXTENSION_STORE = {
   principle: 'extensions',
   playbook: 'extensions',
   trait: 'extensions',
-} satisfies Record<PayloadKind, string | undefined>;
+} satisfies Record<ArtifactKind, string | undefined>;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -108,9 +108,9 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ManifestSchema = Schema.Struct({
   schema: Schema.Literal(1),
   package: Schema.String,
-  payloads: Schema.Array(
+  artifacts: Schema.Array(
     Schema.Struct({
-      kind: Schema.Literals(PAYLOAD_KINDS),
+      kind: Schema.Literals(ARTIFACT_KINDS),
       name: Schema.String,
       source: Schema.String,
       target: Schema.String,
@@ -130,7 +130,7 @@ export const isSafeRelativePath = (value: string): boolean => {
 };
 
 /** The install path a kind and name must resolve to. */
-export const expectedTarget = (kind: PayloadKind, name: string): string => {
+export const expectedTarget = (kind: ArtifactKind, name: string): string => {
   const root = INSTALL_ROOT[kind];
   const extension = FILE_EXTENSION[kind];
 
@@ -139,25 +139,25 @@ export const expectedTarget = (kind: PayloadKind, name: string): string => {
 
 /** Why one decoded entry is not a valid manifest entry, if it is not. */
 const entryProblem = (
-  entry: DecodedManifest['payloads'][number],
+  entry: DecodedManifest['artifacts'][number],
   index: number,
 ): string | undefined => {
   if (!SLUG_PATTERN.test(entry.name)) {
-    return `payloads[${index}].name is not a slug`;
+    return `artifacts[${index}].name is not a slug`;
   }
 
   if (!isSafeRelativePath(entry.source)) {
-    return `payloads[${index}].source is not a safe package-relative path`;
+    return `artifacts[${index}].source is not a safe package-relative path`;
   }
 
   if (!isSafeRelativePath(entry.target)) {
-    return `payloads[${index}].target is not a safe workspace-relative path`;
+    return `artifacts[${index}].target is not a safe workspace-relative path`;
   }
 
   const expected = expectedTarget(entry.kind, entry.name);
 
   if (entry.target !== expected) {
-    return `payloads[${index}].target must be '${expected}' for ${entry.kind} '${entry.name}'`;
+    return `artifacts[${index}].target must be '${expected}' for ${entry.kind} '${entry.name}'`;
   }
 
   const extension = FILE_EXTENSION[entry.kind];
@@ -166,7 +166,7 @@ const entryProblem = (
     const basename = entry.source.split('/').at(-1) ?? '';
 
     if (basename !== `${entry.name}${extension}`) {
-      return `payloads[${index}].source must be named '${entry.name}${extension}' for ${entry.kind} '${entry.name}'`;
+      return `artifacts[${index}].source must be named '${entry.name}${extension}' for ${entry.kind} '${entry.name}'`;
     }
   }
 
@@ -174,7 +174,7 @@ const entryProblem = (
 };
 
 /**
- * Validate the JSON module a package imported from its `payload.json`.
+ * Validate the JSON module a package imported from its `artifacts.json`.
  *
  * Returns a discriminated union rather than throwing so a doctor can report a
  * broken package as `blocked` instead of crashing or, worse, reading an empty
@@ -188,7 +188,7 @@ export const loadManifest = (raw: unknown, expectedPackage: string): LoadedManif
   const decoded = Result.try(() => Schema.decodeUnknownSync(ManifestSchema)(raw));
 
   if (Result.isFailure(decoded)) {
-    return { ok: false, problem: `payload.json does not decode: ${String(decoded.failure)}` };
+    return { ok: false, problem: `artifacts.json does not decode: ${String(decoded.failure)}` };
   }
 
   const manifest = decoded.success;
@@ -196,29 +196,29 @@ export const loadManifest = (raw: unknown, expectedPackage: string): LoadedManif
   if (manifest.package !== expectedPackage) {
     return {
       ok: false,
-      problem: `payload.json declares package '${manifest.package}', expected '${expectedPackage}'`,
+      problem: `artifacts.json declares package '${manifest.package}', expected '${expectedPackage}'`,
     };
   }
 
-  if (manifest.payloads.length === 0) {
-    return { ok: false, problem: 'payload.json must declare at least one payload' };
+  if (manifest.artifacts.length === 0) {
+    return { ok: false, problem: 'artifacts.json must declare at least one artifact' };
   }
 
-  const entries: Array<PayloadEntry> = [];
+  const entries: Array<ArtifactEntry> = [];
   const seen = new Set<string>();
 
-  for (const [index, entry] of manifest.payloads.entries()) {
+  for (const [index, entry] of manifest.artifacts.entries()) {
     const problem = entryProblem(entry, index);
 
     if (problem !== undefined) return { ok: false, problem };
     const key = `${entry.kind}:${entry.name}`;
 
-    if (seen.has(key)) return { ok: false, problem: `payload.json declares ${key} twice` };
+    if (seen.has(key)) return { ok: false, problem: `artifacts.json declares ${key} twice` };
     seen.add(key);
     entries.push(entry);
   }
 
-  return { ok: true, manifest: { schema: 1, package: manifest.package, payloads: entries } };
+  return { ok: true, manifest: { schema: 1, package: manifest.package, artifacts: entries } };
 };
 
 /**
@@ -227,9 +227,9 @@ export const loadManifest = (raw: unknown, expectedPackage: string): LoadedManif
  * @param kind - artifact kind
  * @returns installed names; empty when the manifest could not be loaded
  */
-export const namesOf = (loaded: LoadedManifest, kind: PayloadKind): ReadonlyArray<string> =>
+export const namesOf = (loaded: LoadedManifest, kind: ArtifactKind): ReadonlyArray<string> =>
   loaded.ok
-    ? loaded.manifest.payloads.filter((entry) => entry.kind === kind).map((entry) => entry.name)
+    ? loaded.manifest.artifacts.filter((entry) => entry.kind === kind).map((entry) => entry.name)
     : [];
 
 /**
@@ -240,11 +240,11 @@ export const namesOf = (loaded: LoadedManifest, kind: PayloadKind): ReadonlyArra
  * @param index - position in manifest order
  * @returns the name
  */
-export const nameAt = (loaded: LoadedManifest, kind: PayloadKind, index: number): string => {
+export const nameAt = (loaded: LoadedManifest, kind: ArtifactKind, index: number): string => {
   const name = namesOf(loaded, kind)[index];
 
   if (name === undefined) {
-    throw new Error(`payload.json does not declare ${kind} #${index}`);
+    throw new Error(`artifacts.json does not declare ${kind} #${index}`);
   }
 
   return name;
@@ -258,6 +258,6 @@ export const nameAt = (loaded: LoadedManifest, kind: PayloadKind, index: number)
  */
 export const entriesOf = (
   loaded: LoadedManifest,
-  kind: PayloadKind,
-): ReadonlyArray<PayloadEntry> =>
-  loaded.ok ? loaded.manifest.payloads.filter((entry) => entry.kind === kind) : [];
+  kind: ArtifactKind,
+): ReadonlyArray<ArtifactEntry> =>
+  loaded.ok ? loaded.manifest.artifacts.filter((entry) => entry.kind === kind) : [];

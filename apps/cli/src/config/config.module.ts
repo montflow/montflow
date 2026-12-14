@@ -1,6 +1,10 @@
 import { Crypto, Data, Effect, FileSystem, Path, Schema, Struct } from 'effect';
 import type { PlatformError } from 'effect/PlatformError';
-import { PAYLOAD_KINDS, isSafeRelativePath, type PayloadForm } from '../modules/manifest/index.js';
+import {
+  ARTIFACT_KINDS,
+  isSafeRelativePath,
+  type ArtifactForm,
+} from '../modules/manifest/index.js';
 import { DOMAINS, type DomainId, resolveDomain } from '../registry/domains.ts';
 
 /**
@@ -225,7 +229,7 @@ const ArtifactPath = Schema.String.check(
 );
 
 export const LockEntry = Schema.Struct({
-  kind: Schema.Literals(PAYLOAD_KINDS),
+  kind: Schema.Literals(ARTIFACT_KINDS),
   /** The owning package, or `montflow` for a standalone skill. */
   package: Schema.String.check(
     Schema.isPattern(/^(?:montflow|@montflow\/[a-z0-9]+(?:-[a-z0-9]+)*)$/u),
@@ -437,7 +441,7 @@ const OS_JUNK_FILES: ReadonlySet<string> = new Set(['.DS_Store', 'Thumbs.db', 'd
 export const hashArtifact = (
   root: string,
   target: string,
-  form: PayloadForm,
+  form: ArtifactForm,
 ): Effect.Effect<string, PlatformError, FileServices | Crypto.Crypto> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

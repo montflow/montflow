@@ -68,7 +68,7 @@ this engine; neither front end owns a domain rule.
 - **`check` mode writes nothing**, not even the lock. It computes the same
   outcomes and reports `drifted`; the front end turns that into exit code `1`.
 - **CLI-owned skills are never synced.** A skill named as a `skill` entry in any
-  `<checkout>/packages/*/payload.json` ships through that CLI's `doctor`; sync
+  `<checkout>/packages/*/artifacts.json` ships through that CLI's `doctor`; sync
   reports it `skipped` with reason `cli-owned`, so a workspace gets it only by
   installing that CLI.
 - **Public means no `metadata.internal: true`.** The nested mapping is parsed

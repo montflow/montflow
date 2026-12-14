@@ -19,7 +19,7 @@
     "directory": "packages/mf-traits"
   },
   "files": [
-    "payload.json",
+    "artifacts.json",
     "skills",
     "traits",
     "src",

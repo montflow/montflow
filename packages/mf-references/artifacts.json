@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "@montflow/references",
-  "payloads": [
+  "artifacts": [
     {
       "kind": "skill",
       "name": "mf-references-add",

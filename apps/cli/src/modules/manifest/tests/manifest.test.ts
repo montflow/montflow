@@ -3,7 +3,7 @@ import * as Vitest from '@effect/vitest';
 import { Effect, FileSystem, Path, Schema } from 'effect';
 import {
   INSTALL_ROOT,
-  PAYLOAD_KINDS,
+  ARTIFACT_KINDS,
   expectedTarget,
   loadManifest,
   nameAt,
@@ -25,11 +25,11 @@ const repoPath = (...parts: ReadonlyArray<string>) =>
 
 const PACKAGES = ['mf-skills', 'mf-prompts', 'mf-profiles', 'mf-references', 'mf-mode'] as const;
 
-/** Read a package's `payload.json`, or undefined when it has none. */
+/** Read a package's `artifacts.json`, or undefined when it has none. */
 const manifestText = (pkg: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const file = yield* repoPath('packages', pkg, 'payload.json');
+    const file = yield* repoPath('packages', pkg, 'artifacts.json');
 
     return (yield* fs.exists(file)) ? yield* fs.readFileString(file) : undefined;
   });
@@ -45,10 +45,10 @@ const hasDoctor = (pkg: string) =>
   });
 
 /** Parse a raw manifest fixture. */
-const raw = (payloads: ReadonlyArray<Record<string, string>>) => ({
+const raw = (artifacts: ReadonlyArray<Record<string, string>>) => ({
   schema: 1,
   package: '@fixture/payload',
-  payloads,
+  artifacts,
 });
 
 Vitest.describe('loadManifest', () => {
@@ -56,17 +56,17 @@ Vitest.describe('loadManifest', () => {
     Effect.gen(function* () {
       for (const pkg of PACKAGES) {
         const text = yield* manifestText(pkg);
-        Vitest.expect(text, `${pkg} has payload.json`).toBeDefined();
+        Vitest.expect(text, `${pkg} has artifacts.json`).toBeDefined();
         const parsed: unknown = fromJson(text ?? '');
         // SAFETY: the fixture is a package.json this repository owns; a malformed
         // one fails the assertion above instead of being trusted.
         const manifest = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
         Vitest.expect(manifest.ok, `${pkg} manifest validates`).toBe(true);
-        const count = manifest.ok ? manifest.manifest.payloads.length : 0;
+        const count = manifest.ok ? manifest.manifest.artifacts.length : 0;
         Vitest.expect(count).toBeGreaterThan(0);
       }
 
-      for (const kind of PAYLOAD_KINDS) {
+      for (const kind of ARTIFACT_KINDS) {
         Vitest.expect(INSTALL_ROOT[kind]).toBeTruthy();
         Vitest.expect(expectedTarget(kind, 'demo')).toContain('demo');
       }
@@ -95,7 +95,7 @@ Vitest.describe('loadManifest', () => {
 
         if (!loaded.ok) continue;
 
-        for (const entry of loaded.manifest.payloads) {
+        for (const entry of loaded.manifest.artifacts) {
           const source = yield* repoPath('packages', pkg, entry.source);
           const present = yield* fs.exists(source);
           Vitest.expect(present, `${pkg}/${entry.source} exists`).toBe(true);
@@ -133,7 +133,7 @@ Vitest.describe('loadManifest', () => {
   Vitest.it('rejects an empty manifest so a broken package is never healthy', () => {
     const loaded = loadManifest(raw([]), '@fixture/payload');
     Vitest.expect(loaded.ok).toBe(false);
-    Vitest.expect(loaded.ok ? '' : loaded.problem).toContain('at least one payload');
+    Vitest.expect(loaded.ok ? '' : loaded.problem).toContain('at least one artifact');
   });
 
   Vitest.it('rejects a duplicate kind and name', () => {

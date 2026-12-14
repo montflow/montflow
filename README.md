@@ -187,7 +187,7 @@ subagent, is in the [`mf-mode` README](packages/mf-mode/README.md).
 Every store lives under `.agents/` in your repository. Skills sit in
 `.agents/skills/<name>/SKILL.md`. Every other store sits in
 `.agents/@montflow/<domain>/`. Each package declares what it ships in
-`payload.json`, and its `doctor` installs that payload. `doctor --check`
+`artifacts.json`, and its `doctor` installs that payload. `doctor --check`
 reports drift without writing. `verify` checks the shape of every file.
 
 mf-mode is a loop an agent runs over those stores:
