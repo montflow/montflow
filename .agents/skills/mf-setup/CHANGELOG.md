@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.0] - 2026-12-13
+
+### Changed
+
+- Verify the `AGENTS.md` CLI rule with `mf setup --check` and list `AGENTS.md` among changed files.
+
 ## [2.1.0] - 2026-12-12
 
 ### Changed
