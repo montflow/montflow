@@ -25,6 +25,7 @@ bun@1.3.13 — lockfile is source of truth
 - verify all mf artifacts/invariants: `bun run mf-check`
 - verify release metadata (fixed version, tags, changelogs): `bun run mf-release:check`
 - pack plugins for Git install: `bun run pack:plugins`
+- regenerate README banners: `bun run mf-banners`
 - set montflow up in another repo: `mf setup --dir <repo>` (README "Installation")
 - gate (full): `bun run mf-gate`
 - gate (fast, no test suite): `bun run mf-gate:fast`
@@ -154,7 +155,7 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
   `mf-references:check`,
   `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`,
-  `mf-manifests:check`.
+  `mf-manifests:check`, `mf-banners:check`.
   `mf-manifests:check` holds each `artifacts.json` to its package's files,
   its package.json `files`, and its committed embed. The others verify
   release metadata (CLI versions, fixed group, tags, changelogs, and
@@ -165,7 +166,10 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   `.agents/@montflow/playbooks`) plus the `artifacts.json` manifest of every
   package that ships one. Each artifact family runs its `doctor --check`
   (report-only) and fails on drift; `bun run mf-doctor` is the repair path for
-  every payload package.
+  every payload package. `mf-banners:check` fails when a README banner
+  (`assets/banners/<key>.svg`) drifts from `scripts/banners.ts`, when
+  `assets/banners/` holds a file the registry does not write, or when a README
+  does not embed its banner with alt text.
 - `release.yml` runs only on pushes to `main` and runs only the `release` job
   (changesets Version Packages PR creation or npm publish); verification runs on
   PRs and merge queue entries in `verify.yml`.

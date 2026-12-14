@@ -1,10 +1,65 @@
+![@montflow/mode: Agents that follow playbooks.](../../assets/banners/mode.svg)
+
 # @montflow/mode
 
 **mf-mode** is a way of working you switch an agent into: `/mf-mode <task>`.
 The agent states the goal, picks a playbook, follows its steps, delegates to
 subagents, checks its own work, and replies in a fixed format.
 
-This package ships everything mf-mode needs, and the `mf mode` commands that makes its
+## When to use it
+
+Use mf-mode for work that needs rigor:
+
+- A bug you cannot see yet.
+- A feature across several modules.
+- A refactor.
+- A performance problem.
+- Work you want split across subagents on other harnesses or models.
+
+For a one-line edit, plain prompting is cheaper.
+
+## Get started
+
+Install the tool. Setup names tools with `--domains`. The `mode` tool
+includes `skills`, `profiles`, `principles`, and `playbooks`.
+
+```bash
+mf setup --domains mode
+```
+
+Installing montflow with the [setup prompt](../../README.md#agentic) installs
+all of it with one `mf mode doctor`.
+
+Start a task in your coding agent:
+
+```text
+/mf-mode fix the flaky retry test in packages/api and open a PR
+/mf-mode add a CSV export to the reports page
+```
+
+Check which harness and model a delegated step would use. With no roles set,
+each role resolves to its default on the harness you are in:
+
+```text
+$ mf mode roles resolve bug-fix
+role=bug-fix source=default current=claude-code seat=1 run=native harness=claude-code model=default effort="" skipped="" next="spawn with your subagent tool on the bug-fix default in the mf-mode Subagents section"
+
+$ mf mode verify
+section=roles level=info path=…/.agents/@montflow/config.json message="No mode.roles in the config: every role uses its defaults." fix=""
+section=workspace level=ok path=…/.agents/@montflow/config.json message="no issues" fix=""
+```
+
+`/mf-mode-help` explains any part of mf-mode, which skill to use for a job,
+and how to cut costs.
+
+## Reference
+
+Every command, flag, and output field is in the [command reference](CLI.md).
+[PLAYBOOKS.md](PLAYBOOKS.md) indexes every playbook.
+
+### What the package installs
+
+This package ships everything mf-mode needs, and the `mf mode` commands that make its
 mechanical decisions and reads its principle and playbook stores:
 
 | What                                                                | Where it is installed                                                   | Installed by               |
@@ -12,27 +67,12 @@ mechanical decisions and reads its principle and playbook stores:
 | The `mf-mode` skill and 36 `mf-mode-*` skills                       | `.agents/skills/`                                                       | `mf mode doctor`           |
 | `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
 | `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
-| 24 principles                                                       | `.agents/@montflow/principles/`                                         | `mf mode doctor`           |
+| 23 principles                                                       | `.agents/@montflow/principles/`                                         | `mf mode doctor`           |
 | 26 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                          | `mf mode doctor`           |
 | Your roles: which harness and model run each kind of subagent       | `mode.roles` in `.agents/@montflow/config.json`                         | `mf mode roles set`        |
 | Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `mode.workspace` in `config.json` | `mf mode workspace verify` |
 
-Installing montflow with the [setup prompt](../../README.md#agentic) installs
-all of it with one `mf mode doctor`.
-
-## Using it
-
-### 1. Start a task
-
-```text
-/mf-mode fix the flaky retry test in packages/api and open a PR
-```
-
-Use it for work that needs rigor: a bug you cannot see yet, a feature across
-several modules, a refactor, a performance problem. For a one-line edit,
-plain prompting is cheaper.
-
-### 2. What the agent does
+### What the agent does
 
 ```mermaid
 flowchart TD
@@ -52,6 +92,11 @@ flowchart TD
     reply --> pr["Opens a PR<br/>(opening-a-pr playbook)"]
 ```
 
+The agent reads a playbook with `mf playbooks <name>` and each principle with
+`mf principles <a,b>`. It routes work to `mf-mode-*` skills by trigger, such
+as architect, swarm, arena, interrogate, unslop, and no-comments. Each
+subagent reads `worker.md` first.
+
 What you will see:
 
 - **The first message restates the goal.** If it is wrong, correct it there;
@@ -65,12 +110,7 @@ What you will see:
   for you only before deploys, deleting data, force-pushes, or sending
   messages outside the repository.
 
-### 3. Ask for help
-
-`/mf-mode-help` explains any part of mf-mode, which skill to use for a job,
-and how to cut costs.
-
-### 4. Measure a run
+### Measure a run
 
 ```text
 /mf-mode --report fix the flaky retry test in packages/api and open a PR
@@ -84,7 +124,7 @@ timeline, a paths diagram, per-worker stats and friction, a PNG of its summary
 and a PDF of the page (the `mf-mode-report` skill). The PNG and PDF go in the
 PR body under `## Proof`.
 
-### 5. Read the PR at a glance
+### Read the PR at a glance
 
 Every PR an mf-mode agent opens follows one standard, printed by
 `mf mode pr template`:
@@ -106,7 +146,7 @@ Proof goes up with `gh pr create --attach` or `gh pr edit --attach`: images
 and videos land in GitHub's attachment store and render inline. GitHub refuses
 PDFs there, so the report PDF stays local. Proof never goes to a branch.
 
-## Delegation: who runs each subagent
+### Delegation: who runs each subagent
 
 Every delegated step names a **role**, such as `bug-fix` or
 `interrogate-reviewers`. A role says which harness (Claude Code, Codex,
@@ -139,7 +179,7 @@ sequenceDiagram
 - **`dropped`**: no harness in the seat's list is available. The lead skips it
   and says so.
 
-### The roles
+#### The roles
 
 | Role                    | Used for                                            | Seats   |
 | ----------------------- | --------------------------------------------------- | ------- |
@@ -158,7 +198,7 @@ A role you have not set uses the defaults in the `mf-mode` skill on the
 harness you are in: the strongest model at high effort, one step lower for
 mechanical edits, three vendors for a panel when the harness offers them.
 
-### Choosing harnesses and models
+#### Choosing harnesses and models
 
 Each **seat** is a list of harness-and-model choices in order of preference.
 The first one whose harness is available wins:
@@ -205,8 +245,6 @@ run, such as `fable` under `codex`, and writes nothing:
 
 Roles are committed with the repository in `config.json`, so every agent in
 the repository resolves the same seats.
-
-## Reference
 
 ### Principles and playbooks
 

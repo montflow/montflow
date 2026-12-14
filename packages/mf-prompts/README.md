@@ -1,10 +1,57 @@
+![@montflow/prompts: Reusable prompts for any model.](../../assets/banners/prompts.svg)
+
 # @montflow/prompts
 
-Effect-first prompt template primitives for OpenCode — the `Prompt` and
+`mf prompts` stores prompt templates as JSON under `.agents/@montflow/prompts/`,
+checks each one, and renders or runs it on the model you name.
+
+## When to use it
+
+- You paste the same prompt into an agent again and again.
+- You want a prompt with a few blanks that you fill in for each run.
+- You want a check to reject a template that cannot render.
+- You want an agent to run a stored prompt on a chosen model.
+
+## Get started
+
+Install the tool. Setup names tools with `--domains`:
+
+```bash
+mf setup --domains prompts
+```
+
+List the stored prompts, then ask one what it needs:
+
+```text
+$ mf prompts list
+name=commit warnings=0
+name=commit-plan warnings=0
+
+$ mf prompts inspect commit
+variable=scope type=text required=false default="" value="" missing=false
+```
+
+`render` prints the text with no agent involved:
+
+```text
+$ mf prompts render commit
+Execute the approved planning-git-commits plan in plan order, each commit with its grouped files and message.
+
+1. Check for pre-commit hooks. Without hooks, commit every planned commit normally. With hooks, commit all but the last with `--no-verify`, then the last normally so the hooks run once.
+…
+```
+
+## Reference
+
+Every command, flag, and output field is in the [command reference](CLI.md).
+
+### What the package holds
+
+Effect-first prompt template primitives for OpenCode: the `Prompt` and
 `Variable` Schema Classes, a Handlebars engine restricted to a closed grammar,
 mechanical file verification, a `mf prompts` command (a binary, and the same
 command in the OpenCode host as `/mf-prompts`), and the agent-callable
-`prompt_inspect` / `prompt_execute` tools.
+`prompt_inspect` and `prompt_execute` tools.
 
 ```typescript
 import { Prompts, PromptExecute } from '@montflow/prompts';
@@ -32,7 +79,7 @@ const program = Effect.gen(function* () {
 });
 ```
 
-## Commands
+### Commands
 
 ```bash
 # The CLI, or the same command via the OpenCode slash command
@@ -51,11 +98,11 @@ call `prompt_inspect` and `prompt_execute` directly; `prompt_execute` runs
 the rendered prompt on a native session.
 
 `execute` runs `doctor` first and refuses when the packaged skills are missing
-or stale — an agent must not act on guidance the verifier no longer enforces.
+or stale. An agent must not act on guidance the verifier no longer enforces.
 It requires a model (from `--model` or the prompt's own `"model"`) and every
 required variable; each refusal names the exact fix.
 
-## Template grammar
+### Template grammar
 
 Handlebars, restricted so every template is mechanically checkable:
 
@@ -73,9 +120,9 @@ subexpressions, dotted paths, data variables, partials. A prompt variable is a
 single flat string, so a nested or list-shaped construct has no value to
 receive.
 
-Values are **not** HTML-escaped — a prompt is prose for an agent.
+Values are **not** HTML-escaped. A prompt is prose for an agent.
 
-## Variables
+### Variables
 
 `variables` is a bijection with the template in first-appearance order. Each
 entry is a bare name (required, no default) or an object:
@@ -91,12 +138,12 @@ entry is a bare name (required, no default) or an object:
 }
 ```
 
-A conditional tests the variable's **effective value** — what the user
+A conditional tests the variable's **effective value**: what the user
 supplied, or its `default`, or empty. That single rule is what makes
 `{{#if scope}}…{{else}}…{{/if}}` the "user gave me a scope, otherwise do X"
 pattern.
 
-A variable may also declare visibility with an optional `when` object — a
+A variable may also declare visibility with an optional `when` object, a
 discriminated union with exactly one form and no other keys:
 
 ```json
@@ -114,8 +161,8 @@ a controller that has no condition of its own, and omit `default` on a
 conditional variable so flipping the controller back cannot surface a stale
 prefill.
 
-A controller may itself be conditional. Names stay flat identifiers —
-`origin_branch`, not `origin-branch` — and each level is guarded:
+A controller may itself be conditional. Names stay flat identifiers,
+`origin_branch`, not `origin-branch`, and each level is guarded:
 
 ```json
 { "name": "isolated", "type": "select", "options": ["yes", "no"],
@@ -140,7 +187,7 @@ Isolated:
 `{{#if origin}}` is legal even though `origin` controls `origin_branch`: it has
 its own `when`, so it is a conditional child.
 
-## Verification
+### Verification
 
 `Prompts.verifyPromptFile(name, raw)` is pure and reports every problem in one
 pass, each with a `Fix:` line, plus the exact `variables` JSON to paste when
@@ -151,21 +198,19 @@ coverage is wrong. `Prompts.verifyReport` renders it for an agent;
 /mf-prompts verify review
 ```
 
-## Skills
+### Skills
 
 Two skills ship with the package and `doctor` installs them into
 `.agents/skills/`, keeping them byte-identical to the package:
 
-- `mf-prompts-create` — authoring, modifying, and verifying a prompt
-- `mf-prompts-execute` — inspecting and executing a stored prompt
+- `mf-prompts-create`: authoring, modifying, and verifying a prompt
+- `mf-prompts-execute`: inspecting and executing a stored prompt
 
-```bash
-/mf-prompts verify review
-```
+### Status
 
-## Status
-
-Boilerplate (`0.0.1`, private). Source-only — no build step: a local-path
-OpenCode install loads the `.ts` files directly. Run `bun install` from the
-repo root for dependencies, then `turbo` `test` / `ts:check` cover this
+Version `1.0.0`, published as `@montflow/prompts`. Bun and a local-path
+OpenCode install load the `.ts` files directly through the `bun` export
+condition. `build` bundles `dist/`, which the `import` and `default`
+conditions load. Run `bun install` from the
+repo root for dependencies, then `turbo` `test` and `ts:check` cover this
 package like the rest.
