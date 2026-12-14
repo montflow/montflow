@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "package": "@montflow/skills",
-  "payloads": [
+  "artifacts": [
     {
       "kind": "skill",
       "name": "mf-skills-create",

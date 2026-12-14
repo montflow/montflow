@@ -23,7 +23,7 @@
   "files": [
     "LICENSE-pstack",
     "PLAYBOOKS.md",
-    "payload.json",
+    "artifacts.json",
     "skills",
     "profiles",
     "principles",

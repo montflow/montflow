@@ -8,7 +8,7 @@
  * (`skills/`, `profiles/`, `prompts/`, `principles/`, `playbooks/`). Its
  * `doctor` copies it into `.agents/` so montflow's own agents can use it; that
  * copy is build output, not source. This script writes one `.gitignore` line
- * per `payload.json` target between the markers below, so the copies are never
+ * per `artifacts.json` target between the markers below, so the copies are never
  * tracked. What stays tracked under `.agents/` is what no CLI ships: the
  * standalone skills and montflow's own stores.
  *
@@ -33,13 +33,13 @@ interface Entry {
 const packages = Fs.readdirSync(Path.join(ROOT, 'packages')).toSorted();
 const lines: Array<string> = [];
 for (const pkg of packages) {
-  const manifest = Path.join(ROOT, 'packages', pkg, 'payload.json');
+  const manifest = Path.join(ROOT, 'packages', pkg, 'artifacts.json');
   if (!Fs.existsSync(manifest)) continue;
-  const { payloads } = JSON.parse(Fs.readFileSync(manifest, 'utf8')) as {
-    payloads: ReadonlyArray<Entry>;
+  const { artifacts } = JSON.parse(Fs.readFileSync(manifest, 'utf8')) as {
+    artifacts: ReadonlyArray<Entry>;
   };
   lines.push(`# ${pkg}`);
-  for (const entry of payloads.toSorted((a, b) => a.target.localeCompare(b.target))) {
+  for (const entry of artifacts.toSorted((a, b) => a.target.localeCompare(b.target))) {
     // A tree target is a directory; a file target (a prompt) is one file.
     lines.push(entry.kind === 'prompt' ? `/${entry.target}` : `/${entry.target}/`);
   }

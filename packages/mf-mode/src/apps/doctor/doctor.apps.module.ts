@@ -9,7 +9,7 @@ import {
   runPayloadDoctor,
 } from '@montflow/cli';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
-import manifestJson from '../../../payload.json' with { type: 'json' };
+import manifestJson from '../../../artifacts.json' with { type: 'json' };
 
 /**
  * `mf mode doctor`: install or check what mf-mode ships into a workspace: the

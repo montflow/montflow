@@ -4,7 +4,7 @@ import { Effect, FileSystem, Path } from 'effect';
 import type { PlatformError } from 'effect/PlatformError';
 import {
   type EmbeddedPayload,
-  type PayloadManifest,
+  type ArtifactManifest,
   loadManifest,
   runPayloadDoctor,
 } from '../../index.js';
@@ -18,10 +18,10 @@ const TestLive = NodeServices.layer;
 
 const EMPTY: EmbeddedPayload = { skill: {}, profile: {}, prompt: {}, principle: {}, playbook: {} };
 
-const MANIFEST: PayloadManifest = {
+const MANIFEST: ArtifactManifest = {
   schema: 1,
   package: '@montflow/fixture',
-  payloads: [
+  artifacts: [
     {
       kind: 'skill',
       name: 'demo-skill',
@@ -333,7 +333,7 @@ Vitest.describe('runPayloadDoctor', () => {
       const { root, pkg } = yield* fixture;
 
       const loaded = loadManifest(
-        { schema: 1, package: '@montflow/fixture', payloads: [] },
+        { schema: 1, package: '@montflow/fixture', artifacts: [] },
         '@montflow/fixture',
       );
 
@@ -372,10 +372,10 @@ Vitest.describe('runPayloadDoctor', () => {
       yield* writeAt(root, 'package/principles/fix-root-causes/PRINCIPLE.md', '# principle\n');
       yield* writeAt(root, 'package/playbooks/bug-fix/PLAYBOOK.md', '# playbook\n');
 
-      const manifest: PayloadManifest = {
+      const manifest: ArtifactManifest = {
         schema: 1,
         package: '@montflow/fixture',
-        payloads: [
+        artifacts: [
           {
             kind: 'principle',
             name: 'fix-root-causes',

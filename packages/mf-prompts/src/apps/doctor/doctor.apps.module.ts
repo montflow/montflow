@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Path } from 'effect';
 import {
   type LoadedManifest,
-  type PayloadEntry,
+  type ArtifactEntry,
   type PayloadFiles,
   type PayloadInstall,
   type PayloadDoctorResult,
@@ -13,7 +13,7 @@ import {
   type EmbeddedPayload,
 } from '@montflow/cli';
 import { EMBEDDED_PAYLOAD } from './embedded-payload.generated.js';
-import manifestJson from '../../../payload.json' with { type: 'json' };
+import manifestJson from '../../../artifacts.json' with { type: 'json' };
 
 /**
  * `mf prompts doctor` — check `<root>/.agents/skills/` against the skills this
@@ -68,7 +68,7 @@ export const installedSkillDir = (path: Path.Path, root: string, name: string): 
   path.join(root, '.agents', 'skills', name);
 
 /** The manifest entry for one skill. */
-const entryOf = (name: string): PayloadEntry => ({
+const entryOf = (name: string): ArtifactEntry => ({
   kind: 'skill',
   name,
   source: `skills/${name}`,
