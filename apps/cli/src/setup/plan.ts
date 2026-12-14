@@ -19,6 +19,7 @@ import {
   type PackageManager,
 } from '../packages/engines.ts';
 import { INSTALLABLE_DOMAINS, type DomainId } from '../registry/domains.ts';
+import { FLAKE_MF, Rule, invocationOf, reconcile, ruleBlock, ruleLine } from './agents.ts';
 import { dependencies, type SetupChoices } from './options.ts';
 
 const REFERENCES = '.agents/@montflow/references';
@@ -73,6 +74,7 @@ export type Step = Data.TaggedEnum<{
     readonly file: string;
     readonly before?: string | undefined;
     readonly text: string;
+    readonly description?: string | undefined;
   };
   mkdir: { readonly file: string };
   link: { readonly file: string; readonly to: string };
@@ -92,13 +94,8 @@ const detailOf = Step.$match({
   run: ({ description, domain, args }) =>
     description ??
     ['mf', domain, ...args.map((arg) => (/\s/.test(arg) ? encode(arg) : arg))].join(' '),
-  write: ({ file, text }) => {
-    if (file === 'AGENTS.md') return 'Add Montflow instructions';
-
-    if (file === '.gitignore') return 'Ignore /node_modules/';
-
-    return text.trim();
-  },
+  write: ({ description, file, text }) =>
+    description ?? (file === '.gitignore' ? 'Ignore /node_modules/' : text.trim()),
   mkdir: ({ file }) => `Create ${file}`,
   link: ({ file, to }) => `${file} -> ${to}`,
   warn: ({ detail }) => detail,
@@ -181,11 +178,55 @@ const readObject = (dir: string, file: string) =>
     return { before, value };
   });
 
+const declaredOf = (project: JsonObject) => ({
+  ...asObject(project.dependencies),
+  ...asObject(project.devDependencies),
+});
+
+/** The repo's flake.nix and AGENTS.md, and where AGENTS.md stands against the CLI rule. */
+const readRule = (dir: string, pm: PackageManager) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const flake = yield* readText(path.resolve(dir, 'flake.nix'));
+    const agents = yield* readText(path.resolve(dir, 'AGENTS.md'));
+    const invocation = invocationOf(flake, pm);
+    const rule = reconcile(agents, ruleBlock(invocation));
+
+    if (Rule.$is('unclosed')(rule)) return yield* Effect.fail(rule.reason);
+
+    return { flake, agents, invocation, rule };
+  });
+
+/** The `--check` record for the CLI rule, and the setup command that writes it. */
+export const checkRule = (dir: string, pm: PackageManager) =>
+  Effect.gen(function* () {
+    const { invocation, rule } = yield* readRule(dir, pm);
+    const { value: project } = yield* readObject(dir, 'package.json');
+    const declared = declaredOf(project);
+
+    const domains = INSTALLABLE_DOMAINS.filter((spec) => spec.packageName in declared).map(
+      (spec) => spec.id,
+    );
+
+    const row: SetupRow = {
+      phase: 'verify',
+      target: 'AGENTS.md',
+      status: Rule.$is('current')(rule) ? 'ok' : rule._tag,
+      detail: ruleLine(invocation),
+    };
+
+    return {
+      row,
+      fix:
+        domains.length === 0
+          ? 'mf setup --list --json'
+          : `mf setup --apply --domains ${domains.join(',')} --pm ${pm}`,
+    };
+  });
+
 const appendUnique = <A>(old: ReadonlyArray<A> | undefined, values: ReadonlyArray<A>) => [
   ...new Map([...(old ?? []), ...values].map((entry) => [encodeUnknown(entry), entry])).values(),
 ];
-
-const FLAKE_MF = /writeShellScriptBin\s+"mf"|writeShellApplication\s*\{[^}]*name\s*=\s*"mf"/;
 
 /** The flake.nix warning: no mf command, so `mf` may resolve to a global install. */
 const flakeWarning = (pm: PackageManager) =>
@@ -384,14 +425,14 @@ export const planSetup = (dir: string, selection: SetupChoices, version: string)
       steps.push(Step.run({ domain, args, verify: true }));
     };
 
-    const flake = yield* readText(path.resolve(dir, 'flake.nix'));
+    const { flake, agents, rule } = yield* readRule(dir, selection.pm);
 
     if (flake !== undefined && !FLAKE_MF.test(flake))
       steps.push(Step.warn({ target: 'flake.nix', detail: flakeWarning(selection.pm) }));
 
     const domains = INSTALLABLE_DOMAINS.filter((spec) => selection.domains.includes(spec.id));
     const { value: project } = yield* readObject(dir, 'package.json');
-    const declared = { ...asObject(project.dependencies), ...asObject(project.devDependencies) };
+    const declared = declaredOf(project);
     const packages = [CLI_PACKAGE, ...domains.map((spec) => spec.packageName)];
     const pinCli = !(CLI_PACKAGE in declared);
     const pending = domains.map((spec) => spec.packageName).filter((name) => !(name in declared));
@@ -536,19 +577,17 @@ export const planSetup = (dir: string, selection: SetupChoices, version: string)
         );
     }
 
-    if (selection.agentsMd) {
-      const before = yield* readText(path.resolve(dir, 'AGENTS.md'));
-
-      if (!before?.includes('<!-- montflow setup -->')) {
-        const text = `<!-- montflow setup -->\n## Montflow\n\nRun \`npm exec -- mf <domain> <command>\` or \`bun run mf <domain> <command>\` for the installed Montflow tools.\nRun \`mf setup --list --json\` with the same launcher to discover setup options.\n<!-- /montflow setup -->\n`;
-        steps.push(
-          Step.write({
-            file: 'AGENTS.md',
-            before,
-            text: `${before === undefined || before === '' ? '' : `${before}${before.endsWith('\n') ? '\n' : '\n\n'}`}${text}`,
-          }),
-        );
-      }
+    if (!Rule.$is('current')(rule)) {
+      steps.push(
+        Step.write({
+          file: 'AGENTS.md',
+          before: agents,
+          text: rule.text,
+          description: Rule.$is('missing')(rule)
+            ? 'Add the Montflow CLI rule'
+            : 'Update the Montflow CLI rule',
+        }),
+      );
     }
 
     for (const domain of domains) {

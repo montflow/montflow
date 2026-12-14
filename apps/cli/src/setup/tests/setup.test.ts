@@ -51,6 +51,41 @@ const writeFiles = (root: string, files: Readonly<Record<string, string>>) =>
     }
   });
 
+/** Link local packages into `root` so --apply resolves them without installing. */
+const linkPackages = (root: string, sources: ReadonlyArray<readonly [string, string]>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.makeDirectory(path.join(root, 'node_modules/@montflow'), { recursive: true });
+
+    for (const [name, source] of sources)
+      yield* fs.symlink(
+        path.resolve(checkout, source),
+        path.join(root, 'node_modules/@montflow', name),
+      );
+  });
+
+/** The AGENTS.md rule line issue #122 specifies for one way of running mf. */
+const ruleLine = (mf: string) =>
+  `Use \`${mf}\` for all Montflow artifact operations. Discover with \`${mf} <domain> list\` and read with \`${mf} <domain> show <name>\`.`;
+
+const rule = (mf: string) =>
+  ['<!-- montflow setup -->', '## Montflow', '', ruleLine(mf), '<!-- /montflow setup -->'].join(
+    '\n',
+  );
+
+/** The section setup wrote before the CLI-first rule. */
+const OLD_RULE = [
+  '<!-- montflow setup -->',
+  '## Montflow',
+  '',
+  'Run `npm exec -- mf <domain> <command>` or `bun run mf <domain> <command>` for the installed Montflow tools.',
+  'Run `mf setup --list --json` with the same launcher to discover setup options.',
+  '<!-- /montflow setup -->',
+].join('\n');
+
+const FLAKE_WITH_MF = '{ mf = pkgs.writeShellScriptBin "mf" "exec mf"; }\n';
+
 const records = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Array(
@@ -228,7 +263,7 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
         ]);
 
         yield* writeFiles(root, {
-          'flake.nix': '{ mf = pkgs.writeShellScriptBin "mf" "exec mf"; }\n',
+          'flake.nix': FLAKE_WITH_MF,
           'package.json': '{ "devDependencies": { "@montflow/cli": "1.0.0" } }\n',
         });
 
@@ -251,17 +286,10 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
         'package.json':
           '{ "devDependencies": { "@montflow/cli": "workspace:*", "@montflow/skills": "workspace:*" } }\n',
       });
-      yield* fs.makeDirectory(path.join(root, 'node_modules/@montflow'), { recursive: true });
-
-      for (const [name, source] of [
+      yield* linkPackages(root, [
         ['cli', 'apps/cli'],
         ['skills', 'packages/mf-skills'],
-      ] as const) {
-        yield* fs.symlink(
-          path.resolve(checkout, source),
-          path.join(root, 'node_modules/@montflow', name),
-        );
-      }
+      ]);
 
       const first = yield* setup(
         root,
@@ -285,6 +313,126 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
       Vitest.expect(rerun.stderr).toBe('');
       Vitest.expect(yield* fs.readFileString(path.join(root, CONFIG_FILE))).toBe(written);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect('checks the CLI rule for the way the repo runs mf, without writing AGENTS.md', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* repo;
+
+      for (const [flake, pm, mf] of [
+        [undefined, 'bun', 'bun run mf'],
+        [undefined, 'npm', 'npm exec -- mf'],
+        ['{ outputs = { self }: { }; }\n', 'npm', 'npm exec -- mf'],
+        [FLAKE_WITH_MF, 'npm', 'mf'],
+      ] as const) {
+        if (flake !== undefined) yield* writeFiles(root, { 'flake.nix': flake });
+
+        const check = yield* setup(root, '--check', '--pm', pm, '--json');
+
+        Vitest.expect(check.exitCode).toBe(1);
+        Vitest.expect(check.stderr).toContain('fix: mf setup');
+        Vitest.expect(records(check.stdout)).toEqual([
+          { phase: 'verify', target: 'AGENTS.md', status: 'missing', detail: ruleLine(mf) },
+        ]);
+      }
+
+      Vitest.expect(yield* fs.exists(path.join(root, 'AGENTS.md'))).toBe(false);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect('reports a stale, current, or unclosed rule and leaves AGENTS.md as it is', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* repo;
+      const agents = path.join(root, 'AGENTS.md');
+
+      for (const [text, exitCode, status] of [
+        [`# Notes\n\n${OLD_RULE}\n`, 1, 'stale'],
+        [`# Notes\n\n${rule('npm exec -- mf')}\n`, 0, 'ok'],
+      ] as const) {
+        yield* writeFiles(root, { 'AGENTS.md': text });
+        const check = yield* setup(root, '--check', '--pm', 'npm', '--json');
+
+        Vitest.expect(check.exitCode).toBe(exitCode);
+        Vitest.expect(records(check.stdout)).toEqual([Vitest.expect.objectContaining({ status })]);
+        Vitest.expect(yield* fs.readFileString(agents)).toBe(text);
+      }
+
+      yield* writeFiles(root, { 'AGENTS.md': `# Notes\n\n${OLD_RULE}\n` });
+      const plan = yield* setup(root, '--plan', '--domains', 'wiki', '--pm', 'npm', '--json');
+
+      Vitest.expect(records(plan.stdout)).toContainEqual({
+        phase: 'apply',
+        target: 'AGENTS.md',
+        status: 'planned',
+        detail: 'Update the Montflow CLI rule',
+      });
+
+      const unclosed = '# Notes\n\n<!-- montflow setup -->\n## Montflow\n';
+      yield* writeFiles(root, { 'AGENTS.md': unclosed });
+
+      for (const args of [['--check'], ['--plan', '--domains', 'wiki']]) {
+        const result = yield* setup(root, ...args, '--pm', 'npm');
+
+        Vitest.expect(result.exitCode).toBe(1);
+        Vitest.expect(result.stdout).toBe('');
+      }
+
+      Vitest.expect(yield* fs.readFileString(agents)).toBe(unclosed);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    'writes the CLI rule on apply, updates a stale one in place, and a rerun keeps it',
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* repo;
+        const agents = path.join(root, 'AGENTS.md');
+
+        yield* writeFiles(root, {
+          '.gitignore': '/node_modules/\n',
+          'AGENTS.md': '# Project\n\nKeep this.\n',
+          'flake.nix': FLAKE_WITH_MF,
+          'package.json':
+            '{ "devDependencies": { "@montflow/cli": "workspace:*", "@montflow/wiki": "workspace:*" } }\n',
+        });
+        yield* linkPackages(root, [
+          ['cli', 'apps/cli'],
+          ['wiki', 'packages/mf-wiki'],
+        ]);
+
+        const apply = setup(root, '--apply', '--domains', 'wiki', '--pm', 'npm', '--json');
+        const first = yield* apply;
+
+        Vitest.expect(first.stderr).toBe('');
+        Vitest.expect(yield* fs.readFileString(agents)).toBe(
+          `# Project\n\nKeep this.\n\n${rule('mf')}\n`,
+        );
+
+        const rerun = yield* apply;
+
+        Vitest.expect(rerun.stderr).toBe('');
+        Vitest.expect(records(rerun.stdout).map(({ target }) => target)).not.toContain('AGENTS.md');
+        Vitest.expect(yield* fs.readFileString(agents)).toBe(
+          `# Project\n\nKeep this.\n\n${rule('mf')}\n`,
+        );
+
+        yield* writeFiles(root, {
+          'AGENTS.md': `# Project\n\n${OLD_RULE}\n## Later\n\nStill here.\n`,
+        });
+        const updated = yield* apply;
+
+        Vitest.expect(updated.stderr).toBe('');
+        Vitest.expect(yield* fs.readFileString(agents)).toBe(
+          `# Project\n\n${rule('mf')}\n## Later\n\nStill here.\n`,
+        );
+        Vitest.expect((yield* setup(root, '--check')).exitCode).toBe(0);
+      }).pipe(Effect.scoped),
   );
 
   it.effect('refuses a repo still on montflow 0.x config', () =>
