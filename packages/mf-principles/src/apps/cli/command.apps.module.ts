@@ -1,9 +1,10 @@
-import { Effect, Option } from 'effect';
-import { Argument, Command } from 'effect/cli';
+import { Effect, Option, Record } from 'effect';
+import { Argument, Command, Flag } from 'effect/cli';
 import {
   checkFailed,
   defineCommand,
   defineOutput,
+  resolveOutputFields,
   respond,
   sectionOf,
   usage,
@@ -129,6 +130,20 @@ const runSection = (root: string, names: string, heading: string) =>
     yield* writeRaw(`${text}\n`);
   });
 
+const DESCRIPTION = 'The trigger line `list` prints: `Apply when …`.';
+
+const BODY =
+  'Markdown after the frontmatter: one `# Title`, then the rule. With --extends, only the lines appended under `## Local additions`. Write --body=<markdown> when it starts with -.';
+
+const EXTENDS =
+  'A shipped principle this extension appends its body to, instead of adding or replacing one. --extends= drops it.';
+
+const extensionName = Argument.String('name').pipe(
+  Argument.withDescription('Extension name: lowercase words joined by single hyphens.'),
+);
+
+const refused = ({ message, fix }: Engines.Refusal) => checkFailed(message, fix);
+
 export const makeCommand = () => {
   const listCommand = defineCommand(
     'list',
@@ -248,11 +263,80 @@ export const makeCommand = () => {
       }),
   );
 
+  const createCommand = defineCommand(
+    'create',
+    {
+      description: `Write a new extension to ${Principle.EXTENSION_DIR.join('/')}/<name>/${Principle.FILE}. Refuses a name the extension store already holds. Verifies the document first and writes nothing on an error. Prints the saved entry as list does.`,
+      output: LIST_OUTPUT,
+      config: {
+        name: extensionName,
+        description: Flag.String('description').pipe(Flag.withDescription(DESCRIPTION)),
+        body: Flag.String('body').pipe(Flag.withDescription(BODY)),
+        extends: optionalString('extends', EXTENDS),
+        dir: dirFlag,
+      },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        yield* resolveOutputFields(LIST_OUTPUT, input.output);
+
+        const rows = yield* Engines.create(rootOf(input.dir), {
+          name: input.name,
+          description: input.description,
+          body: input.body,
+          extends: Option.getOrUndefined(input.extends),
+        }).pipe(Effect.mapError(refused));
+
+        yield* respond(LIST_OUTPUT, rows.map(listRow), input.output);
+      }),
+  );
+
+  const modifyCommand = defineCommand(
+    'modify',
+    {
+      description:
+        'Replace the supplied fields of an existing extension and keep the rest. Refuses a name with no extension. Verifies the document first and writes nothing on an error; the same values again leave the file unchanged. Prints the saved entry as list does.',
+      output: LIST_OUTPUT,
+      config: {
+        name: extensionName,
+        description: optionalString('description', DESCRIPTION),
+        body: optionalString('body', BODY),
+        extends: optionalString('extends', EXTENDS),
+        dir: dirFlag,
+      },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        yield* resolveOutputFields(LIST_OUTPUT, input.output);
+
+        const patch = Record.getSomes({
+          description: input.description,
+          body: input.body,
+          extends: input.extends,
+        });
+
+        if (Object.keys(patch).length === 0) {
+          return yield* Effect.fail(
+            usage(
+              'Supply at least one of --description, --body, or --extends.',
+              `${INVOCATION} modify --help`,
+            ),
+          );
+        }
+
+        const rows = yield* Engines.modify(rootOf(input.dir), input.name, patch).pipe(
+          Effect.mapError(refused),
+        );
+
+        yield* respond(LIST_OUTPUT, rows.map(listRow), input.output);
+      }),
+  );
+
   return defineCommand(
     'principles',
     {
       description:
-        'Inspect, batch-read, and verify principles in .agents/@montflow/principles and extensions in .agents/@montflow/principles/extensions.',
+        'Inspect, batch-read, and verify principles in .agents/@montflow/principles, and write extensions in .agents/@montflow/principles/extensions.',
       output: RAW_OUTPUT,
       config: {
         names: namesArgument.pipe(Argument.optional),
@@ -264,14 +348,20 @@ export const makeCommand = () => {
         onNone: () =>
           Effect.fail(
             usage(
-              `usage: ${INVOCATION} <names> | list | show <names> | verify [name]`,
+              `usage: ${INVOCATION} <names> | list | show <names> | verify [name] | create <name> | modify <name>`,
               `${INVOCATION} --help`,
             ),
           ),
         onSome: (names) => runShow(rootOf(input.dir), names),
       }),
   ).pipe(
-    Command.withSubcommands([listCommand, showCommand, verifyCommand]),
+    Command.withSubcommands([
+      listCommand,
+      showCommand,
+      verifyCommand,
+      createCommand,
+      modifyCommand,
+    ]),
     Command.provide(Engines.Live),
   );
 };
