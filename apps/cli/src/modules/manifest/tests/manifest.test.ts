@@ -1,9 +1,11 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect, FileSystem, Path, Schema } from 'effect';
+import { Effect, FileSystem, Path } from 'effect';
 import {
   INSTALL_ROOT,
   ARTIFACT_KINDS,
+  SOURCE_ROOT,
+  expectedSource,
   expectedTarget,
   loadManifest,
   nameAt,
@@ -11,8 +13,6 @@ import {
 } from '../index.js';
 
 const TestLive = NodeServices.layer;
-
-const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
 /** A path under the repo root, seven levels up from src/modules/manifest/tests. */
 const repoPath = (...parts: ReadonlyArray<string>) =>
@@ -23,7 +23,14 @@ const repoPath = (...parts: ReadonlyArray<string>) =>
     return path.join(root, ...parts);
   });
 
-const PACKAGES = ['mf-skills', 'mf-prompts', 'mf-profiles', 'mf-references', 'mf-mode'] as const;
+const PACKAGES = [
+  'mf-skills',
+  'mf-prompts',
+  'mf-profiles',
+  'mf-references',
+  'mf-mode',
+  'mf-traits',
+] as const;
 
 /** Read a package's `artifacts.json`, or undefined when it has none. */
 const manifestText = (pkg: string) =>
@@ -85,26 +92,12 @@ const problemOf = (value: RawManifest): string => {
 };
 
 Vitest.describe('loadManifest', () => {
-  Vitest.it.effect('accepts every package manifest and every kind has an install root', () =>
-    Effect.gen(function* () {
-      for (const pkg of PACKAGES) {
-        const text = yield* manifestText(pkg);
-        Vitest.expect(text, `${pkg} has artifacts.json`).toBeDefined();
-        const parsed: unknown = fromJson(text ?? '');
-        // SAFETY: the fixture is a package.json this repository owns; a malformed
-        // one fails the assertion above instead of being trusted.
-        const manifest = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
-        Vitest.expect(manifest.ok, `${pkg} manifest validates`).toBe(true);
-        const count = manifest.ok ? manifest.manifest.artifacts.length : 0;
-        Vitest.expect(count).toBeGreaterThan(0);
-      }
-
-      for (const kind of ARTIFACT_KINDS) {
-        Vitest.expect(INSTALL_ROOT[kind]).toBeTruthy();
-        Vitest.expect(expectedTarget(kind, 'demo')).toContain('demo');
-      }
-    }).pipe(Effect.provide(TestLive)),
-  );
+  Vitest.it('every kind has a source root and an install root', () => {
+    for (const kind of ARTIFACT_KINDS) {
+      Vitest.expect(SOURCE_ROOT[kind]).toBeTruthy();
+      Vitest.expect(INSTALL_ROOT[kind]).toBeTruthy();
+    }
+  });
 
   Vitest.it.effect('every package with a manifest has a doctor, and the reverse', () =>
     Effect.gen(function* () {
@@ -112,28 +105,6 @@ Vitest.describe('loadManifest', () => {
         const text = yield* manifestText(pkg);
         const doctor = yield* hasDoctor(pkg);
         Vitest.expect(text !== undefined, `${pkg} manifest`).toBe(doctor);
-      }
-    }).pipe(Effect.provide(TestLive)),
-  );
-
-  Vitest.it.effect('names every source and verifies the package bytes exist', () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-
-      for (const pkg of PACKAGES) {
-        const text = yield* manifestText(pkg);
-        const parsed: unknown = fromJson(text ?? '');
-        const loaded = loadManifest(parsed, `@montflow/${pkg.replace(/^mf-/, '')}`);
-        Vitest.expect(loaded.ok).toBe(true);
-
-        if (!loaded.ok) continue;
-
-        for (const entry of loaded.manifest.artifacts) {
-          const source = yield* repoPath('packages', pkg, entry.source);
-          const present = yield* fs.exists(source);
-          Vitest.expect(present, `${pkg}/${entry.source} exists`).toBe(true);
-          Vitest.expect(entry.target).toBe(expectedTarget(entry.kind, entry.name));
-        }
       }
     }).pipe(Effect.provide(TestLive)),
   );
@@ -224,20 +195,26 @@ Vitest.describe('loadManifest', () => {
     Vitest.expect(wrongRoot.ok).toBe(false);
   });
 
-  Vitest.it('rejects a file source whose name does not match its stem', () => {
-    const loaded = loadManifest(
-      raw([
-        {
-          kind: 'prompt',
-          name: 'demo',
-          source: 'prompts/other.json',
-          target: '.agents/@montflow/prompts/demo.json',
-        },
-      ]),
-      '@fixture/payload',
-    );
+  Vitest.it('rejects a source that is not its kind root plus its name', () => {
+    const PROMPT = {
+      kind: 'prompt',
+      name: 'demo',
+      source: 'prompts/demo.json',
+      target: '.agents/@montflow/prompts/demo.json',
+    };
 
-    Vitest.expect(loaded.ok).toBe(false);
+    const cases: ReadonlyArray<readonly [Record<string, string>, string]> = [
+      [{ ...SKILL, source: 'docs/demo' }, "artifacts[0].source must be 'skills/demo'"],
+      [{ ...SKILL, source: 'skills/nested/demo' }, "artifacts[0].source must be 'skills/demo'"],
+      [{ ...PROMPT, source: 'prompts/other.json' }, "must be 'prompts/demo.json'"],
+      [{ ...PROMPT, source: 'prompts/demo' }, "must be 'prompts/demo.json'"],
+    ];
+
+    for (const [entry, problem] of cases) {
+      Vitest.expect(problemOf(raw([entry])), entry.source).toContain(problem);
+    }
+
+    Vitest.expect(expectedSource('trait', 'demo')).toBe('traits/demo.md');
   });
 });
 

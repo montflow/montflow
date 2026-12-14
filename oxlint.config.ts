@@ -9,8 +9,8 @@ export default defineConfig({
     '**/dist/**',
     // Generated code is exempt: it is machine-written, so lint findings in it
     // are noise a human cannot act on, and reformatting it on every run makes
-    // regenerating produce a spurious diff. Its correctness is asserted by the
-    // tests that consume it (see @montflow/prompts' embedded-payload test).
+    // regenerating produce a spurious diff. `bun run mf-manifests:check` fails
+    // when a committed embed differs from what its generator writes.
     '**/*.generated.ts',
     '**/node_modules/**',
     'tooling/oxlint/anti-slop/**',

@@ -12,8 +12,8 @@ const EMBEDDED_SKILL_PAYLOAD = EMBEDDED_PAYLOAD.skill ?? {};
  * skills when the package directory does not exist. That makes staleness the
  * dangerous failure: a silently outdated embed would teach an agent rules the
  * verifier no longer enforces — precisely what the skills gate exists to
- * prevent. So these tests hold the embed to the files on disk, and prove the
- * fallback works rather than merely existing.
+ * prevent. `bun run mf-manifests:check` holds the embed to the files on disk,
+ * and these tests prove the fallback works rather than merely existing.
  */
 
 const NodeLive = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer);
@@ -56,16 +56,6 @@ Vitest.describe('embedded skill payload', () => {
     Vitest.expect(Object.keys(EMBEDDED_SKILL_PAYLOAD).toSorted()).toStrictEqual(
       [...Doctor.SKILL_NAMES].toSorted(),
     );
-  });
-
-  Vitest.it.effect.each(Doctor.SKILL_NAMES)('%s: the embed matches skills/ byte for byte', (name) =>
-    Effect.gen(function* () {
-      Vitest.expect(EMBEDDED_SKILL_PAYLOAD[name]).toStrictEqual(yield* readFromDisk(name));
-    }).pipe(Effect.provide(NodeLive)),
-  );
-
-  Vitest.it.each(Doctor.SKILL_NAMES)('%s: the embed carries a SKILL.md', (name) => {
-    Vitest.expect(EMBEDDED_SKILL_PAYLOAD[name]?.['SKILL.md']).toBeDefined();
   });
 });
 

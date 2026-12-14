@@ -3,6 +3,7 @@ import { Effect, FileSystem, Path, Schema } from 'effect';
 import * as Vitest from '@effect/vitest';
 import { runCli } from '@montflow/cli';
 import * as Prompts from '../../../modules/prompts/index.js';
+import { SKILL_NAMES } from '../../doctor/index.js';
 import * as Cli from '../index.js';
 
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
@@ -31,9 +32,6 @@ const installedSkillsDir = Effect.gen(function* () {
 
   return path.resolve(path.dirname(here), '..', '..', '..', '..', '..', '..', '.agents', 'skills');
 });
-
-/** Every skill this package ships. */
-const SKILL_NAMES = ['mf-prompts-create', 'mf-prompts-execute'] as const;
 
 /** Read one file out of a skill directory. */
 const read = Effect.fnUntraced(function* (dir: string, name: string, file: string) {
@@ -80,15 +78,6 @@ const samplePrompt = {
 };
 
 Vitest.describe('packaged skills', () => {
-  Vitest.it.effect('ships exactly the skills doctor installs', () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* packageSkillsDir;
-
-      Vitest.expect((yield* fs.readDirectory(dir)).toSorted()).toStrictEqual([...SKILL_NAMES]);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
   Vitest.it.effect.each(SKILL_NAMES)('%s: the installed copy is byte-identical', (name) =>
     Effect.gen(function* () {
       // `doctor` repairs drift here, but the test must not depend on that having

@@ -39,6 +39,9 @@ const emptyBuckets = (): EmbeddedBuckets => ({
   playbook: {},
 });
 
+/** Where each package commits its generated embed, relative to the package root. */
+export const EMBEDDED_PAYLOAD_PATH = 'src/apps/doctor/embedded-payload.generated.ts';
+
 /** Options for {@link generateEmbeddedPayload}. */
 export interface GenerateEmbeddedPayloadOptions {
   /** The package directory that owns `source` paths. */
@@ -146,7 +149,7 @@ const describe = (manifest: ArtifactManifest, embedded: EmbeddedBuckets): string
  * Read every manifest entry and write one generated module.
  *
  * The filesystem wins at runtime, so this copy is a fallback for a compiled
- * binary only; a test per package asserts it equals the packaged bytes.
+ * binary only; `mf-manifests:check` fails when the committed copy is stale.
  * @param options - package root, validated manifest, and output path
  * @returns an Effect resolving to a summary of what was written
  */
@@ -176,7 +179,7 @@ export const generateEmbeddedPayload = (
  * The packaged payload, embedded verbatim so this package's compiled binary is
  * self-contained under \`bun build --compile\`, where the package directory does
  * not exist at runtime. \`doctor\` prefers a readable package directory and falls
- * back to this copy; the package's embedded-payload test fails if the two ever
+ * back to this copy; \`bun run mf-manifests:check\` fails if the two ever
  * diverge.
  *
  * Source: \`artifacts.json\`

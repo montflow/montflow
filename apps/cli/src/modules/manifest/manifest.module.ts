@@ -4,8 +4,9 @@ import { Result, Schema } from 'effect';
  * One artifact manifest per package, and the one reader every doctor uses.
  *
  * A manifest names each artifact the package ships by `kind`, `name`, `source`
- * (package-relative) and `target` (workspace-relative), so no package carries a
- * hardcoded `*_NAMES` array and no second path table can drift. Its `retired`
+ * (package-relative) and `target` (workspace-relative). Both paths follow from
+ * the kind and name, so no package carries a hardcoded `*_NAMES` array and no
+ * second path table can drift. Its `retired`
  * list names each artifact a past release shipped and a later one dropped. The
  * JSON module is imported by the package's doctor, which is what makes the
  * compiled binary carry its manifest.
@@ -96,6 +97,16 @@ export const FILE_EXTENSION = {
   trait: '.md',
 } satisfies Record<ArtifactKind, string | undefined>;
 
+/** The package directory each kind ships from. */
+export const SOURCE_ROOT = {
+  skill: 'skills',
+  profile: 'profiles',
+  prompt: 'prompts',
+  principle: 'principles',
+  playbook: 'playbooks',
+  trait: 'traits',
+} satisfies Record<ArtifactKind, string>;
+
 /** The workspace directory each kind installs under. */
 export const INSTALL_ROOT = {
   skill: '.agents/skills',
@@ -165,6 +176,14 @@ export const expectedTarget = (kind: ArtifactKind, name: string): string => {
   return extension === undefined ? `${root}/${name}` : `${root}/${name}${extension}`;
 };
 
+/** The package path a kind and name must ship from. */
+export const expectedSource = (kind: ArtifactKind, name: string): string => {
+  const root = SOURCE_ROOT[kind];
+  const extension = FILE_EXTENSION[kind];
+
+  return extension === undefined ? `${root}/${name}` : `${root}/${name}${extension}`;
+};
+
 /** Why one decoded entry is not a valid manifest entry, if it is not. */
 const entryProblem = (
   entry: DecodedManifest['artifacts'][number],
@@ -174,28 +193,16 @@ const entryProblem = (
     return `artifacts[${index}].name is not a slug`;
   }
 
-  if (!isSafeRelativePath(entry.source)) {
-    return `artifacts[${index}].source is not a safe package-relative path`;
+  const source = expectedSource(entry.kind, entry.name);
+
+  if (entry.source !== source) {
+    return `artifacts[${index}].source must be '${source}' for ${entry.kind} '${entry.name}'`;
   }
 
-  if (!isSafeRelativePath(entry.target)) {
-    return `artifacts[${index}].target is not a safe workspace-relative path`;
-  }
+  const target = expectedTarget(entry.kind, entry.name);
 
-  const expected = expectedTarget(entry.kind, entry.name);
-
-  if (entry.target !== expected) {
-    return `artifacts[${index}].target must be '${expected}' for ${entry.kind} '${entry.name}'`;
-  }
-
-  const extension = FILE_EXTENSION[entry.kind];
-
-  if (extension !== undefined) {
-    const basename = entry.source.split('/').at(-1) ?? '';
-
-    if (basename !== `${entry.name}${extension}`) {
-      return `artifacts[${index}].source must be named '${entry.name}${extension}' for ${entry.kind} '${entry.name}'`;
-    }
+  if (entry.target !== target) {
+    return `artifacts[${index}].target must be '${target}' for ${entry.kind} '${entry.name}'`;
   }
 
   return undefined;
