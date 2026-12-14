@@ -116,6 +116,15 @@ describe('cli-reference/renderDomainReference', () => {
       DOMAINS.map((domain) => `packages/mf-${domain.id}/CLI.md`),
     );
   });
+
+  it('adds apps/cli/CLI.md for the core commands, headed by mf and each command path', () => {
+    const core = Command.make('mf').pipe(Command.withSubcommands([listCommand]));
+    const last = referencesOf(commands, core).at(-1);
+
+    expect(last?.path).toBe('apps/cli/CLI.md');
+    expect(last?.content).toContain('# `mf`\n');
+    expect(last?.content).toContain('## `mf list`\n');
+  });
 });
 
 describe('cli-reference/run', () => {

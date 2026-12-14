@@ -177,6 +177,20 @@ const versionRootCommand = Command.make('mf').pipe(
   ]),
 );
 
+/** The core commands as one `mf` tree, for the generated `apps/cli/CLI.md`. */
+export const coreCommand = () =>
+  Command.make('mf').pipe(
+    Command.withDescription(
+      'Core commands of the unified Montflow CLI. Each domain command has its own reference in `packages/mf-<domain>/CLI.md`.',
+    ),
+    Command.withSubcommands([
+      setupCommand(PACKAGE_IDENTITY.version),
+      packagesCommand,
+      updateCommand(),
+      VersionCli.versionCommand({ packageRoot: PACKAGE_ROOT, generated: PACKAGE_IDENTITY }),
+    ]),
+  );
+
 const narrowImporter = <P>(
   importer: ((specifier: string) => Promise<DomainPackage>) | undefined,
 ): ((specifier: string) => Promise<P>) | undefined => {
