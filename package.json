@@ -30,7 +30,7 @@
     "lint:check": "turbo lint:check",
     "lint:fix": "turbo lint:fix",
     "pack:plugins": "bun run --cwd tooling/pack cli pack",
-    "mf-release:check": "bun run --cwd packages/version check:release -- --root $PWD",
+    "mf-release:check": "bun run --cwd packages/version check:release -- --root $PWD && bun run --cwd apps/cli check:retired -- --root $PWD",
     "mf-skills:check": "bun run --cwd apps/cli cli skills verify --dir $PWD && bun run --cwd apps/cli cli skills doctor --check --dir $PWD",
     "mf-prompts:check": "bun run --cwd apps/cli cli prompts verify --all --dir $PWD && bun run --cwd apps/cli cli prompts doctor --check --dir $PWD",
     "mf-profiles:check": "bun run --cwd apps/cli cli profiles verify --dir $PWD && bun run --cwd apps/cli cli profiles doctor --check --dir $PWD",

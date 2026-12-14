@@ -83,7 +83,7 @@ const doctor = (
 ) =>
   runPayloadDoctor(
     root,
-    { ok: true, manifest: { schema: 1, package: OWNER, artifacts } },
+    { ok: true, manifest: { schema: 2, package: OWNER, artifacts, retired: [] } },
     { packageRoot: pkg, embedded: EMPTY, invocation: 'mf fixture doctor', ...options },
   );
 

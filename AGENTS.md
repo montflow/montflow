@@ -88,6 +88,19 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   repairs every payload package. A manifest-owned file edited locally is
   `stale` and repair overwrites it; an unlisted file in the same store is user
   data and is never deleted.
+- Each `artifacts.json` also holds a `retired` list. It has one entry
+  (`kind`, `name`, `since`, `hash`) for each artifact that a past release
+  shipped and a later release dropped. To stop shipping an artifact:
+  1. Remove its entry from `artifacts`.
+  2. Run `bun run mf-release:check`. It fails and prints the `retired` entry
+     to add, with the hash of the copy that the last release shipped.
+  3. Paste that entry into `retired`.
+  4. Set `since` to the first release that does not ship the artifact. The
+     printed value is the next patch version.
+
+  `retired` only grows. Do not change or remove an entry that a release
+  shipped. To ship a retired artifact again, move it back to `artifacts` and
+  remove its `retired` entry.
 - Playbooks and principles: change one through the extension store,
   `.agents/@montflow/playbooks/extensions/<name>/` or
   `.agents/@montflow/principles/extensions/<name>/`, never the shipped copy.
@@ -128,7 +141,8 @@ load the criterion with `mf traits show make-operations-idempotent --dir "$PWD"`
   `mf-skills:check`, `mf-prompts:check`, `mf-profiles:check`,
   `mf-references:check`,
   `mf-principles:check`, `mf-playbooks:check`, `mf-mode:check`.
-  They verify release metadata (CLI versions, fixed group, tags, changelogs)
+  They verify release metadata (CLI versions, fixed group, tags, changelogs,
+  and `retired` entries against each package's last release tag)
   and this repo's own artifacts (`.agents/skills`, `.agents/@montflow/prompts`,
   `.agents/@montflow/profiles`, `.agents/@montflow/references`,
   `.agents/@montflow/principles`,

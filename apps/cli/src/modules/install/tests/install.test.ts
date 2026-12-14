@@ -19,7 +19,7 @@ const TestLive = NodeServices.layer;
 const EMPTY: EmbeddedPayload = { skill: {}, profile: {}, prompt: {}, principle: {}, playbook: {} };
 
 const MANIFEST: ArtifactManifest = {
-  schema: 1,
+  schema: 2,
   package: '@montflow/fixture',
   artifacts: [
     {
@@ -41,6 +41,7 @@ const MANIFEST: ArtifactManifest = {
       target: '.agents/@montflow/prompts/demo-prompt.json',
     },
   ],
+  retired: [],
 };
 
 const SKILL_FILES = { 'SKILL.md': '# demo skill\n', 'CHANGELOG.md': '# changelog\n' };
@@ -333,7 +334,7 @@ Vitest.describe('runPayloadDoctor', () => {
       const { root, pkg } = yield* fixture;
 
       const loaded = loadManifest(
-        { schema: 1, package: '@montflow/fixture', artifacts: [] },
+        { schema: 2, package: '@montflow/fixture', artifacts: [], retired: [] },
         '@montflow/fixture',
       );
 
@@ -373,7 +374,7 @@ Vitest.describe('runPayloadDoctor', () => {
       yield* writeAt(root, 'package/playbooks/bug-fix/PLAYBOOK.md', '# playbook\n');
 
       const manifest: ArtifactManifest = {
-        schema: 1,
+        schema: 2,
         package: '@montflow/fixture',
         artifacts: [
           {
@@ -389,6 +390,7 @@ Vitest.describe('runPayloadDoctor', () => {
             target: '.agents/@montflow/playbooks/bug-fix',
           },
         ],
+        retired: [],
       };
 
       const result = yield* runPayloadDoctor(

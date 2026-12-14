@@ -45,11 +45,44 @@ const hasDoctor = (pkg: string) =>
   });
 
 /** Parse a raw manifest fixture. */
-const raw = (artifacts: ReadonlyArray<Record<string, string>>) => ({
-  schema: 1,
+const raw = (
+  artifacts: ReadonlyArray<Record<string, string>>,
+  retired: ReadonlyArray<Record<string, string>> = [],
+) => ({
+  schema: 2,
   package: '@fixture/payload',
   artifacts,
+  retired,
 });
+
+const SKILL = {
+  kind: 'skill',
+  name: 'demo',
+  source: 'skills/demo',
+  target: '.agents/skills/demo',
+} as const;
+
+const TOMBSTONE = {
+  kind: 'skill',
+  name: 'old',
+  since: '1.0.1',
+  hash: `sha256-${'a'.repeat(64)}`,
+} as const;
+
+/** A raw manifest fixture, loose enough to hold the shapes the reader rejects. */
+interface RawManifest {
+  readonly schema: number;
+  readonly package: string;
+  readonly artifacts: ReadonlyArray<Record<string, string>>;
+  readonly retired?: ReadonlyArray<Record<string, string>>;
+}
+
+/** The problem a rejected manifest reports, or `accepted`. */
+const problemOf = (value: RawManifest): string => {
+  const loaded = loadManifest(value, '@fixture/payload');
+
+  return loaded.ok ? 'accepted' : loaded.problem;
+};
 
 Vitest.describe('loadManifest', () => {
   Vitest.it.effect('accepts every package manifest and every kind has an install root', () =>
@@ -225,5 +258,53 @@ Vitest.describe('prompt kinds in a manifest', () => {
     Vitest.expect(loaded.ok).toBe(true);
     Vitest.expect(expectedTarget('prompt', 'demo')).toBe('.agents/@montflow/prompts/demo.json');
     Vitest.expect(namesOf(loaded, 'prompt')).toStrictEqual(['demo']);
+  });
+});
+
+Vitest.describe('retired tombstones in a manifest', () => {
+  Vitest.it('loads a schema 2 manifest with its retired entries', () => {
+    Vitest.expect(loadManifest(raw([SKILL], [TOMBSTONE]), '@fixture/payload')).toStrictEqual({
+      ok: true,
+      manifest: {
+        schema: 2,
+        package: '@fixture/payload',
+        artifacts: [SKILL],
+        retired: [TOMBSTONE],
+      },
+    });
+  });
+
+  Vitest.it('rejects a schema 1 manifest and one without a retired list', () => {
+    Vitest.expect(problemOf({ ...raw([SKILL]), schema: 1 })).toContain('does not decode');
+    Vitest.expect(
+      problemOf({ schema: 2, package: '@fixture/payload', artifacts: [SKILL] }),
+    ).toContain('does not decode');
+  });
+
+  Vitest.it('rejects a tombstone with a bad kind, name, since, or hash', () => {
+    const cases: ReadonlyArray<readonly [Record<string, string>, string]> = [
+      [{ ...TOMBSTONE, kind: 'tier' }, 'does not decode'],
+      [{ ...TOMBSTONE, name: 'Old_Skill' }, 'retired[0].name is not a slug'],
+      [{ ...TOMBSTONE, since: '1.1' }, 'retired[0].since is not a MAJOR.MINOR.PATCH version'],
+      [{ ...TOMBSTONE, since: '1.1.0-beta.1' }, 'retired[0].since'],
+      [{ ...TOMBSTONE, hash: 'a'.repeat(64) }, 'retired[0].hash is not a sha256-'],
+      [{ ...TOMBSTONE, hash: `sha256-${'A'.repeat(64)}` }, 'retired[0].hash is not a sha256-'],
+    ];
+
+    for (const [tombstone, problem] of cases) {
+      Vitest.expect(problemOf(raw([SKILL], [tombstone])), problem).toContain(problem);
+    }
+  });
+
+  Vitest.it('rejects a kind and name retired twice', () => {
+    Vitest.expect(problemOf(raw([SKILL], [TOMBSTONE, { ...TOMBSTONE, since: '1.2.0' }]))).toBe(
+      'artifacts.json retires skill:old twice',
+    );
+  });
+
+  Vitest.it('rejects an artifact that ships and is retired at once', () => {
+    Vitest.expect(problemOf(raw([SKILL], [{ ...TOMBSTONE, name: 'demo' }]))).toContain(
+      'both ships and retires skill:demo',
+    );
   });
 });

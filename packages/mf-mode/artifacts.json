@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "@montflow/mode",
   "artifacts": [
     {
@@ -529,6 +529,14 @@
       "name": "type-system-discipline",
       "source": "principles/type-system-discipline",
       "target": ".agents/@montflow/principles/type-system-discipline"
+    }
+  ],
+  "retired": [
+    {
+      "kind": "principle",
+      "name": "make-operations-idempotent",
+      "since": "1.1.0",
+      "hash": "sha256-058ddc97b7b3ae309224eec525b040af2aac15e464d2243c31d1a752a1c3c69e"
     }
   ]
 }
