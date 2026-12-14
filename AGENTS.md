@@ -79,7 +79,7 @@ Every `mf` command prints per the [output contract](https://github.com/montflow/
 ## Shipped artifacts
 
 - Shipped artifacts are package payload declared in each package's
-  `payload.json` (`skill`, `profile`, `prompt`, `principle`, `playbook`). `mf <domain> doctor
+  `artifacts.json` (`skill`, `profile`, `prompt`, `principle`, `playbook`). `mf <domain> doctor
   --check` reports without writing; `mf <domain> doctor` repairs; `bun run mf-doctor`
   repairs every payload package. A manifest-owned file edited locally is
   `stale` and repair overwrites it; an unlisted file in the same store is user
@@ -127,7 +127,7 @@ Every `mf` command prints per the [output contract](https://github.com/montflow/
   and this repo's own artifacts (`.agents/skills`, `.agents/@montflow/prompts`,
   `.agents/@montflow/profiles`, `.agents/@montflow/references`,
   `.agents/@montflow/principles`,
-  `.agents/@montflow/playbooks`) plus the `payload.json` manifest of every
+  `.agents/@montflow/playbooks`) plus the `artifacts.json` manifest of every
   package that ships one. Each artifact family runs its `doctor --check`
   (report-only) and fails on drift; `bun run mf-doctor` is the repair path for
   every payload package.
