@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "@montflow/mode",
   "artifacts": [
     {
@@ -530,5 +530,6 @@
       "source": "principles/type-system-discipline",
       "target": ".agents/@montflow/principles/type-system-discipline"
     }
-  ]
+  ],
+  "retired": []
 }

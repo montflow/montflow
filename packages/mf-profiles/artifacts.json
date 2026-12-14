@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "@montflow/profiles",
   "artifacts": [
     {
@@ -50,5 +50,6 @@
       "source": "skills/mf-profiles-modify",
       "target": ".agents/skills/mf-profiles-modify"
     }
-  ]
+  ],
+  "retired": []
 }

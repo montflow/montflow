@@ -5,9 +5,10 @@ import { Result, Schema } from 'effect';
  *
  * A manifest names each artifact the package ships by `kind`, `name`, `source`
  * (package-relative) and `target` (workspace-relative), so no package carries a
- * hardcoded `*_NAMES` array and no second path table can drift. The JSON module
- * is imported by the package's doctor, which is what makes the compiled binary
- * carry its manifest.
+ * hardcoded `*_NAMES` array and no second path table can drift. Its `retired`
+ * list names each artifact a past release shipped and a later one dropped. The
+ * JSON module is imported by the package's doctor, which is what makes the
+ * compiled binary carry its manifest.
  */
 
 /** Every artifact kind doctor knows how to install. */
@@ -40,11 +41,24 @@ export interface ArtifactEntry {
   readonly pack?: string;
 }
 
+/** An artifact a past release shipped and a later one dropped. The list only grows. */
+export interface RetiredEntry {
+  /** Artifact kind. */
+  readonly kind: ArtifactKind;
+  /** Directory name (tree) or file stem (file). */
+  readonly name: string;
+  /** The first release that no longer ships it, `MAJOR.MINOR.PATCH`. */
+  readonly since: string;
+  /** `hashArtifact` of an unedited installed copy from the last release that shipped it. */
+  readonly hash: string;
+}
+
 /** A package's complete artifact set. */
 export interface ArtifactManifest {
-  readonly schema: 1;
+  readonly schema: 2;
   readonly package: string;
   readonly artifacts: ReadonlyArray<ArtifactEntry>;
+  readonly retired: ReadonlyArray<RetiredEntry>;
 }
 
 /** A manifest that passed validation, or why it did not. */
@@ -104,9 +118,15 @@ export const EXTENSION_STORE = {
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** A `MAJOR.MINOR.PATCH` release version, one capture group per number. */
+export const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+/** The `sha256-<hex>` form of every artifact hash. */
+export const HASH_PATTERN = /^sha256-[0-9a-f]{64}$/;
+
 /** The JSON shape a package manifest must decode as. */
 const ManifestSchema = Schema.Struct({
-  schema: Schema.Literal(1),
+  schema: Schema.Literal(2),
   package: Schema.String,
   artifacts: Schema.Array(
     Schema.Struct({
@@ -115,6 +135,14 @@ const ManifestSchema = Schema.Struct({
       source: Schema.String,
       target: Schema.String,
       pack: Schema.optionalKey(Schema.String.check(Schema.isPattern(SLUG_PATTERN))),
+    }),
+  ),
+  retired: Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(ARTIFACT_KINDS),
+      name: Schema.String,
+      since: Schema.String,
+      hash: Schema.String,
     }),
   ),
 });
@@ -173,6 +201,21 @@ const entryProblem = (
   return undefined;
 };
 
+/** Why one decoded retired entry is not a valid tombstone, if it is not. */
+const retiredProblem = (entry: RetiredEntry, index: number): string | undefined => {
+  if (!SLUG_PATTERN.test(entry.name)) return `retired[${index}].name is not a slug`;
+
+  if (!VERSION_PATTERN.test(entry.since)) {
+    return `retired[${index}].since is not a MAJOR.MINOR.PATCH version`;
+  }
+
+  if (!HASH_PATTERN.test(entry.hash)) {
+    return `retired[${index}].hash is not a sha256-<64 lowercase hex> hash`;
+  }
+
+  return undefined;
+};
+
 /**
  * Validate the JSON module a package imported from its `artifacts.json`.
  *
@@ -218,7 +261,32 @@ export const loadManifest = (raw: unknown, expectedPackage: string): LoadedManif
     entries.push(entry);
   }
 
-  return { ok: true, manifest: { schema: 1, package: manifest.package, artifacts: entries } };
+  const retired: Array<RetiredEntry> = [];
+  const retiredKeys = new Set<string>();
+
+  for (const [index, entry] of manifest.retired.entries()) {
+    const problem = retiredProblem(entry, index);
+
+    if (problem !== undefined) return { ok: false, problem };
+    const key = `${entry.kind}:${entry.name}`;
+
+    if (retiredKeys.has(key)) return { ok: false, problem: `artifacts.json retires ${key} twice` };
+
+    if (seen.has(key)) {
+      return {
+        ok: false,
+        problem: `artifacts.json both ships and retires ${key}; drop its retired entry`,
+      };
+    }
+
+    retiredKeys.add(key);
+    retired.push({ kind: entry.kind, name: entry.name, since: entry.since, hash: entry.hash });
+  }
+
+  return {
+    ok: true,
+    manifest: { schema: 2, package: manifest.package, artifacts: entries, retired },
+  };
 };
 
 /**

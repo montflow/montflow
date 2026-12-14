@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "package": "@montflow/skills",
   "artifacts": [
     {
@@ -20,5 +20,6 @@
       "source": "skills/mf-skills-sync",
       "target": ".agents/skills/mf-skills-sync"
     }
-  ]
+  ],
+  "retired": []
 }

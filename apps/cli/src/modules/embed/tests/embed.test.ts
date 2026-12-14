@@ -80,7 +80,7 @@ Vitest.describe('generateEmbeddedPayload', () => {
       yield* fs.writeFileString(path.join(root, 'prompts', 'demo.json'), '{"name":"demo"}\n');
 
       const manifest: ArtifactManifest = {
-        schema: 1,
+        schema: 2,
         package: '@fixture/payload',
         artifacts: [
           {
@@ -90,6 +90,7 @@ Vitest.describe('generateEmbeddedPayload', () => {
             target: '.agents/@montflow/prompts/demo.json',
           },
         ],
+        retired: [],
       };
 
       const output = path.join(root, 'generated.ts');

@@ -2,6 +2,7 @@ import { Crypto, Data, Effect, FileSystem, Path, Schema, Struct } from 'effect';
 import type { PlatformError } from 'effect/PlatformError';
 import {
   ARTIFACT_KINDS,
+  HASH_PATTERN,
   isSafeRelativePath,
   type ArtifactForm,
 } from '../modules/manifest/index.js';
@@ -234,7 +235,7 @@ export const LockEntry = Schema.Struct({
   package: Schema.String.check(
     Schema.isPattern(/^(?:montflow|@montflow\/[a-z0-9]+(?:-[a-z0-9]+)*)$/u),
   ),
-  hash: Schema.String.check(Schema.isPattern(/^sha256-[0-9a-f]{64}$/u)),
+  hash: Schema.String.check(Schema.isPattern(HASH_PATTERN)),
 });
 
 export type LockEntry = typeof LockEntry.Type;
