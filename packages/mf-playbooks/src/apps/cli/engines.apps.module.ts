@@ -157,8 +157,9 @@ export interface ShowOptions {
 /**
  * Read one or more playbooks (comma-separated slugs), stripping YAML
  * frontmatter and appending one required-context footer for the whole
- * `playbooks:` tree: principles, optional traits, and skills from every node, every
- * descendant, and any cycle as a warning.
+ * `playbooks:` tree: principles and skills from every node, every descendant,
+ * any cycle as a warning, and the `mf traits evaluate` completion step when
+ * `@montflow/traits` is installed.
  * @param root - workspace root
  * @param namesInput - single slug or comma-separated slugs
  * @param options - the caller form, `deep`, and `skip`
@@ -168,7 +169,7 @@ export const show = (
   root: string,
   namesInput: string,
   options: ShowOptions = {},
-): Effect.Effect<string, string, PlaybookStore.PlaybookStore> =>
+): Effect.Effect<string, string, PlaybookStore.PlaybookStore | LoaderServices> =>
   Effect.gen(function* () {
     const invocation = options.invocation ?? INVOCATION;
     const names = parseNames(namesInput);
@@ -201,7 +202,16 @@ export const show = (
       );
     }
 
-    return Playbook.formatForDisplay(texts, names, { deep: options.deep, skip });
+    const spec = resolveDomain('traits');
+
+    const traitsInstalled =
+      spec !== undefined && (yield* Packages.defaultDomainProbe(spec, root)).installed;
+
+    return Playbook.formatForDisplay(texts, names, {
+      deep: options.deep,
+      skip,
+      traitsInstalled,
+    });
   });
 
 /**
