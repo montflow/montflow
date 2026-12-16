@@ -55,6 +55,23 @@ export const TRAIT_PACKS = {
   effect: { required: false, description: 'Preferences for projects using Effect.' },
 } as const;
 
+export const DECISION_MODEL_PROVIDERS = ['openrouter'] as const;
+
+export type DecisionModelProvider = (typeof DECISION_MODEL_PROVIDERS)[number];
+
+export const TraitsEvaluateModelConfig = Schema.Struct({
+  openrouter: Schema.optionalKey(Schema.NonEmptyString),
+});
+
+export type TraitsEvaluateModelConfig = typeof TraitsEvaluateModelConfig.Type;
+
+export const TraitsEvaluateConfig = Schema.Struct({
+  model: Schema.optionalKey(TraitsEvaluateModelConfig),
+  exclude: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+});
+
+export type TraitsEvaluateConfig = typeof TraitsEvaluateConfig.Type;
+
 export const TraitsConfig = Schema.Struct({
   pack: Schema.optionalKey(
     Schema.Struct({
@@ -62,7 +79,10 @@ export const TraitsConfig = Schema.Struct({
       effect: Schema.optionalKey(Schema.Boolean),
     }),
   ),
+  evaluate: Schema.optionalKey(TraitsEvaluateConfig),
 });
+
+export type TraitsConfig = typeof TraitsConfig.Type;
 
 /** Harnesses a role candidate can name. */
 export const HARNESSES = ['claude-code', 'codex', 'opencode', 'pi', 'antigravity'] as const;
