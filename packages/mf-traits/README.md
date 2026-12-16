@@ -124,9 +124,53 @@ mf traits verify --dir "$PWD"
 ```
 
 Use `mf-traits-review` to review one trait, a list of traits, the whole store,
-or a draft for mechanical enforceability. Ask the agent to use
-`mf-traits-apply` with a trait name and a target such as a directory, package,
-or the entire repository.
+or a draft for mechanical enforceability.
+
+### Evaluate code against traits
+
+`mf traits evaluate` evaluates repository code against traits using a
+`DecisionModel` provider. By default it evaluates chunks containing lines
+changed relative to the git base ref plus untracked files. Pass explicit file
+or directory paths to evaluate those targets instead, or `--traits a,b` to
+restrict the trait set.
+
+Configure the provider through environment variables (or workspace `.env`) and
+select the model in `.agents/@montflow/config.json`. Secrets are never read
+from `config.json`.
+
+```sh
+DECISION_MODEL_PROVIDER=openrouter
+OPENROUTER_API_KEY=...
+```
+
+```json
+{
+  "traits": {
+    "evaluate": {
+      "model": {
+        "openrouter": "openai/gpt-4.1-mini"
+      },
+      "exclude": ["**/*.snap", "docs/**"]
+    }
+  }
+}
+```
+
+When `DECISION_MODEL_PROVIDER` is unset, `mf traits evaluate` prints a
+`skipped` row and exits `0` without making network calls, and
+`mf traits doctor --check` reports `evaluate: unconfigured` without failing.
+When `DECISION_MODEL_PROVIDER` is set, `mf traits doctor --check` verifies the
+provider configuration and fails if required settings are missing.
+
+```sh
+mf traits evaluate --dir "$PWD"
+mf traits evaluate --traits retry-attempts src/ --dir "$PWD"
+mf traits evaluate --base main --dir "$PWD"
+```
+
+Violations exit nonzero with the trait name, file path, chunk line range, and
+label probability distribution. Inconclusive results are reported without
+failing the command.
 
 ### Reference a trait in a playbook
 
@@ -140,9 +184,9 @@ traits:
 
 `mf playbooks show <name>` lists the required names in its footer.
 Mode checks the `traits` row in `mf packages list --json --dir "$PWD"`.
-When `installed` is true, Mode reads the traits with `mf traits show` and
-`mf playbooks verify` reports unresolved names. Otherwise, playbooks run
-without loading traits.
+When `installed` is true, Mode runs `mf traits evaluate` against the listed
+traits and `mf playbooks verify` reports unresolved names. Otherwise, playbooks
+run without evaluating traits.
 
 ### Format and attribution
 

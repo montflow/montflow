@@ -4,12 +4,6 @@
   "artifacts": [
     {
       "kind": "skill",
-      "name": "mf-traits-apply",
-      "source": "skills/mf-traits-apply",
-      "target": ".agents/skills/mf-traits-apply"
-    },
-    {
-      "kind": "skill",
       "name": "mf-traits-create",
       "source": "skills/mf-traits-create",
       "target": ".agents/skills/mf-traits-create"
@@ -47,5 +41,12 @@
       "pack": "effect"
     }
   ],
-  "retired": []
+  "retired": [
+    {
+      "kind": "skill",
+      "name": "mf-traits-apply",
+      "since": "1.1.1",
+      "hash": "sha256-193a9090834311314ca5ad556cc4271f9b50c8779af02e9c37c14fef5401d6d3"
+    }
+  ]
 }

@@ -1,6 +1,13 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { CONFIG_FILE, INSTALL_ROOT, readLock, runCli } from '@montflow/cli';
+import {
+  CONFIG_FILE,
+  INSTALL_ROOT,
+  hashArtifact,
+  readLock,
+  runCli,
+  writeLock,
+} from '@montflow/cli';
 import { Effect, FileSystem, Schema } from 'effect';
 import { makeCommand } from '../cli.js';
 
@@ -149,7 +156,7 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
       const lock = yield* readLock(root);
       expect(Object.keys(lock?.artifacts ?? {}).toSorted()).toEqual([
         `${INSTALL_ROOT.trait}/explain-surprises-not-statements.md`,
-        ...['apply', 'create', 'modify', 'review', 'scan'].map(
+        ...['create', 'modify', 'review', 'scan'].map(
           (action) => `.agents/skills/mf-traits-${action}`,
         ),
       ]);
@@ -202,5 +209,42 @@ Vitest.layer(NodeServices.layer)('mf traits', (it) => {
       expect(yield* fs.readFileString(extension)).toBe(local);
       expect((yield* run('show', name)).stdout).toContain('our callers');
     }),
+  );
+
+  it.effect(
+    'doctor retires an installed unedited mf-traits-apply copy in an existing workspace',
+    () =>
+      Effect.gen(function* () {
+        const { fs, root, run } = yield* workspace;
+        expect((yield* run('doctor')).exitCode).toBe(0);
+
+        const retiredTarget = '.agents/skills/mf-traits-apply';
+        yield* fs.makeDirectory(`${root}/${retiredTarget}`, { recursive: true });
+        yield* fs.writeFileString(
+          `${root}/${retiredTarget}/SKILL.md`,
+          '---\nname: mf-traits-apply\ndescription: retired\n---\n',
+        );
+        const retiredHash = yield* hashArtifact(root, retiredTarget, 'tree');
+        const lock = yield* readLock(root);
+        expect(lock).toBeDefined();
+
+        yield* writeLock(root, {
+          montflow: lock!.montflow,
+          artifacts: {
+            ...lock!.artifacts,
+            [retiredTarget]: {
+              kind: 'skill',
+              package: '@montflow/traits',
+              hash: retiredHash,
+            },
+          },
+        });
+
+        expect((yield* run('doctor', '--check')).exitCode).toBe(1);
+        expect(yield* fs.exists(`${root}/${retiredTarget}`)).toBe(true);
+        expect((yield* run('doctor')).exitCode).toBe(0);
+        expect(yield* fs.exists(`${root}/${retiredTarget}`)).toBe(false);
+        expect((yield* run('doctor', '--check')).exitCode).toBe(0);
+      }),
   );
 });
