@@ -21,6 +21,13 @@
       }
     }
   },
+  "traits": {
+    "evaluate": {
+      "model": {
+        "openrouter": "~typesafe/jev-latest"
+      }
+    }
+  },
   "worktree": {
     "copy": [
       ".env",
