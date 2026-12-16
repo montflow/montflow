@@ -1,25 +1,39 @@
-import { Effect, Option, Record } from 'effect';
+import { Effect, type Layer, Option, Record } from 'effect';
+import type { DecisionModel } from 'effect/ai';
 import { Argument, Command, Flag } from 'effect/cli';
 import {
   PAYLOAD_DOCTOR_OUTPUT,
   checkFailed,
   defineCommand,
   defineOutput,
-  payloadDoctorRows,
+  readConfig,
   resolveOutputFields,
   respond,
   usage,
 } from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
+import { evaluateChunks } from '../evaluate.js';
+import * as Provider from '../provider.js';
 import { createTrait, listTraits, modifyTrait, showTrait, verifyTraits } from '../store.js';
+import { loadTargetChunks, resolveTargets } from '../targets.js';
 import { type Trait, TraitError } from '../trait.js';
 import { doctor } from './doctor/doctor.js';
+
+export interface MakeCommandOptions {
+  readonly decisionModel?: Layer.Layer<DecisionModel.DecisionModel> | undefined;
+  readonly env?: Provider.EnvRecord | undefined;
+}
 
 const dir = optionalString('dir', 'Workspace root. Defaults to the working directory.').pipe(
   Flag.map(Option.getOrElse(() => process.cwd())),
 );
 
 const name = Argument.String('name');
+
+const paths: Argument.Argument<ReadonlyArray<string>> = Argument.String('paths').pipe(
+  Argument.variadic,
+  Argument.withDescription('Files or directories to evaluate; omit to evaluate git diff changes.'),
+);
 
 const fields = defineOutput({
   name: { type: 'string', description: 'Trait name.' },
@@ -35,6 +49,18 @@ const fields = defineOutput({
 const findings = defineOutput({
   path: { type: 'string', description: 'Trait file.' },
   message: { type: 'string', description: 'Validation error.' },
+});
+
+const evaluationOutput = defineOutput({
+  status: {
+    type: 'string',
+    description: 'Evaluation status: violation, inconclusive, skipped, or empty.',
+  },
+  trait: { type: 'string', description: 'Trait name.' },
+  file: { type: 'string', description: 'Repository-relative file path.' },
+  lines: { type: 'string', description: '1-based inclusive chunk line range (start-end).' },
+  probabilities: { type: 'string', description: 'Label probability distribution.' },
+  detail: { type: 'string', description: 'Additional context or boundary note.' },
 });
 
 const row = (trait: Trait) => ({
@@ -57,7 +83,7 @@ const optional = {
   source: optionalString('source', fields.source.description),
 };
 
-export const makeCommand = () => {
+export const makeCommand = (options?: MakeCommandOptions) => {
   const list = defineCommand(
     'list',
     {
@@ -192,6 +218,150 @@ export const makeCommand = () => {
       }),
   );
 
+  const evaluate = defineCommand(
+    'evaluate',
+    {
+      description: 'Evaluate code against repository traits using a DecisionModel provider.',
+      output: evaluationOutput,
+      config: {
+        dir,
+        base: optionalString('base', 'Git base ref for diff mode.'),
+        traits: optionalString('traits', 'Comma-separated trait names to evaluate.'),
+        paths,
+      },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        yield* resolveOutputFields(evaluationOutput, input.output);
+
+        const config = yield* readConfig(input.dir).pipe(
+          Effect.mapError((error) => checkFailed(error.message, 'mf traits doctor --check')),
+        );
+
+        const readiness = yield* Provider.resolveProvider(input.dir, config, options?.env);
+
+        if (Provider.ProviderReadiness.$is('Unconfigured')(readiness)) {
+          yield* respond(
+            evaluationOutput,
+            [
+              {
+                status: 'skipped',
+                trait: '',
+                file: '',
+                lines: '',
+                probabilities: '',
+                detail: 'DECISION_MODEL_PROVIDER is unset; skipping trait evaluation.',
+              },
+            ],
+            input.output,
+          );
+
+          return;
+        }
+
+        if (Provider.ProviderReadiness.$is('Misconfigured')(readiness)) {
+          return yield* checkFailed(readiness.reason, readiness.fix);
+        }
+
+        const allTraits = yield* listTraits(input.dir).pipe(Effect.mapError(failed));
+        const traitFilter = Option.getOrUndefined(input.traits);
+        let selectedTraits: ReadonlyArray<Trait> = allTraits;
+
+        if (traitFilter !== undefined) {
+          const requested = [
+            ...new Set(
+              traitFilter
+                .split(',')
+                .map((entry) => entry.trim())
+                .filter((entry) => entry.length > 0),
+            ),
+          ];
+
+          const byName = new Map(allTraits.map((trait) => [trait.name, trait]));
+          const missing = requested.filter((entry) => !byName.has(entry));
+
+          if (missing.length > 0) {
+            return yield* checkFailed(`Unknown trait(s): ${missing.join(', ')}`, 'mf traits list');
+          }
+
+          selectedTraits = requested.map((entry) => byName.get(entry)!);
+        }
+
+        if (selectedTraits.length === 0) {
+          yield* respond(
+            evaluationOutput,
+            [
+              {
+                status: 'empty',
+                trait: '',
+                file: '',
+                lines: '',
+                probabilities: '',
+                detail: 'Nothing assessed: no traits selected.',
+              },
+            ],
+            input.output,
+          );
+
+          return;
+        }
+
+        const targets = yield* resolveTargets(input.dir, input.paths, {
+          base: Option.getOrUndefined(input.base),
+          exclude: config.traits?.evaluate?.exclude,
+        }).pipe(
+          Effect.mapError((error) => checkFailed(error.message, error.fix ?? 'mf traits evaluate')),
+        );
+
+        const chunks = yield* loadTargetChunks(input.dir, targets).pipe(
+          Effect.mapError((error) => checkFailed(error.message, error.fix ?? 'mf traits evaluate')),
+        );
+
+        if (chunks.length === 0) {
+          yield* respond(
+            evaluationOutput,
+            [
+              {
+                status: 'empty',
+                trait: '',
+                file: '',
+                lines: '',
+                probabilities: '',
+                detail: 'Nothing assessed: no code chunks matched the selection.',
+              },
+            ],
+            input.output,
+          );
+
+          return;
+        }
+
+        const providerLayer =
+          options?.decisionModel ?? Provider.makeProviderLayer(readiness.config);
+
+        const results = yield* evaluateChunks(chunks, selectedTraits).pipe(
+          Effect.provide(providerLayer),
+          Effect.mapError((error) =>
+            checkFailed(
+              `Trait evaluation provider failed: ${error.message}`,
+              'mf traits doctor --check',
+            ),
+          ),
+        );
+
+        yield* respond(evaluationOutput, results, input.output);
+
+        const violations = results.filter((finding) => finding.status === 'violation').length;
+
+        if (violations > 0) {
+          return yield* checkFailed(
+            `${violations} trait ${violations === 1 ? 'violation' : 'violations'} found`,
+            'mf traits evaluate',
+          );
+        }
+      }),
+  );
+
   const install = defineCommand(
     'doctor',
     {
@@ -202,8 +372,8 @@ export const makeCommand = () => {
     (input) =>
       Effect.gen(function* () {
         yield* resolveOutputFields(PAYLOAD_DOCTOR_OUTPUT, input.output);
-        const result = yield* doctor(input.dir, input.check);
-        yield* respond(PAYLOAD_DOCTOR_OUTPUT, payloadDoctorRows(result), input.output);
+        const result = yield* doctor(input.dir, input.check, options?.env);
+        yield* respond(PAYLOAD_DOCTOR_OUTPUT, result.rows, input.output);
 
         if (!result.healthy) return yield* checkFailed(result.message, 'mf traits doctor');
       }),
@@ -217,5 +387,5 @@ export const makeCommand = () => {
       config: {},
     },
     () => Effect.fail(usage('Choose a traits command.', 'mf traits --help')),
-  ).pipe(Command.withSubcommands([list, show, verify, create, modify, install]));
+  ).pipe(Command.withSubcommands([list, show, verify, create, modify, evaluate, install]));
 };
