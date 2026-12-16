@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies [[`9cf0937`](https://github.com/montflow/montflow/commit/9cf0937172a97306d48193edbf89a7168d9c083e)]:
+  - @montflow/cli@1.1.1
+  - @montflow/skills@1.1.1
+
 ## 1.1.0
 
 ### Minor Changes

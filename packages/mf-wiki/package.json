@@ -1,6 +1,6 @@
 {
   "name": "@montflow/wiki",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": false,
   "description": "Mechanical checks for wiki pages (root wiki/ and every packages/*/wiki/) and the mf wiki command",
   "keywords": [
