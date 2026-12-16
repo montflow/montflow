@@ -134,21 +134,28 @@ changed relative to the git base ref plus untracked files. Pass explicit file
 or directory paths to evaluate those targets instead, or `--traits a,b` to
 restrict the trait set.
 
-Configure the provider through environment variables (or workspace `.env`) and
-select the model in `.agents/@montflow/config.json`. Secrets are never read
-from `config.json`.
+Configure the provider through environment variables or a git-ignored `.env`
+file at the repository root (`<repo>/.env`), and select the model in
+`.agents/@montflow/config.json`. Secrets are never read from `config.json`.
+
+To create `<repo>/.env` (or append to an existing one), replace
+`YOUR_OPENROUTER_API_KEY` and run at the repository root:
 
 ```sh
+cat <<'EOF' >> .env
 DECISION_MODEL_PROVIDER=openrouter
-OPENROUTER_API_KEY=...
+OPENROUTER_API_KEY=YOUR_OPENROUTER_API_KEY
+EOF
 ```
+
+Then configure the decision model in `.agents/@montflow/config.json`:
 
 ```json
 {
   "traits": {
     "evaluate": {
       "model": {
-        "openrouter": "openai/gpt-4.1-mini"
+        "openrouter": "~typesafe/jev-latest"
       },
       "exclude": ["**/*.snap", "docs/**"]
     }
