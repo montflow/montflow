@@ -284,6 +284,83 @@ Vitest.describe('Playbook.formatForDisplay', () => {
       ].join('\n'),
     );
   });
+
+  Vitest.it(
+    'appends mf traits evaluate at the end of the footer only when traitsInstalled is true',
+    () => {
+      const withTraits = file(
+        `${GOOD_FM}\nskills:\n  - s1\ntraits:\n  - service-retries\n  - child-errors`,
+        '# Demo\n\n1. Step.\n',
+      );
+
+      const noTraits = file(GOOD_FM, '# Demo\n\n1. Step.\n');
+
+      // (a) traits installed + playbook declares traits
+      const installedWithTraits = Playbook.formatForDisplay(
+        new Map([['demo', withTraits]]),
+        ['demo'],
+        { traitsInstalled: true },
+      );
+
+      Vitest.expect(installedWithTraits).toBe(
+        [
+          '# Demo',
+          '',
+          '1. Step.',
+          '',
+          '---',
+          'Make sure you have in context:',
+          '- skills: s1',
+          '  Run: mf skills show s1',
+          '- traits: service-retries, child-errors',
+          '  Before declaring this playbook done, run: mf traits evaluate --traits service-retries,child-errors --dir "$PWD"',
+          '',
+        ].join('\n'),
+      );
+      Vitest.expect(installedWithTraits).not.toContain('mf traits show');
+
+      // (b) traits installed + playbook declares no traits
+      const installedNoTraits = Playbook.formatForDisplay(new Map([['demo', noTraits]]), ['demo'], {
+        traitsInstalled: true,
+      });
+
+      Vitest.expect(installedNoTraits).toBe(
+        [
+          '# Demo',
+          '',
+          '1. Step.',
+          '',
+          '---',
+          'Make sure you have in context:',
+          '- traits: all',
+          '  Before declaring this playbook done, run: mf traits evaluate --dir "$PWD"',
+          '',
+        ].join('\n'),
+      );
+      Vitest.expect(installedNoTraits).not.toContain('mf traits show');
+
+      // (c) traits not installed -> omits traits completion step even when playbook declares traits
+      const notInstalled = Playbook.formatForDisplay(new Map([['demo', withTraits]]), ['demo'], {
+        traitsInstalled: false,
+      });
+
+      Vitest.expect(notInstalled).toBe(
+        [
+          '# Demo',
+          '',
+          '1. Step.',
+          '',
+          '---',
+          'Make sure you have in context:',
+          '- skills: s1',
+          '  Run: mf skills show s1',
+          '',
+        ].join('\n'),
+      );
+      Vitest.expect(notInstalled).not.toContain('mf traits evaluate');
+      Vitest.expect(notInstalled).not.toContain('mf traits show');
+    },
+  );
 });
 
 Vitest.describe('Playbook.decodeFile', () => {

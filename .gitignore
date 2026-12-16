@@ -403,7 +403,6 @@ feat/
 # mf-traits
 /.agents/@montflow/traits/explain-surprises-not-statements.md
 /.agents/@montflow/traits/tag-each-failure-reason.md
-/.agents/skills/mf-traits-apply/
 /.agents/skills/mf-traits-create/
 /.agents/skills/mf-traits-modify/
 /.agents/skills/mf-traits-review/

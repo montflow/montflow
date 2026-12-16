@@ -6,14 +6,15 @@ Author and verify repository traits and trait packs.
 
 ### Commands
 
-| Command  | Description                                             |
-| -------- | ------------------------------------------------------- |
-| `list`   | List repository traits in name order.                   |
-| `show`   | Read one trait or comma-separated trait names.          |
-| `verify` | Report errors in one trait or every trait.              |
-| `create` | Create a trait without overwriting an existing file.    |
-| `modify` | Replace supplied fields and preserve omitted fields.    |
-| `doctor` | Install or check trait packs and packaged trait skills. |
+| Command    | Description                                                             |
+| ---------- | ----------------------------------------------------------------------- |
+| `list`     | List repository traits in name order.                                   |
+| `show`     | Read one trait or comma-separated trait names.                          |
+| `verify`   | Report errors in one trait or every trait.                              |
+| `create`   | Create a trait without overwriting an existing file.                    |
+| `modify`   | Replace supplied fields and preserve omitted fields.                    |
+| `evaluate` | Evaluate code against repository traits using a DecisionModel provider. |
+| `doctor`   | Install or check trait packs and packaged trait skills.                 |
 
 ### Flags
 
@@ -196,6 +197,40 @@ Replace supplied fields and preserve omitted fields.
 | `body`          | string | no           | Supporting Markdown.                      |
 | `author`        | string | no           | Person or team credited for the trait.    |
 | `source`        | string | no           | Reference documenting the trait’s origin. |
+
+## `mf traits evaluate`
+
+Evaluate code against repository traits using a DecisionModel provider.
+
+### Arguments
+
+| Argument   | Type   | Required | Description                                                          |
+| ---------- | ------ | -------- | -------------------------------------------------------------------- |
+| `paths...` | string | no       | Files or directories to evaluate; omit to evaluate git diff changes. |
+
+### Flags
+
+| Flag        | Type    | Required | Description                                                    |
+| ----------- | ------- | -------- | -------------------------------------------------------------- |
+| `--dir`     | string  | no       | Workspace root. Defaults to the working directory.             |
+| `--base`    | string  | no       | Git base ref for diff mode.                                    |
+| `--traits`  | string  | no       | Comma-separated trait names to evaluate.                       |
+| `--human`   | boolean | no       | Render aligned tables, glyphs, and a summary line.             |
+| `--verbose` | boolean | no       | Add the verbose-only fields. Never removes or reorders fields. |
+| `--json`    | boolean | no       | Print the same fields as one JSON array.                       |
+| `--fields`  | string  | no       | Comma-separated output fields to print, in the order given.    |
+| `--count`   | boolean | no       | Print only the number of records.                              |
+
+### Output fields
+
+| Field           | Type   | Verbose only | Description                                                    |
+| --------------- | ------ | ------------ | -------------------------------------------------------------- |
+| `status`        | string | no           | Evaluation status: violation, inconclusive, skipped, or empty. |
+| `trait`         | string | no           | Trait name.                                                    |
+| `file`          | string | no           | Repository-relative file path.                                 |
+| `lines`         | string | no           | 1-based inclusive chunk line range (start-end).                |
+| `probabilities` | string | no           | Label probability distribution.                                |
+| `detail`        | string | no           | Additional context or boundary note.                           |
 
 ## `mf traits doctor`
 

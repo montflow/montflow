@@ -615,6 +615,9 @@ export const mergeConfig = (base: ResolvedConfig, override: ResolvedConfig): Res
   worktree: mergeWorktreeConfig(base.worktree, override.worktree),
 });
 
+const isCommandArgv = (step: typeof BootstrapStepConfig.Type): step is typeof CommandArgv.Type =>
+  Array.isArray(step);
+
 /**
  * Convert a decoded config's own `workspace` and `issue` blocks into a
  * `ResolvedConfig` fragment (resolving any domain-level `preset` first, then
@@ -711,7 +714,6 @@ export const resolveOwnConfig = (
 
   if (file.worktree !== undefined) {
     const wt = file.worktree;
-    const isCommandArgv = Schema.is(CommandArgv);
 
     const bootstrap: ReadonlyArray<ResolvedBootstrapStep> = (wt.bootstrap ?? []).map((step) =>
       isCommandArgv(step)

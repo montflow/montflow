@@ -219,13 +219,19 @@ Vitest.describe('mf playbooks through the CLI', () => {
           'PLAYBOOK.md',
           '---\nname: parent\ndescription: Parent.\nplaybooks:\n  - local\n---\n\n# Parent\n\n1. Run local.\n',
         );
+        yield* put(
+          root,
+          [...store, 'plain'],
+          'PLAYBOOK.md',
+          '---\nname: plain\ndescription: Plain.\n---\n\n# Plain\n\n1. Do plain.\n',
+        );
 
         const env = { HOME: root, npm_config_prefix: root };
-        const show = yield* run(['show', 'parent', '--dir', root], env);
-        Vitest.expect(show.status).toBe(0);
-        Vitest.expect(show.stdout).toContain('- traits: service-retries, child-errors\n');
-        Vitest.expect(show.stdout).toContain('mf packages list --json --dir "$PWD"');
-        Vitest.expect(show.stdout).toContain('mf traits show service-retries,child-errors');
+        const showUninstalled = yield* run(['show', 'parent', '--dir', root], env);
+        Vitest.expect(showUninstalled.status).toBe(0);
+        Vitest.expect(showUninstalled.stdout).not.toContain('- traits:');
+        Vitest.expect(showUninstalled.stdout).not.toContain('mf traits evaluate');
+        Vitest.expect(showUninstalled.stdout).not.toContain('mf traits show');
 
         const verify = () => run(['verify', 'local', '--dir', root], env);
         Vitest.expect((yield* verify()).status).toBe(0);
@@ -236,6 +242,32 @@ Vitest.describe('mf playbooks through the CLI', () => {
           path.resolve(import.meta.dirname, '../../../../../mf-traits'),
           path.join(packages, 'traits'),
         );
+
+        const showWithTraits = yield* run(['show', 'parent', '--dir', root], env);
+        Vitest.expect(showWithTraits.status).toBe(0);
+        Vitest.expect(
+          showWithTraits.stdout.endsWith(
+            [
+              '- traits: service-retries, child-errors',
+              '  Before declaring this playbook done, run: mf traits evaluate --traits service-retries,child-errors --dir "$PWD"',
+              '',
+            ].join('\n'),
+          ),
+        ).toBe(true);
+        Vitest.expect(showWithTraits.stdout).not.toContain('mf traits show');
+
+        const showWithoutTraits = yield* run(['show', 'plain', '--dir', root], env);
+        Vitest.expect(showWithoutTraits.status).toBe(0);
+        Vitest.expect(
+          showWithoutTraits.stdout.endsWith(
+            [
+              '- traits: all',
+              '  Before declaring this playbook done, run: mf traits evaluate --dir "$PWD"',
+              '',
+            ].join('\n'),
+          ),
+        ).toBe(true);
+        Vitest.expect(showWithoutTraits.stdout).not.toContain('mf traits show');
 
         const trait = (name: string) =>
           put(

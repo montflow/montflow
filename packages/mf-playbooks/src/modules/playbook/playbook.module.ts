@@ -504,16 +504,19 @@ export interface DisplayOptions {
   readonly deep?: boolean | undefined;
   /** Descendants whose body `deep` leaves out; the footer marks them skipped. */
   readonly skip?: ReadonlyArray<string> | undefined;
+  /** Append the `mf traits evaluate` completion step when `@montflow/traits` is installed. */
+  readonly traitsInstalled?: boolean | undefined;
 }
 
 /**
  * Render a batch for `show` / positional shorthand: each requested body
  * without YAML frontmatter (with `deep`, each followed by its new descendants'
  * bodies), then one required-context footer for the whole `playbooks:` tree
- * whenever it holds a principle, trait, skill, descendant, or cycle.
+ * whenever it holds a principle, skill, descendant, cycle, or installed traits
+ * completion step.
  * @param texts - resolved PLAYBOOK.md contents by name
  * @param roots - requested playbook names, in order, each present in `texts`
- * @param options - `deep` and `skip`
+ * @param options - `deep`, `skip`, and `traitsInstalled`
  * @returns body-only text with optional context footer, ending in `\n`
  */
 export const formatForDisplay = (
@@ -539,16 +542,6 @@ export const formatForDisplay = (
   if (tree.principles.length > 0) {
     bullets.push(
       `- principles: ${tree.principles.join(', ')}\n  Run: mf principles ${tree.principles.join(',')}`,
-    );
-  }
-
-  if (tree.traits.length > 0) {
-    bullets.push(
-      [
-        `- traits: ${tree.traits.join(', ')}`,
-        '  Check: mf packages list --json --dir "$PWD"',
-        `  Only if the traits row has installed=true, run: mf traits show ${tree.traits.join(',')}`,
-      ].join('\n'),
     );
   }
 
@@ -579,6 +572,20 @@ export const formatForDisplay = (
   }
 
   for (const cycle of tree.cycles) bullets.push(`- warning: playbook cycle ${cycle.join(' -> ')}`);
+
+  if (options.traitsInstalled === true) {
+    bullets.push(
+      tree.traits.length > 0
+        ? [
+            `- traits: ${tree.traits.join(', ')}`,
+            `  Before declaring this playbook done, run: mf traits evaluate --traits ${tree.traits.join(',')} --dir "$PWD"`,
+          ].join('\n')
+        : [
+            '- traits: all',
+            '  Before declaring this playbook done, run: mf traits evaluate --dir "$PWD"',
+          ].join('\n'),
+    );
+  }
 
   const bodies = printed
     .map((name) => {

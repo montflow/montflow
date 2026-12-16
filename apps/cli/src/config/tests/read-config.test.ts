@@ -123,6 +123,53 @@ Vitest.describe('readConfig', () => {
         Vitest.expect(error.message).toContain('["skills"]["include"][1]');
       }).pipe(Effect.scoped, Effect.provide(TestLive)),
   );
+
+  Vitest.it.effect('decodes valid traits.evaluate config', () =>
+    Effect.gen(function* () {
+      const config = yield* readConfig(
+        yield* repoWithConfig(
+          '{ "traits": { "evaluate": { "model": { "openrouter": "~typesafe/jev-latest" }, "exclude": ["generated/**"] } } }',
+        ),
+      );
+
+      Vitest.expect(config.traits?.evaluate).toEqual({
+        model: { openrouter: '~typesafe/jev-latest' },
+        exclude: ['generated/**'],
+      });
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect('rejects an unknown provider key under traits.evaluate.model', () =>
+    Effect.gen(function* () {
+      const error = yield* readConfig(
+        yield* repoWithConfig('{ "traits": { "evaluate": { "model": { "openai": "gpt-5" } } } }'),
+      ).pipe(Effect.flip);
+
+      Vitest.expect(error.message).toContain('["traits"]["evaluate"]["model"]["openai"]');
+    }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
+
+  Vitest.it.effect(
+    'rejects an empty model string or empty exclude entry under traits.evaluate',
+    () =>
+      Effect.gen(function* () {
+        const emptyModel = yield* readConfig(
+          yield* repoWithConfig('{ "traits": { "evaluate": { "model": { "openrouter": "" } } } }'),
+        ).pipe(Effect.flip);
+
+        Vitest.expect(emptyModel.message).toContain(
+          '["traits"]["evaluate"]["model"]["openrouter"]',
+        );
+
+        const emptyExclude = yield* readConfig(
+          yield* repoWithConfig(
+            '{ "traits": { "evaluate": { "exclude": ["generated/**", ""] } } }',
+          ),
+        ).pipe(Effect.flip);
+
+        Vitest.expect(emptyExclude.message).toContain('["traits"]["evaluate"]["exclude"][1]');
+      }).pipe(Effect.scoped, Effect.provide(TestLive)),
+  );
 });
 
 Vitest.describe('writeConfig', () => {

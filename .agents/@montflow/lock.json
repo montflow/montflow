@@ -294,7 +294,7 @@
     ".agents/skills/mf-mode": {
       "kind": "skill",
       "package": "@montflow/mode",
-      "hash": "sha256-324d0988240e6f65f25824790a216bebfa01b1ebbd4653f18f84e03e9603cffb"
+      "hash": "sha256-d36db2dec9301d8bb3ec5fe74f6d5ce912ad1b7c38147f20d04920bb7f411b97"
     },
     ".agents/skills/mf-mode-architect": {
       "kind": "skill",
@@ -520,11 +520,6 @@
       "kind": "skill",
       "package": "@montflow/skills",
       "hash": "sha256-4ddddfbfb7d45aeac21b1203e232b05e8de8e2774717d5b3dd4bf4b21aa080fd"
-    },
-    ".agents/skills/mf-traits-apply": {
-      "kind": "skill",
-      "package": "@montflow/traits",
-      "hash": "sha256-193a9090834311314ca5ad556cc4271f9b50c8779af02e9c37c14fef5401d6d3"
     },
     ".agents/skills/mf-traits-create": {
       "kind": "skill",
