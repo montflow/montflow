@@ -189,6 +189,28 @@ Vitest.describe('workspace module', () => {
     });
   });
 
+  Vitest.it('resolves argv-form and object-form worktree.bootstrap steps cleanly', () => {
+    const resolved = Workspace.resolveOwnConfig(
+      {
+        worktree: {
+          bootstrap: [
+            ['direnv', 'allow'],
+            { name: 'install', cmd: ['bun', 'install'] },
+            { cmd: ['bun', 'run', 'build'] },
+          ],
+        },
+      },
+      'repo',
+      () => undefined,
+    );
+
+    Vitest.expect(resolved.worktree?.bootstrap).toEqual([
+      { name: 'direnv allow', cmd: ['direnv', 'allow'] },
+      { name: 'install', cmd: ['bun', 'install'] },
+      { name: 'bun run build', cmd: ['bun', 'run', 'build'] },
+    ]);
+  });
+
   Vitest.it(
     'validates strict WorkspaceName schema (plain kebab-case and issue-prefixed kebab-case)',
     () => {
