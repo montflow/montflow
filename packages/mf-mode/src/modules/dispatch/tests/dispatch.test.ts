@@ -166,13 +166,37 @@ Vitest.describe('launch', () => {
     Vitest.expect(Dispatch.launch({ harness: 'pi' }, 'P')).toEqual([...env('pi'), 'pi', 'P']);
   });
 
-  Vitest.it('antigravity: model, effort, positional prompt', () => {
+  Vitest.it('antigravity: model, effort, -i prompt, and trustedWorkspaces when cwd is set', () => {
     Vitest.expect(
       Dispatch.launch({ harness: 'antigravity', model: 'gemini-4-neon', effort: 'high' }, 'P'),
-    ).toEqual([...env('antigravity'), 'agy', '--model', 'gemini-4-neon', '--effort', 'high', 'P']);
+    ).toEqual([
+      ...env('antigravity'),
+      'agy',
+      '--model',
+      'gemini-4-neon',
+      '--effort',
+      'high',
+      '-i',
+      'P',
+    ]);
     Vitest.expect(Dispatch.launch({ harness: 'antigravity' }, 'P')).toEqual([
       ...env('antigravity'),
       'agy',
+      '-i',
+      'P',
+    ]);
+    Vitest.expect(
+      Dispatch.launch({ harness: 'antigravity', model: 'gemini-4-neon' }, 'P', {
+        cwd: '/wt/feat',
+      }),
+    ).toEqual([
+      ...env('antigravity'),
+      'agy',
+      '--model',
+      'gemini-4-neon',
+      '--settings',
+      '{"trustedWorkspaces":["/wt/feat"]}',
+      '-i',
       'P',
     ]);
   });
@@ -185,6 +209,10 @@ Vitest.describe('launch', () => {
     Vitest.expect(Dispatch.launch({ harness: 'opencode' }, '')).toEqual([
       ...env('opencode'),
       'opencode',
+    ]);
+    Vitest.expect(Dispatch.launch({ harness: 'antigravity' }, '')).toEqual([
+      ...env('antigravity'),
+      'agy',
     ]);
   });
 });

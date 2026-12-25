@@ -1061,18 +1061,38 @@ interface Launch {
   readonly harness: Roles.Harness | undefined;
 }
 
-const launchOf = (
+const wrapWithShell = (launch: Launch, shell: ReadonlyArray<string> | undefined): Launch => {
+  if (shell === undefined || shell.length === 0 || launch.command.trim().length === 0)
+    return launch;
+  const [binary, ...shellArgs] = shell;
+
+  if (binary === undefined) return launch;
+
+  return {
+    ...launch,
+    command: binary,
+    args: [...shellArgs, launch.command, ...launch.args],
+  };
+};
+
+const launchBuilderOf = (
   root: string,
   options: WorkspaceSpawnOptions,
-): Effect.Effect<Launch, string, Services> =>
+): Effect.Effect<
+  (cwd: string, shell: ReadonlyArray<string> | undefined) => Launch,
+  string,
+  Services
+> =>
   Effect.gen(function* () {
     if (options.command !== undefined) {
-      return {
+      const base: Launch = {
         command: options.command,
         args: options.args,
         prompt: options.prompt,
         harness: undefined,
       };
+
+      return (_cwd, shell) => wrapWithShell(base, shell);
     }
 
     if (options.args.length > 0) {
@@ -1082,9 +1102,12 @@ const launchOf = (
     }
 
     const target = yield* Engines.orchestrator(root, options.harness);
-    const [command, ...args] = Dispatch.launch(target, options.prompt);
 
-    return { command, args, prompt: undefined, harness: target.harness };
+    return (cwd, shell) => {
+      const [command, ...args] = Dispatch.launch(target, options.prompt, { cwd });
+
+      return wrapWithShell({ command, args, prompt: undefined, harness: target.harness }, shell);
+    };
   });
 
 export const workspaceSpawn = (
@@ -1110,10 +1133,11 @@ export const workspaceSpawn = (
       return yield* Effect.fail(Workspace.haltMessage('agent.spawn', loaded.paths));
     }
 
-    const launch = yield* launchOf(root, options);
+    const buildLaunch = yield* launchBuilderOf(root, options);
 
     const target = yield* ensureWorktreeTarget(root, name, options);
     const cwd = target.cwd;
+    const launch = buildLaunch(cwd, loaded.config.worktree?.shell);
 
     const shouldBootstrap =
       options.noBootstrap !== true &&

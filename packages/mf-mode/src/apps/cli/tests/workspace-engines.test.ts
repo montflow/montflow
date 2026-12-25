@@ -849,6 +849,8 @@ interface SpawnCase {
   readonly installed?: ReadonlyArray<string>;
   /** The `orchestrator` role's seat spec, when set. */
   readonly orchestrator?: string;
+  /** Repo `mode.workspace.worktree.shell` wrapper, when set. */
+  readonly shell?: readonly [string, ...ReadonlyArray<string>];
   readonly spawn?: Partial<WorkspaceEngines.WorkspaceSpawnOptions>;
 }
 
@@ -862,6 +864,12 @@ const spawnDry = Effect.fnUntraced(function* (spec: SpawnCase) {
     version: 1,
     extends: spec.preset,
   });
+
+  if (spec.shell !== undefined) {
+    yield* writeRepo(path.join(root, CONFIG_FILE), {
+      worktree: { shell: spec.shell },
+    });
+  }
 
   if (spec.local === true) {
     const sock = path.join(home, '.config/herdr-app/herdr-app.sock');
@@ -993,6 +1001,132 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
       });
 
       Vitest.expect(failure(stray)).toContain('--arg applies only with --command');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect(
+    'antigravity spawns pass -i, trust cwd via --settings, and wrap with worktree.shell',
+    () =>
+      Effect.gen(function* () {
+        const remote = commandOf(
+          yield* spawnDry({
+            preset: 'herdr-app',
+            env: { CLAUDECODE: '1' },
+            installed: ['agy'],
+            orchestrator: 'antigravity:gemini-4-neon-low',
+            shell: ['nix', 'develop', '--command'],
+          }),
+        );
+
+        Vitest.expect(remote).toContain(
+          'nix develop --command env MF_MODE_HARNESS=antigravity agy --model gemini-4-neon-low --settings "{\\"trustedWorkspaces\\":[\\"/wt/probe\\"]}" -i "hello there"',
+        );
+        Vitest.expect(occurrences(remote, 'hello there')).toBe(1);
+
+        const local = commandOf(
+          yield* spawnDry({
+            preset: 'herdr-app',
+            local: true,
+            env: { CLAUDECODE: '1' },
+            installed: ['agy'],
+            orchestrator: 'antigravity:gemini-4-neon-low',
+            shell: ['nix', 'develop', '--command'],
+          }),
+        );
+
+        Vitest.expect(local).toContain('herdr-app do space.new --name 63/probe');
+        Vitest.expect(local).toContain(
+          toJson(
+            toJson([
+              'nix',
+              'develop',
+              '--command',
+              'env',
+              'MF_MODE_HARNESS=antigravity',
+              'agy',
+              '--model',
+              'gemini-4-neon-low',
+              '--settings',
+              '{"trustedWorkspaces":["/wt/probe"]}',
+              '-i',
+              'hello there',
+            ]),
+          ),
+        );
+        Vitest.expect(local).not.toContain('--task');
+
+        const tui = commandOf(
+          yield* spawnDry({
+            preset: 'herdr-tui',
+            env: { CLAUDECODE: '1' },
+            installed: ['agy'],
+            orchestrator: 'antigravity:gemini-4-neon-low',
+            shell: ['nix', 'develop', '--command'],
+          }),
+        );
+
+        Vitest.expect(tui).toContain(
+          'herdr pane run "<pane-id>" nix develop --command env MF_MODE_HARNESS=antigravity agy --model gemini-4-neon-low --settings "{\\"trustedWorkspaces\\":[\\"/wt/probe\\"]}" -i "hello there"',
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect('custom script spawn receives worktree.shell-wrapped command and args', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* freshDir();
+      const home = yield* freshDir('mf-mode-home-');
+      const scriptPath = path.join(root, '.agents/@montflow/custom-spawn.sh');
+      yield* fs.makeDirectory(path.dirname(scriptPath), { recursive: true });
+      yield* fs.writeFileString(scriptPath, '#!/usr/bin/env bash\n');
+      yield* writeRepo(path.join(root, CONFIG_FILE), {
+        workspace: {
+          name: 'custom-ws',
+          spawn: { script: './custom-spawn.sh' },
+        },
+        worktree: { shell: ['nix', 'develop', '--command'] },
+      });
+
+      let seenEnv: Readonly<Record<string, string | undefined>> = {};
+      let seenArgs: ReadonlyArray<string> = [];
+
+      const testLayer = layer({
+        env: { HOME: home },
+        installed: ['agy'],
+        executables: [scriptPath],
+        exec: (_bin, args, opts) => {
+          seenEnv = opts.env ?? {};
+          seenArgs = args;
+
+          return { code: 0, stdout: toJson({ id: 'ws-1' }), stderr: '' };
+        },
+      });
+
+      yield* WorkspaceEngines.workspaceSpawn(root, {
+        cwd: '/wt/probe',
+        name: '63/probe',
+        args: [],
+        harness: 'antigravity',
+        prompt: 'hello there',
+        focus: false,
+        dryRun: false,
+      }).pipe(Effect.provide(testLayer));
+
+      Vitest.expect(seenEnv['MF_MODE_COMMAND']).toBe('nix');
+      Vitest.expect(seenEnv['MF_MODE_HARNESS']).toBe('antigravity');
+      Vitest.expect(seenArgs).toEqual([
+        'nix',
+        'develop',
+        '--command',
+        'env',
+        'MF_MODE_HARNESS=antigravity',
+        'agy',
+        '--settings',
+        '{"trustedWorkspaces":["/wt/probe"]}',
+        '-i',
+        'hello there',
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
