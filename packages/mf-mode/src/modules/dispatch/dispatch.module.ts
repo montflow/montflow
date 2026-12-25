@@ -1,3 +1,4 @@
+import { Schema } from 'effect';
 import * as Roles from '../roles/index.js';
 
 /**
@@ -125,18 +126,33 @@ export interface Target {
 const option = (flag: string, value: string | undefined): ReadonlyArray<string> =>
   value === undefined ? [] : [flag, value];
 
+const AntigravitySettingsJson = Schema.fromJsonString(
+  Schema.Struct({
+    trustedWorkspaces: Schema.Array(Schema.String),
+  }),
+);
+
+export interface LaunchOptions {
+  /** Workspace directory; passed to harnesses that require explicit workspace trust. */
+  readonly cwd?: string | undefined;
+}
+
 /**
  * The interactive command for a target, as argv: `env MF_MODE_HARNESS=<h> <binary> …flags [prompt]`.
  * The harness rides inside argv because a terminal multiplexer may not forward
  * the caller's environment. OpenCode's TUI takes its prompt as `--prompt` (its
  * positional is a directory) and has no model or effort flag, so both are dropped.
+ * Antigravity takes its interactive prompt via `-i` and trusts `cwd` for the session
+ * via `--settings` when `cwd` is supplied.
  * @param target - the harness, and the model and effort when a role set them
  * @param prompt - the kickoff, omitted when undefined or empty
+ * @param options - optional launch context such as workspace `cwd`
  * @returns argv, starting with `env`
  */
 export const launch = (
   target: Target,
   prompt: string | undefined,
+  options: LaunchOptions = {},
 ): readonly [string, ...ReadonlyArray<string>] => {
   const { harness, model, effort } = target;
   const text = prompt === undefined || prompt.length === 0 ? [] : [prompt];
@@ -144,8 +160,22 @@ export const launch = (
 
   switch (harness) {
     case 'claude-code':
-    case 'antigravity':
       return [...head, ...option('--model', model), ...option('--effort', effort), ...text];
+    case 'antigravity': {
+      const settings =
+        options.cwd !== undefined && options.cwd.length > 0
+          ? Schema.encodeSync(AntigravitySettingsJson)({ trustedWorkspaces: [options.cwd] })
+          : undefined;
+
+      return [
+        ...head,
+        ...option('--model', model),
+        ...option('--effort', effort),
+        ...option('--settings', settings),
+        ...text.flatMap((value) => ['-i', value]),
+      ];
+    }
+
     case 'codex':
       return [
         ...head,
