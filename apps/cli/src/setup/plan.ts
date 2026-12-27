@@ -13,7 +13,6 @@ import {
 } from '../config/index.js';
 import { resolvePackageManifest } from '../loader/lazy-load.ts';
 import {
-  buildInstallCommand,
   detectPackageManager,
   type CommandInvocation,
   type PackageManager,
@@ -460,32 +459,23 @@ export const planSetup = (dir: string, selection: SetupChoices, version: string)
     const { value: project } = yield* readObject(dir, 'package.json');
     const declared = declaredOf(project);
     const packages = [CLI_PACKAGE, ...domains.map((spec) => spec.packageName)];
-    const pinCli = !(CLI_PACKAGE in declared);
-    const pending = domains.map((spec) => spec.packageName).filter((name) => !(name in declared));
 
-    if (pinCli) {
+    const pending = packages.flatMap((name) =>
+      name in declared ? [] : [name === CLI_PACKAGE ? `${name}@${version}` : name],
+    );
+
+    if (pending.length > 0) {
       const [add, dev] = selection.pm === 'bun' ? ['add', '-d'] : ['install', '-D'];
       steps.push(
         Step.install({
           invocation: {
             command: selection.pm,
             cwd: dir,
-            args: [add, dev, `${CLI_PACKAGE}@${version}`, '--ignore-scripts'],
+            args: [add, dev, ...pending, '--ignore-scripts'],
           },
         }),
       );
-    }
-
-    if (pending.length > 0) {
-      const invocation = buildInstallCommand(selection.pm, 'local', pending, dir);
-      steps.push(
-        Step.install({
-          invocation: { ...invocation, args: [...invocation.args, '--ignore-scripts'] },
-        }),
-      );
-    }
-
-    if (!pinCli && pending.length === 0) {
+    } else {
       const missing = yield* Effect.findFirst(packages, (name) =>
         resolvePackageManifest(path.resolve(dir, 'package.json'), name).pipe(
           Effect.map((installed) => installed === undefined),

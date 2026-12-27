@@ -1,6 +1,6 @@
 import { NodeServices } from '@effect/platform-node';
 import * as Vitest from '@effect/vitest';
-import { Effect, FileSystem, Path, Schema, Stream } from 'effect';
+import { Config, Effect, FileSystem, Path, Schema, Stream } from 'effect';
 import { ChildProcess } from 'effect/process';
 import manifest from '../../../package.json' with { type: 'json' };
 import { CONFIG_FILE, LOCK_FILE, SCHEMA_REF, readConfig } from '../../config/index.js';
@@ -10,9 +10,14 @@ const cli = `${import.meta.dirname}/../../main.ts`;
 
 const checkout = `${import.meta.dirname}/../../../../..`;
 
-const command = (cwd: string, program: string, args: ReadonlyArray<string>) =>
+const command = (
+  cwd: string,
+  program: string,
+  args: ReadonlyArray<string>,
+  env?: Record<string, string>,
+) =>
   Effect.gen(function* () {
-    const child = yield* ChildProcess.make(program, args, { cwd });
+    const child = yield* ChildProcess.make(program, args, { cwd, env, extendEnv: true });
 
     const [stdout, stderr, exitCode] = yield* Effect.all(
       [
@@ -244,7 +249,7 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
             }),
             Vitest.expect.objectContaining({
               target: 'packages',
-              detail: `bun add -d @montflow/cli@${manifest.version} --ignore-scripts`,
+              detail: `bun add -d @montflow/cli@${manifest.version} @montflow/skills --ignore-scripts`,
             }),
             Vitest.expect.objectContaining({
               target: CONFIG_FILE,
@@ -274,6 +279,45 @@ Vitest.layer(NodeServices.layer)('mf setup', (it) => {
         Vitest.expect(details).not.toContainEqual(Vitest.expect.stringContaining('@montflow/cli@'));
       }).pipe(Effect.scoped),
   );
+
+  for (const [pm, devFlag] of [
+    ['bun', '-d'],
+    ['npm', '-D'],
+  ] as const) {
+    it.effect(`passes the dev dependency flag to ${pm} during setup --apply`, () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* repo;
+        const bun = yield* command(root, 'bun', ['-e', 'console.log(process.execPath)']);
+        const bin = path.join(root, 'bin');
+        const calls = path.join(root, 'install-calls');
+        const searchPath = yield* Config.String('PATH');
+
+        yield* writeFiles(root, {
+          [`bin/${pm}`]: '#!/bin/sh\nprintf "%s\\n" "$*" >> install-calls\n',
+        });
+        yield* fs.chmod(path.join(bin, pm), 0o755);
+        yield* linkPackages(root, [['wiki', 'packages/mf-wiki']]);
+
+        const applied = yield* command(
+          root,
+          bun.stdout.trim(),
+          [cli, '--no-update-check', 'setup', '--apply', '--domains', 'wiki', '--pm', pm],
+          { PATH: `${bin}:${searchPath}` },
+        );
+
+        Vitest.expect(applied.stderr).toBe('');
+        Vitest.expect(applied.exitCode).toBe(0);
+
+        const wikiInstall = (yield* fs.readFileString(calls))
+          .split('\n')
+          .find((line) => line.includes('@montflow/wiki'));
+
+        Vitest.expect(wikiInstall?.split(' ')).toContain(devFlag);
+      }).pipe(Effect.scoped),
+    );
+  }
 
   it.effect('writes --skills-exclude into config.json, and a rerun without it keeps it', () =>
     Effect.gen(function* () {
