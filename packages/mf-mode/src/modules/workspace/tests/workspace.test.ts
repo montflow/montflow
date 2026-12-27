@@ -306,33 +306,25 @@ Vitest.describe('workspace module', () => {
       'false',
     ]);
 
-    const localSpawn = Workspace.herdrAppLocalSpawnPlan(
+    const [rename, select] = Workspace.herdrAppAdoptedSpacePlans(
       {
         cwd: '/repo/wt',
         name: validName.value,
         focus: true,
-        command: 'claude',
-        args: ['--model', 'opus'],
-        prompt: 'Ship it',
       },
+      freshSpace,
       {},
     );
 
-    Vitest.expect(localSpawn.binary).toBe('herdr-app');
-    Vitest.expect(localSpawn.args).toEqual([
+    Vitest.expect(rename?.args).toEqual([
       'do',
-      'space.new',
+      'space.rename',
+      '--id',
+      freshSpace,
       '--name',
-      '52/workspace-providers',
-      '--folder',
-      '/repo/wt',
-      '--argv',
-      '["claude","--model","opus"]',
-      '--task',
-      'Ship it',
-      '--focus',
-      'true',
+      validName.value,
     ]);
+    Vitest.expect(select?.args).toEqual(['do', 'space.select', '--id', freshSpace]);
 
     const remoteOpen = Workspace.herdrAppRemoteOpenPlan(
       { cwd: '/repo/wt', name: validName.value, focus: false },
@@ -355,7 +347,7 @@ Vitest.describe('workspace module', () => {
       'workspace=52/workspace-providers',
     ]);
 
-    const remoteSpawn = Workspace.herdrAppRemoteSpawnPlan(
+    const remoteSpawn = Workspace.herdrCoreSpawnPlan(
       {
         cwd: '/repo/wt',
         name: validName.value,
@@ -380,6 +372,7 @@ Vitest.describe('workspace module', () => {
       `herdr.space=${freshSpace}`,
       '--label',
       'workspace=52/workspace-providers',
+      '--',
       'claude',
       '--model',
       'opus',
