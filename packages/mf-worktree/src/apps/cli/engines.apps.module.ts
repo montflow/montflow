@@ -54,6 +54,8 @@ const PrettyObject = Schema.fromJsonString(Schema.Record(Schema.String, Schema.U
   space: 2,
 });
 
+const isStringList = Schema.is(Schema.Array(Schema.String));
+
 const ScriptsOf = Schema.fromJsonString(
   Schema.Struct({
     scripts: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
@@ -336,10 +338,53 @@ const trustCodex = (
     return row('trusted', 'Codex folder trust set for this worktree');
   });
 
+const trustAntigravity = (
+  top: string,
+  home: string | undefined,
+): Effect.Effect<SnatchRow, WorktreeError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+
+    const row = (outcome: string, detail: string): SnatchRow => ({
+      step: 'trust',
+      target: top,
+      outcome,
+      detail,
+    });
+
+    if (home === undefined) return row('skipped', 'no home directory');
+
+    const relativeFile = '.gemini/antigravity-cli/settings.json';
+    const file = path.join(home, relativeFile);
+
+    if (!(yield* io(fs.exists(file), FIX_LINE))) return row('skipped', `no ~/${relativeFile}`);
+
+    const text = yield* io(fs.readFileString(file), FIX_LINE);
+    const parsed = yield* Schema.decodeUnknownEffect(RawObject)(text).pipe(Effect.option);
+
+    if (Option.isNone(parsed)) return row('skipped', `~/${relativeFile} is not a JSON object`);
+
+    const previous = parsed.value['trustedWorkspaces'];
+    const trustedWorkspaces = previous === undefined ? [] : previous;
+
+    if (!isStringList(trustedWorkspaces)) {
+      return row('skipped', `~/${relativeFile} has an invalid trustedWorkspaces list`);
+    }
+
+    if (trustedWorkspaces.includes(top)) return row('kept', 'Antigravity folder trust already set');
+
+    const next = { ...parsed.value, trustedWorkspaces: [...trustedWorkspaces, top] };
+    const encoded = yield* io(Schema.encodeUnknownEffect(PrettyObject)(next), FIX_LINE);
+    yield* io(fs.writeFileString(file, `${encoded}\n`), FIX_LINE);
+
+    return row('trusted', 'Antigravity folder trust set for this worktree');
+  });
+
 /**
  * Hydrate a worktree from the main worktree: copy the declared git-ignored files, run
- * the environment bootstrap, and mark it trusted for Claude Code and Codex. The main worktree itself is a
- * no-op. A failed bootstrap step stops the run.
+ * the environment bootstrap, and mark it trusted for Claude Code, Codex, and Antigravity.
+ * The main worktree itself is a no-op. A failed bootstrap step stops the run.
  * @param options - where to run, the home directory, and whether this run is nested
  * @returns one row per action, in the order taken
  */
@@ -444,6 +489,7 @@ export const snatch = (
 
     rows.push(yield* trustClaude(top, options.home));
     rows.push(yield* trustCodex(top, options.home));
+    rows.push(yield* trustAntigravity(top, options.home));
 
     return rows;
   });

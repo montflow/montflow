@@ -4,7 +4,7 @@
 
 `mf worktree snatch` makes a new git worktree ready to use. It copies the
 git-ignored files you list from the main worktree, runs your setup steps, and
-marks the folder trusted for Claude Code and Codex. The root `postinstall`
+marks the folder trusted for Claude Code, Codex, and Antigravity. The root `postinstall`
 runs it, so an install in a new worktree does the work.
 
 ## When to use it
@@ -77,11 +77,11 @@ Every command, flag, and output field is in the [command reference](CLI.md).
 3. Runs `direnv allow` when the worktree has an `.envrc`.
 4. Runs each `setup` command. A failed step stops the run and prints the
    command to rerun.
-5. Marks the worktree trusted in `~/.claude.json` for Claude Code and in
-   `~/.codex/config.toml` for Codex. It skips Codex when that file does not
-   exist.
+5. Marks the worktree trusted in `~/.claude.json` for Claude Code,
+   `~/.codex/config.toml` for Codex, and `~/.gemini/antigravity-cli/settings.json`
+   for Antigravity. It skips each tool whose settings file is absent.
 
-Each row has `step` (`skip`, `copy`, or `setup`), `target`, `outcome`
+Each row has `step` (`skip`, `copy`, `setup`, or `trust`), `target`, `outcome`
 (`copied`, `kept`, `absent`, `skipped`, `ran`, or `trusted`), and `detail`.
 
 ### The postinstall hook
