@@ -480,8 +480,8 @@ Vitest.describe('workspace and issue engines', () => {
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  Vitest.it.effect(
-    'runs herdr-app in local topology using herdr-app do space.new when herdr-app.sock exists',
+  Vitest.live(
+    'starts local Herdr agents through Core, then waits for the desktop to adopt, name, and focus the space',
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem;
@@ -498,15 +498,28 @@ Vitest.describe('workspace and issue engines', () => {
 
         const calls: Array<{ readonly binary: string; readonly args: ReadonlyArray<string> }> = [];
 
+        let adoptedSpace = '';
+        let listings = 0;
+
         const testLayer = layer({
-          env: { HOME: home },
+          env: { HOME: home, PATH: '/harnesses/bin', SHELL: '/bin/zsh' },
           installed: ['herdr-app', 'hc'],
           exec: (binary, args) => {
             calls.push({ binary, args });
+            const label = args.find((arg) => arg.startsWith('herdr.space='));
+
+            if (label !== undefined) adoptedSpace = label.slice('herdr.space='.length);
+
+            const output =
+              label !== undefined
+                ? { address: 't23', state: 'live' }
+                : args[0] === 'ls'
+                  ? { spaces: listings++ === 0 ? [] : [{ id: adoptedSpace }] }
+                  : { space: 'sp-local-1', pane: 'p1' };
 
             return {
               code: 0,
-              stdout: toJson({ space: 'sp-local-1', pane: 'p1' }),
+              stdout: toJson(output),
               stderr: '',
             };
           },
@@ -536,8 +549,45 @@ Vitest.describe('workspace and issue engines', () => {
         }).pipe(Effect.provide(testLayer));
 
         Vitest.expect(spawned.topology).toBe('local');
-        Vitest.expect(spawned.command).toContain('herdr-app do space.new --name my-worktree');
-        Vitest.expect(spawned.command).toContain('--task "Build feature"');
+        Vitest.expect(spawned.space).toMatch(/^sp[0-9a-f]{32}$/);
+        Vitest.expect(spawned.id).toBe(spawned.space);
+        Vitest.expect(spawned.output).toContain('t23');
+        Vitest.expect(calls.slice(-5)).toEqual([
+          {
+            binary: 'hc',
+            args: [
+              'run',
+              '--bg',
+              '--outlive-parent',
+              '--no-parent',
+              '--keep',
+              '--cwd',
+              '/wt/feat',
+              '--label',
+              `herdr.space=${spawned.space}`,
+              '--label',
+              'workspace=my-worktree',
+              '--',
+              'env',
+              'PATH=/harnesses/bin',
+              '/bin/sh',
+              '-c',
+              '"$@"; exec "$0" -i',
+              '/bin/zsh',
+              'agy',
+              '--model',
+              'gemini',
+              'Build feature',
+            ],
+          },
+          { binary: 'herdr-app', args: ['ls'] },
+          { binary: 'herdr-app', args: ['ls'] },
+          {
+            binary: 'herdr-app',
+            args: ['do', 'space.rename', '--id', spawned.space, '--name', 'my-worktree'],
+          },
+          { binary: 'herdr-app', args: ['do', 'space.select', '--id', spawned.space] },
+        ]);
 
         const closed = yield* WorkspaceEngines.workspaceClose(root, {
           id: 'sp-local-1',
@@ -926,7 +976,11 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
         yield* spawnDry({ preset: 'herdr-app', local: true, env: { MF_MODE_HARNESS: 'codex' } }),
       );
 
-      Vitest.expect(local).toContain('herdr-app do space.new --name 63/probe');
+      Vitest.expect(local).toContain('env MF_MODE_HARNESS=codex codex "hello there"');
+      Vitest.expect(local).toMatch(
+        /herdr-app do space.rename --id sp[0-9a-f]{32} --name 63\/probe/,
+      );
+      Vitest.expect(local).not.toContain('space.select');
       Vitest.expect(local).toContain('MF_MODE_HARNESS=codex');
       Vitest.expect(local).toContain('codex');
       Vitest.expect(occurrences(local, 'hello there')).toBe(1);
@@ -991,7 +1045,7 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
         spawn: { command: 'foo', args: ['--bar'], prompt: 'p' },
       });
 
-      Vitest.expect(commandOf(raw)).toMatch(/--label workspace=63\/probe foo --bar p$/);
+      Vitest.expect(commandOf(raw)).toMatch(/--label workspace=63\/probe -- foo --bar p$/);
       Vitest.expect(Exit.isSuccess(raw) && raw.value.harness).toBeUndefined();
 
       const stray = yield* spawnDry({
@@ -1034,24 +1088,8 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
           }),
         );
 
-        Vitest.expect(local).toContain('herdr-app do space.new --name 63/probe');
         Vitest.expect(local).toContain(
-          toJson(
-            toJson([
-              'nix',
-              'develop',
-              '--command',
-              'env',
-              'MF_MODE_HARNESS=antigravity',
-              'agy',
-              '--model',
-              'gemini-4-neon-low',
-              '--settings',
-              '{"trustedWorkspaces":["/wt/probe"]}',
-              '-i',
-              'hello there',
-            ]),
-          ),
+          'nix develop --command env MF_MODE_HARNESS=antigravity agy --model gemini-4-neon-low --settings "{\\"trustedWorkspaces\\":[\\"/wt/probe\\"]}" -i "hello there"',
         );
         Vitest.expect(local).not.toContain('--task');
 

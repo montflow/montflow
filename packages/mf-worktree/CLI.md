@@ -6,11 +6,11 @@ Hydrate git worktrees: copy git-ignored local files from the main worktree and b
 
 ### Commands
 
-| Command  | Description                                                                                                                                                                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `snatch` | Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree. |
-| `verify` | Check that the root postinstall runs mf worktree snatch and that the worktree key of .agents/@montflow/config.json is valid. Read-only. Non-zero on any missing or invalid check.                                                                                                          |
-| `doctor` | Repair the root postinstall so it runs mf worktree snatch, keeping every other script. With --check, report drift without writing.                                                                                                                                                         |
+| Command  | Description                                                                                                                                                                                                                                                                                                                       |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `snatch` | Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for configured Claude Code, Codex, and Antigravity installations. Does nothing in the main worktree. |
+| `verify` | Check that the root postinstall runs mf worktree snatch and that the worktree key of .agents/@montflow/config.json is valid. Read-only. Non-zero on any missing or invalid check.                                                                                                                                                 |
+| `doctor` | Repair the root postinstall so it runs mf worktree snatch, keeping every other script. With --check, report drift without writing.                                                                                                                                                                                                |
 
 ### Flags
 
@@ -24,7 +24,7 @@ Hydrate git worktrees: copy git-ignored local files from the main worktree and b
 
 ## `mf worktree snatch`
 
-Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree.
+Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for configured Claude Code, Codex, and Antigravity installations. Does nothing in the main worktree.
 
 ### Flags
 
@@ -41,7 +41,7 @@ Hydrate this worktree from the main one: copy the git-ignored files declared in 
 
 | Field     | Type   | Verbose only | Description                                       |
 | --------- | ------ | ------------ | ------------------------------------------------- |
-| `step`    | string | no           | skip, copy, or setup.                             |
+| `step`    | string | no           | skip, copy, setup, or trust.                      |
 | `target`  | string | no           | The file, command, or worktree the step acted on. |
 | `outcome` | string | no           | copied, kept, absent, skipped, ran, or trusted.   |
 | `detail`  | string | no           | Why the step ended this way.                      |

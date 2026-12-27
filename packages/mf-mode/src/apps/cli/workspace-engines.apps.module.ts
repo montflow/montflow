@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
+import { Effect, FileSystem, Layer, Option, Path, Schedule, Schema } from 'effect';
 import * as Dispatch from '../../modules/dispatch/index.js';
 import type * as Roles from '../../modules/roles/index.js';
 import * as Workspace from '../../modules/workspace/index.js';
@@ -243,27 +243,34 @@ const checkSlot = (
         const socketPath = store.herdrAppSocketOf(host.env);
         const hasLocalSocket = socketPath !== undefined && (yield* store.exists(socketPath));
 
-        const requiredBinary =
-          hasLocalSocket && slot.slot !== 'workspace.close' ? 'herdr-app' : 'hc';
+        const requiredBinaries =
+          hasLocalSocket && slot.slot !== 'workspace.close'
+            ? slot.slot === 'agent.spawn'
+              ? ['herdr-app', 'hc']
+              : ['herdr-app']
+            : ['hc'];
 
-        const ok = yield* host.installed(requiredBinary);
+        const requiredBinary = yield* Effect.findFirst(requiredBinaries, (binary) =>
+          host.installed(binary).pipe(Effect.map((installed) => !installed)),
+        );
 
-        if (ok) return { slot, status: 'ready' };
+        if (Option.isNone(requiredBinary)) return { slot, status: 'ready' };
+        const binary = requiredBinary.value;
 
         const hint =
-          requiredBinary === 'herdr-app'
+          binary === 'herdr-app'
             ? 'Install `herdr-app` on PATH (local herdr-app.sock detected) or check your PATH.'
             : Workspace.PRESET_REGISTRY[slot.preset].installHint;
 
         issues.push(
           Workspace.errorIssue(
             `${slot.slot}`,
-            `Required binary '${requiredBinary}' for preset '${slot.preset}' was not found on PATH.`,
+            `Required binary '${binary}' for preset '${slot.preset}' was not found on PATH.`,
             hint,
           ),
         );
 
-        return { slot, status: 'missing-binary', detail: `${requiredBinary} not on PATH` };
+        return { slot, status: 'missing-binary', detail: `${binary} not on PATH` };
       }
 
       const ok = yield* host.installed(slot.requiredBinary);
@@ -1239,51 +1246,30 @@ export const workspaceSpawn = (
       }
 
       const topology = yield* detectHerdrAppTopology();
+      const local = topology === 'local';
+      const host = yield* Host.Host;
+      const path = yield* Path.Path;
+      const machine = local ? slot.env['HERDR_MACHINE'] || undefined : undefined;
 
-      if (topology === 'local') {
-        const plan = Workspace.herdrAppLocalSpawnPlan(request, slot.env);
-        const command = prefixCommand(Workspace.describePlan(plan));
+      const label = local
+        ? Workspace.generateHerdrSpaceId()
+        : resolveRemoteHerdrSpace(options.space);
 
-        if (options.dryRun) {
-          return {
-            slot: 'agent.spawn',
-            provider: domain.name,
-            providerLabel: domain.label,
-            harness: launch.harness,
-            name,
-            cwd,
-            branch: target.branch,
-            worktreeCreated: target.created,
-            topology,
-            command,
-            dryRun: true,
-          };
-        }
+      const space = machine !== undefined ? `${machine}/${label}` : label;
 
-        const res = yield* executePlan(plan, cwd);
-        const created = Workspace.parseHerdrAppDoOutput(res.stdout);
+      // Herdr App starts an interactive shell before the agent. A startup exec can replace it.
+      // Use Core with a non-interactive launcher and start the user's shell after the agent exits.
+      const plan = Workspace.herdrCoreSpawnPlan(request, label, slot.env, {
+        machine,
+        path: local && machine === undefined ? (slot.env['PATH'] ?? host.env['PATH']) : undefined,
+        shell:
+          local && machine === undefined && path.sep === '/'
+            ? host.env['SHELL'] || '/bin/sh'
+            : undefined,
+      });
 
-        return {
-          slot: 'agent.spawn',
-          provider: domain.name,
-          providerLabel: domain.label,
-          harness: launch.harness,
-          name,
-          cwd,
-          branch: target.branch,
-          worktreeCreated: target.created,
-          topology,
-          command,
-          dryRun: false,
-          id: created.id,
-          space: created.space,
-          output: res.stdout.trim(),
-        };
-      }
-
-      const space = resolveRemoteHerdrSpace(options.space);
-      const plan = Workspace.herdrAppRemoteSpawnPlan(request, space, slot.env);
-      const command = prefixCommand(Workspace.describePlan(plan));
+      const appPlans = local ? Workspace.herdrAppAdoptedSpacePlans(request, space, slot.env) : [];
+      const command = prefixCommand([plan, ...appPlans].map(Workspace.describePlan).join(' && '));
 
       if (options.dryRun) {
         return {
@@ -1304,6 +1290,31 @@ export const workspaceSpawn = (
 
       const res = yield* executePlan(plan, cwd);
 
+      if (local) {
+        const pending = `Herdr Core started a terminal for ${space}, but Herdr App did not adopt it.`;
+        yield* Effect.gen(function* () {
+          const listed = yield* executePlan(
+            { binary: 'herdr-app', args: ['ls'], env: slot.env },
+            cwd,
+          );
+
+          const spaces = Workspace.parseHerdrAppSpaceIds(listed.stdout);
+
+          if (spaces === undefined)
+            return yield* Effect.fail('Herdr App returned an invalid space list.');
+
+          if (!spaces.includes(space)) return yield* Effect.fail(pending);
+        }).pipe(
+          Effect.retry({
+            times: 50,
+            schedule: Schedule.spaced('100 millis'),
+            while: (error) => error === pending,
+          }),
+        );
+
+        for (const appPlan of appPlans) yield* executePlan(appPlan, cwd);
+      }
+
       return {
         slot: 'agent.spawn',
         provider: domain.name,
@@ -1316,6 +1327,7 @@ export const workspaceSpawn = (
         topology,
         command,
         dryRun: false,
+        id: local ? space : undefined,
         space,
         output: res.stdout.trim(),
       };

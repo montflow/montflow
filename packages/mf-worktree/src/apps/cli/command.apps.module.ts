@@ -11,7 +11,7 @@ const dirFlag = optionalString('dir', 'Repository root. Defaults to the working 
 const rootOf = (dir: Option.Option<string>): string => Option.getOrUndefined(dir) ?? process.cwd();
 
 const SNATCH_OUTPUT = defineOutput({
-  step: { type: 'string', description: 'skip, copy, or setup.' },
+  step: { type: 'string', description: 'skip, copy, setup, or trust.' },
   target: { type: 'string', description: 'The file, command, or worktree the step acted on.' },
   outcome: {
     type: 'string',
@@ -62,7 +62,7 @@ export const makeCommand = () => {
     'snatch',
     {
       description:
-        'Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for Claude Code and Codex. Does nothing in the main worktree.',
+        'Hydrate this worktree from the main one: copy the git-ignored files declared in .agents/@montflow/config.json (worktree.copy), run direnv allow and the declared setup steps (worktree.setup), and mark the worktree trusted for configured Claude Code, Codex, and Antigravity installations. Does nothing in the main worktree.',
       output: SNATCH_OUTPUT,
       config: { dir: dirFlag },
     },

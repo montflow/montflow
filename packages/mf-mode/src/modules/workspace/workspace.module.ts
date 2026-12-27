@@ -805,8 +805,6 @@ export interface CommandPlan {
 
 const JsonStringLiteral = Schema.fromJsonString(Schema.String);
 
-const JsonStringList = Schema.fromJsonString(Schema.Array(Schema.String));
-
 const shellToken = (value: string): string =>
   /^[A-Za-z0-9_./:=,@+-]+$/.test(value) ? value : Schema.encodeSync(JsonStringLiteral)(value);
 
@@ -902,6 +900,16 @@ const HcListOutput = Schema.fromJsonString(
   }),
 );
 
+const HerdrAppListOutput = Schema.fromJsonString(
+  Schema.Struct({ spaces: Schema.Array(Schema.Struct({ id: Schema.String })) }),
+);
+
+export const parseHerdrAppSpaceIds = (stdout: string): ReadonlyArray<string> | undefined => {
+  const decoded = Schema.decodeUnknownResult(HerdrAppListOutput)(stdout.trim());
+
+  return Result.isSuccess(decoded) ? decoded.success.spaces.map(({ id }) => id) : undefined;
+};
+
 /** Parse `labels["herdr.space"]` from `hc get <id> --json` output. */
 export const parseHerdrSpace = (stdout: string): string | undefined => {
   const decoded = Schema.decodeUnknownResult(HcGetOutput)(stdout.trim());
@@ -993,38 +1001,20 @@ export const herdrAppLocalOpenPlan = (
   };
 };
 
-/**
- * Local Herdr desktop app (`herdr-app.sock` present): creates a dedicated new
- * space and launches the agent via `herdr-app do space.new --argv [...]`.
- */
-export const herdrAppLocalSpawnPlan = (
-  request: WorkspaceSpawnRequest,
+export const herdrAppAdoptedSpacePlans = (
+  request: WorkspaceOpenRequest,
+  space: string,
   env: Readonly<Record<string, string>>,
-): CommandPlan => {
-  const machine = env['HERDR_MACHINE'];
-  const argv = request.command !== undefined ? [request.command, ...request.args] : [];
-
-  return {
+): ReadonlyArray<CommandPlan> => [
+  {
     binary: 'herdr-app',
-    args: [
-      'do',
-      'space.new',
-      '--name',
-      request.name,
-      '--folder',
-      request.cwd,
-      ...(argv.length > 0 ? ['--argv', Schema.encodeSync(JsonStringList)(argv)] : []),
-      ...(request.prompt !== undefined && request.prompt.length > 0
-        ? ['--task', request.prompt]
-        : []),
-      ...(machine !== undefined && machine.length > 0 ? ['--machine', machine] : []),
-      '--focus',
-      request.focus ? 'true' : 'false',
-    ],
-    cwd: request.cwd,
+    args: ['do', 'space.rename', '--id', space, '--name', request.name],
     env,
-  };
-};
+  },
+  ...(request.focus
+    ? [{ binary: 'herdr-app', args: ['do', 'space.select', '--id', space], env }]
+    : []),
+];
 
 export const herdrAppLocalClosePlan = (
   spaceId: string,
@@ -1067,10 +1057,15 @@ export const herdrAppRemoteOpenPlan = (
   env,
 });
 
-export const herdrAppRemoteSpawnPlan = (
+export const herdrCoreSpawnPlan = (
   request: WorkspaceSpawnRequest,
   space: string,
   env: Readonly<Record<string, string>>,
+  options?: {
+    readonly machine: string | undefined;
+    readonly path: string | undefined;
+    readonly shell: string | undefined;
+  },
 ): CommandPlan => ({
   binary: 'hc',
   args: [
@@ -1081,7 +1076,11 @@ export const herdrAppRemoteSpawnPlan = (
     '--keep',
     '--cwd',
     request.cwd,
+    ...(options?.machine !== undefined ? ['--on', options.machine] : []),
     ...hcLabelArgs(space, request.name),
+    '--',
+    ...(options?.path !== undefined ? ['env', `PATH=${options.path}`] : []),
+    ...(options?.shell !== undefined ? ['/bin/sh', '-c', '"$@"; exec "$0" -i', options.shell] : []),
     ...(request.command !== undefined ? [request.command, ...request.args] : []),
     ...(request.prompt !== undefined && request.prompt.length > 0 ? [request.prompt] : []),
   ],
