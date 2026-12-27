@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1] - 2026-12-27
+
+### Fixed
+
+- Commit by exact path and preserve other writers' staged changes in a shared worktree.
+
 ## [2.0.0] - 2026-12-10
 
 ### Removed

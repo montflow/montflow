@@ -3,7 +3,7 @@ name: planning-git-commits
 description: Creates a commit plan with conventional commits based on file paths. Use when the user wants to push or commit changes to git.
 id: 508488c5515645f2
 author: Daniel Montilla
-version: 2.0.0
+version: 2.0.1
 license: MIT
 dependencies:
   - executing-skills
@@ -26,12 +26,12 @@ Before planning, run `git status --porcelain` and validate:
 
 - **Merge conflicts**: If any files show `UU` status (unmerged), abort and tell the user to resolve conflicts before committing.
 - **Detached HEAD**: If `git symbolic-ref -q HEAD` fails (detached HEAD), warn the user and confirm before proceeding.
-- **Staged changes outside plan**: Check `git diff --cached --stat`. If pre-existing staged changes exist, warn the user and unstage them with `git restore --staged .` to avoid including unintended changes.
+- **Staged changes**: Check `git diff --cached --stat`. Leave staged changes outside the plan in the index. If another writer has staged changes to a planned file, resolve ownership before committing that file.
 - **No changes**: If there are no changes (tracked, untracked, or staged), inform the user and stop.
 
 ## 1. Identify Files
 
-If the user didn't specify which files to commit, ask which files should be included. Accept file paths, directories, or patterns.
+If the user didn't specify which files to commit, ask which files should be included. Expand directories and patterns to exact file paths before presenting the plan. Include both paths of a rename.
 
 ## 2. Create Plan
 
@@ -97,23 +97,19 @@ Then ask for confirmation.
 
 Wait for explicit user approval ("yes", "go ahead", "execute", "do it") before running git commands.
 
-### Stage Files
+### Stage New Files
 
-Stage only the files from the plan using `git add -- <file1> <file2>`:
-- The `--` separator prevents file paths from being interpreted as options.
-- This handles both modified tracked files and new untracked files.
-- Do NOT use `git add .` or `git add -A` as they would include changes not in the plan.
+Stage each new file in the plan with `git --literal-pathspecs add -- <new-file>` so Git can commit it by path. Already tracked files can go straight into the commit command.
 
 ### Commit
 
-Run `git commit -m '<subject>'` for single-line messages or `git commit -m '<subject>' -m '<body>'` for multi-line messages. Ensure the message is properly shell-escaped to prevent injection. Do NOT open an interactive editor — always use the `-m` flag.
+Review the working-tree contents of each planned path. Run `git --literal-pathspecs commit --only -m '<subject>' -- <file1> <file2>` with the exact paths from the plan. Git takes those paths from the working tree and leaves other staged paths in the index. For a multi-line message, add `-m '<body>'` before `--`. Quote the message and each path for the shell.
 
 Every commit runs the repository's hooks, `commit-msg` included. A `commit-msg` hook needs the message, so no check run ahead of time can stand in for it.
 
 ### Error Handling
 
-- **A hook fails**: fix the cause with the project's own tooling where possible (e.g. `fmt:fix`, `lint:fix`) instead of editing by hand, re-stage the fixed files, and run the same `git commit` again. A rejected commit message gets a corrected message, not a bypass.
-- **A hook rewrites files**: re-stage its changes into the same commit and commit again.
+- **A hook fails**: fix the cause with the project's own tooling where possible (e.g. `fmt:fix`, `lint:fix`). Review the fixed files and retry with the same path list. Correct the message if the commit message hook rejects it.
 - **Any other failure** (empty commit, staged conflicts, or a hook failure you cannot fix): report the full error output to the user, show current `git status`, and ask how to proceed.
 
 ## 5. Push (Optional)
@@ -131,13 +127,12 @@ After a successful commit, ask the user if they want to push. If yes:
 - NEVER amend pushed commits
 - NEVER use `--author` flag or `Co-authored-by` trailers
 - NEVER bypass a hook: no `--no-verify` or `-n` on `git commit`, no `--no-verify` on `git push`, no `LEFTHOOK=0`, and no overriding `core.hooksPath`
-- On hook failure, fix the cause with the project's own tooling, re-stage, and commit again
+- On hook failure, fix the cause with the project's own tooling and retry with the same path list.
 - Group files logically with descriptive messages
 - Always use conventional commit format with appropriate scope
-- Use `git add -- <file>` with the `--` separator to prevent path injection — never interpolate paths unsafely into shell commands
-- Always stage files explicitly from the plan — never use wildcard `git add .` or `git add -A`
+- Stage new files by exact path. Use `--literal-pathspecs` and place paths after `--`.
+- Commit only the planned paths with `git --literal-pathspecs commit --only -m '<subject>' -- <paths>`. In a shared worktree, a plain commit includes other writers' staged files.
 - On a commit failure you cannot fix, report the error and ask the user
-- Use `git commit -m` with the `-m` flag to supply the message — never open an interactive editor
 - On successful commit, ask the user if they want to push the changes before exiting
 
 # Reference
