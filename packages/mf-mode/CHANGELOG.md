@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.2
+
+### Patch Changes
+
+- [#143](https://github.com/montflow/montflow/pull/143) [`61b7a54`](https://github.com/montflow/montflow/commit/61b7a54f52c486ab4a28c54ee78fc23c08639756) Thanks [@DanielMontilla](https://github.com/DanielMontilla)! - - Install domain packages as dev dependencies in `mf setup --apply`.
+  - Launch local Herdr agents through Core so shell startup cannot swallow the kickoff.
+  - Trust new worktrees in Antigravity when its user settings already exist.
+- Updated dependencies [[`61b7a54`](https://github.com/montflow/montflow/commit/61b7a54f52c486ab4a28c54ee78fc23c08639756)]:
+  - @montflow/cli@1.1.2
+
 ## 1.1.1
 
 ### Patch Changes

@@ -1,5 +1,5 @@
 {
-  "montflow": "1.1.1",
+  "montflow": "1.1.2",
   "artifacts": {
     ".agents/@montflow/playbooks/authoring-a-skill": {
       "kind": "playbook",
