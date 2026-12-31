@@ -21,6 +21,10 @@ Start effort at the smallest size that fits: simple fact finding uses one agent 
 
 Keep a non-blocking `scratchpad/<workspace>/plan.md` with the restated topic, done predicate, evidence standard, scope, groups and subgroups, assumptions, open ambiguities, and budget. Ask only scope-changing questions, early. Otherwise record an assumption and move on. The plan never waits for approval.
 
+## Research depth
+
+Go deep. Do not stop at the first search page, top result, or obvious summary. Search the obscure corners of the topic: alternate names, versions, dates, datasets, primary documents, raw artifacts, issue threads, citations, and counter-evidence. Vary queries and sources, follow citations to primary evidence, and record dead ends in the query log. Keep going within the budget until the question is answered or evidence is exhausted. Never settle for a surface answer when primary evidence is reachable.
+
 ## Junior evidence schema
 
 Every junior writes only to its assigned gitignored `scratchpad/<workspace>/...` path. Never edit tracked files. Write raw notes to a file under that path and return its path.
@@ -91,7 +95,7 @@ Never average conflicting claims into one sentence. Keep both claims, their sour
 
 Check independence before treating two sources as corroboration. Look for one origin, shared author or publisher, a syndicated copy, duplicate wording or paraphrase, the same dataset, or a citation loop. One origin counts once.
 
-For each material conflict, dispatch a fresh junior to check both claims and their independence. In `deep` mode, add an adversarial evidence pass that tries to falsify the top claims. Do not mandate ACH or red-team ceremonies. A hypothesis-by-evidence table is optional.
+For each material conflict, dispatch fresh juniors to check both claims and their independence. In `deep` mode, dispatch one fresh junior per side when the budget allows, plus a tie-breaker if they still disagree, and add an adversarial evidence pass that tries to falsify the top claims. The goal is a concrete resolution or a clearly justified status with its impact on the answer, not just a list of disagreements. If evidence cannot settle the conflict, say so and record the gap. Do not mandate ACH or red-team ceremonies. A hypothesis-by-evidence table is optional.
 
 When you choose authority, recency, primary status, or independence over another source, record the rationale in the conflict row and report. No single rule wins every conflict.
 
@@ -105,7 +109,7 @@ Run the deterministic validator after writing or updating the report and ledgers
 mf mode research check --workspace <workspace> --mode <light|deep> --dir "$PWD"
 ```
 
-It checks required report-contract headings including `What to spot-check`, the mode line cap, placeholder markers (`TODO`, `TBD`, `FIXME`, `placeholder`), cited source IDs against `sources.tsv` or an inline source table, claim labels and sources or explicit `gap` when `claims.tsv` exists, conflict statuses when `conflicts.tsv` exists, and local Markdown links. Fix every failure and rerun until it exits 0. Do not add a parallel checker.
+It checks required report-contract headings including `What to spot-check`, the mode line cap, placeholder markers (`TODO`, `TBD`, `FIXME`, `placeholder`), at least one Mermaid diagram and Markdown table, cited source IDs against `sources.tsv` or an inline source table, claim labels and sources or explicit `gap` when `claims.tsv` exists, conflict statuses when `conflicts.tsv` exists, and local Markdown links. Fix every failure and rerun until it exits 0. Do not add a parallel checker.
 
 Spot-check a sample of claims against the cited passages.
 
@@ -115,7 +119,9 @@ In `deep` mode, run a fresh read-only verifier with no new research except resol
 
 Write `scratchpad/<workspace>/report.md`. Lead with the answer and one next action. Apply the `i-have-adhd` style. Before replying, run the report through `mf-mode-unslop` and `mf-mode-technical-writing`.
 
-Line caps count non-blank lines: `deep` 250, `light` 120. Cut or link detail instead of pasting junior reports, raw notes, or full source tables. Use compact tables or one Mermaid diagram.
+Line caps count non-blank lines: `deep` 250, `light` 120. Cut or link detail instead of pasting junior reports, raw notes, or full source tables.
+
+Write for a reader who knows nothing about the topic. Use plain words, short sentences, and short paragraphs. Define every technical term, acronym, or tool name on first use, explain why each finding matters, and avoid jargon. Do not ship a wall of text. Use multiple small Mermaid diagrams and compact tables to carry structure, flows, timelines, comparisons, and evidence. A deep report should normally have several diagrams and a light report at least one. Keep lists at five items or fewer. The glossary defines every technical term the report uses.
 
 Required template headings:
 
@@ -140,16 +146,16 @@ Required template headings:
 
 Contract for each section:
 
-- **Answer and executive summary.** Answer first, then confidence and main caveats. Keep lists at five items or fewer.
+- **Answer and executive summary.** Answer first in plain words, then confidence and main caveats. Keep lists at five items or fewer.
 - **Method and scope.** Restate the topic, done predicate, evidence standard, scope, what was searched, what was not searched, groups, rounds, budget, and stop reason. Measured numbers only.
-- **Findings by topic.** Every substantive claim cites source IDs or experimental artifacts and carries a `measured`, `inferred`, or `guess` label. Link to supporting detail files.
-- **Diagrams and tables.** Include an evidence quality table, compact claim or comparison tables, and Mermaid only when it helps review. Link full source tables instead of pasting them.
+- **Findings by topic.** Every substantive claim cites source IDs or experimental artifacts and carries a `measured`, `inferred`, or `guess` label. Explain each finding for a newcomer and define any technical term on first use. Link to supporting detail files.
+- **Diagrams and tables.** Include at least one Mermaid diagram and an evidence quality table. Use several small diagrams when the topic has flows, timelines, causes, or relationships. Add compact claim or comparison tables. Link full source tables instead of pasting them.
 - **What to spot-check.** Name the unresolved conflicts, weak or stale sources, claims needing primary verification, assumptions, not-searched areas, and highest-impact claims. This is the human review guide, not a warning banner.
 - **Assumptions and confidence.** List assumptions from `plan.md`, ambiguity, and calibrated confidence per finding. Keep confidence labels proportional to evidence quality.
 - **Conflicts and evidence quality.** Include a conflict status table with conflict ID, status, resolution or rationale, and impact on the answer. Keep real disagreements visible.
 - **Open questions and gaps.** List unverified claims, missing evidence, failed searches, and open questions.
 - **Sources.** Include an inline source table with `ID` first, or link the full source table in `sources.tsv`. Citations must resolve in one of them. Each source keeps author or publisher, publication date, access date, URL or DOI, type, and quality flag.
 - **Experiment artifacts and paths.** Write `none` when no experiments ran. When experiments ran, link `scratchpad/<workspace>/experiments/<slug>/` and the conflict row that triggered each run.
-- **Glossary.** Define only terms the report uses.
+- **Glossary.** Define every technical term or acronym the report uses in plain words a newcomer understands.
 
 Reply with the answer, confidence, main caveats, the report path or link, and the validator result. Keep it short.

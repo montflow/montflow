@@ -32,7 +32,7 @@ const CONTENT: ReadonlyMap<string, string> = new Map([
   ['Answer and executive summary', 'The answer is supported by the primary source [S1].'],
   ['Method and scope', 'Searched primary documents only.'],
   ['Findings by topic', 'One finding is measured.'],
-  ['Diagrams and tables', 'No diagrams.'],
+  ['Diagrams and tables', '```mermaid\nflowchart LR\n  A[Question] --> B[Answer]\n```'],
   ['What to spot-check', 'Check the cited passage.'],
   ['Assumptions and confidence', 'Confidence is high.'],
   ['Conflicts and evidence quality', 'No conflicts.'],
@@ -254,6 +254,36 @@ Vitest.describe('check', () => {
       Vitest.expect(check({ mode: 'light', reportPath: REPORT, report }).findings).toStrictEqual(
         [],
       );
+    });
+  });
+
+  Vitest.describe('layout', () => {
+    Vitest.it('requires a Mermaid diagram', () => {
+      const report = replacing('Diagrams and tables', 'No diagrams.');
+      const result = check({ mode: 'light', reportPath: REPORT, report });
+
+      Vitest.expect(rulesOf(result.findings)).toStrictEqual(['diagram-required']);
+      Vitest.expect(result.findings[0]?.path).toBe(REPORT);
+      Vitest.expect(result.findings[0]?.fix).toContain('Mermaid');
+    });
+
+    Vitest.it('requires a Markdown table', () => {
+      const report = compose({
+        'Answer and executive summary': 'The answer is plain.',
+        Sources: 'S1 primary source',
+      });
+
+      const result = check({ mode: 'light', reportPath: REPORT, report });
+
+      Vitest.expect(rulesOf(result.findings)).toStrictEqual(['table-required']);
+      Vitest.expect(result.findings[0]?.path).toBe(REPORT);
+      Vitest.expect(result.findings[0]?.fix).toContain('table');
+    });
+
+    Vitest.it('accepts a Mermaid diagram and a Markdown table', () => {
+      const result = check({ mode: 'light', reportPath: REPORT, report: CLEAN });
+
+      Vitest.expect(result.findings).toStrictEqual([]);
     });
   });
 

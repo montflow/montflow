@@ -6,17 +6,17 @@ mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run
 
 ### Commands
 
-| Command     | Description                                                                                                                                                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `doctor`    | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact, user artifacts last.                   |
-| `roles`     | Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.                                                                                                                               |
-| `dispatch`  | Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat. |
-| `verify`    | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.                                                                                                                         |
-| `report`    | Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0.                        |
-| `pr`        | The PR body standard: `template` prints the skeleton, `check` holds a body to it.                                                                                                                                                                                  |
-| `research`  | The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, cited sources, claim labels and sources, conflict statuses, and local links.    |
-| `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.                                             |
-| `issue`     | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.                                                                                          |
+| Command     | Description                                                                                                                                                                                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doctor`    | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact, user artifacts last.                                                                 |
+| `roles`     | Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.                                                                                                                                                                             |
+| `dispatch`  | Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat.                                               |
+| `verify`    | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.                                                                                                                                                                       |
+| `report`    | Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0.                                                                      |
+| `pr`        | The PR body standard: `template` prints the skeleton, `check` holds a body to it.                                                                                                                                                                                                                                |
+| `research`  | The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links. |
+| `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.                                                                                           |
+| `issue`     | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.                                                                                                                                        |
 
 ## `mf mode doctor`
 
@@ -380,17 +380,17 @@ Hold a PR body to the standard before publishing: one record per error (non-zero
 
 ## `mf mode research`
 
-The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, cited sources, claim labels and sources, conflict statuses, and local links.
+The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links.
 
 ### Commands
 
-| Command | Description                                                                                                                                                                                                                                             |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check` | Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, cited sources, claim labels and sources, conflict statuses, and local links. |
+| Command | Description                                                                                                                                                                                                                                                                                              |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check` | Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links. |
 
 ## `mf mode research check`
 
-Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, cited sources, claim labels and sources, conflict statuses, and local links.
+Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links.
 
 ### Flags
 

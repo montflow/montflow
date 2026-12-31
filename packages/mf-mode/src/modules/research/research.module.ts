@@ -277,6 +277,52 @@ const tableCells = (raw: string): ReadonlyArray<string> | undefined => {
 const isSeparator = (cells: ReadonlyArray<string>): boolean =>
   cells.length > 0 && cells.every((cell) => SEPARATOR_CELL.test(cell.replace(/\s+/g, '')));
 
+const MERMAID_FENCE = /^ {0,3}(?:`{3,}|~{3,})\s*mermaid\b/i;
+
+const layoutFindings = (lines: ReadonlyArray<Line>, reportPath: string): ReadonlyArray<Finding> => {
+  const findings: Array<Finding> = [];
+  const hasDiagram = lines.some((line) => line.fenced && MERMAID_FENCE.test(line.raw));
+
+  const hasTable = lines.some((line, index) => {
+    if (line.fenced) return false;
+    const header = tableCells(line.raw);
+    const next = lines[index + 1];
+    const separator = next === undefined || next.fenced ? undefined : tableCells(next.raw);
+
+    return (
+      header !== undefined &&
+      header.length > 0 &&
+      separator !== undefined &&
+      separator.length > 0 &&
+      isSeparator(separator)
+    );
+  });
+
+  if (!hasDiagram) {
+    findings.push(
+      finding(
+        'diagram-required',
+        reportPath,
+        'The report has no Mermaid diagram.',
+        'Add at least one Mermaid diagram under `## Diagrams and tables`.',
+      ),
+    );
+  }
+
+  if (!hasTable) {
+    findings.push(
+      finding(
+        'table-required',
+        reportPath,
+        'The report has no Markdown table.',
+        'Add compact tables, including the evidence quality table, under `## Diagrams and tables` or the relevant section.',
+      ),
+    );
+  }
+
+  return findings;
+};
+
 const knownFromReportTables = (lines: ReadonlyArray<Line>): ReadonlyArray<string> => {
   const ids: Array<string> = [];
   let inTable = false;
@@ -783,6 +829,8 @@ export const check = (input: CheckInput): CheckResult => {
   for (const [name, content] of ledgers) {
     if (content !== undefined) findings.push(...placeholderFindings(pathOf(name), content));
   }
+
+  findings.push(...layoutFindings(lines, reportPath));
 
   const known = new Set<string>(knownFromReportTables(lines));
   const sourcesPath = pathOf('sources.tsv');

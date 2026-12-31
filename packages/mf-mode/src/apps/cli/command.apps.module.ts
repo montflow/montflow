@@ -480,7 +480,7 @@ export const makeCommand = () => {
     'check',
     {
       description:
-        'Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, cited sources, claim labels and sources, conflict statuses, and local links.',
+        'Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links.',
       output: Records.RESEARCH_CHECK_OUTPUT,
       config: {
         workspace: Flag.String('workspace').pipe(
@@ -525,7 +525,7 @@ export const makeCommand = () => {
 
   const researchCommand = Command.make('research').pipe(
     Command.withDescription(
-      'The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, cited sources, claim labels and sources, conflict statuses, and local links.',
+      'The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links.',
     ),
     Command.withSubcommands([researchCheckCommand]),
   );

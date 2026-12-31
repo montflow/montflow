@@ -34,7 +34,7 @@
     ".agents/@montflow/playbooks/deep-research": {
       "kind": "playbook",
       "package": "@montflow/mode",
-      "hash": "sha256-7bac14de6a6845ff7445594894aa0801457c75ff0dc66803f84df28bd87c30e1"
+      "hash": "sha256-8c6029ada4c464134581a9ee12962f5425b42512d2778ea37ad3503137cf71a6"
     },
     ".agents/@montflow/playbooks/dispatch-work": {
       "kind": "playbook",
@@ -79,7 +79,7 @@
     ".agents/@montflow/playbooks/light-research": {
       "kind": "playbook",
       "package": "@montflow/mode",
-      "hash": "sha256-6d60144a827c6c82549019d700fe36e3364a192ed8e2cfe2b0006650a5cdfc05"
+      "hash": "sha256-8197080e171850b77c1bd39c333627c0806956016ee9db5cce7e7112e359f6d7"
     },
     ".agents/@montflow/playbooks/multi-phase-plan": {
       "kind": "playbook",
@@ -274,12 +274,12 @@
     ".agents/@montflow/profiles/mf-mode-junior-researcher": {
       "kind": "profile",
       "package": "@montflow/mode",
-      "hash": "sha256-88a88f7587ab114021b6ecc5c2d04e3d72865f8b3cf0d4f90c17b31674b85ac0"
+      "hash": "sha256-314fea77588921e079e2cdd806c5675b89c86d3a2aca5db8fc2f030caa7a0f32"
     },
     ".agents/@montflow/profiles/mf-mode-senior-researcher": {
       "kind": "profile",
       "package": "@montflow/mode",
-      "hash": "sha256-4683db2e636ad08c3ddabd1953ac5363952002332aadde946ea8452ea32cf71a"
+      "hash": "sha256-cd7e4ad0c474e29993aebc9e4e2fc63f1e8b1d257a691ae7f9e8c34a47e0a5de"
     },
     ".agents/@montflow/profiles/mf-profiles-bookkeeper": {
       "kind": "profile",
@@ -444,7 +444,7 @@
     ".agents/skills/mf-mode-research": {
       "kind": "skill",
       "package": "@montflow/mode",
-      "hash": "sha256-980fd379f902103df8e700bf9bbe818a16a4d6b82955047ccd28bfc485cd111e"
+      "hash": "sha256-88a0f6650962678c46952c9348069c501b2e07d98521fab09860a250ab98a21b"
     },
     ".agents/skills/mf-mode-sharpen": {
       "kind": "skill",
