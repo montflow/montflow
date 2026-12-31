@@ -205,9 +205,10 @@ sequenceDiagram
 A role you have not set uses the defaults in the `mf-mode` skill on the
 harness you are in: the strongest model at high effort, one step lower for
 mechanical edits, three vendors for a panel when the harness offers them.
-The three research roles have no default seat: set them with
-`mf mode roles set`. `mf mode workspace spawn` launches `senior-researcher`
-when set, else `orchestrator` when set, else the harness you run in.
+The three research roles ship unset: set them with `mf mode roles set`.
+`mf mode workspace spawn` launches `senior-researcher` when set, else
+`orchestrator` when set, else the harness you run in. An unset junior
+researcher or experimentalist resolves to the current harness defaults.
 
 #### Choosing harnesses and models
 
