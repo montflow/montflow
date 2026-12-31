@@ -1035,6 +1035,22 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  Vitest.it.effect('an opencode role passes its model and variant to the spawned TUI', () =>
+    Effect.gen(function* () {
+      const exit = yield* spawnDry({
+        preset: 'herdr-app',
+        env: { CLAUDECODE: '1' },
+        installed: ['opencode'],
+        orchestrator: 'opencode:opencode-go/deepseek-v4.1-flash:max',
+      });
+
+      Vitest.expect(commandOf(exit)).toContain(
+        'env MF_MODE_HARNESS=opencode opencode mini --model "opencode-go/deepseek-v4.1-flash#max" --prompt "hello there"',
+      );
+      Vitest.expect(Exit.isSuccess(exit) && exit.value.harness).toBe('opencode');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   Vitest.it.effect('falls back to the orchestrator role when senior-researcher is unset', () =>
     Effect.gen(function* () {
       const exit = yield* spawnDry({

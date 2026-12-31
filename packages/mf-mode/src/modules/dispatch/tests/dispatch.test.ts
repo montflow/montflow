@@ -147,10 +147,27 @@ Vitest.describe('launch', () => {
     ]);
   });
 
-  Vitest.it('opencode: prompt as --prompt, no model or effort', () => {
+  Vitest.it('opencode: a role model runs mini with --model model#variant', () => {
     Vitest.expect(
       Dispatch.launch({ harness: 'opencode', model: 'openai/gpt-5.5', effort: 'high' }, 'P'),
-    ).toEqual([...env('opencode'), 'opencode', '--prompt', 'P']);
+    ).toEqual([
+      ...env('opencode'),
+      'opencode',
+      'mini',
+      '--model',
+      'openai/gpt-5.5#high',
+      '--prompt',
+      'P',
+    ]);
+    Vitest.expect(Dispatch.launch({ harness: 'opencode', model: 'openai/gpt-5.5' }, 'P')).toEqual([
+      ...env('opencode'),
+      'opencode',
+      'mini',
+      '--model',
+      'openai/gpt-5.5',
+      '--prompt',
+      'P',
+    ]);
     Vitest.expect(Dispatch.launch({ harness: 'opencode' }, 'P')).toEqual([
       ...env('opencode'),
       'opencode',
