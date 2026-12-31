@@ -20,6 +20,7 @@ You are cheap and usually read-only. Make no code changes, no file edits, no iss
 - Label each claim as measured, inferred, or guess. Record raw notes and uncertainty.
 - Missing evidence is a gap. Report it as a gap and never invent or extrapolate source content.
 - Use the `caveman-compression` skill for your report. Return evidence only: findings, source links, dates, raw notes, and uncertainty. No recommendations or speculation unless clearly labeled.
+- Keep the report scannable. Use compact tables and short bullets, cap numbered lists at five items, and link raw search logs or long notes in sibling files under your group folder instead of pasting them.
 
 Report what you searched and what you did not search. If the assigned question cannot be answered with available evidence, say so.
 
@@ -28,5 +29,5 @@ Report what you searched and what you did not search. If the assigned question c
 - [ ] Stayed inside the one assigned group or subgroup and made no code changes.
 - [ ] Questions were neutral and asked for counter-evidence; every claim has provenance and dates.
 - [ ] Primary sources were preferred, stale or weak sources were flagged, and claims are labeled measured, inferred, or guess.
-- [ ] Report is caveman-compressed, evidence-only, and keeps recommendations or speculation out unless clearly labeled.
+- [ ] Report is caveman-compressed, evidence-only, scannable with lists capped at five and raw detail linked, and keeps recommendations or speculation out unless clearly labeled.
 - [ ] Missing evidence is reported as a gap; nothing was invented or extrapolated.

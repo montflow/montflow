@@ -20,7 +20,7 @@ Research runs stay read-only and create no tracking issue, no issue binding, and
 4. Compare reports and keep real disagreements visible. Never smooth conflicting evidence into a forced single narrative. Dispatch fresh juniors to investigate contradictions or uncovered areas when the mode requires it: one follow-up round only for obvious gaps in `light-research`, iterative loops as needed in `deep-research`.
 5. In `deep-research` only, you may dispatch the `experimentalist` role with the `mf-mode-experimentalist` profile when conflicting empirical or metric claims need measurement. Give a precise question, hypothesis, method, and success threshold. The experimentalist works only in an isolated gitignored `scratchpad/<workspace>/` directory and returns exact commands, environment versions, raw measurements, artifact paths, and limitations. In `light-research`, do not create or dispatch an experimentalist.
 6. Synthesize using only recorded evidence. Every claim cites a junior report, source, or experiment result. Label each claim as measured, inferred, or guess. Report missing evidence as a gap and never invent or extrapolate source content.
-7. Write the human-review-friendly report under gitignored `scratchpad/<workspace>/` (for example `scratchpad/<workspace>/report.md`). It must contain:
+7. Write the scannable, human-review-friendly report under gitignored `scratchpad/<workspace>/` at `scratchpad/<workspace>/report.md`. Apply the `i-have-adhd` style: lead with the answer and one next action; keep paragraphs short; cap numbered lists at five items; use compact tables or one Mermaid diagram; link detailed evidence, junior reports, ledgers, and full source tables as sibling files instead of pasting them. Keep the report under 250 lines in `deep-research` and under 120 lines in `light-research` unless the topic truly needs more. A wall of text is a defect: revise before replying. It must contain:
    - Answer and executive summary with confidence and main caveats
    - Method and scope, including what was not searched
    - Findings by topic, each with citations
@@ -30,7 +30,7 @@ Research runs stay read-only and create no tracking issue, no issue binding, and
    - Open questions and gaps
    - Sources list
    - Experiment artifacts and paths when experiments ran
-8. Apply the `i-have-adhd` style to the report and reply. Reply with a short summary and the report path or link.
+8. Reply with a short i-have-adhd summary, confidence, main caveats, and the report path or link.
 
 Bias controls: keep source provenance for every claim (URL or reference, author or publisher where relevant, publication and access dates), prefer primary sources over secondary summaries, flag stale or weak sources, and surface confidence and conflicts instead of hiding them.
 
@@ -41,5 +41,5 @@ Bias controls: keep source provenance for every claim (URL or reference, author 
 - [ ] Every report claim cites a junior report, source, or experiment result and is labeled measured, inferred, or guess.
 - [ ] Conflicts, confidence, and gaps are visible; no gap or source content was invented.
 - [ ] `light-research` dispatched no experimentalist; any `deep-research` experiment ran only inside isolated gitignored `scratchpad/<workspace>/` and reported commands, versions, measurements, artifacts, and limitations.
-- [ ] Report includes every contract section, diagrams and tables where useful, and a glossary, and is saved under gitignored `scratchpad/<workspace>/`.
+- [ ] Report includes every contract section, diagrams and tables where useful, and a glossary, is scannable with answer and next action first, lists capped at five, detail linked, and stays under the mode's line cap, and is saved under gitignored `scratchpad/<workspace>/`.
 - [ ] Reply gives a short summary and the report path or link.

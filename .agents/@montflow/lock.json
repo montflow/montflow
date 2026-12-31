@@ -34,7 +34,7 @@
     ".agents/@montflow/playbooks/deep-research": {
       "kind": "playbook",
       "package": "@montflow/mode",
-      "hash": "sha256-30ce68c49635e2bf7aa661eb8e19fe894c796dc9916b2bf16bf00271b64ccd55"
+      "hash": "sha256-bf0582880376f564a60c4079aa3fbdb22b52789b69da1dcdb17f1e542037c3b8"
     },
     ".agents/@montflow/playbooks/dispatch-work": {
       "kind": "playbook",
@@ -79,7 +79,7 @@
     ".agents/@montflow/playbooks/light-research": {
       "kind": "playbook",
       "package": "@montflow/mode",
-      "hash": "sha256-bdb25da1a67fd4413d4d1f5279f2930ba36a097833272b650033ad029a8a14d5"
+      "hash": "sha256-9fe2387897bfb7cf0795083ab610b02e5b0f242c9206630757d285b471980fa5"
     },
     ".agents/@montflow/playbooks/multi-phase-plan": {
       "kind": "playbook",
@@ -274,12 +274,12 @@
     ".agents/@montflow/profiles/mf-mode-junior-researcher": {
       "kind": "profile",
       "package": "@montflow/mode",
-      "hash": "sha256-d40c366b74c33e9563d49df8a510ebadd38849192fc0bcd2ea944e5c96477c48"
+      "hash": "sha256-cfe128b2f7755771eb2b84b5fcbef8b986e88c6dc61801cb5d3858188e3a002f"
     },
     ".agents/@montflow/profiles/mf-mode-senior-researcher": {
       "kind": "profile",
       "package": "@montflow/mode",
-      "hash": "sha256-1de5d1a3ccb44e5e938c971579564938fcdf20ce72f0bc75deee2b848295996d"
+      "hash": "sha256-ceb7fe056c7dda1cbf158e49d8e1c7e1d4b074f00af3ed4cd230b84d06483919"
     },
     ".agents/@montflow/profiles/mf-profiles-bookkeeper": {
       "kind": "profile",
