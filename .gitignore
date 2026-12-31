@@ -299,6 +299,7 @@ feat/
 /.agents/@montflow/playbooks/autopilot-stack/
 /.agents/@montflow/playbooks/babysit/
 /.agents/@montflow/playbooks/bug-fix/
+/.agents/@montflow/playbooks/deep-research/
 /.agents/@montflow/playbooks/dispatch-work/
 /.agents/@montflow/playbooks/eval/
 /.agents/@montflow/playbooks/feature/
@@ -307,6 +308,7 @@ feat/
 /.agents/@montflow/playbooks/hillclimb/
 /.agents/@montflow/playbooks/investigation/
 /.agents/@montflow/playbooks/issue-intake/
+/.agents/@montflow/playbooks/light-research/
 /.agents/@montflow/playbooks/multi-phase-plan/
 /.agents/@montflow/playbooks/opening-a-pr/
 /.agents/@montflow/playbooks/perf-issue/
@@ -343,7 +345,10 @@ feat/
 /.agents/@montflow/principles/test-behavior-not-implementation/
 /.agents/@montflow/principles/type-system-discipline/
 /.agents/@montflow/profiles/mf-mode-comment-sicko/
+/.agents/@montflow/profiles/mf-mode-experimentalist/
 /.agents/@montflow/profiles/mf-mode-generic-worker/
+/.agents/@montflow/profiles/mf-mode-junior-researcher/
+/.agents/@montflow/profiles/mf-mode-senior-researcher/
 /.agents/skills/mf-mode/
 /.agents/skills/mf-mode-architect/
 /.agents/skills/mf-mode-arena/

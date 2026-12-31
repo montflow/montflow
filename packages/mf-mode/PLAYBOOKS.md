@@ -1,6 +1,6 @@
 # Playbooks
 
-A playbook is a step list for one kind of task. The agent running `/mf-mode <task>` matches the task to a playbook, copies its steps into its todo list, and works them in order. There are 26 playbooks across three layers (`entry`, `execution`, and `primitive`). Each lives at `packages/mf-mode/playbooks/<name>/PLAYBOOK.md` and is installed into `.agents/@montflow/playbooks/` by `mf mode doctor`.
+A playbook is a step list for one kind of task. The agent running `/mf-mode <task>` matches the task to a playbook, copies its steps into its todo list, and works them in order. There are 28 playbooks across three layers (`entry`, `execution`, and `primitive`). Each lives at `packages/mf-mode/playbooks/<name>/PLAYBOOK.md` and is installed into `.agents/@montflow/playbooks/` by `mf mode doctor`.
 
 ```bash
 mf playbooks list --fields name,description    # every playbook, one line each
@@ -49,6 +49,13 @@ name=bug-fix source=shipped
 | [prototype](#prototype)                 | A throwaway sketch to make a design or behavioral decision cheaply, or to settle an empirical fork by observing it |
 | [runtime-forensics](#runtime-forensics) | Diagnose a live symptom (leak, idle-cpu spin, glitch) from instrumentation                                         |
 | [trace-forensics](#trace-forensics)     | Diagnose a captured profiling artifact (cpuprofile, trace, spindump, heap snapshot)                                |
+
+#### Research
+
+| Playbook                          | Use it when                                                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [light-research](#light-research) | Quick, less rigorous research with fewer groups and at most one follow-up round                     |
+| [deep-research](#deep-research)   | Long-running, thorough research with iterative contradiction and gap loops and optional experiments |
 
 #### Plan, measure, experiment
 
@@ -100,6 +107,7 @@ flowchart TD
     q3 -- "something is slow" --> perf["perf-issue"]
     q3 -- "a metric to push" --> hill["hillclimb"]
     q3 -- "a design to decide" --> proto["prototype"]
+    q3 -- "a research topic" --> research["light-research / deep-research"]
     q3 -- "a PR to land" --> land["babysit / shipping / autopilot"]
     q3 -- "none fit, or large" --> fig["figure-it-out"]
 ```
@@ -283,6 +291,30 @@ Changes nothing. If the premise is wrong, say so.
 Uses: skill `mf-mode-architect`, skill `mf-mode-unslop`, skill `mf-mode-why`.
 
 Reply must contain: the investigation output. For "are we sure?" answers, include your real judgment with reasons. Push back if the premise is wrong (see Autonomy).
+
+### light-research
+
+**A quick, less rigorous research question.** _You own the answer. Launch the senior researcher in the current worktree and save an evidence-only report._
+
+Launch the `senior-researcher` with `mf mode workspace spawn --name <name> --cwd "$PWD" --prompt "<kickoff>"` (no new git worktree and no issue tracking) → frame the topic, done predicate, evidence, and scope → light first pass → plan fewer groups → dispatch `junior-researcher` briefs in parallel with the `mf-mode-junior-researcher` profile → sift once and run at most one follow-up round for obvious gaps → synthesize evidence only with citations and measured, inferred, or guess labels → write the report under gitignored `scratchpad/<workspace>/` with Mermaid diagrams, tables, a glossary, and every report-contract section → reply with a short summary and the report path.
+
+Excludes the Experimentalist. No code changes.
+
+Uses: skill `mf-mode`.
+
+Reply must contain: a short i-have-adhd summary with confidence and caveats, plus the report path or link.
+
+### deep-research
+
+**A long-running, thorough research question.** _You own the answer. Launch the senior researcher in the current worktree, loop on contradictions and gaps, and save an evidence-only report._
+
+Launch the `senior-researcher` with `mf mode workspace spawn --name <name> --cwd "$PWD" --prompt "<kickoff>"` (no new git worktree and no issue tracking) → frame the topic, done predicate, evidence, and scope → light first pass → plan multiple groups and subgroups → dispatch `junior-researcher` briefs in parallel with the `mf-mode-junior-researcher` profile → compare reports and run iterative fresh-junior loops for contradictions and gaps → optionally dispatch the `experimentalist` with the `mf-mode-experimentalist` profile for a precise question, hypothesis, method, and success threshold, working only inside isolated gitignored `scratchpad/<workspace>/` and returning exact commands, versions, raw measurements, artifact paths, and limitations → synthesize evidence only with citations and measured, inferred, or guess labels → write the report under gitignored `scratchpad/<workspace>/` with Mermaid diagrams, tables, a glossary, and every report-contract section → reply with a short summary and the report path.
+
+No code changes. Keep conflicts visible.
+
+Uses: skill `mf-mode`.
+
+Reply must contain: a short i-have-adhd summary with confidence and caveats, plus the report path or link.
 
 ### prototype
 

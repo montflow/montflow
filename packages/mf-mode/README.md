@@ -67,8 +67,11 @@ mechanical decisions and reads its principle and playbook stores:
 | The `mf-mode` skill and 36 `mf-mode-*` skills                       | `.agents/skills/`                                                       | `mf mode doctor`           |
 | `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
 | `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
+| `mf-mode-senior-researcher`, the research lead                      | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
+| `mf-mode-junior-researcher`, the narrow evidence researcher         | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
+| `mf-mode-experimentalist`, the deep-research experimenter           | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
 | 23 principles                                                       | `.agents/@montflow/principles/`                                         | `mf mode doctor`           |
-| 26 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                          | `mf mode doctor`           |
+| 28 playbooks ([index](PLAYBOOKS.md))                                | `.agents/@montflow/playbooks/`                                          | `mf mode doctor`           |
 | Your roles: which harness and model run each kind of subagent       | `mode.roles` in `.agents/@montflow/config.json`                         | `mf mode roles set`        |
 | Your workspace and issue providers (presets or custom scripts)      | `~/.config/montflow/workspace.json` + `mode.workspace` in `config.json` | `mf mode workspace verify` |
 
@@ -151,7 +154,9 @@ PDFs there, so the report PDF stays local. Proof never goes to a branch.
 Every delegated step names a **role**, such as `bug-fix` or
 `interrogate-reviewers`. A role says which harness (Claude Code, Codex,
 OpenCode, Pi) and which model run that kind of subagent. The persona is
-always a profile, usually `mf-mode-generic-worker`.
+always a profile, usually `mf-mode-generic-worker`; research playbooks use
+`mf-mode-senior-researcher`, `mf-mode-junior-researcher`, and, in
+`deep-research`, `mf-mode-experimentalist`.
 
 The agent never decides the harness or model itself. It asks the CLI:
 
@@ -181,22 +186,28 @@ sequenceDiagram
 
 #### The roles
 
-| Role                    | Used for                                            | Seats   |
-| ----------------------- | --------------------------------------------------- | ------- |
-| `feature`               | Feature and refactoring playbooks                   | 1       |
-| `bug-fix`               | Bug fix playbook                                    | 1       |
-| `perf-issue`            | Perf playbook                                       | 1       |
-| `hillclimb`             | Hillclimb playbook                                  | 1       |
-| `judgment`              | Prose and judgment calls                            | 1       |
-| `swarm-workers`         | Mechanical edits, swarm workers, every verification | 1       |
-| `orchestrator`          | The session `mf mode workspace spawn` launches      | 1       |
-| `arena-runners`         | `mf-mode-arena` candidates                          | a panel |
-| `arena-judges`          | `mf-mode-arena`'s cross-judge                       | a panel |
-| `interrogate-reviewers` | `mf-mode-interrogate` adversaries                   | a panel |
+| Role                    | Used for                                                     | Seats   |
+| ----------------------- | ------------------------------------------------------------ | ------- |
+| `feature`               | Feature and refactoring playbooks                            | 1       |
+| `bug-fix`               | Bug fix playbook                                             | 1       |
+| `perf-issue`            | Perf playbook                                                | 1       |
+| `hillclimb`             | Hillclimb playbook                                           | 1       |
+| `judgment`              | Prose and judgment calls                                     | 1       |
+| `swarm-workers`         | Mechanical edits, swarm workers, every verification          | 1       |
+| `orchestrator`          | Fallback session `mf mode workspace spawn` launches          | 1       |
+| `senior-researcher`     | Research lead launched by `mf mode workspace spawn` when set | 1       |
+| `junior-researcher`     | Narrow researchers dispatched by the senior researcher       | 1       |
+| `experimentalist`       | Deep-research experiments that settle conflicting claims     | 1       |
+| `arena-runners`         | `mf-mode-arena` candidates                                   | a panel |
+| `arena-judges`          | `mf-mode-arena`'s cross-judge                                | a panel |
+| `interrogate-reviewers` | `mf-mode-interrogate` adversaries                            | a panel |
 
 A role you have not set uses the defaults in the `mf-mode` skill on the
 harness you are in: the strongest model at high effort, one step lower for
 mechanical edits, three vendors for a panel when the harness offers them.
+The three research roles have no default seat: set them with
+`mf mode roles set`. `mf mode workspace spawn` launches `senior-researcher`
+when set, else `orchestrator` when set, else the harness you run in.
 
 #### Choosing harnesses and models
 
@@ -376,7 +387,7 @@ Every command prints `key=value` records and takes the global `--human`,
 `fix:` line. Output follows the [output contract](https://github.com/montflow/montflow/blob/main/apps/cli/CONTRACT.md).
 Exit codes: `0` ok, `1` a check failed or the store drifted, `2` usage error.
 
-`workspace spawn` launches the `orchestrator` role's harness, model and effort, or the harness you run in when that role is unset, with `--prompt` as its first message; pass `--harness` only when that harness cannot be detected.
+`workspace spawn` launches the `senior-researcher` role's harness, model and effort when set, else the `orchestrator` role's when set, else the harness you run in, with `--prompt` as its first message; pass `--harness` only when that harness cannot be detected. With `--cwd "$PWD"` it launches in that existing current worktree without creating a new git worktree, bootstrap, or snatch.
 
 ### Workspace and issue-tracker providers
 

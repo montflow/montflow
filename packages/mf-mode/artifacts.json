@@ -292,6 +292,12 @@
     },
     {
       "kind": "playbook",
+      "name": "deep-research",
+      "source": "playbooks/deep-research",
+      "target": ".agents/@montflow/playbooks/deep-research"
+    },
+    {
+      "kind": "playbook",
       "name": "dispatch-work",
       "source": "playbooks/dispatch-work",
       "target": ".agents/@montflow/playbooks/dispatch-work"
@@ -337,6 +343,12 @@
       "name": "issue-intake",
       "source": "playbooks/issue-intake",
       "target": ".agents/@montflow/playbooks/issue-intake"
+    },
+    {
+      "kind": "playbook",
+      "name": "light-research",
+      "source": "playbooks/light-research",
+      "target": ".agents/@montflow/playbooks/light-research"
     },
     {
       "kind": "playbook",
