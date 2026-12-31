@@ -577,7 +577,7 @@ export const makeCommand = () => {
     'spawn',
     {
       description:
-        'Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.',
+        'Launch an interactive agent via the configured workspace provider (`agent.spawn`): `senior-researcher` when set, else `orchestrator`, else the harness you run in. Pass `--cwd` to launch in an existing directory such as the current worktree; auto-creates `<repo>/<type>/<issue>-<slug>` when omitted.',
       output: Records.ACTION_OUTPUT,
       config: {
         name: workspaceNameFlag,
@@ -585,7 +585,7 @@ export const makeCommand = () => {
         base: worktreeBaseFlag,
         cwd: optionalString(
           'cwd',
-          'Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
+          'Explicit directory path: launch in this existing directory (for example the current worktree) without creating a new git worktree or running bootstrap. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.',
         ),
         harness: optionalString(
           'harness',
@@ -593,7 +593,7 @@ export const makeCommand = () => {
         ),
         command: optionalString(
           'command',
-          'Raw command to launch instead of the orchestrator harness (escape hatch).',
+          'Raw command to launch instead of the launch role harness (senior-researcher when set, else orchestrator) (escape hatch).',
         ),
         arg: Flag.String('arg').pipe(
           Flag.withDescription('Argument forwarded to --command. Repeatable; needs --command.'),

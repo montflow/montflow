@@ -148,6 +148,12 @@ const nextOf = (resolution: Roles.Resolution, seat: Roles.ResolvedSeat): string 
 
   if (resolution.role === 'orchestrator') return 'mf mode workspace spawn launches it';
 
+  if (resolution.role === 'senior-researcher') {
+    return resolution.source === 'set'
+      ? 'mf mode workspace spawn launches it'
+      : 'set it with mf mode roles set senior-researcher --seat <spec> for workspace spawn; unset falls back to orchestrator';
+  }
+
   if (seat.run === 'dispatch') {
     return `mf mode dispatch ${resolution.role} --seat ${seat.seat} --brief <file>`;
   }

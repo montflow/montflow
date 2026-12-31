@@ -1050,7 +1050,7 @@ export const workspaceOpen = (
   });
 
 export interface WorkspaceSpawnOptions extends WorkspaceOpenOptions {
-  /** Raw command to launch instead of the orchestrator harness. */
+  /** Raw command to launch instead of the senior-researcher or orchestrator harness. */
   readonly command?: string | undefined;
   /** Arguments for `command`; refused without it. */
   readonly args: ReadonlyArray<string>;
@@ -1059,7 +1059,7 @@ export interface WorkspaceSpawnOptions extends WorkspaceOpenOptions {
   readonly harness?: string | undefined;
 }
 
-/** What spawn launches: the orchestrator's argv with the prompt inside, or the raw `--command`. */
+/** What spawn launches: the launch role's argv with the prompt inside, or the raw `--command`. */
 interface Launch {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
@@ -1104,11 +1104,11 @@ const launchBuilderOf = (
 
     if (options.args.length > 0) {
       return yield* Effect.fail(
-        '--arg applies only with --command. Drop it: spawn launches the orchestrator harness with its own flags.',
+        "--arg applies only with --command. Drop it: spawn launches the senior-researcher role's harness when set, else the orchestrator harness, with its own flags.",
       );
     }
 
-    const target = yield* Engines.orchestrator(root, options.harness);
+    const target = yield* Engines.launcher(root, options.harness);
 
     return (cwd, shell) => {
       const [command, ...args] = Dispatch.launch(target, options.prompt, { cwd });
@@ -1241,7 +1241,7 @@ export const workspaceSpawn = (
     if (slot.preset === 'herdr-app') {
       if (launch.command.trim().length === 0) {
         return yield* Effect.fail(
-          "workspace spawn got an empty --command; preset 'herdr-app' needs a command to launch. Drop --command to launch the orchestrator harness.",
+          "workspace spawn got an empty --command; preset 'herdr-app' needs a command to launch. Drop --command to launch the senior-researcher or orchestrator harness.",
         );
       }
 

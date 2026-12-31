@@ -147,6 +147,27 @@ Vitest.describe('roles engines', () => {
       );
 
       Vitest.expect(orchestrator?.next).toBe('mf mode workspace spawn launches it');
+
+      const [unsetSenior] = Records.resolveRows(
+        yield* Engines.resolve(root, 'senior-researcher', undefined),
+      );
+
+      Vitest.expect(unsetSenior?.next).toContain('senior-researcher');
+      Vitest.expect(unsetSenior?.next).toContain('orchestrator');
+
+      yield* Engines.set(root, 'senior-researcher', ['codex:gpt-5.5:high']);
+
+      const [setSenior] = Records.resolveRows(
+        yield* Engines.resolve(root, 'senior-researcher', undefined),
+      );
+
+      Vitest.expect(setSenior?.next).toBe('mf mode workspace spawn launches it');
+
+      const [junior] = Records.resolveRows(
+        yield* Engines.resolve(root, 'junior-researcher', undefined),
+      );
+
+      Vitest.expect(junior?.next).toContain('subagent');
     }).pipe(Effect.provide(layer({ env: { CLAUDECODE: '1' }, installed: ['codex'] }))),
   );
 
