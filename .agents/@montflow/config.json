@@ -140,6 +140,33 @@
             "effort": "max"
           }
         ]
+      ],
+      "senior-researcher": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "junior-researcher": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "experimentalist": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
       ]
     },
     "workspace": {
