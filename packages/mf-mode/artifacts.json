@@ -154,6 +154,12 @@
     },
     {
       "kind": "skill",
+      "name": "mf-mode-research",
+      "source": "skills/mf-mode-research",
+      "target": ".agents/skills/mf-mode-research"
+    },
+    {
+      "kind": "skill",
       "name": "mf-mode-sharpen",
       "source": "skills/mf-mode-sharpen",
       "target": ".agents/skills/mf-mode-sharpen"

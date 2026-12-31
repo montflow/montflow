@@ -34,7 +34,7 @@
     ".agents/@montflow/playbooks/deep-research": {
       "kind": "playbook",
       "package": "@montflow/mode",
-      "hash": "sha256-bf0582880376f564a60c4079aa3fbdb22b52789b69da1dcdb17f1e542037c3b8"
+      "hash": "sha256-7bac14de6a6845ff7445594894aa0801457c75ff0dc66803f84df28bd87c30e1"
     },
     ".agents/@montflow/playbooks/dispatch-work": {
       "kind": "playbook",
@@ -79,7 +79,7 @@
     ".agents/@montflow/playbooks/light-research": {
       "kind": "playbook",
       "package": "@montflow/mode",
-      "hash": "sha256-9fe2387897bfb7cf0795083ab610b02e5b0f242c9206630757d285b471980fa5"
+      "hash": "sha256-6d60144a827c6c82549019d700fe36e3364a192ed8e2cfe2b0006650a5cdfc05"
     },
     ".agents/@montflow/playbooks/multi-phase-plan": {
       "kind": "playbook",
@@ -264,7 +264,7 @@
     ".agents/@montflow/profiles/mf-mode-experimentalist": {
       "kind": "profile",
       "package": "@montflow/mode",
-      "hash": "sha256-6fa5980521a19e596bac17bb859ef7deecbe49b885f75c26a7bef7fe46a96a3b"
+      "hash": "sha256-379ec467607c746ad3104bfab2dde0a86217490b30b3ee39a3861556efbc5fde"
     },
     ".agents/@montflow/profiles/mf-mode-generic-worker": {
       "kind": "profile",
@@ -274,12 +274,12 @@
     ".agents/@montflow/profiles/mf-mode-junior-researcher": {
       "kind": "profile",
       "package": "@montflow/mode",
-      "hash": "sha256-cfe128b2f7755771eb2b84b5fcbef8b986e88c6dc61801cb5d3858188e3a002f"
+      "hash": "sha256-88a88f7587ab114021b6ecc5c2d04e3d72865f8b3cf0d4f90c17b31674b85ac0"
     },
     ".agents/@montflow/profiles/mf-mode-senior-researcher": {
       "kind": "profile",
       "package": "@montflow/mode",
-      "hash": "sha256-ceb7fe056c7dda1cbf158e49d8e1c7e1d4b074f00af3ed4cd230b84d06483919"
+      "hash": "sha256-4683db2e636ad08c3ddabd1953ac5363952002332aadde946ea8452ea32cf71a"
     },
     ".agents/@montflow/profiles/mf-profiles-bookkeeper": {
       "kind": "profile",
@@ -440,6 +440,11 @@
       "kind": "skill",
       "package": "@montflow/mode",
       "hash": "sha256-b433e6ca2404d22039f1c9ff67182d123194335b78e6d354c9c0b8dcd40e5c05"
+    },
+    ".agents/skills/mf-mode-research": {
+      "kind": "skill",
+      "package": "@montflow/mode",
+      "hash": "sha256-980fd379f902103df8e700bf9bbe818a16a4d6b82955047ccd28bfc485cd111e"
     },
     ".agents/skills/mf-mode-sharpen": {
       "kind": "skill",

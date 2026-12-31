@@ -64,7 +64,7 @@ mechanical decisions and reads its principle and playbook stores:
 
 | What                                                                | Where it is installed                                                   | Installed by               |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------- |
-| The `mf-mode` skill and 36 `mf-mode-*` skills                       | `.agents/skills/`                                                       | `mf mode doctor`           |
+| The `mf-mode` skill and 37 `mf-mode-*` skills                       | `.agents/skills/`                                                       | `mf mode doctor`           |
 | `mf-mode-generic-worker`, the subagent every delegating step spawns | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
 | `mf-mode-comment-sicko`, the comment reviewer                       | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
 | `mf-mode-senior-researcher`, the research lead                      | `.agents/@montflow/profiles/`                                           | `mf mode doctor`           |
@@ -370,6 +370,7 @@ mf mode dispatch <role> --seat <n> --brief <file> [--profile <name>|none] [--rea
 mf mode report <trace> [--out <dir>] [--title <t>] [--browser <path>] [--no-images] [--dir <root>]
 mf mode pr template                                     # the PR body skeleton
 mf mode pr check --body-file <file> [--title <t>]       # errors exit non-zero; hints never do
+mf mode research check --workspace <name> --mode <light|deep> [--dir <root>]  # validate a research report and ledgers
 mf mode workspace resolve [--dir <root>]                         # active workspace provider and slot readiness
 mf mode workspace verify [--dir <root>]                  # validate merged global + repo workspace.json
 mf mode workspace open --name <name> [--type <t>] [--base <ref>] [--cwd <p>] [--focus] [--space <s>] [--dry-run]
@@ -389,6 +390,8 @@ Every command prints `key=value` records and takes the global `--human`,
 Exit codes: `0` ok, `1` a check failed or the store drifted, `2` usage error.
 
 `workspace spawn` launches the `senior-researcher` role's harness, model and effort when set, else the `orchestrator` role's when set, else the harness you run in, with `--prompt` as its first message; pass `--harness` only when that harness cannot be detected. With `--cwd "$PWD"` it launches in that existing current worktree without creating a new git worktree, bootstrap, or snatch.
+
+`research check` validates `scratchpad/<workspace>/report.md` and any ledgers in the same directory against the research report contract: required headings including `What to spot-check`, the `light` 120-line or `deep` 250-line cap, placeholder markers, cited source IDs against `sources.tsv` or an inline source table, claim labels and sources or explicit `gap` in `claims.tsv`, valid conflict statuses in `conflicts.tsv`, and local Markdown links. The `mf-mode-research` skill defines the schema, ledgers, report template, verification pass, plan artifact, and budgets shared by the research playbooks and profiles. One record prints per failure with a fix, and a clean run prints one `ok` summary.
 
 ### Workspace and issue-tracker providers
 

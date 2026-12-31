@@ -296,25 +296,25 @@ Reply must contain: the investigation output. For "are we sure?" answers, includ
 
 **A quick, less rigorous research question.** _You own the answer. Launch the senior researcher in the current worktree and save an evidence-only report._
 
-Launch the `senior-researcher` with `mf mode workspace spawn --name <name> --cwd "$PWD" --prompt "<kickoff>"` (no new git worktree and no issue tracking) → frame the topic, done predicate, evidence, and scope → light first pass → plan fewer groups → dispatch `junior-researcher` briefs in parallel with the `mf-mode-junior-researcher` profile → sift once and run at most one follow-up round for obvious gaps → synthesize evidence only with citations and measured, inferred, or guess labels → write a scannable i-have-adhd report under gitignored `scratchpad/<workspace>/` with answer and next action first, lists capped at five, compact Mermaid/tables, linked detail, and every report-contract section → reply with a short summary and the report path.
+Launch the `senior-researcher` with `mf mode workspace spawn --name <name> --cwd "$PWD" --prompt "<kickoff>"` (no new git worktree and no issue tracking) → frame the topic, done predicate, evidence, and scope and write non-blocking `plan.md` → light first pass → plan 3 to 5 groups, one junior per group, no subgroup tree → dispatch `junior-researcher` briefs in parallel with the `mf-mode-junior-researcher` profile using the `mf-mode-research` evidence schema, budget, and prompt-injection rule → sift once with the conflict protocol and run at most one follow-up round for material conflicts and obvious gaps → synthesize evidence only with citations and measured, inferred, or guess labels → write a scannable i-have-adhd report from the `mf-mode-research` template under gitignored `scratchpad/<workspace>/` with answer and next action first, `What to spot-check`, lists capped at five, compact Mermaid/tables, linked detail, and every report-contract section → run `mf mode research check --workspace <workspace> --mode light --dir "$PWD"` before replying → reply with a short summary and the report path.
 
 Excludes the Experimentalist. No code changes.
 
-Uses: skill `mf-mode`.
+Uses: skill `mf-mode`, skill `mf-mode-research`.
 
-Reply must contain: a short i-have-adhd summary with confidence and caveats, plus the report path or link.
+Reply must contain: a short i-have-adhd summary with confidence and caveats, the validator result, and the report path or link.
 
 ### deep-research
 
 **A long-running, thorough research question.** _You own the answer. Launch the senior researcher in the current worktree, loop on contradictions and gaps, and save an evidence-only report._
 
-Launch the `senior-researcher` with `mf mode workspace spawn --name <name> --cwd "$PWD" --prompt "<kickoff>"` (no new git worktree and no issue tracking) → frame the topic, done predicate, evidence, and scope → light first pass → plan multiple groups and subgroups → dispatch `junior-researcher` briefs in parallel with the `mf-mode-junior-researcher` profile → compare reports and run iterative fresh-junior loops for contradictions and gaps → optionally dispatch the `experimentalist` with the `mf-mode-experimentalist` profile for a precise question, hypothesis, method, and success threshold, working only inside isolated gitignored `scratchpad/<workspace>/` and returning exact commands, versions, raw measurements, artifact paths, and limitations → synthesize evidence only with citations and measured, inferred, or guess labels → write a scannable i-have-adhd report under gitignored `scratchpad/<workspace>/` with answer and next action first, lists capped at five, compact Mermaid/tables, linked detail, and every report-contract section → reply with a short summary and the report path.
+Launch the `senior-researcher` with `mf mode workspace spawn --name <name> --cwd "$PWD" --prompt "<kickoff>"` (no new git worktree and no issue tracking) → frame the topic, done predicate, evidence, and scope and write non-blocking `plan.md` → light first pass → plan multiple groups and subgroups and iterative rounds with named conflict or gap triggers and hard caps → dispatch `junior-researcher` briefs in parallel with the `mf-mode-junior-researcher` profile using the `mf-mode-research` evidence schema, budget, and prompt-injection rule → maintain `sources.tsv`, `claims.tsv`, `conflicts.tsv`, and `queries.tsv` and run iterative fresh-junior loops for material conflicts and gaps plus the deep adversarial pass, logging triggers, outcomes, and stop reason → optionally dispatch the `experimentalist` with the `mf-mode-experimentalist` profile for conflicting empirical or metric claims, given a precise question, hypothesis, method, success threshold, and conflict ID, working only inside `scratchpad/<workspace>/experiments/<slug>/` and returning exact commands, versions, raw measurements, threshold result, artifact paths, and limitations → synthesize evidence only with citations and measured, inferred, or guess labels → write a scannable i-have-adhd report from the `mf-mode-research` template under gitignored `scratchpad/<workspace>/` with answer and next action first, `What to spot-check`, lists capped at five, compact Mermaid/tables, linked detail, and every report-contract section → run `mf mode research check --workspace <workspace> --mode deep --dir "$PWD"` and the fresh read-only verifier before replying → reply with a short summary and the report path.
 
 No code changes. Keep conflicts visible.
 
-Uses: skill `mf-mode`.
+Uses: skill `mf-mode`, skill `mf-mode-research`.
 
-Reply must contain: a short i-have-adhd summary with confidence and caveats, plus the report path or link.
+Reply must contain: a short i-have-adhd summary with confidence and caveats, validator and verifier results, and the report path or link.
 
 ### prototype
 
