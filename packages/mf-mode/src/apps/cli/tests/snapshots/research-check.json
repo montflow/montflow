@@ -1,0 +1,81 @@
+{
+  "agent": {
+    "args": [
+      "research",
+      "check",
+      "--workspace",
+      "demo",
+      "--mode",
+      "light",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/research-check"
+    ],
+    "exitCode": 0,
+    "stdout": "level=ok mode=light workspace=demo rule=\"\" path=scratchpad/demo/report.md message=\"research report clean: 25/120 lines, 1 file checked\" fix=\"\" lines=25 limit=120\n",
+    "stderr": ""
+  },
+  "verbose": {
+    "args": [
+      "research",
+      "check",
+      "--workspace",
+      "demo",
+      "--mode",
+      "light",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/research-check",
+      "--verbose"
+    ],
+    "exitCode": 0,
+    "stdout": "level=ok mode=light workspace=demo rule=\"\" path=scratchpad/demo/report.md message=\"research report clean: 25/120 lines, 1 file checked\" fix=\"\" lines=25 limit=120\n",
+    "stderr": ""
+  },
+  "json": {
+    "args": [
+      "research",
+      "check",
+      "--workspace",
+      "demo",
+      "--mode",
+      "light",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/research-check",
+      "--json"
+    ],
+    "exitCode": 0,
+    "stdout": "[{\"level\":\"ok\",\"mode\":\"light\",\"workspace\":\"demo\",\"rule\":\"\",\"path\":\"scratchpad/demo/report.md\",\"message\":\"research report clean: 25/120 lines, 1 file checked\",\"fix\":\"\",\"lines\":25,\"limit\":120}]\n",
+    "stderr": ""
+  },
+  "human": {
+    "args": [
+      "research",
+      "check",
+      "--workspace",
+      "demo",
+      "--mode",
+      "light",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/research-check",
+      "--human"
+    ],
+    "exitCode": 0,
+    "stdout": "LEVEL  MODE   WORKSPACE  RULE  PATH            MESSAGE         FIX  LINES  LIMIT\n-----  -----  ---------  ----  --------------  --------------  ---  -----  -----\nok     light  demo             scratchpad/de…  research repo…       25     120\n1 row\n",
+    "stderr": ""
+  },
+  "count": {
+    "args": [
+      "research",
+      "check",
+      "--workspace",
+      "demo",
+      "--mode",
+      "light",
+      "--dir",
+      "node_modules/.cache/mf-mode-conformance/research-check",
+      "--count"
+    ],
+    "exitCode": 0,
+    "stdout": "1\n",
+    "stderr": ""
+  }
+}

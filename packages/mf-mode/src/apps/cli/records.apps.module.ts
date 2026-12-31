@@ -1,6 +1,7 @@
 import { defineOutput, type Row } from '@montflow/cli';
 import * as Roles from '../../modules/roles/index.js';
 import type * as Pr from '../../modules/pr/index.js';
+import type * as Research from '../../modules/research/index.js';
 import type * as Workspace from '../../modules/workspace/index.js';
 import type * as Engines from './engines.apps.module.js';
 import type * as ReportEngines from './report-engines.apps.module.js';
@@ -258,6 +259,83 @@ export const prCheckRows = (report: Pr.Report): ReadonlyArray<Row<typeof PR_CHEC
     message: finding.message,
     fix: finding.fix,
   }));
+
+// ---------------------------------------------------------------------------
+// research check
+// ---------------------------------------------------------------------------
+
+export const RESEARCH_CHECK_OUTPUT = defineOutput({
+  level: {
+    type: 'string',
+    description: 'ok when the report is clean, or error for a finding.',
+  },
+  mode: {
+    type: 'string',
+    description: 'Research mode: light or deep.',
+  },
+  workspace: {
+    type: 'string',
+    description: 'Workspace name: scratchpad/<workspace>/ holds the report and ledgers.',
+  },
+  rule: {
+    type: 'string',
+    description: 'The rule the finding breaks; empty when clean.',
+  },
+  path: {
+    type: 'string',
+    description: 'The report path, or file:line where the finding is.',
+  },
+  message: {
+    type: 'string',
+    description: 'What is wrong, or what was checked.',
+  },
+  fix: {
+    type: 'string',
+    description: 'How to repair it; empty when clean.',
+  },
+  lines: {
+    type: 'number',
+    description: 'Non-blank lines in the report.',
+  },
+  limit: {
+    type: 'number',
+    description: 'Line cap for the mode.',
+  },
+});
+
+export const researchCheckRows = (
+  result: Research.CheckResult,
+  options: { readonly mode: Research.Mode; readonly workspace: string },
+): ReadonlyArray<Row<typeof RESEARCH_CHECK_OUTPUT>> => {
+  const shared = {
+    mode: options.mode,
+    workspace: options.workspace,
+    lines: result.lines,
+    limit: result.limit,
+  };
+
+  if (result.findings.length === 0) {
+    return [
+      {
+        ...shared,
+        level: 'ok',
+        rule: '',
+        path: result.reportPath,
+        message: `research report clean: ${result.lines}/${result.limit} lines, ${result.checked.length} ${result.checked.length === 1 ? 'file' : 'files'} checked`,
+        fix: '',
+      },
+    ];
+  }
+
+  return result.findings.map((finding) => ({
+    ...shared,
+    level: 'error',
+    rule: finding.rule,
+    path: finding.path,
+    message: finding.message,
+    fix: finding.fix,
+  }));
+};
 
 // ---------------------------------------------------------------------------
 // workspace / issue resolve

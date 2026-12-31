@@ -11,3 +11,5 @@ export * as Pr from './pr/index.js';
 export * as Commit from './commit/index.js';
 
 export * as Workspace from './workspace/index.js';
+
+export * as Research from './research/index.js';

@@ -16,12 +16,13 @@ import {
   type Row,
 } from '@montflow/cli';
 import { optionalBoolean, optionalString } from '@montflow/version/cli';
-import { Pr, type Workspace } from '../../modules/index.js';
+import { Pr, Research, type Workspace } from '../../modules/index.js';
 import { Roles } from '../../modules/index.js';
 import * as Engines from './engines.apps.module.js';
 import * as PrEngines from './pr-engines.apps.module.js';
 import * as Records from './records.apps.module.js';
 import * as ReportEngines from './report-engines.apps.module.js';
+import * as ResearchEngines from './research-engines.apps.module.js';
 import * as WorkspaceEngines from './workspace-engines.apps.module.js';
 import { byName, namesOnly, nameFlag, namesOnlyFlag } from './query.apps.module.js';
 
@@ -473,6 +474,62 @@ export const makeCommand = () => {
     Command.withSubcommands([prTemplateCommand, prCheckCommand]),
   );
 
+  const WORKSPACE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+  const researchCheckCommand = defineCommand(
+    'check',
+    {
+      description:
+        'Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, cited sources, claim labels and sources, conflict statuses, and local links.',
+      output: Records.RESEARCH_CHECK_OUTPUT,
+      config: {
+        workspace: Flag.String('workspace').pipe(
+          Flag.withDescription(
+            'Workspace name: reads scratchpad/<workspace>/report.md and its ledgers.',
+          ),
+        ),
+        mode: Flag.String('mode').pipe(
+          Flag.withDescription('Research mode: light (120-line cap) or deep (250-line cap).'),
+        ),
+        dir: dirFlag,
+      },
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const { workspace, mode } = input;
+
+        if (!WORKSPACE_NAME.test(workspace) || workspace.split('/').includes('..')) {
+          return yield* Effect.fail(usage(`invalid workspace: ${workspace}`, '--workspace <name>'));
+        }
+
+        if (!Research.isMode(mode)) {
+          return yield* Effect.fail(usage(`invalid mode: ${mode}`, '--mode light|deep'));
+        }
+
+        const root = rootOf(input.dir);
+        const again = `mf mode research check --workspace ${workspace} --mode ${mode} --dir ${root}`;
+
+        const result = yield* ResearchEngines.check(root, workspace, mode).pipe(
+          Effect.mapError(failWith(again)),
+        );
+
+        yield* respond(
+          Records.RESEARCH_CHECK_OUTPUT,
+          Records.researchCheckRows(result, { mode, workspace }),
+          input.output,
+        );
+
+        yield* failIfErrors(result.errors, 'the research report', again);
+      }),
+  );
+
+  const researchCommand = Command.make('research').pipe(
+    Command.withDescription(
+      'The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, cited sources, claim labels and sources, conflict statuses, and local links.',
+    ),
+    Command.withSubcommands([researchCheckCommand]),
+  );
+
   const WORKSPACE_FIX = 'mf mode workspace verify';
   const ISSUE_FIX = 'mf mode issue resolve';
 
@@ -813,7 +870,7 @@ export const makeCommand = () => {
 
   return Command.make('mode').pipe(
     Command.withDescription(
-      'mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run reports, and the PR body standard.',
+      'mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run reports, the PR body standard, and the research report contract.',
     ),
     Command.withSubcommands([
       doctorCommand,
@@ -822,6 +879,7 @@ export const makeCommand = () => {
       verifyAllCommand,
       reportCommand,
       prCommand,
+      researchCommand,
       workspaceCommand,
       issueCommand,
     ]),

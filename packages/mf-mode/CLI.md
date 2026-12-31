@@ -2,7 +2,7 @@
 
 # `mf mode`
 
-mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run reports, and the PR body standard.
+mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run reports, the PR body standard, and the research report contract.
 
 ### Commands
 
@@ -14,6 +14,7 @@ mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run
 | `verify`    | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.                                                                                                                         |
 | `report`    | Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0.                        |
 | `pr`        | The PR body standard: `template` prints the skeleton, `check` holds a body to it.                                                                                                                                                                                  |
+| `research`  | The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, cited sources, claim labels and sources, conflict statuses, and local links.    |
 | `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.                                             |
 | `issue`     | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.                                                                                          |
 
@@ -376,6 +377,47 @@ Hold a PR body to the standard before publishing: one record per error (non-zero
 | `section`  | string | no           | The section it is about; empty for title or body. |
 | `message`  | string | no           | What is wrong.                                    |
 | `fix`      | string | no           | One imperative sentence to act on.                |
+
+## `mf mode research`
+
+The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, cited sources, claim labels and sources, conflict statuses, and local links.
+
+### Commands
+
+| Command | Description                                                                                                                                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check` | Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, cited sources, claim labels and sources, conflict statuses, and local links. |
+
+## `mf mode research check`
+
+Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, cited sources, claim labels and sources, conflict statuses, and local links.
+
+### Flags
+
+| Flag          | Type    | Required | Description                                                             |
+| ------------- | ------- | -------- | ----------------------------------------------------------------------- |
+| `--workspace` | string  | yes      | Workspace name: reads scratchpad/<workspace>/report.md and its ledgers. |
+| `--mode`      | string  | yes      | Research mode: light (120-line cap) or deep (250-line cap).             |
+| `--dir`       | string  | no       | Workspace root. Defaults to the working directory.                      |
+| `--human`     | boolean | no       | Render aligned tables, glyphs, and a summary line.                      |
+| `--verbose`   | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.          |
+| `--json`      | boolean | no       | Print the same fields as one JSON array.                                |
+| `--fields`    | string  | no       | Comma-separated output fields to print, in the order given.             |
+| `--count`     | boolean | no       | Print only the number of records.                                       |
+
+### Output fields
+
+| Field       | Type   | Verbose only | Description                                                           |
+| ----------- | ------ | ------------ | --------------------------------------------------------------------- |
+| `level`     | string | no           | ok when the report is clean, or error for a finding.                  |
+| `mode`      | string | no           | Research mode: light or deep.                                         |
+| `workspace` | string | no           | Workspace name: scratchpad/<workspace>/ holds the report and ledgers. |
+| `rule`      | string | no           | The rule the finding breaks; empty when clean.                        |
+| `path`      | string | no           | The report path, or file:line where the finding is.                   |
+| `message`   | string | no           | What is wrong, or what was checked.                                   |
+| `fix`       | string | no           | How to repair it; empty when clean.                                   |
+| `lines`     | number | no           | Non-blank lines in the report.                                        |
+| `limit`     | number | no           | Line cap for the mode.                                                |
 
 ## `mf mode workspace`
 
