@@ -232,9 +232,27 @@
     },
     {
       "kind": "profile",
+      "name": "mf-mode-experimentalist",
+      "source": "profiles/mf-mode-experimentalist",
+      "target": ".agents/@montflow/profiles/mf-mode-experimentalist"
+    },
+    {
+      "kind": "profile",
       "name": "mf-mode-generic-worker",
       "source": "profiles/mf-mode-generic-worker",
       "target": ".agents/@montflow/profiles/mf-mode-generic-worker"
+    },
+    {
+      "kind": "profile",
+      "name": "mf-mode-junior-researcher",
+      "source": "profiles/mf-mode-junior-researcher",
+      "target": ".agents/@montflow/profiles/mf-mode-junior-researcher"
+    },
+    {
+      "kind": "profile",
+      "name": "mf-mode-senior-researcher",
+      "source": "profiles/mf-mode-senior-researcher",
+      "target": ".agents/@montflow/profiles/mf-mode-senior-researcher"
     },
     {
       "kind": "playbook",

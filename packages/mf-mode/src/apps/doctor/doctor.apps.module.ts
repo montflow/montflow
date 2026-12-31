@@ -13,9 +13,8 @@ import manifestJson from '../../../artifacts.json' with { type: 'json' };
 
 /**
  * `mf mode doctor`: install or check what mf-mode ships into a workspace: the
- * `mf-mode` and `mf-mode-*` skills (`.agents/skills/`), the
- * `mf-mode-generic-worker` and `mf-mode-comment-sicko` profiles
- * (`.agents/@montflow/profiles/`), the principles
+ * `mf-mode` and `mf-mode-*` skills (`.agents/skills/`), the `mf-mode-*`
+ * profiles (`.agents/@montflow/profiles/`), the principles
  * (`.agents/@montflow/principles/`), and the playbooks
  * (`.agents/@montflow/playbooks/`).
  *
