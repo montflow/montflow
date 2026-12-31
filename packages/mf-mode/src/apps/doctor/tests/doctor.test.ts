@@ -23,12 +23,18 @@ const cleanup = Effect.fnUntraced(function* (root: string) {
 });
 
 Vitest.describe('mode doctor', () => {
-  Vitest.it('ships the mf-mode skills and both profiles', () => {
+  Vitest.it('ships the mf-mode skills and profiles', () => {
     Vitest.expect(SKILL_NAMES).toContain('mf-mode');
     Vitest.expect(
       SKILL_NAMES.every((name) => name === 'mf-mode' || name.startsWith('mf-mode-')),
     ).toBe(true);
-    Vitest.expect([...PROFILE_NAMES]).toEqual(['mf-mode-comment-sicko', 'mf-mode-generic-worker']);
+    Vitest.expect([...PROFILE_NAMES]).toEqual([
+      'mf-mode-comment-sicko',
+      'mf-mode-experimentalist',
+      'mf-mode-generic-worker',
+      'mf-mode-junior-researcher',
+      'mf-mode-senior-researcher',
+    ]);
   });
 
   Vitest.it.effect('check mode on a fresh root reports unhealthy and writes nothing', () =>
@@ -71,6 +77,17 @@ Vitest.describe('mode doctor', () => {
             path.join(root, '.agents/@montflow/profiles/mf-mode-generic-worker/PROFILE.md'),
           ),
         ).toBe(true);
+
+        for (const profile of [
+          'mf-mode-comment-sicko',
+          'mf-mode-experimentalist',
+          'mf-mode-junior-researcher',
+          'mf-mode-senior-researcher',
+        ]) {
+          Vitest.expect(
+            yield* fs.exists(path.join(root, `.agents/@montflow/profiles/${profile}/PROFILE.md`)),
+          ).toBe(true);
+        }
       }).pipe(Effect.provide(NodeServices.layer)),
     );
 

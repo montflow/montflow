@@ -899,6 +899,8 @@ interface SpawnCase {
   readonly installed?: ReadonlyArray<string>;
   /** The `orchestrator` role's seat spec, when set. */
   readonly orchestrator?: string;
+  /** The `senior-researcher` role's seat spec, when set. */
+  readonly seniorResearcher?: string;
   /** Repo `mode.workspace.worktree.shell` wrapper, when set. */
   readonly shell?: readonly [string, ...ReadonlyArray<string>];
   readonly spawn?: Partial<WorkspaceEngines.WorkspaceSpawnOptions>;
@@ -939,6 +941,10 @@ const spawnDry = Effect.fnUntraced(function* (spec: SpawnCase) {
   return yield* Effect.gen(function* () {
     if (spec.orchestrator !== undefined) {
       yield* Engines.set(root, 'orchestrator', [spec.orchestrator]);
+    }
+
+    if (spec.seniorResearcher !== undefined) {
+      yield* Engines.set(root, 'senior-researcher', [spec.seniorResearcher]);
     }
 
     return yield* Effect.exit(
@@ -1014,6 +1020,50 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  Vitest.it.effect('a set senior-researcher role takes precedence over the orchestrator role', () =>
+    Effect.gen(function* () {
+      const exit = yield* spawnDry({
+        preset: 'herdr-app',
+        env: { CLAUDECODE: '1' },
+        installed: ['codex'],
+        orchestrator: 'claude-code:opus:high',
+        seniorResearcher: 'codex:gpt-5.5:high',
+      });
+
+      Vitest.expect(commandOf(exit)).toContain('env MF_MODE_HARNESS=codex codex --model gpt-5.5');
+      Vitest.expect(Exit.isSuccess(exit) && exit.value.harness).toBe('codex');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect('an opencode role passes its model and variant to the spawned TUI', () =>
+    Effect.gen(function* () {
+      const exit = yield* spawnDry({
+        preset: 'herdr-app',
+        env: { CLAUDECODE: '1' },
+        installed: ['opencode'],
+        orchestrator: 'opencode:opencode-go/deepseek-v4.1-flash:max',
+      });
+
+      Vitest.expect(commandOf(exit)).toContain(
+        'env MF_MODE_HARNESS=opencode opencode mini --model "opencode-go/deepseek-v4.1-flash#max" --prompt "hello there"',
+      );
+      Vitest.expect(Exit.isSuccess(exit) && exit.value.harness).toBe('opencode');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect('falls back to the orchestrator role when senior-researcher is unset', () =>
+    Effect.gen(function* () {
+      const exit = yield* spawnDry({
+        preset: 'herdr-app',
+        env: { CLAUDECODE: '1' },
+        installed: ['codex'],
+        orchestrator: 'codex:gpt-5.5:high',
+      });
+
+      Vitest.expect(commandOf(exit)).toContain('env MF_MODE_HARNESS=codex codex --model gpt-5.5');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   Vitest.it.effect('refuses an orchestrator role whose only harness is not installed', () =>
     Effect.gen(function* () {
       const exit = yield* spawnDry({
@@ -1025,6 +1075,70 @@ Vitest.describe('workspace spawn launches the orchestrator harness', () => {
       Vitest.expect(failure(exit)).toContain('pi:openai/gpt-5.5 (pi not installed)');
       Vitest.expect(failure(exit)).toContain('mf mode roles set orchestrator');
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect('refuses a senior-researcher role whose only harness is not installed', () =>
+    Effect.gen(function* () {
+      const exit = yield* spawnDry({
+        preset: 'herdr-app',
+        env: { CLAUDECODE: '1' },
+        seniorResearcher: 'pi:openai/gpt-5.5',
+      });
+
+      Vitest.expect(failure(exit)).toContain('pi:openai/gpt-5.5 (pi not installed)');
+      Vitest.expect(failure(exit)).toContain('mf mode roles set senior-researcher');
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  Vitest.it.effect(
+    '--cwd launches in the existing directory without creating a worktree, bootstrapping, or snatching',
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const root = yield* freshDir();
+        const home = yield* freshDir('mf-mode-home-');
+        yield* writeJson(path.join(home, '.config/montflow/workspace.json'), {
+          version: 1,
+          extends: 'herdr-tui',
+        });
+        yield* writeRepo(path.join(root, CONFIG_FILE), {
+          worktree: { bootstrap: [['bun', 'install']] },
+        });
+        const calls: Array<{ readonly binary: string; readonly args: ReadonlyArray<string> }> = [];
+
+        const testLayer = layer({
+          env: { HOME: home, CLAUDECODE: '1' },
+          installed: ['herdr'],
+          exec: (binary, args) => {
+            calls.push({ binary, args });
+
+            if (args[0] === 'workspace' && args[1] === 'create') {
+              return {
+                code: 0,
+                stdout: toJson({ workspace_id: 'ws-9', pane_id: 'pane-3' }),
+                stderr: '',
+              };
+            }
+
+            return { code: 0, stdout: 'started\n', stderr: '' };
+          },
+        });
+
+        const spawned = yield* WorkspaceEngines.workspaceSpawn(root, {
+          cwd: '/wt/probe',
+          name: '63/probe',
+          args: [],
+          prompt: 'hello there',
+          focus: false,
+          dryRun: false,
+        }).pipe(Effect.provide(testLayer));
+
+        Vitest.expect(spawned.cwd).toBe('/wt/probe');
+        Vitest.expect(spawned.worktreeCreated).toBe(false);
+        Vitest.expect(calls.every((call) => call.binary === 'herdr')).toBe(true);
+        Vitest.expect(calls.some((call) => call.binary === 'git')).toBe(false);
+        Vitest.expect(calls.some((call) => call.binary === 'bun')).toBe(false);
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   Vitest.it.effect('asks for --harness when the harness cannot be detected', () =>

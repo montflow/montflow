@@ -280,6 +280,68 @@ Vitest.describe('mf mode conformance', () => {
     ),
   );
 
+  Vitest.it.effect('research check conforms', () =>
+    withRoot('research-check', (root) =>
+      Effect.gen(function* () {
+        yield* writeFile(
+          `${root}/scratchpad/demo/report.md`,
+          [
+            '# Demo research report',
+            '',
+            '## Answer and executive summary',
+            'The answer is supported by the primary source [S1].',
+            '',
+            '## Method and scope',
+            'Searched primary documents only.',
+            '',
+            '## Findings by topic',
+            'One measured finding.',
+            '',
+            '## Diagrams and tables',
+            '```mermaid',
+            'flowchart LR',
+            '  A[Question] --> B[Answer]',
+            '```',
+            '',
+            '## What to spot-check',
+            'Check the cited passage.',
+            '',
+            '## Assumptions and confidence',
+            'Confidence is high.',
+            '',
+            '## Conflicts and evidence quality',
+            'No conflicts.',
+            '',
+            '## Open questions and gaps',
+            'No open questions or gaps.',
+            '',
+            '## Sources',
+            '| ID | Source |',
+            '| --- | --- |',
+            '| S1 | Primary source |',
+            '',
+            '## Experiment artifacts and paths',
+            'No experiments.',
+            '',
+            '## Glossary',
+            'Term: definition.',
+            '',
+          ].join('\n'),
+        );
+        yield* conforms('research-check', [
+          'research',
+          'check',
+          '--workspace',
+          'demo',
+          '--mode',
+          'light',
+          '--dir',
+          root,
+        ]);
+      }),
+    ),
+  );
+
   Vitest.it.effect('workspace conforms', () =>
     withRoot('workspace', (root) =>
       Effect.gen(function* () {

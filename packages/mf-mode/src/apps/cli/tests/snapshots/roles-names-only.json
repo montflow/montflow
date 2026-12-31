@@ -8,7 +8,7 @@
       "node_modules/.cache/mf-mode-conformance/roles-names-only"
     ],
     "exitCode": 0,
-    "stdout": "role=feature\nrole=bug-fix\nrole=perf-issue\nrole=hillclimb\nrole=judgment\nrole=swarm-workers\nrole=orchestrator\nrole=arena-runners\nrole=arena-judges\nrole=interrogate-reviewers\n",
+    "stdout": "role=feature\nrole=bug-fix\nrole=perf-issue\nrole=hillclimb\nrole=judgment\nrole=swarm-workers\nrole=orchestrator\nrole=senior-researcher\nrole=junior-researcher\nrole=experimentalist\nrole=arena-runners\nrole=arena-judges\nrole=interrogate-reviewers\n",
     "stderr": ""
   },
   "verbose": {
@@ -21,7 +21,7 @@
       "--verbose"
     ],
     "exitCode": 0,
-    "stdout": "role=feature\nrole=bug-fix\nrole=perf-issue\nrole=hillclimb\nrole=judgment\nrole=swarm-workers\nrole=orchestrator\nrole=arena-runners\nrole=arena-judges\nrole=interrogate-reviewers\n",
+    "stdout": "role=feature\nrole=bug-fix\nrole=perf-issue\nrole=hillclimb\nrole=judgment\nrole=swarm-workers\nrole=orchestrator\nrole=senior-researcher\nrole=junior-researcher\nrole=experimentalist\nrole=arena-runners\nrole=arena-judges\nrole=interrogate-reviewers\n",
     "stderr": ""
   },
   "json": {
@@ -34,7 +34,7 @@
       "--json"
     ],
     "exitCode": 0,
-    "stdout": "[{\"role\":\"feature\"},{\"role\":\"bug-fix\"},{\"role\":\"perf-issue\"},{\"role\":\"hillclimb\"},{\"role\":\"judgment\"},{\"role\":\"swarm-workers\"},{\"role\":\"orchestrator\"},{\"role\":\"arena-runners\"},{\"role\":\"arena-judges\"},{\"role\":\"interrogate-reviewers\"}]\n",
+    "stdout": "[{\"role\":\"feature\"},{\"role\":\"bug-fix\"},{\"role\":\"perf-issue\"},{\"role\":\"hillclimb\"},{\"role\":\"judgment\"},{\"role\":\"swarm-workers\"},{\"role\":\"orchestrator\"},{\"role\":\"senior-researcher\"},{\"role\":\"junior-researcher\"},{\"role\":\"experimentalist\"},{\"role\":\"arena-runners\"},{\"role\":\"arena-judges\"},{\"role\":\"interrogate-reviewers\"}]\n",
     "stderr": ""
   },
   "human": {
@@ -47,7 +47,7 @@
       "--human"
     ],
     "exitCode": 0,
-    "stdout": "ROLE\n---------------------\nfeature\nbug-fix\nperf-issue\nhillclimb\njudgment\nswarm-workers\norchestrator\narena-runners\narena-judges\ninterrogate-reviewers\n10 rows\n",
+    "stdout": "ROLE\n---------------------\nfeature\nbug-fix\nperf-issue\nhillclimb\njudgment\nswarm-workers\norchestrator\nsenior-researcher\njunior-researcher\nexperimentalist\narena-runners\narena-judges\ninterrogate-reviewers\n13 rows\n",
     "stderr": ""
   },
   "count": {
@@ -60,7 +60,7 @@
       "--count"
     ],
     "exitCode": 0,
-    "stdout": "10\n",
+    "stdout": "13\n",
     "stderr": ""
   }
 }

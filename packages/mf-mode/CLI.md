@@ -2,20 +2,21 @@
 
 # `mf mode`
 
-mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run reports, and the PR body standard.
+mf mode: roles and dispatch, backend-agnostic workspace and issue providers, run reports, the PR body standard, and the research report contract.
 
 ### Commands
 
-| Command     | Description                                                                                                                                                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `doctor`    | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact, user artifacts last.                   |
-| `roles`     | Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.                                                                                                                               |
-| `dispatch`  | Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat. |
-| `verify`    | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.                                                                                                                         |
-| `report`    | Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0.                        |
-| `pr`        | The PR body standard: `template` prints the skeleton, `check` holds a body to it.                                                                                                                                                                                  |
-| `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.                                             |
-| `issue`     | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.                                                                                          |
+| Command     | Description                                                                                                                                                                                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doctor`    | Install or verify everything mf mode ships: skills (.agents/skills), profiles (.agents/@montflow/profiles), principles (.agents/@montflow/principles) and playbooks (.agents/@montflow/playbooks). One record per artifact, user artifacts last.                                                                 |
+| `roles`     | Which harness and model run each role, from mode.roles in the committed .agents/@montflow/config.json. Bare `roles` is `roles show`.                                                                                                                                                                             |
+| `dispatch`  | Run one dispatch seat headless on the harness it resolves to, as a profile (default mf-mode-generic-worker). Its report is printed on stdout, raw, and the command exits with the worker’s code. Only --dry-run prints a record. Refuses a native or dropped seat.                                               |
+| `verify`    | Verify everything mf mode owns: roles and workspace config. One record per finding, or one `ok` record per section. Non-zero on any error.                                                                                                                                                                       |
+| `report`    | Render an mf-mode-observe trace into <name>.report.html, plus a PNG of its summary and a PDF of the page when a Chromium-family browser is found. Prints one record naming the files. A missing browser skips the images and still exits 0.                                                                      |
+| `pr`        | The PR body standard: `template` prints the skeleton, `check` holds a body to it.                                                                                                                                                                                                                                |
+| `research`  | The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links. |
+| `workspace` | Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.                                                                                           |
+| `issue`     | Backend-agnostic issue tracking (`create`, `view`, `resolve`), backed by the personal workspace.json and the repo mode.workspace config. Bare `issue` is `issue resolve`.                                                                                                                                        |
 
 ## `mf mode doctor`
 
@@ -112,9 +113,9 @@ Set one role’s seats. Refuses a combination its harness rejects.
 
 ### Arguments
 
-| Argument | Type   | Required | Description                                                                                                                                    |
-| -------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
+| Argument | Type   | Required | Description                                                                                                                                                                                           |
+| -------- | ------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, senior-researcher, junior-researcher, experimentalist, arena-runners, arena-judges, interrogate-reviewers. |
 
 ### Flags
 
@@ -142,9 +143,9 @@ Remove one role, so it resolves to the mf mode defaults.
 
 ### Arguments
 
-| Argument | Type   | Required | Description                                                                                                                                    |
-| -------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
+| Argument | Type   | Required | Description                                                                                                                                                                                           |
+| -------- | ------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, senior-researcher, junior-researcher, experimentalist, arena-runners, arena-judges, interrogate-reviewers. |
 
 ### Flags
 
@@ -195,9 +196,9 @@ Resolve a role’s seats from this harness: each is `native` (spawn it here), `d
 
 ### Arguments
 
-| Argument | Type   | Required | Description                                                                                                                                    |
-| -------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
+| Argument | Type   | Required | Description                                                                                                                                                                                           |
+| -------- | ------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, senior-researcher, junior-researcher, experimentalist, arena-runners, arena-judges, interrogate-reviewers. |
 
 ### Flags
 
@@ -232,9 +233,9 @@ Run one dispatch seat headless on the harness it resolves to, as a profile (defa
 
 ### Arguments
 
-| Argument | Type   | Required | Description                                                                                                                                    |
-| -------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, arena-runners, arena-judges, interrogate-reviewers. |
+| Argument | Type   | Required | Description                                                                                                                                                                                           |
+| -------- | ------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`   | string | yes      | Role name: feature, bug-fix, perf-issue, hillclimb, judgment, swarm-workers, orchestrator, senior-researcher, junior-researcher, experimentalist, arena-runners, arena-judges, interrogate-reviewers. |
 
 ### Flags
 
@@ -377,20 +378,61 @@ Hold a PR body to the standard before publishing: one record per error (non-zero
 | `message`  | string | no           | What is wrong.                                    |
 | `fix`      | string | no           | One imperative sentence to act on.                |
 
+## `mf mode research`
+
+The research report contract: check a report and its ledgers under scratchpad/<workspace>/ against the required headings and What to spot-check, line caps per mode, placeholders, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links.
+
+### Commands
+
+| Command | Description                                                                                                                                                                                                                                                                                              |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check` | Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links. |
+
+## `mf mode research check`
+
+Check a research report and its ledgers under scratchpad/<workspace>/: the contract headings including What to spot-check, the line cap for the mode, placeholder markers, at least one Mermaid diagram and Markdown table, cited sources, claim labels and sources, conflict statuses, and local links.
+
+### Flags
+
+| Flag          | Type    | Required | Description                                                             |
+| ------------- | ------- | -------- | ----------------------------------------------------------------------- |
+| `--workspace` | string  | yes      | Workspace name: reads scratchpad/<workspace>/report.md and its ledgers. |
+| `--mode`      | string  | yes      | Research mode: light (120-line cap) or deep (250-line cap).             |
+| `--dir`       | string  | no       | Workspace root. Defaults to the working directory.                      |
+| `--human`     | boolean | no       | Render aligned tables, glyphs, and a summary line.                      |
+| `--verbose`   | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.          |
+| `--json`      | boolean | no       | Print the same fields as one JSON array.                                |
+| `--fields`    | string  | no       | Comma-separated output fields to print, in the order given.             |
+| `--count`     | boolean | no       | Print only the number of records.                                       |
+
+### Output fields
+
+| Field       | Type   | Verbose only | Description                                                           |
+| ----------- | ------ | ------------ | --------------------------------------------------------------------- |
+| `level`     | string | no           | ok when the report is clean, or error for a finding.                  |
+| `mode`      | string | no           | Research mode: light or deep.                                         |
+| `workspace` | string | no           | Workspace name: scratchpad/<workspace>/ holds the report and ledgers. |
+| `rule`      | string | no           | The rule the finding breaks; empty when clean.                        |
+| `path`      | string | no           | The report path, or file:line where the finding is.                   |
+| `message`   | string | no           | What is wrong, or what was checked.                                   |
+| `fix`       | string | no           | How to repair it; empty when clean.                                   |
+| `lines`     | number | no           | Non-blank lines in the report.                                        |
+| `limit`     | number | no           | Line cap for the mode.                                                |
+
 ## `mf mode workspace`
 
 Backend-agnostic workspace management (`open`, `spawn`, `close`, `bootstrap`, `resolve`, `verify`), backed by the personal workspace.json and the repo mode.workspace config. Bare `workspace` is `workspace resolve`.
 
 ### Commands
 
-| Command     | Description                                                                                                                                                                                                                                                |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open`      | Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.                                                                       |
-| `spawn`     | Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.                                                                       |
-| `close`     | Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).                                                                                                                                                          |
-| `bootstrap` | Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree: one record per step; no steps prints nothing.                                                                                                       |
-| `resolve`   | Show the active workspace provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.                                                                                                                          |
-| `verify`    | Verify the merged workspace config (personal workspace.json + repo mode.workspace in .agents/@montflow/config.json): schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured. |
+| Command     | Description                                                                                                                                                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`      | Create/surface a dedicated workspace for a worktree using the configured workspace provider (`workspace.open`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.                                                                                                                       |
+| `spawn`     | Launch an interactive agent via the configured workspace provider (`agent.spawn`): `senior-researcher` when set, else `orchestrator`, else the harness you run in. Pass `--cwd` to launch in an existing directory such as the current worktree; auto-creates `<repo>/<type>/<issue>-<slug>` when omitted. |
+| `close`     | Close a surfaced workspace or terminal via the configured workspace provider (`workspace.close`).                                                                                                                                                                                                          |
+| `bootstrap` | Run configured `worktree.bootstrap` commands (wrapped in `worktree.shell` when set) inside a worktree: one record per step; no steps prints nothing.                                                                                                                                                       |
+| `resolve`   | Show the active workspace provider, label, source scope, and slot readiness: one record per slot. Halts loudly when unconfigured.                                                                                                                                                                          |
+| `verify`    | Verify the merged workspace config (personal workspace.json + repo mode.workspace in .agents/@montflow/config.json): schema, extends chains, presets, and binary/script availability. One record per finding, or one `ok` record. Halts when unconfigured.                                                 |
 
 ### Flags
 
@@ -466,30 +508,30 @@ Create/surface a dedicated workspace for a worktree using the configured workspa
 
 ## `mf mode workspace spawn`
 
-Launch an interactive agent in a new dedicated workspace via the configured workspace provider (`agent.spawn`). Auto-creates `<repo>/<type>/<issue>-<slug>` when `--cwd` is omitted.
+Launch an interactive agent via the configured workspace provider (`agent.spawn`): `senior-researcher` when set, else `orchestrator`, else the harness you run in. Pass `--cwd` to launch in an existing directory such as the current worktree; auto-creates `<repo>/<type>/<issue>-<slug>` when omitted.
 
 ### Flags
 
-| Flag             | Type    | Required | Description                                                                                                          |
-| ---------------- | ------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
-| `--name`         | string  | yes      | Workspace/space name: kebab-case slug (my-worktree) or issue-prefixed (52/my-worktree).                              |
-| `--type`         | string  | no       | Worktree type prefix (feat, fix, hotfix, refactor, chore, docs, test, perf). Defaults to feat when --cwd is omitted. |
-| `--base`         | string  | no       | Base git ref when auto-creating the canonical worktree. Defaults to origin/main.                                     |
-| `--cwd`          | string  | no       | Explicit directory path. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically.                      |
-| `--harness`      | string  | no       | The harness you run in, when it cannot be detected (claude-code, codex, opencode, pi, antigravity).                  |
-| `--command`      | string  | no       | Raw command to launch instead of the orchestrator harness (escape hatch).                                            |
-| `--arg`          | string  | yes      | Argument forwarded to --command. Repeatable; needs --command.                                                        |
-| `--prompt`       | string  | no       | Optional initial prompt passed to the launched agent.                                                                |
-| `--focus`        | boolean | no       | Focus the spawned terminal/workspace.                                                                                |
-| `--space`        | string  | no       | Optional existing space id to join (default: create a new space).                                                    |
-| `--no-bootstrap` | boolean | no       | Skip configured worktree.bootstrap steps after creating a new worktree.                                              |
-| `--dry-run`      | boolean | no       | Print the resolved provider command without running it.                                                              |
-| `--dir`          | string  | no       | Workspace root. Defaults to the working directory.                                                                   |
-| `--human`        | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                   |
-| `--verbose`      | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                       |
-| `--json`         | boolean | no       | Print the same fields as one JSON array.                                                                             |
-| `--fields`       | string  | no       | Comma-separated output fields to print, in the order given.                                                          |
-| `--count`        | boolean | no       | Print only the number of records.                                                                                    |
+| Flag             | Type    | Required | Description                                                                                                                                                                                                                    |
+| ---------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--name`         | string  | yes      | Workspace/space name: kebab-case slug (my-worktree) or issue-prefixed (52/my-worktree).                                                                                                                                        |
+| `--type`         | string  | no       | Worktree type prefix (feat, fix, hotfix, refactor, chore, docs, test, perf). Defaults to feat when --cwd is omitted.                                                                                                           |
+| `--base`         | string  | no       | Base git ref when auto-creating the canonical worktree. Defaults to origin/main.                                                                                                                                               |
+| `--cwd`          | string  | no       | Explicit directory path: launch in this existing directory (for example the current worktree) without creating a new git worktree or running bootstrap. When omitted, creates/uses <repo>/<type>/<issue>-<slug> automatically. |
+| `--harness`      | string  | no       | The harness you run in, when it cannot be detected (claude-code, codex, opencode, pi, antigravity).                                                                                                                            |
+| `--command`      | string  | no       | Raw command to launch instead of the launch role harness (senior-researcher when set, else orchestrator) (escape hatch).                                                                                                       |
+| `--arg`          | string  | yes      | Argument forwarded to --command. Repeatable; needs --command.                                                                                                                                                                  |
+| `--prompt`       | string  | no       | Optional initial prompt passed to the launched agent.                                                                                                                                                                          |
+| `--focus`        | boolean | no       | Focus the spawned terminal/workspace.                                                                                                                                                                                          |
+| `--space`        | string  | no       | Optional existing space id to join (default: create a new space).                                                                                                                                                              |
+| `--no-bootstrap` | boolean | no       | Skip configured worktree.bootstrap steps after creating a new worktree.                                                                                                                                                        |
+| `--dry-run`      | boolean | no       | Print the resolved provider command without running it.                                                                                                                                                                        |
+| `--dir`          | string  | no       | Workspace root. Defaults to the working directory.                                                                                                                                                                             |
+| `--human`        | boolean | no       | Render aligned tables, glyphs, and a summary line.                                                                                                                                                                             |
+| `--verbose`      | boolean | no       | Add the verbose-only fields. Never removes or reorders fields.                                                                                                                                                                 |
+| `--json`         | boolean | no       | Print the same fields as one JSON array.                                                                                                                                                                                       |
+| `--fields`       | string  | no       | Comma-separated output fields to print, in the order given.                                                                                                                                                                    |
+| `--count`        | boolean | no       | Print only the number of records.                                                                                                                                                                                              |
 
 ### Output fields
 

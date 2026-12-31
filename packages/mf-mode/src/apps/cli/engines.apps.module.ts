@@ -240,28 +240,57 @@ const skippedOf = (seat: Roles.ResolvedSeat): string =>
     .join(', ');
 
 /**
- * Who `workspace spawn` launches: the `orchestrator` role's seat, else the
- * harness the caller runs in.
- * @param root - workspace root
- * @param harness - `--harness`, else detected
+ * The target for one workspace-launch role: its resolved seat, or the fail
+ * text that names the role and how to give it an available harness.
  */
-export const orchestrator = (
+const launchTarget = (
   root: string,
+  role: 'senior-researcher' | 'orchestrator',
   harness: string | undefined,
 ): Effect.Effect<Dispatch.Target, string, Services> =>
   Effect.gen(function* () {
-    const resolution = yield* resolve(root, 'orchestrator', harness);
+    const resolution = yield* resolve(root, role, harness);
     const [seat] = resolution.seats;
 
     if (seat === undefined || seat.run === 'dropped') {
       const skipped = seat === undefined ? '' : skippedOf(seat);
 
       return yield* Effect.fail(
-        `The orchestrator role has no available harness${skipped.length > 0 ? ` (${skipped})` : ''}. Install one of those CLIs, or run \`${INVOCATION} roles set orchestrator --seat <harness:model[:effort]>\` with a harness you have.`,
+        `The ${role} role has no available harness${skipped.length > 0 ? ` (${skipped})` : ''}. Install one of those CLIs, or run \`${INVOCATION} roles set ${role} --seat <harness:model[:effort]>\` with a harness you have.`,
       );
     }
 
     return seat.candidate ?? { harness: resolution.current };
+  });
+
+/**
+ * Who `workspace spawn` launches when no research role is set: the
+ * `orchestrator` role's seat, else the harness the caller runs in.
+ * @param root - workspace root
+ * @param harness - `--harness`, else detected
+ */
+export const orchestrator = (
+  root: string,
+  harness: string | undefined,
+): Effect.Effect<Dispatch.Target, string, Services> => launchTarget(root, 'orchestrator', harness);
+
+/**
+ * Who `workspace spawn` launches: the `senior-researcher` role's seat when
+ * set, else the `orchestrator` role's seat when set, else the caller's
+ * harness.
+ * @param root - workspace root
+ * @param harness - `--harness`, else detected
+ */
+export const launcher = (
+  root: string,
+  harness: string | undefined,
+): Effect.Effect<Dispatch.Target, string, Services> =>
+  Effect.gen(function* () {
+    const roles = yield* loadValid(root);
+
+    return yield* roles['senior-researcher'] === undefined
+      ? launchTarget(root, 'orchestrator', harness)
+      : launchTarget(root, 'senior-researcher', harness);
   });
 
 // ---------------------------------------------------------------------------

@@ -59,7 +59,7 @@ mf-mode uses them.
 .agents/@montflow/playbooks/extensions/<name>/PLAYBOOK.md
 ```
 
-The `mode` package ships 26 playbooks, and `mf mode doctor` installs them in
+The `mode` package ships 28 playbooks, and `mf mode doctor` installs them in
 the first path. The installed copies are git-ignored. A locally edited shipped
 file is `stale`, and `doctor` overwrites it. A playbook the package does not
 ship is user data and is never touched.

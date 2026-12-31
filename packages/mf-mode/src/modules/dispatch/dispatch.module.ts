@@ -141,7 +141,8 @@ export interface LaunchOptions {
  * The interactive command for a target, as argv: `env MF_MODE_HARNESS=<h> <binary> …flags [prompt]`.
  * The harness rides inside argv because a terminal multiplexer may not forward
  * the caller's environment. OpenCode's TUI takes its prompt as `--prompt` (its
- * positional is a directory) and has no model or effort flag, so both are dropped.
+ * positional is a directory), but `--prompt` ignores a role's model and variant,
+ * so a role-selected OpenCode runs `opencode mini --model model#variant`.
  * Antigravity takes its interactive prompt via `-i` and trusts `cwd` for the session
  * via `--settings` when `cwd` is supplied.
  * @param target - the harness, and the model and effort when a role set them
@@ -186,8 +187,22 @@ export const launch = (
         ),
         ...text,
       ];
-    case 'opencode':
-      return [...head, ...text.flatMap((value) => ['--prompt', value])];
+    case 'opencode': {
+      if (model === undefined) {
+        return [...head, ...text.flatMap((value) => ['--prompt', value])];
+      }
+
+      const selection = effort === undefined ? model : `${model}#${effort}`;
+
+      return [
+        ...head,
+        'mini',
+        '--model',
+        selection,
+        ...text.flatMap((value) => ['--prompt', value]),
+      ];
+    }
+
     case 'pi':
       return [...head, ...option('--model', model), ...option('--thinking', effort), ...text];
   }

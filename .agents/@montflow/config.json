@@ -1,6 +1,174 @@
 {
   "$schema": "../../node_modules/@montflow/cli/config.schema.json",
+  "traits": {
+    "evaluate": {
+      "model": {
+        "openrouter": "~typesafe/jev-latest"
+      }
+    }
+  },
   "mode": {
+    "roles": {
+      "feature": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "bug-fix": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "perf-issue": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "hillclimb": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "judgment": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "swarm-workers": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "orchestrator": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "arena-runners": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ],
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ],
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "arena-judges": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ],
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ],
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "interrogate-reviewers": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ],
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ],
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "senior-researcher": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "junior-researcher": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ],
+      "experimentalist": [
+        [
+          {
+            "harness": "opencode",
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "effort": "max"
+          }
+        ]
+      ]
+    },
     "workspace": {
       "extends": "github",
       "worktree": {
@@ -18,13 +186,6 @@
             "--frozen-lockfile"
           ]
         ]
-      }
-    }
-  },
-  "traits": {
-    "evaluate": {
-      "model": {
-        "openrouter": "~typesafe/jev-latest"
       }
     }
   },
